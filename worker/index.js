@@ -23,6 +23,7 @@ const PROXY_HOSTS = {
   "news.google.com": 240, "www.ansa.it": 240, "www.hellaslive.it": 240, "thesingletracks.com": 60,
 };
 
+export { buildRunProfile };
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -73,7 +74,7 @@ export default {
     if (url.pathname === "/strava/connect") {
       if (url.searchParams.get("key") !== env.APP_KEY) return new Response("Aggiungi ?key=LA_TUA_APP_KEY", { status: 401 });
       const redirect = `${url.origin}/strava/callback`;
-      const auth = `https://www.strava.com/oauth/authorize?client_id=${env.STRAVA_CLIENT_ID}&response_type=code&redirect_uri=${encodeURIComponent(redirect)}&approval_prompt=auto&scope=read,activity:read_all&state=${encodeURIComponent(env.APP_KEY)}`;
+      const auth = `https://www.strava.com/oauth/authorize?client_id=${env.STRAVA_CLIENT_ID}&response_type=code&redirect_uri=${encodeURIComponent(redirect)}&approval_prompt=auto&scope=read,activity:read_all,profile:read_all&state=${encodeURIComponent(env.APP_KEY)}`;
       return Response.redirect(auth, 302);
     }
 
@@ -297,26 +298,96 @@ async function strava(env) {
   const api = (p) => fetch("https://www.strava.com/api/v3" + p, { headers: H }).then((r) => r.json());
   const me = await api("/athlete");
   const stats = await api(`/athletes/${me.id}/stats`);
-  const after = Math.floor(Date.now() / 1000) - 84 * 86400;
-  const acts = await api(`/athlete/activities?per_page=100&after=${after}`);
-  const tot = (x) => x ? { count: x.count, distance: x.distance, moving: x.moving_time, elev: x.elevation_gain } : null;
-  const list = Array.isArray(acts) ? acts : [];
-  // km per settimana (ultime 12), solo corsa
-  const weeks = [];
-  const monday = (d) => { const x = new Date(d); const day = (x.getUTCDay() + 6) % 7; x.setUTCDate(x.getUTCDate() - day); x.setUTCHours(0, 0, 0, 0); return x.getTime(); };
-  const thisWeek = monday(Date.now());
-  for (let i = 11; i >= 0; i--) {
-    const start = thisWeek - i * 7 * 86400000;
-    const km = list.filter((a) => /Run/.test(a.sport_type || a.type) && monday(a.start_date) === start).reduce((s, a) => s + a.distance / 1000, 0);
-    const d = new Date(start);
-    weeks.push({ label: `${d.getUTCDate()}/${d.getUTCMonth() + 1}`, km: Math.round(km * 10) / 10 });
+  // attività dal 1° gennaio dell'anno scorso (fino a 600)
+  const now = new Date();
+  const lastYear = now.getUTCFullYear() - 1;
+  const after = Math.floor(Date.UTC(lastYear, 0, 1) / 1000);
+  let list = [];
+  for (let page = 1; page <= 3; page++) {
+    const chunk = await api(`/athlete/activities?per_page=200&page=${page}&after=${after}`);
+    if (!Array.isArray(chunk) || chunk.length === 0) break;
+    list = list.concat(chunk);
+    if (chunk.length < 200) break;
   }
+  return buildRunProfile(me, stats, list, now);
+}
+
+/** Calcoli "da allenatore" sulle corse: VDOT (stima VO2max), previsioni gara, carico, trend. */
+function buildRunProfile(me, stats, list, now) {
+  const isRun = (a) => /Run/.test(a.sport_type || a.type || "");
+  const runs = list.filter(isRun).sort((a, b) => a.start_date.localeCompare(b.start_date));
+  const yearOf = (a) => new Date(a.start_date).getUTCFullYear();
+  const Y = now.getUTCFullYear();
+  const dayOfYear = Math.floor((now - Date.UTC(Y, 0, 1)) / 86400000);
+  const sum = (arr, f) => arr.reduce((s, a) => s + f(a), 0);
+  const km = (arr) => Math.round(sum(arr, (a) => a.distance) / 100) / 10;
+  const thisYear = runs.filter((a) => yearOf(a) === Y);
+  const prevYear = runs.filter((a) => yearOf(a) === Y - 1);
+  const prevYearToDate = prevYear.filter((a) => (new Date(a.start_date) - Date.UTC(Y - 1, 0, 1)) / 86400000 <= dayOfYear);
+
+  // VDOT di Jack Daniels da distanza e tempo
+  const vdotOf = (meters, sec) => {
+    const tmin = sec / 60, v = meters / tmin;
+    const vo2 = -4.6 + 0.182258 * v + 0.000104 * v * v;
+    const pct = 0.8 + 0.1894393 * Math.exp(-0.012778 * tmin) + 0.2989558 * Math.exp(-0.1932605 * tmin);
+    return vo2 / pct;
+  };
+  const valid = (a) => a.distance >= 3000 && a.distance <= 43000 && a.moving_time > 600;
+  const day = 86400000;
+  const recent = (d) => runs.filter((a) => now - new Date(a.start_date) <= d * day);
+  const bestVdot = (arr) => { let b = 0; for (const a of arr) if (valid(a)) b = Math.max(b, vdotOf(a.distance, a.moving_time)); return b; };
+  const vdot = bestVdot(recent(42)) || bestVdot(recent(120));
+  const vdotPrev = bestVdot(runs.filter((a) => { const age = (now - new Date(a.start_date)) / day; return age > 42 && age <= 84; }));
+  // trend: miglior VDOT per blocchi di 4 settimane (ultimi 6 mesi)
+  const trend = [];
+  for (let i = 5; i >= 0; i--) {
+    const from = now - (i + 1) * 28 * day, to = now - i * 28 * day;
+    const v = bestVdot(runs.filter((a) => { const t = new Date(a.start_date); return t > from && t <= to; }));
+    const d = new Date(to);
+    trend.push({ label: `${d.getUTCDate()}/${d.getUTCMonth() + 1}`, vdot: Math.round(v * 10) / 10 });
+  }
+  // previsioni gara dal VDOT (ricerca del tempo che dà lo stesso VDOT)
+  const predict = (meters) => {
+    if (!vdot) return 0;
+    let lo = 60, hi = 8 * 3600;
+    for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (vdotOf(meters, mid) > vdot) lo = mid; else hi = mid; }
+    return Math.round((lo + hi) / 2);
+  };
+  // carico: ultima settimana vs media delle 4 precedenti
+  const acute = km(recent(7));
+  const chronic = Math.round(km(runs.filter((a) => { const age = (now - new Date(a.start_date)) / day; return age > 7 && age <= 35; })) / 4 * 10) / 10;
+  const ratio = chronic > 0 ? Math.round(acute / chronic * 100) / 100 : 0;
+  let load = "Dati insufficienti";
+  if (chronic > 0) load = ratio > 1.5 ? "Carico in forte aumento: rischio infortuni" : ratio > 1.15 ? "In crescita: stai costruendo" : ratio >= 0.8 ? "Mantenimento: carico stabile" : "Scarico / recupero";
+  const vTrend = vdot && vdotPrev ? (vdot - vdotPrev > 0.5 ? "in crescita" : vdot - vdotPrev < -0.5 ? "in calo" : "stabile") : "";
+  // settimane (12)
+  const monday = (d) => { const x = new Date(d); const w = (x.getUTCDay() + 6) % 7; x.setUTCDate(x.getUTCDate() - w); x.setUTCHours(0, 0, 0, 0); return x.getTime(); };
+  const thisWeek = monday(now);
+  const weeks = [];
+  for (let i = 11; i >= 0; i--) {
+    const start = thisWeek - i * 7 * day;
+    const d = new Date(start);
+    weeks.push({ label: `${d.getUTCDate()}/${d.getUTCMonth() + 1}`, km: km(runs.filter((a) => monday(a.start_date) === start)) });
+  }
+  const last4 = recent(28);
+  const hrRuns = last4.filter((a) => a.average_heartrate);
+  const avgHr = hrRuns.length ? Math.round(sum(hrRuns, (a) => a.average_heartrate) / hrRuns.length) : 0;
+  const avgPace = km(last4) > 0 ? Math.round(sum(last4, (a) => a.moving_time) / (sum(last4, (a) => a.distance) / 1000)) : 0;
+  const tot = (x) => x ? { count: x.count, distance: x.distance, moving: x.moving_time, elev: x.elevation_gain } : null;
+  const allKm = stats.all_run_totals ? stats.all_run_totals.distance / 1000 : km(runs);
   const typeIt = { Run: "Corsa", TrailRun: "Trail", Walk: "Camminata", Hike: "Escursione", Ride: "Bici", MountainBikeRide: "MTB", Workout: "Allenamento" };
   return {
     athlete: { name: `${me.firstname || ""} ${me.lastname || ""}`.trim(), photo: me.profile, city: [me.city, me.country].filter(Boolean).join(", ") },
+    level: Math.floor(allKm / 250) + 1, levelProgress: Math.round((allKm % 250) / 250 * 100), allKm: Math.round(allKm),
     ytd: tot(stats.ytd_run_totals), recent: tot(stats.recent_run_totals), all: tot(stats.all_run_totals),
+    yearKm: km(thisYear), prevYearKm: km(prevYear), prevYearToDateKm: km(prevYearToDate), yearRuns: thisYear.length,
+    vdot: Math.round(vdot * 10) / 10, vdotTrend: vTrend, trend,
+    predictions: { "5 km": predict(5000), "10 km": predict(10000), "Mezza": predict(21097.5), "Maratona": predict(42195) },
+    load: { acute, chronic, ratio, status: load },
+    avgHr, avgPace,
+    shoes: (me.shoes || []).map((s) => ({ name: s.name, km: Math.round(s.distance / 1000), primary: !!s.primary, retired: !!s.retired })).filter((s) => !s.retired).slice(0, 4),
     weeks,
-    activities: list.sort((a, b) => b.start_date.localeCompare(a.start_date)).slice(0, 10).map((a) => ({
+    activities: list.slice().sort((a, b) => b.start_date.localeCompare(a.start_date)).slice(0, 8).map((a) => ({
       name: a.name, type: typeIt[a.sport_type] || a.sport_type, date: Date.parse(a.start_date),
       distance: a.distance, moving: a.moving_time, elev: a.total_elevation_gain, hr: Math.round(a.average_heartrate || 0),
     })),
