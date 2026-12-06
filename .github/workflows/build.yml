@@ -62,7 +62,11 @@ jobs:
           WORKER_KEY: ${{ secrets.APP_KEY }}
         run: |
           if [ -z "$WORKER_URL" ] || [ -z "$WORKER_KEY" ]; then export WORKER_URL=""; export WORKER_KEY=""; fi
-          gradle --no-daemon assembleRelease
+          set -o pipefail
+          if ! gradle --no-daemon assembleRelease 2>&1 | tee build.log; then
+            echo "::error title=Compilazione fallita::$(grep -E 'error:|e: |FAILURE|What went wrong' -A2 build.log | head -n 25 | tr '\n' ' ' | cut -c1-2000)"
+            exit 1
+          fi
           cp app/build/outputs/apk/release/app-release.apk "MOOT-LAB-TV-2.0.${{ github.run_number }}.apk"
           cp app/build/outputs/apk/release/app-release.apk "MOOT-LAB-TV.apk"
       - uses: actions/upload-artifact@v4

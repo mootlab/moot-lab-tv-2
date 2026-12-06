@@ -40,9 +40,12 @@ public final class Img {
             Bitmap out = null;
             long lm = 0;
             HttpURLConnection con = null;
+            String via = Net.proxied(url);
+            for (int attempt = 0; attempt < 2 && out == null; attempt++) {
+            if (attempt == 0 && via == null) continue;
             try {
-                String u = url;
-                if (noCache) u = url + (url.contains("?") ? "&" : "?") + "_t=" + (System.currentTimeMillis() / 30000);
+                String u = attempt == 0 ? via : url;
+                if (noCache && attempt == 1) u = url + (url.contains("?") ? "&" : "?") + "_t=" + (System.currentTimeMillis() / 30000);
                 con = (HttpURLConnection) new URL(u).openConnection();
                 con.setConnectTimeout(12000);
                 con.setReadTimeout(15000);
@@ -70,6 +73,7 @@ public final class Img {
             } catch (Exception ignored) {
             } finally {
                 if (con != null) con.disconnect();
+            }
             }
             final Bitmap fb = out; final long flm = lm;
             Net.MAIN.post(() -> cb.done(fb, flm));

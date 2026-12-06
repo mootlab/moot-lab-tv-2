@@ -34,6 +34,7 @@ public class NewsScreen extends Screen {
                     "https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml",
                     Rss.googleNews("esteri when:1d")),
             new Topic("Hellas", Ui.BLUE,
+                    "https://www.hellaslive.it/feed/",
                     Rss.googleNews("\"Hellas Verona\" when:7d"),
                     Rss.googleNews("Verona (site:hellaslive.it OR site:hellasverona.it OR site:sport.sky.it) when:14d")),
             new Topic("Eventi & bimbi", 0xFFFF7AB6,
@@ -48,9 +49,12 @@ public class NewsScreen extends Screen {
                     "https://www.ansa.it/sito/notizie/tecnologia/tecnologia_rss.xml",
                     Rss.googleNews("(videogiochi OR gaming OR PlayStation OR Nintendo) when:2d"),
                     Rss.googleNews("(bitcoin OR ethereum OR crypto) when:1d")),
-            new Topic("Ospedale", 0xFFFFA24C,
-                    Rss.googleNews("(\"AOUI Verona\" OR \"Borgo Trento\" OR \"ospedale di Verona\") when:30d"),
-                    Rss.googleNews("(\"Santa Giuliana\" Verona OR Fedrigoni) when:60d")),
+            new Topic("Sanità", 0xFFFF6B6B,
+                    Rss.googleNews("sanità when:1d"),
+                    Rss.googleNews("(sanità OR ospedale OR medici OR infermieri) Veneto when:2d"),
+                    Rss.googleNews("(\"AOUI Verona\" OR \"Borgo Trento\" OR \"Borgo Roma\" OR \"ospedale di Verona\" OR \"Ulss 9\") when:14d"),
+                    Rss.googleNews("site:quotidianosanita.it when:2d"),
+                    Rss.googleNews("(\"Santa Giuliana\" Verona) when:60d")),
     };
 
     private int topic = 0, page = 0;
@@ -68,7 +72,7 @@ public class NewsScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Notizie", "OK per leggere · QR per il telefono", Ui.ACCENT));
+        main.addView(header("Notizie", "Aggiornate ogni 5 minuti · OK per leggere · QR per il telefono", Ui.ACCENT));
         tabs = Ui.row(a);
         for (int i = 0; i < TOPICS.length; i++) {
             final int idx = i;
@@ -98,8 +102,10 @@ public class NewsScreen extends Screen {
 
     @Override
     public void refresh() {
-        if (System.currentTimeMillis() - loadedAt > 10 * 60_000 || items.isEmpty()) load();
+        if (System.currentTimeMillis() - loadedAt > 5 * 60_000 || items.isEmpty()) load();
     }
+
+    @Override public void tick() { super.tick(); refresh(); }
 
     private void load() {
         final int t = topic;
@@ -107,7 +113,7 @@ public class NewsScreen extends Screen {
         Net.POOL.execute(() -> {
             List<List<Rss.Item>> lists = new ArrayList<>();
             for (String f : tp.feeds) {
-                String body = Net.sync("news-" + f, f, null, 10 * 60_000);
+                String body = Net.sync("news-" + f, f, null, 4 * 60_000);
                 String src = f.contains("ansa.it") ? "ANSA" : "";
                 lists.add(Rss.parse(body, src));
             }

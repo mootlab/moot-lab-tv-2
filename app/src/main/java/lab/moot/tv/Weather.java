@@ -175,6 +175,58 @@ public final class Weather {
         if (!r.reasons.contains(why)) r.reasons.add(why);
     }
 
+    // ------------------------------------------------------------------ Pericoli prossimi 3 giorni
+
+    public static final class Hazard {
+        public final int level; public final String icon, text;
+        Hazard(int level, String icon, String text) { this.level = level; this.icon = icon; this.text = text; }
+    }
+
+    /** Pericoli calcolati dalle previsioni ora per ora (non sono allerte ufficiali). */
+    public List<Hazard> hazards() {
+        List<Hazard> out = new ArrayList<>();
+        Calendar day = Calendar.getInstance();
+        for (int d = 0; d < 3; d++) {
+            String date = String.format(Locale.ROOT, "%04d-%02d-%02d", day.get(Calendar.YEAR), day.get(Calendar.MONTH) + 1, day.get(Calendar.DAY_OF_MONTH));
+            String name = dayName(day, true);
+            double minT = 99, maxGust = 0, rain = 0, snow = 0;
+            boolean ice = false, frost = false, storm = false, fog = false;
+            for (int i = 0; i < hours.size(); i++) {
+                Hour h = hours.get(i);
+                if (!h.time.startsWith(date)) continue;
+                int hh = Integer.parseInt(h.time.substring(11, 13));
+                if (!Double.isNaN(h.gust)) maxGust = Math.max(maxGust, h.gust);
+                if (!Double.isNaN(h.rain)) rain += h.rain;
+                if (!Double.isNaN(h.snow)) snow += h.snow;
+                if (h.code >= 95) storm = true;
+                if ((h.code == 45 || h.code == 48) && hh <= 11) fog = true;
+                if (hh <= 10 && !Double.isNaN(h.t)) {
+                    minT = Math.min(minT, h.t);
+                    double wetPrev = 0;
+                    for (int k = Math.max(0, i - 12); k <= i; k++) { double v = hours.get(k).rain; if (!Double.isNaN(v)) wetPrev += v; }
+                    boolean humid = (!Double.isNaN(h.rh) && h.rh >= 92) || (!Double.isNaN(h.dew) && h.t - h.dew <= 1.0);
+                    boolean wet = wetPrev >= 0.2 || humid;
+                    boolean groundFrozen = !Double.isNaN(h.soil) && h.soil <= 0.5;
+                    if ((h.t <= 1 || groundFrozen) && wet) ice = true;
+                    else if (h.t <= 3 && wet) frost = true;
+                }
+                if (h.code == 56 || h.code == 57 || h.code == 66 || h.code == 67) ice = true;
+            }
+            if (ice) out.add(new Hazard(RED, "🧊", "Ghiaccio probabile " + name + " mattina (" + fmt(minT) + "°)"));
+            else if (frost) out.add(new Hazard(YELLOW, "❄️", "Possibile brina " + name + " mattina (" + fmt(minT) + "°)"));
+            if (snow > 0) out.add(new Hazard(RED, "🌨️", "Neve " + name + " (" + fmt(snow) + " cm)"));
+            if (storm) out.add(new Hazard(RED, "⛈️", "Temporali " + name));
+            if (maxGust >= 55) out.add(new Hazard(RED, "💨", "Vento forte " + name + ": raffiche " + Math.round(maxGust) + " km/h"));
+            else if (maxGust >= 35) out.add(new Hazard(YELLOW, "💨", "Vento " + name + ": raffiche " + Math.round(maxGust) + " km/h"));
+            if (rain >= 20) out.add(new Hazard(RED, "🌧️", "Pioggia forte " + name + " (" + Math.round(rain) + " mm)"));
+            else if (rain >= 5) out.add(new Hazard(YELLOW, "🌧️", "Pioggia " + name + " (" + Math.round(rain) + " mm)"));
+            if (fog) out.add(new Hazard(YELLOW, "🌫️", "Nebbia " + name + " mattina"));
+            day.add(Calendar.DAY_OF_MONTH, 1);
+        }
+        if (out.isEmpty()) out.add(new Hazard(GREEN, "✅", "Nessun pericolo nei prossimi 3 giorni"));
+        return out;
+    }
+
     // ------------------------------------------------------------------ Testi
 
     public static String desc(int code) {

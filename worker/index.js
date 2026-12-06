@@ -16,6 +16,12 @@
 const SITE = "https://thesingletracks.com/";
 const ALERT_AREA = "Veneto";
 const METEOALARM = "https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-italy";
+// host consentiti dal proxy → secondi di cache su Cloudflare
+const PROXY_HOSTS = {
+  "site.api.espn.com": 45, "site.web.api.espn.com": 300, "a.espncdn.com": 86400,
+  "api.coingecko.com": 120, "api.open-meteo.com": 300,
+  "news.google.com": 240, "www.ansa.it": 240, "www.hellaslive.it": 240, "thesingletracks.com": 60,
+};
 
 export default {
   async fetch(req, env, ctx) {
@@ -28,6 +34,25 @@ export default {
       // se il cron è fermo da più di 15 minuti, aggiorna subito
       if (!state.updatedAt || Date.now() - state.updatedAt > 15 * 60000) ctx.waitUntil(run(env, true));
       return json(publicState(state));
+    }
+
+    // Proxy dati per la TV: alcune fonti non rispondono bene dalla chiavetta, da Cloudflare sì (con cache)
+    if (url.pathname === "/p") {
+      const key = req.headers.get("X-App-Key") || url.searchParams.get("key");
+      if (!env.APP_KEY || key !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      let target;
+      try { target = new URL(url.searchParams.get("u")); } catch { return json({ error: "bad url" }, 400); }
+      const ttl = PROXY_HOSTS[target.hostname];
+      if (target.protocol !== "https:" || ttl === undefined) return json({ error: "host non consentito" }, 403);
+      const r = await fetch(target.toString(), {
+        headers: { "user-agent": "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120 Safari/537.36", "accept-language": "it-IT,it;q=0.9" },
+        cf: { cacheTtl: ttl, cacheEverything: true },
+      });
+      const h = new Headers();
+      h.set("content-type", r.headers.get("content-type") || "application/octet-stream");
+      if (r.headers.get("last-modified")) h.set("last-modified", r.headers.get("last-modified"));
+      h.set("cache-control", "no-store");
+      return new Response(r.body, { status: r.status, headers: h });
     }
 
     if (url.pathname === "/api/refresh") {
@@ -117,8 +142,10 @@ async function siteCheck(env, prev) {
     clearTimeout(timer);
     code = r.status;
     const body = await r.text();
-    up = r.ok && body.toLowerCase().includes("</html>");
+    up = r.status > 0 && r.status < 500 && r.status !== 404;
     if (!up) reason = r.status >= 500 ? "Errore server " + r.status : "HTTP " + r.status;
+    else if (r.status >= 400) reason = "Protezione attiva (HTTP " + r.status + ")";
+    void body;
   } catch (e) {
     reason = e.name === "AbortError" ? "Nessuna risposta (15 s)" : "Irraggiungibile";
   }
@@ -159,7 +186,7 @@ async function gaToken(env, state) {
   const now = Math.floor(Date.now() / 1000);
   const enc = (o) => b64url(new TextEncoder().encode(JSON.stringify(o)));
   const unsigned = enc({ alg: "RS256", typ: "JWT" }) + "." + enc({
-    iss: sa.client_email, scope: "https://www.googleapis.com/auth/analytics.readonly",
+    iss: sa.client_email, scope: "https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/webmasters.readonly",
     aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600,
   });
   const pem = sa.private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
@@ -225,7 +252,33 @@ async function gaReports(env, state) {
   out.total = { users: val(tot, 0), views: val(tot, 1), since: since.split("-").reverse().join("/") };
   out.months = (R[3]?.rows || []).map((r) => ({ ym: r.dimensionValues[0].value, users: val(r, 0), views: val(r, 1) })).slice(-12);
   out.top = (R[4]?.rows || []).map((r) => ({ title: r.dimensionValues[0].value, views: val(r, 0) }));
+  out.seo = await searchConsole(env, state).catch((e) => ({ error: String(e.message || e) }));
   return out;
+}
+
+// ------------------------------------------------------------------ Search Console
+
+async function searchConsole(env, state) {
+  const site = encodeURIComponent(env.SC_SITE || "sc-domain:thesingletracks.com");
+  const token = await gaToken(env, state);
+  const d = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  const q = async (body) => {
+    const r = await fetch(`https://searchconsole.googleapis.com/webmasters/v3/sites/${site}/searchAnalytics/query`, {
+      method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify(body),
+    });
+    const j = await r.json();
+    if (j.error) throw new Error(j.error.message);
+    return j.rows || [];
+  };
+  const range = { startDate: d(31), endDate: d(3) };
+  const tot = (await q({ ...range }))[0] || {};
+  const queries = await q({ ...range, dimensions: ["query"], rowLimit: 5 });
+  return {
+    clicks: tot.clicks || 0, impressions: tot.impressions || 0,
+    ctr: Math.round((tot.ctr || 0) * 1000) / 10, position: Math.round((tot.position || 0) * 10) / 10,
+    queries: queries.map((r) => ({ q: r.keys[0], clicks: r.clicks, impressions: r.impressions })),
+    period: "ultimi 28 giorni",
+  };
 }
 
 // ------------------------------------------------------------------ Strava

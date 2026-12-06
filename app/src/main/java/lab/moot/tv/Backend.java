@@ -32,6 +32,27 @@ public final class Backend {
 
     public interface CheckCb { void done(Check c); }
 
+    /**
+     * Stato del sito: usa il controllo del backend (da Cloudflare, ogni 5 minuti, affidabile);
+     * se il backend non c'è o il dato è vecchio, controlla direttamente dalla TV.
+     */
+    public static void siteStatus(CheckCb cb) {
+        state((o, saved) -> {
+            JSONObject s = o != null ? o.optJSONObject("site") : null;
+            if (s != null && System.currentTimeMillis() - s.optLong("checkedAt") < 12 * 60_000L) {
+                Check c = new Check();
+                c.up = s.optBoolean("up");
+                c.code = s.optInt("code");
+                c.ms = s.optLong("ms");
+                c.at = s.optLong("checkedAt");
+                c.error = s.optString("reason", "");
+                cb.done(c);
+            } else if (!configured() || saved > 0) {
+                checkSite(cb);
+            }
+        });
+    }
+
     /** Controllo immediato dalla TV (in più rispetto al Worker): risposta HTTP e tempo. */
     public static void checkSite(CheckCb cb) {
         Net.POOL.execute(() -> {
@@ -40,7 +61,8 @@ public final class Backend {
             c.code = r.code;
             c.ms = r.ms;
             c.at = System.currentTimeMillis();
-            c.up = r.code >= 200 && r.code < 400 && r.body != null && r.body.toLowerCase().contains("</html>");
+            // il sito è online se il server risponde (anche 403/429 = protezione anti-bot attiva)
+            c.up = r.code >= 200 && r.code < 500 && r.code != 404;
             if (!c.up) c.error = r.code < 0 ? "Nessuna risposta" : (r.code >= 500 ? "Errore server " + r.code : "HTTP " + r.code);
             Net.MAIN.post(() -> cb.done(c));
         });

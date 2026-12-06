@@ -21,7 +21,10 @@ import java.util.Locale;
  */
 public class HomeScreen extends Screen {
 
-    private TextView clock, date, temp, wDesc, wMinMax, alertBar;
+    private TextView clock, date, temp, wDesc, wMinMax, alertBar, alertLine, ticker;
+    private java.util.List<Rss.Item> headlines = new java.util.ArrayList<>();
+    private int headIdx;
+    private long lastNews;
     private TextView rideDot, rideText;
     private LinearLayout dock;
     private TextView hellasTitle, hellasSub, siteTitle, siteSub, cryptoTitle, cryptoSub;
@@ -57,10 +60,12 @@ public class HomeScreen extends Screen {
         clock = Ui.light(a, Screen.clock(), 104, Ui.TEXT);
         clock.setPadding(0, dp(4), 0, 0);
         left.addView(clock);
+        clock.setIncludeFontPadding(true);
         date = Ui.text(a, "", 20, Ui.MUTED);
-        date.setPadding(dp(4), dp(2), 0, 0);
+        date.setIncludeFontPadding(true);
+        date.setPadding(dp(4), dp(2), 0, dp(4));
         left.addView(date);
-        top.addView(left, Ui.weight(1));
+        top.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         LinearLayout right = Ui.col(a);
         right.setGravity(Gravity.END);
@@ -72,8 +77,12 @@ public class HomeScreen extends Screen {
         right.addView(wDesc);
         wMinMax = Ui.text(a, "", 13, Ui.FAINT);
         wMinMax.setGravity(Gravity.END);
-        wMinMax.setPadding(0, dp(3), 0, dp(10));
+        wMinMax.setPadding(0, dp(3), 0, dp(4));
         right.addView(wMinMax);
+        alertLine = Ui.bold(a, "Allerta meteo: verifica…", 12, Ui.FAINT);
+        alertLine.setGravity(Gravity.END);
+        alertLine.setPadding(0, 0, 0, dp(8));
+        right.addView(alertLine);
 
         // semaforo scooter
         LinearLayout ride = Ui.row(a);
@@ -111,7 +120,7 @@ public class HomeScreen extends Screen {
         hellasSub.setPadding(0, dp(4), 0, 0);
         hellas.addView(hellasSub);
         hellas.setOnClickListener(v -> a.open(new HellasScreen(a)));
-        info.addView(hellas, new LinearLayout.LayoutParams(dp(290), dp(62)));
+        info.addView(hellas, new LinearLayout.LayoutParams(dp(280), dp(62)));
         info.addView(Ui.space(a, 12, 1));
 
         LinearLayout site = infoCard();
@@ -126,7 +135,7 @@ public class HomeScreen extends Screen {
         siteSub.setPadding(0, dp(4), 0, 0);
         site.addView(siteSub);
         site.setOnClickListener(v -> a.open(new SiteScreen(a)));
-        info.addView(site, new LinearLayout.LayoutParams(dp(270), dp(62)));
+        info.addView(site, new LinearLayout.LayoutParams(dp(260), dp(62)));
         info.addView(Ui.space(a, 12, 1));
 
         LinearLayout crypto = infoCard();
@@ -136,10 +145,10 @@ public class HomeScreen extends Screen {
         cryptoSub.setPadding(0, dp(4), 0, 0);
         crypto.addView(cryptoSub);
         crypto.setOnClickListener(v -> a.open(new WebScreen(a, "Mercati", "https://www.coingecko.com/it")));
-        info.addView(crypto, new LinearLayout.LayoutParams(dp(220), dp(62)));
+        info.addView(crypto, new LinearLayout.LayoutParams(dp(250), dp(62)));
         main.addView(info, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        main.addView(Ui.space(a, 1, 16));
+        main.addView(Ui.space(a, 1, 12));
 
         // ---------- dock preferiti (centrato, larghezza fissa per elemento)
         dock = Ui.row(a);
@@ -158,9 +167,49 @@ public class HomeScreen extends Screen {
         addChip(sc, "Webcam", () -> a.open(new WebcamScreen(a)));
         addChip(sc, "Singletracks", () -> a.open(new SiteScreen(a)));
         addChip(sc, "Corsa", () -> a.open(new RunScreen(a)));
+        addChip(sc, "Telecamere", () -> a.open(new CamerasScreen(a)));
         addChip(sc, "Tutte le app", () -> a.open(new AppsScreen(a)));
         main.addView(sc, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // ---------- ultim'ora (una notizia alla volta, cambia ogni 15 secondi)
+        ticker = Ui.oneLine(Ui.text(a, "", 13, Ui.MUTED));
+        ticker.setGravity(Gravity.CENTER);
+        Ui.focusable(ticker, 8, Ui.BG);
+        ticker.setPadding(dp(40), dp(10), dp(40), 0);
+        ticker.setOnClickListener(v -> { if (!headlines.isEmpty()) a.open(new ArticleScreen(a, headlines.get(headIdx % headlines.size()))); });
+        main.addView(ticker, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        Net.MAIN.postDelayed(rotate, 15_000);
         return root;
+    }
+
+    private final Runnable rotate = new Runnable() {
+        @Override public void run() {
+            if (!headlines.isEmpty()) {
+                headIdx = (headIdx + 1) % headlines.size();
+                showHeadline();
+            }
+            Net.MAIN.postDelayed(this, 15_000);
+        }
+    };
+
+    private void showHeadline() {
+        if (headlines.isEmpty()) return;
+        Rss.Item it = headlines.get(headIdx % headlines.size());
+        android.text.SpannableString sp = new android.text.SpannableString("ULTIM'ORA   " + it.title + "   ·   " + Ui.or(it.source, "") + " " + Rss.ago(it.time));
+        sp.setSpan(new android.text.style.ForegroundColorSpan(Ui.ACCENT), 0, 9, 0);
+        sp.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, 9, 0);
+        ticker.setText(sp);
+    }
+
+    private void loadHeadlines() {
+        Net.POOL.execute(() -> {
+            java.util.List<java.util.List<Rss.Item>> lists = new java.util.ArrayList<>();
+            for (String f : new String[]{"https://www.ansa.it/veneto/notizie/veneto_rss.xml", "https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml", Rss.googleNews("Verona when:1d")}) {
+                lists.add(Rss.parse(Net.sync("news-" + f, f, null, 10 * 60_000), f.contains("ansa") ? "ANSA" : ""));
+            }
+            java.util.List<Rss.Item> m = Rss.merge(lists, 15);
+            Net.MAIN.post(() -> { headlines = m; headIdx = 0; showHeadline(); });
+        });
     }
 
     private LinearLayout infoCard() {
@@ -243,7 +292,8 @@ public class HomeScreen extends Screen {
         Calendar c = Calendar.getInstance();
         String[] days = {"", "domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"};
         String[] months = {"gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"};
-        date.setText(days[c.get(Calendar.DAY_OF_WEEK)] + " " + c.get(Calendar.DAY_OF_MONTH) + " " + months[c.get(Calendar.MONTH)]);
+        String d = days[c.get(Calendar.DAY_OF_WEEK)];
+        date.setText(Character.toUpperCase(d.charAt(0)) + d.substring(1) + " " + c.get(Calendar.DAY_OF_MONTH) + " " + months[c.get(Calendar.MONTH)] + " " + c.get(Calendar.YEAR));
         refresh();
     }
 
@@ -255,6 +305,7 @@ public class HomeScreen extends Screen {
         boolean matchSoon = HellasData.cached() != null && HellasData.cached().live != null;
         if (now - lastHellas > (matchSoon ? 60_000 : 15 * 60_000)) { lastHellas = now; loadHellas(); }
         if (now - lastSite > 60_000) { lastSite = now; loadSite(); }
+        if (now - lastNews > 10 * 60_000) { lastNews = now; loadHeadlines(); }
     }
 
     private void loadWeather() {
@@ -278,27 +329,32 @@ public class HomeScreen extends Screen {
             }
         });
         Backend.state((o, saved) -> {
-            if (o == null) return;
-            JSONObject al = o.optJSONObject("alerts");
-            String txt = al != null ? al.optString("headline", "") : "";
-            if (!txt.isEmpty()) {
-                alertBar.setText("⚠  " + txt);
-                String lv = al.optString("level", "yellow");
-                alertBar.setBackground(Ui.round(lv.equals("red") ? Ui.RED : lv.equals("orange") ? Ui.ORANGE : Ui.YELLOW, dp(8)));
-                alertBar.setVisibility(View.VISIBLE);
-            } else alertBar.setVisibility(View.GONE);
+            JSONObject al = o != null ? o.optJSONObject("alerts") : null;
+            if (al == null) { alertLine.setText(o == null ? "" : "Allerta meteo: dato non disponibile"); return; }
+            org.json.JSONArray items = al.optJSONArray("items");
+            if (items == null || items.length() == 0) {
+                alertLine.setText("●  Allerta meteo: nessuna");
+                alertLine.setTextColor(Ui.GREEN);
+            } else {
+                JSONObject it = items.optJSONObject(0);
+                String lv = it.optString("level", "yellow");
+                alertLine.setText("⚠  " + it.optString("event") + (items.length() > 1 ? "  (+" + (items.length() - 1) + ")" : ""));
+                alertLine.setTextColor(lv.equals("red") ? Ui.RED : lv.equals("orange") ? Ui.ORANGE : Ui.YELLOW);
+            }
         });
     }
 
     private void loadCrypto() {
-        String url = "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=eur&include_24hr_change=true";
+        String url = "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=eur&include_24hr_change=true";
         java.util.Map<String, String> h = null;
         if (!Config.COINGECKO_DEMO_KEY.isEmpty()) { h = new java.util.HashMap<>(); h.put("x-cg-demo-api-key", Config.COINGECKO_DEMO_KEY); }
         Net.cached("crypto", url, h, 5 * 60_000, (body, fresh, saved) -> {
             try {
                 JSONObject o = new JSONObject(body);
                 cryptoTitle.setText(coin("₿", o.getJSONObject("bitcoin")));
-                cryptoSub.setText(coin("Ξ", o.getJSONObject("ethereum")));
+                String eth = coin("Ξ", o.getJSONObject("ethereum"));
+                JSONObject sol = o.optJSONObject("solana");
+                cryptoSub.setText(sol != null ? eth + "   ◎ " + String.format(Locale.ITALY, "%,.0f €", sol.optDouble("eur")) : eth);
             } catch (Exception ignored) { }
         });
     }
@@ -334,7 +390,7 @@ public class HomeScreen extends Screen {
     }
 
     private void loadSite() {
-        Backend.checkSite(c -> {
+        Backend.siteStatus(c -> {
             ((android.graphics.drawable.GradientDrawable) siteDot.getBackground()).setColor(c.up ? Ui.GREEN : Ui.RED);
             siteTitle.setText(Config.SITE_NAME + (c.up ? "" : " · OFFLINE"));
             siteTitle.setTextColor(c.up ? Ui.TEXT : Ui.RED);

@@ -23,6 +23,8 @@ import java.util.Locale;
 public class WeatherScreen extends Screen {
 
     private LinearLayout rides, hourly, daily, alerts;
+    private Weather lastW;
+    private JSONObject lastState;
     private long loadedAt;
 
     public WeatherScreen(MainActivity a) { super(a); }
@@ -42,12 +44,12 @@ public class WeatherScreen extends Screen {
         top.addView(rides, Ui.weight(1));
         top.addView(Ui.space(a, 12, 1));
         alerts = Ui.panel(a);
-        top.addView(alerts, new LinearLayout.LayoutParams(dp(200), ViewGroup.LayoutParams.MATCH_PARENT));
-        main.addView(top, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(140)));
+        top.addView(alerts, new LinearLayout.LayoutParams(dp(250), ViewGroup.LayoutParams.MATCH_PARENT));
+        main.addView(top, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)));
 
         main.addView(SportViews.section(a, "Prossime 24 ore"));
         hourly = Ui.row(a);
-        main.addView(hourly, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(86)));
+        main.addView(hourly, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(74)));
         main.addView(SportViews.section(a, "Prossimi giorni"));
         daily = Ui.row(a);
         main.addView(daily, Ui.weightV(1));
@@ -67,10 +69,12 @@ public class WeatherScreen extends Screen {
             Weather w = Weather.parse(body);
             if (w == null) { setUpdated(0, false); return; }
             setUpdated(saved, true);
+            lastW = w;
             render(w);
+            renderAlerts(lastState);
         });
         renderAlerts(null);
-        Backend.state((o, saved) -> renderAlerts(o));
+        Backend.state((o, saved) -> { lastState = o; renderAlerts(o); });
     }
 
     private void render(Weather w) {
@@ -93,14 +97,13 @@ public class WeatherScreen extends Screen {
             Weather.Hour h = w.hours.get(i);
             LinearLayout c = Ui.col(a);
             c.setGravity(Gravity.CENTER_HORIZONTAL);
-            c.setPadding(0, dp(6), 0, dp(6));
+            c.setPadding(0, dp(4), 0, dp(4));
             c.setBackground(Ui.round(k % 2 == 0 ? Ui.SURFACE : Ui.SURFACE_2, dp(8)));
             int hh = Integer.parseInt(h.time.substring(11, 13));
-            c.addView(Ui.bold(a, String.format(Locale.ROOT, "%02d", hh), 12, Ui.MUTED));
-            c.addView(Ui.text(a, Weather.icon(h.code, hh >= 7 && hh <= 17), 18, Ui.TEXT));
-            c.addView(Ui.bold(a, Weather.fmt(h.t) + "°", 15, h.t <= 1 ? 0xFF7FD3FF : Ui.TEXT));
-            c.addView(Ui.text(a, Math.round(h.prob) + "%", 10, h.prob >= 50 ? 0xFF4FA3FF : Ui.FAINT));
-            c.addView(Ui.text(a, Math.round(h.gust) + " km/h", 9, h.gust >= 35 ? Ui.ORANGE : Ui.FAINT));
+            c.addView(Ui.bold(a, String.format(Locale.ROOT, "%02d:00", hh), 10, Ui.MUTED));
+            c.addView(Ui.text(a, Weather.icon(h.code, hh >= 7 && hh <= 17), 16, Ui.TEXT));
+            c.addView(Ui.bold(a, Weather.fmt(h.t) + "°", 14, h.t <= 1 ? 0xFF7FD3FF : Ui.TEXT));
+            c.addView(Ui.text(a, "☔" + Math.round(h.prob) + "%  💨" + Math.round(h.gust), 9, h.prob >= 50 ? 0xFF4FA3FF : h.gust >= 35 ? Ui.ORANGE : Ui.FAINT));
             LinearLayout.LayoutParams p = Ui.weight(1);
             p.setMargins(dp(2), 0, dp(2), 0);
             hourly.addView(c, p);
@@ -112,10 +115,10 @@ public class WeatherScreen extends Screen {
             Weather.Day d = w.days.get(i);
             LinearLayout c = Ui.col(a);
             c.setGravity(Gravity.CENTER_HORIZONTAL);
-            c.setPadding(0, dp(8), 0, dp(8));
+            c.setPadding(0, dp(5), 0, dp(5));
             Ui.focusable(c, 10, Ui.SURFACE);
             c.addView(Ui.bold(a, Weather.dayName(d.date), 12, i == 1 ? Ui.ACCENT : Ui.TEXT));
-            c.addView(Ui.text(a, Weather.icon(d.code, true), 22, Ui.TEXT));
+            c.addView(Ui.text(a, Weather.icon(d.code, true), 20, Ui.TEXT));
             c.addView(Ui.oneLine(Ui.text(a, Weather.desc(d.code), 9, Ui.MUTED)));
             c.addView(Ui.bold(a, Weather.fmt(d.max) + "°", 15, Ui.TEXT));
             c.addView(Ui.text(a, Weather.fmt(d.min) + "°", 13, d.min <= 0 ? 0xFF7FD3FF : Ui.MUTED));
@@ -154,31 +157,31 @@ public class WeatherScreen extends Screen {
 
     private void renderAlerts(JSONObject o) {
         alerts.removeAllViews();
-        alerts.addView(SportViews.section(a, "Avvisi ufficiali"));
+        alerts.addView(SportViews.section(a, "Allerte e pericoli"));
         JSONObject al = o != null ? o.optJSONObject("alerts") : null;
         JSONArray items = al != null ? al.optJSONArray("items") : null;
         if (items != null && items.length() > 0) {
-            for (int i = 0; i < Math.min(3, items.length()); i++) {
+            for (int i = 0; i < Math.min(2, items.length()); i++) {
                 JSONObject it = items.optJSONObject(i);
                 if (it == null) continue;
                 String lv = it.optString("level", "yellow");
                 int col = lv.equals("red") ? Ui.RED : lv.equals("orange") ? Ui.ORANGE : Ui.YELLOW;
-                alerts.addView(Ui.lines(Ui.bold(a, it.optString("event"), 12, col), 2));
+                alerts.addView(Ui.oneLine(Ui.bold(a, "⚠ " + it.optString("event"), 12, col)));
                 alerts.addView(Ui.oneLine(Ui.text(a, it.optString("when"), 10, Ui.MUTED)));
-                alerts.addView(Ui.space(a, 1, 4));
             }
-            alerts.addView(Ui.text(a, "Fonte: " + al.optString("source", "Meteoalarm"), 9, Ui.FAINT));
+        } else if (al != null) {
+            alerts.addView(Ui.oneLine(Ui.bold(a, "●  Allerta ufficiale: nessuna", 12, Ui.GREEN)));
         } else {
-            alerts.addView(Ui.text(a, o == null ? "Bollettino allerta Veneto:" : "Nessun avviso in corso", 11, Ui.MUTED));
-            if (o == null) {
-                ImageView q = new ImageView(a);
-                Bitmap b = Ui.qr("https://www.regione.veneto.it/web/protezione-civile/cfd", dp(80));
-                if (b != null) q.setImageBitmap(b);
-                q.setPadding(dp(4), dp(4), dp(4), dp(4));
-                q.setBackground(Ui.round(0xFFFFFFFF, dp(6)));
-                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(84), dp(84));
-                p.topMargin = dp(6);
-                alerts.addView(q, p);
+            alerts.addView(Ui.oneLine(Ui.text(a, "Allerta ufficiale: non disponibile", 11, Ui.FAINT)));
+        }
+        alerts.addView(Ui.space(a, 1, 6));
+        if (lastW != null) {
+            List<Weather.Hazard> hz = lastW.hazards();
+            for (int i = 0; i < Math.min(items != null && items.length() > 0 ? 3 : 4, hz.size()); i++) {
+                Weather.Hazard h = hz.get(i);
+                TextView t = Ui.oneLine(Ui.text(a, h.icon + "  " + h.text, 11, Weather.color(h.level)));
+                t.setPadding(0, dp(2), 0, dp(2));
+                alerts.addView(t);
             }
         }
     }

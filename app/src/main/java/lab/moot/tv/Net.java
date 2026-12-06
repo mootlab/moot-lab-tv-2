@@ -41,8 +41,41 @@ public final class Net {
         Result(int code, String body, long ms) { this.code = code; this.body = body; this.ms = ms; }
     }
 
-    /** GET sincrono (da usare fuori dal thread principale). */
+    /** Host che passano dal backend (più affidabile dalla chiavetta + cache Cloudflare). */
+    private static final String[] PROXY = {
+            "site.api.espn.com", "site.web.api.espn.com", "a.espncdn.com", "api.coingecko.com",
+            "api.open-meteo.com", "news.google.com", "www.ansa.it", "www.hellaslive.it"
+    };
+
+    /** Diagnostica: ultimo esito per ogni sito (mostrato in Tutte le app > Diagnostica). */
+    public static final java.util.concurrent.ConcurrentHashMap<String, String> DIAG = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static String host(String url) {
+        try { return new URL(url).getHost(); } catch (Exception e) { return ""; }
+    }
+
+    /** URL equivalente via backend, o null se non previsto. */
+    public static String proxied(String url) {
+        if (!Backend.configured() || url == null) return null;
+        String h = host(url);
+        for (String p : PROXY) if (p.equals(h)) return Config.WORKER_URL.replaceAll("/+$", "") + "/p?u=" + enc(url) + "&key=" + enc(Config.WORKER_KEY);
+        return null;
+    }
+
+    /** GET sincrono: prima tramite backend (se previsto), poi diretto. */
     public static Result get(String url, Map<String, String> headers, int timeoutMs) {
+        String via = proxied(url);
+        if (via != null) {
+            Result r = getDirect(via, headers, timeoutMs);
+            DIAG.put(host(url), (r.code >= 200 && r.code < 300 ? "OK" : "ERR " + r.code) + " via backend · " + r.ms + " ms");
+            if (r.code >= 200 && r.code < 300) return r;
+        }
+        Result r = getDirect(url, headers, timeoutMs);
+        DIAG.put(host(url) + (via != null ? " (diretto)" : ""), (r.code >= 200 && r.code < 300 ? "OK" : "ERR " + r.code) + " · " + r.ms + " ms" + (r.code < 0 ? " · " + r.body : ""));
+        return r;
+    }
+
+    private static Result getDirect(String url, Map<String, String> headers, int timeoutMs) {
         long t0 = System.currentTimeMillis();
         HttpURLConnection con = null;
         try {

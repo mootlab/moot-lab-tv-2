@@ -56,7 +56,7 @@ public class HellasScreen extends Screen {
             loadedAt = System.currentTimeMillis();
             HellasData.load(d -> { if (d != null) { render(d); setUpdated(d.at, true); } else setUpdated(0, false); });
         }
-        if (System.currentTimeMillis() - newsAt > 10 * 60_000) { newsAt = System.currentTimeMillis(); loadNews(); }
+        if (System.currentTimeMillis() - newsAt > 5 * 60_000) { newsAt = System.currentTimeMillis(); loadNews(); }
     }
 
     @Override public void tick() { super.tick(); refresh(); }
@@ -156,8 +156,8 @@ public class HellasScreen extends Screen {
         NewsScreen.Topic tp = NewsScreen.TOPICS[3]; // Hellas
         Net.POOL.execute(() -> {
             List<List<Rss.Item>> lists = new ArrayList<>();
-            for (String f : tp.feeds) lists.add(Rss.parse(Net.sync("news-" + f, f, null, 10 * 60_000), ""));
-            List<Rss.Item> items = Rss.merge(lists, 9);
+            for (String f : tp.feeds) lists.add(Rss.parse(Net.sync("news-" + f, f, null, 5 * 60_000), f.contains("hellaslive") ? "HellasLive" : ""));
+            List<Rss.Item> items = Rss.merge(lists, 6);
             Net.MAIN.post(() -> renderNews(items));
         });
     }
@@ -171,9 +171,16 @@ public class HellasScreen extends Screen {
             row.setPadding(dp(8), dp(5), dp(8), dp(5));
             Ui.focusable(row, 8, Ui.SURFACE);
             row.addView(Ui.oneLine(Ui.bold(a, Ui.or(it.source, "") + " · " + Rss.ago(it.time), 10, Ui.ACCENT)));
-            TextView t = Ui.lines(Ui.text(a, it.title, 12, Ui.TEXT), 2);
+            boolean hasSum = it.summary.length() > 30;
+            TextView t = Ui.lines(Ui.bold(a, it.title, 12, Ui.TEXT), hasSum ? 2 : 3);
             t.setPadding(0, dp(2), 0, 0);
             row.addView(t);
+            if (hasSum) {
+                String sum = it.summary.replaceAll("L'articolo .* proviene da .*$", "").trim();
+                TextView su = Ui.lines(Ui.text(a, sum, 11, Ui.MUTED), 2);
+                su.setPadding(0, dp(2), 0, 0);
+                row.addView(su);
+            }
             row.setOnClickListener(v -> a.open(new ArticleScreen(a, it)));
             newsCol.addView(row, Ui.weightV(1));
         }
