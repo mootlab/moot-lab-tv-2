@@ -52,7 +52,7 @@ public class WeatherScreen extends Screen {
         main.addView(hourly, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(74)));
         main.addView(SportViews.section(a, "Prossimi giorni"));
         daily = Ui.row(a);
-        main.addView(daily, Ui.weightV(1));
+        main.addView(daily, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         rides.addView(empty("Carico le previsioni…"), Ui.weight(1));
         return root;
     }
@@ -138,9 +138,11 @@ public class WeatherScreen extends Screen {
         LinearLayout head = Ui.row(a);
         head.addView(Ui.dot(a, Weather.color(r.level), 12));
         head.addView(Ui.space(a, 8, 1));
-        head.addView(Ui.oneLine(Ui.bold(a, r.label, 14, Ui.TEXT)), Ui.weight(1));
+        String[] parts = r.label.split(" · ", 2);
+        head.addView(Ui.oneLine(Ui.bold(a, parts[0], 14, Ui.TEXT)), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         c.addView(head);
-        c.addView(Ui.text(a, r.window, 11, Ui.MUTED));
+        String when = parts.length > 1 ? parts[1].substring(0, 1).toUpperCase(java.util.Locale.ITALY) + parts[1].substring(1) + " · " + r.window : r.window;
+        c.addView(Ui.oneLine(Ui.text(a, when, 11, Ui.MUTED)));
         TextView v = Ui.bold(a, Weather.verdict(r.level), 15, Weather.color(r.level));
         v.setPadding(0, dp(6), 0, dp(4));
         c.addView(v);

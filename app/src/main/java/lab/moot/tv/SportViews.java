@@ -75,7 +75,7 @@ final class SportViews {
         Ui.focusable(row, 8, Ui.SURFACE);
         String st;
         int stColor = Ui.MUTED;
-        if (m.live()) { st = "● " + shortStatus(m.detail); stColor = Ui.RED; }
+        if (m.live()) { st = "● " + shortStatus(m.detail).replace("\n", " "); stColor = Ui.RED; }
         else if (m.done()) st = "Finale";
         else st = Espn.hour(m.time);
         TextView s = Ui.oneLine(Ui.bold(a, st, 11, stColor));
@@ -107,8 +107,17 @@ final class SportViews {
         return l;
     }
 
+    /** "12:25 - 2nd" (NFL/NBA) → "Q2 12:25"; "Halftime" → "Int."; calcio "78'" resta così. */
     static String shortStatus(String d) {
         if (d == null) return "";
+        d = d.trim();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d{1,2}:\\d{2})\\s*-\\s*(\\d)(st|nd|rd|th)").matcher(d);
+        if (m.find()) return "Q" + m.group(2) + "\n" + m.group(1);
+        m = java.util.regex.Pattern.compile("^End of (\\d)").matcher(d);
+        if (m.find()) return "Fine Q" + m.group(1);
+        String l = d.toLowerCase(java.util.Locale.ROOT);
+        if (l.startsWith("half")) return "Int.";
+        if (l.startsWith("ot") || l.contains(" ot")) return "Suppl.";
         return d.length() > 8 ? d.substring(0, 8) : d;
     }
 

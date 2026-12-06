@@ -452,6 +452,8 @@ function buildRunProfile(me, stats, list, now) {
     athlete: { name: `${me.firstname || ""} ${me.lastname || ""}`.trim(), photo: me.profile, city: [me.city, me.country].filter(Boolean).join(", "), weight: me.weight || 0, sex: me.sex || "", since: me.created_at ? me.created_at.slice(0, 4) : "" },
     level: Math.floor(allKm / 250) + 1, levelProgress: Math.round((allKm % 250) / 250 * 100), allKm: Math.round(allKm),
     ytd: tot(stats.ytd_run_totals), recent: tot(stats.recent_run_totals), all: tot(stats.all_run_totals),
+    monthKm: km(thisYear.filter((a) => new Date(a.start_date).getUTCMonth() === new Date(now).getUTCMonth())),
+    monthRuns: thisYear.filter((a) => new Date(a.start_date).getUTCMonth() === new Date(now).getUTCMonth()).length,
     yearKm: km(thisYear), prevYearKm: km(prevYear), prevYearToDateKm: km(prevYearToDate), yearRuns: thisYear.length,
     vdot: Math.round(vdot * 10) / 10, vdotTrend: vTrend, trend,
     attributes: { now: nowA, prev: prevA }, verdict: { status: verdict, score, reasons: reasons.slice(0, 4) },

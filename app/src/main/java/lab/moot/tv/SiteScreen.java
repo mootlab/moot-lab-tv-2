@@ -34,7 +34,7 @@ public class SiteScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header(Config.SITE_NAME, "Control Center · thesingletracks.com", Ui.GREEN));
+        main.addView(header(Config.SITE_NAME + "  ·  thesingletracks.com", "Control Center", Ui.GREEN));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         left = Ui.col(a);
@@ -87,7 +87,7 @@ public class SiteScreen extends Screen {
             t.addView(Ui.oneLine(Ui.text(a, sub, 11, Ui.MUTED)));
             if (up && !reason.isEmpty()) t.addView(Ui.oneLine(Ui.text(a, reason, 10, Ui.FAINT)));
         }
-        st.addView(t, Ui.weight(1));
+        st.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         left.addView(st);
 
         if (site == null) return;

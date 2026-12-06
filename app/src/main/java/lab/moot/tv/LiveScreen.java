@@ -164,12 +164,12 @@ public class LiveScreen extends Screen {
         r.setPadding(dp(4), dp(3), dp(4), dp(3));
         Ui.focusable(r, 6, m.live() ? 0xFF2A1A1C : Ui.SURFACE);
         String st = m.live() ? SportViews.shortStatus(m.detail) : m.done() ? "FIN" : Espn.hour(m.time);
-        TextView s = Ui.oneLine(Ui.bold(a, st, 10, m.live() ? Ui.RED : Ui.FAINT));
-        r.addView(s, new LinearLayout.LayoutParams(dp(38), ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView s = Ui.lines(Ui.bold(a, st, 10, m.live() ? Ui.RED : Ui.FAINT), 2);
+        r.addView(s, new LinearLayout.LayoutParams(dp(44), ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout teams = Ui.col(a);
         teams.addView(teamLine(m.home, hl, m));
         teams.addView(teamLine(m.away, hl, m));
-        r.addView(teams, Ui.weight(1));
+        r.addView(teams, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         if (!m.leagueCode.isEmpty() && "soccer".equals(Espn.league(m.leagueCode).sport)) r.setOnClickListener(v -> a.open(new MatchScreen(a, m)));
         return r;
     }
@@ -183,7 +183,7 @@ public class LiveScreen extends Screen {
         l.addView(Ui.space(a, 5, 1));
         boolean me = hl != null && hl.equals(t.id);
         TextView n = Ui.oneLine(me ? Ui.bold(a, t.shortName, 12, Ui.ACCENT) : Ui.text(a, t.shortName, 12, m.done() && !t.winner ? Ui.MUTED : Ui.TEXT));
-        l.addView(n, Ui.weight(1));
+        l.addView(n, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         if (m.live() || m.done()) l.addView(Ui.bold(a, t.score, 12, m.live() ? Ui.RED : Ui.TEXT));
         return l;
     }

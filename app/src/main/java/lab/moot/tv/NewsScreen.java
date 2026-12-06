@@ -24,9 +24,11 @@ public class NewsScreen extends Screen {
 
     static final Topic[] TOPICS = {
             new Topic("Verona", Ui.ACCENT,
-                    "https://www.ansa.it/veneto/notizie/veneto_rss.xml",
-                    Rss.googleNews("Verona when:2d"),
-                    Rss.googleNews("Verona (site:larena.it OR site:veronasera.it) when:3d")),
+                    Rss.googleNews("site:larena.it when:2d"),
+                    Rss.googleNews("site:veronasera.it when:2d"),
+                    Rss.googleNews("(site:daily.verona.network OR site:telenuovo.it OR site:veronaoggi.it OR site:verona-in.it) when:3d"),
+                    Rss.googleNews("Verona (comune OR Tommasi OR traffico OR cantiere OR filobus OR quartiere) when:3d"),
+                    "https://www.ansa.it/veneto/notizie/veneto_rss.xml"),
             new Topic("Italia", 0xFF4FA3FF,
                     "https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml",
                     "https://news.google.com/rss?hl=it&gl=IT&ceid=IT:it"),
@@ -53,11 +55,14 @@ public class NewsScreen extends Screen {
                     Rss.googleNews("(videogiochi OR gaming OR PlayStation OR Nintendo) when:2d"),
                     Rss.googleNews("(bitcoin OR ethereum OR crypto) when:1d")),
             new Topic("Sanità", 0xFFFF6B6B,
-                    Rss.googleNews("sanità when:1d"),
-                    Rss.googleNews("(sanità OR ospedale OR medici OR infermieri) Veneto when:2d"),
-                    Rss.googleNews("(\"AOUI Verona\" OR \"Borgo Trento\" OR \"Borgo Roma\" OR \"ospedale di Verona\" OR \"Ulss 9\") when:14d"),
-                    Rss.googleNews("site:quotidianosanita.it when:2d"),
-                    Rss.googleNews("(\"Santa Giuliana\" Verona) when:60d")),
+                    // prima l'Azienda Ospedaliera Universitaria Integrata di Verona (Borgo Trento / Borgo Roma)
+                    Rss.googleNews("(\"AOUI Verona\" OR \"Azienda ospedaliera universitaria integrata\" OR \"Borgo Trento\" OR \"Borgo Roma\" OR \"ospedale di Verona\" OR \"Polo confortini\") when:14d"),
+                    Rss.googleNews("(AOUI OR \"Borgo Trento\" OR \"ospedale di Verona\") (fondi OR investimenti OR PNRR OR milioni OR lavori OR assunzioni OR concorso OR personale) when:45d"),
+                    Rss.googleNews("(\"contratto sanità\" OR \"CCNL sanità\" OR \"contratto infermieri\" OR \"contratto comparto sanità\" OR \"Aran sanità\") when:14d"),
+                    Rss.googleNews("(stipendi OR aumenti OR indennità OR \"buste paga\") (infermieri OR \"personale sanitario\" OR OSS OR medici) when:14d"),
+                    Rss.googleNews("(sanità OR ospedali OR Azienda Zero) \"Regione Veneto\" when:7d"),
+                    Rss.googleNews("(Nursind OR \"Nursing Up\" OR \"Fp Cgil\" OR \"Cisl Fp\") (Verona OR Veneto) sanità when:30d"),
+                    Rss.googleNews("site:quotidianosanita.it when:2d")),
     };
 
     private int topic = 0, page = 0;
@@ -121,6 +126,13 @@ public class NewsScreen extends Screen {
                 lists.add(Rss.parse(body, src));
             }
             List<Rss.Item> all = Rss.merge(lists, 66);
+            if (tp.name.equals("Sanità") && lists.size() > 2) {
+                // in cima le notizie sull'AOUI di Verona (primi due feed), poi tutto il resto
+                List<Rss.Item> pinned = Rss.merge(lists.subList(0, 2), 8);
+                List<Rss.Item> out = new ArrayList<>(pinned);
+                for (Rss.Item i : all) if (!pinned.contains(i)) out.add(i);
+                all = out.size() > 66 ? new ArrayList<>(out.subList(0, 66)) : out;
+            }
             final List<Rss.Item> merged = tp.name.startsWith("Eventi") ? local(all) : all;
             Net.MAIN.post(() -> {
                 if (t != topic) return;

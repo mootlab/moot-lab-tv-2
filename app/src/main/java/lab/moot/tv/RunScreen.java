@@ -148,7 +148,7 @@ public class RunScreen extends Screen {
         FrameLayout.LayoutParams mp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         mp.gravity = Gravity.CENTER;
         center.addView(mid, mp);
-        row.addView(center, new LinearLayout.LayoutParams(0, dp(300), 1));
+        row.addView(center, new LinearLayout.LayoutParams(0, dp(270), 1));
 
         // ---- destra
         LinearLayout right = Ui.col(a);
@@ -168,6 +168,37 @@ public class RunScreen extends Screen {
         right.addView(stat("📈 FORMA", vNow[5], vPrev[5], load != null ? Ui.or(load.optString("status"), "carico n/d") : "carico n/d"));
         row.addView(right, new LinearLayout.LayoutParams(dp(240), ViewGroup.LayoutParams.WRAP_CONTENT));
         body.addView(row);
+
+        // ---- striscia: VO2max, anno, mese, scarpe
+        LinearLayout strip = Ui.row(a);
+        strip.setPadding(0, dp(6), 0, 0);
+        double vd = s.optDouble("vdot", 0);
+        String vt = s.optString("vdotTrend");
+        strip.addView(mini("🫁 VO₂max (stima)", vd > 0 ? String.format(Locale.ITALY, "%.1f", vd) : "–",
+                vt.isEmpty() ? "da corse con battito" : (vt.equals("in crescita") ? "▲ " : vt.equals("in calo") ? "▼ " : "● ") + vt,
+                vt.equals("in calo") ? Ui.ORANGE : Ui.GREEN), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        strip.addView(Ui.space(a, 8, 1));
+        int year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
+        double yk = s.optDouble("yearKm", 0), pk = s.optDouble("prevYearToDateKm", 0);
+        String ycmp = pk > 0 ? (yk >= pk ? "▲ " : "▼ ") + Math.round(Math.abs(yk - pk) / pk * 100) + "% vs " + (year - 1) + " a oggi" : s.optInt("yearRuns") + " uscite";
+        strip.addView(mini("📆 Km " + year, String.format(Locale.ITALY, "%,.0f", yk), ycmp, yk >= pk ? Ui.GREEN : Ui.ORANGE),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        strip.addView(Ui.space(a, 8, 1));
+        String mese = new java.text.SimpleDateFormat("MMMM", Locale.ITALY).format(new java.util.Date());
+        strip.addView(mini("🗓 Km " + mese, String.format(Locale.ITALY, "%,.1f", s.optDouble("monthKm", 0)), s.optInt("monthRuns") + " uscite questo mese", Ui.TEXT),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        strip.addView(Ui.space(a, 8, 1));
+        JSONArray shoes = s.optJSONArray("shoes");
+        JSONObject shoe = null;
+        for (int i = 0; shoes != null && i < shoes.length(); i++) {
+            JSONObject x = shoes.optJSONObject(i);
+            if (x != null && (shoe == null || x.optBoolean("primary"))) shoe = x;
+        }
+        int sk = shoe != null ? shoe.optInt("km") : 0;
+        strip.addView(mini("👟 Attrezzatura", shoe != null ? sk + " km" : "–",
+                shoe != null ? shoe.optString("name") + (sk >= 700 ? " · da cambiare" : sk >= 550 ? " · quasi a fine vita" : "") + (shoes.length() > 1 ? " · +" + (shoes.length() - 1) : "") : "aggiungi le scarpe su Strava",
+                sk >= 700 ? Ui.RED : sk >= 550 ? Ui.ORANGE : Ui.TEXT), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f));
+        body.addView(strip);
 
         // ---- verdetto
         JSONObject v = s.optJSONObject("verdict");
@@ -190,7 +221,7 @@ public class RunScreen extends Screen {
             sb.append(r.optBoolean("good") ? "✓ " : "✗ ").append(r.optString("text"));
         }
         if (sb.length() == 0) sb.append("Nessuna variazione importante rispetto alle 6 settimane precedenti");
-        vb.addView(Ui.lines(Ui.text(a, sb.toString(), 11, Ui.TEXT), 2), Ui.weight(1));
+        vb.addView(Ui.lines(Ui.text(a, sb.toString(), 11, Ui.TEXT), 2), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         vb.addView(Ui.text(a, "  Dettagli ›", 12, Ui.ACCENT));
         vb.setOnClickListener(x -> a.open(new RunDetailScreen(a)));
         LinearLayout.LayoutParams vlp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -200,6 +231,16 @@ public class RunScreen extends Screen {
         TextView note = Ui.text(a, "Valori 0-100 calcolati dalle tue corse · linea tratteggiata = 6 settimane precedenti · VO₂max stimato con VDOT (Jack Daniels)", 9, Ui.FAINT);
         note.setPadding(0, dp(4), 0, 0);
         body.addView(note);
+    }
+
+    private View mini(String label, String value, String sub, int color) {
+        LinearLayout c = Ui.col(a);
+        c.setPadding(dp(10), dp(5), dp(10), dp(5));
+        c.setBackground(Ui.round(Ui.SURFACE, dp(12)));
+        c.addView(Ui.oneLine(Ui.bold(a, label, 10, Ui.MUTED)));
+        c.addView(Ui.oneLine(Ui.bold(a, value, 17, color)));
+        c.addView(Ui.oneLine(Ui.text(a, sub, 9, Ui.FAINT)));
+        return c;
     }
 
     private View stat(String label, float val, float prevVal, String sub) {
