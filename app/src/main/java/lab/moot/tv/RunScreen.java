@@ -178,9 +178,7 @@ public class RunScreen extends Screen {
         strip.setPadding(0, dp(6), 0, 0);
         double vd = s.optDouble("vdot", 0);
         String vt = s.optString("vdotTrend");
-        strip.addView(mini("🫁 VO₂max (stima)", vd > 0 ? String.format(Locale.ITALY, "%.1f", vd) : "–",
-                vt.isEmpty() ? "da corse con battito" : (vt.equals("in crescita") ? "▲ " : vt.equals("in calo") ? "▼ " : "● ") + vt,
-                vt.equals("in calo") ? Ui.ORANGE : Ui.GREEN), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        strip.addView(vo2Tile(g, vd, vt), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         strip.addView(Ui.space(a, 8, 1));
         int year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
         double yk = s.optDouble("yearKm", 0), pk = s.optDouble("prevYearToDateKm", 0);
@@ -194,10 +192,8 @@ public class RunScreen extends Screen {
         strip.addView(Ui.space(a, 8, 1));
         JSONArray shoes = s.optJSONArray("shoes");
         JSONObject shoe = null;
-        for (int i = 0; shoes != null && i < shoes.length(); i++) {
-            JSONObject x = shoes.optJSONObject(i);
-            if (x != null && (shoe == null || x.optBoolean("primary"))) shoe = x;
-        }
+        // le scarpe arrivano già ordinate: prima quelle usate di recente
+        if (shoes != null && shoes.length() > 0) shoe = shoes.optJSONObject(0);
         int sk = shoe != null ? shoe.optInt("km") : 0;
         strip.addView(mini("👟 Attrezzatura", shoe != null ? sk + " km" : "–",
                 shoe != null ? shoe.optString("name") + (sk >= 700 ? " · da cambiare" : sk >= 550 ? " · quasi a fine vita" : "") + (shoes.length() > 1 ? " · +" + (shoes.length() - 1) : "") : "aggiungi le scarpe su Strava",
@@ -240,9 +236,34 @@ public class RunScreen extends Screen {
         vlp.topMargin = dp(6);
         body.addView(vb, vlp);
 
-        TextView note = Ui.text(a, "Valori 0-100 calcolati dalle tue corse · linea tratteggiata = 6 settimane precedenti · VO₂max stimato con VDOT (Jack Daniels)", 9, Ui.FAINT);
+        TextView note = Ui.text(a, "Valori 0-100 calcolati dalle tue corse · linea tratteggiata = 6 settimane precedenti · VO₂max da Garmin Connect", 9, Ui.FAINT);
         note.setPadding(0, dp(4), 0, 0);
         body.addView(note);
+    }
+
+    /** VO2max ufficiale Garmin (se c'è), altrimenti la stima VDOT dalle corse. */
+    static String[] vo2(JSONObject g, double vd, String vt) {
+        double gv = g != null ? g.optDouble("vo2max", 0) : 0;
+        if (gv > 0) {
+            String d = g.optString("vo2maxDate", "");
+            String when = d.length() >= 10 ? d.substring(8, 10) + "/" + d.substring(5, 7) : "";
+            String trend = "";
+            JSONArray t = g.optJSONArray("vo2maxTrend");
+            if (t != null && t.length() >= 2) {
+                double a0 = t.optJSONObject(0).optDouble("v"), a1 = t.optJSONObject(t.length() - 1).optDouble("v");
+                trend = a1 > a0 ? " · ▲ in crescita" : a1 < a0 ? " · ▼ in calo" : " · stabile";
+            }
+            String cat = gv >= 49 ? "eccellente" : gv >= 43 ? "buono" : gv >= 37 ? "nella media" : "da migliorare";
+            return new String[]{"🫁 VO₂max Garmin", String.format(Locale.ITALY, gv == Math.floor(gv) ? "%.0f" : "%.1f", gv),
+                    cat + (when.isEmpty() ? "" : " · " + when) + (g.optBoolean("vo2maxManual") ? " (a mano)" : "") + trend, "G"};
+        }
+        return new String[]{"🫁 VO₂max (stima)", vd > 0 ? String.format(Locale.ITALY, "%.1f", vd) : "–",
+                vt.isEmpty() ? "da corse con battito" : (vt.equals("in crescita") ? "▲ " : vt.equals("in calo") ? "▼ " : "● ") + vt, vt.equals("in calo") ? "O" : "G"};
+    }
+
+    private View vo2Tile(JSONObject g, double vd, String vt) {
+        String[] v = vo2(g, vd, vt);
+        return mini(v[0], v[1], v[2], v[3].equals("O") ? Ui.ORANGE : Ui.GREEN);
     }
 
     private View mini(String label, String value, String sub, int color) {

@@ -200,13 +200,16 @@ public class HomeScreen extends Screen {
         addChip(sc, "Scadenze", () -> a.open(new DeadlinesScreen(a)));
         addChip(sc, "Borsa", () -> a.open(new MarketsScreen(a)));
         addChip(sc, "Casa", () -> a.open(new HouseScreen(a)));
+        addChip(sc, "⚙️", () -> a.open(new SettingsScreen(a)));
         android.widget.HorizontalScrollView hsc = new android.widget.HorizontalScrollView(a);
         hsc.setHorizontalScrollBarEnabled(false);
         hsc.setFillViewport(true);
         hsc.setFocusable(false);
         hsc.setClipToPadding(false);
         hsc.setPadding(dp(4), dp(6), dp(4), dp(6));
-        hsc.addView(sc, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
+        // niente gravity sul figlio: con fillViewport i chip restano centrati quando ci stanno,
+        // e quando sono più larghi dello schermo si scorre dall'inizio (prima il primo chip finiva fuori)
+        hsc.addView(sc, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         main.addView(hsc, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // ---------- ultim'ora (una notizia alla volta, cambia ogni 15 secondi)
@@ -372,6 +375,11 @@ public class HomeScreen extends Screen {
             }
         });
         Backend.state((o, saved) -> {
+            JSONObject man = o != null ? o.optJSONObject("manual") : null;
+            if (man != null && man.optLong("wallpaperAt") > 0 && !String.valueOf(man.optLong("wallpaperAt")).equals(Prefs.str("wallpaperAt", "0"))) {
+                Prefs.put("wallpaperAt", String.valueOf(man.optLong("wallpaperAt")));
+                if (wallpaper != null) wallpaper.reload();
+            }
             org.json.JSONArray dl = o != null ? o.optJSONArray("deadlines") : null;
             JSONObject near = dl != null && dl.length() > 0 ? dl.optJSONObject(0) : null;
             if (near != null && near.optInt("days") <= 30) {

@@ -23,6 +23,7 @@ public class RunDetailScreen extends Screen {
 
     private static final int ORANGE = 0xFFFC4C02;
     private LinearLayout body;
+    private JSONObject gar;
     private long loadedAt;
 
     public RunDetailScreen(MainActivity a) { super(a); }
@@ -57,8 +58,9 @@ public class RunDetailScreen extends Screen {
                 return;
             }
             setUpdated(saved, true);
+            gar = o.optJSONObject("garmin");
             render(s);
-            renderGarmin(o.optJSONObject("garmin"));
+            renderGarmin(gar);
         });
     }
 
@@ -115,8 +117,8 @@ public class RunDetailScreen extends Screen {
         top.addView(tile("Anno " + year, String.format(Locale.ITALY, "%,.0f km", yk), cmp + "\n" + (year - 1) + ": " + String.format(Locale.ITALY, "%,.0f km", s.optDouble("prevYearKm")), yk >= pk ? Ui.GREEN : Ui.ORANGE));
         top.addView(Ui.space(a, 8, 1));
         String vt = s.optString("vdotTrend");
-        top.addView(tile("VO₂max stimato (VDOT)", s.optDouble("vdot") > 0 ? String.format(Locale.ITALY, "%.1f", s.optDouble("vdot")) : "–",
-                (vt.equals("in crescita") ? "▲ " : vt.equals("in calo") ? "▼ " : "● ") + Ui.or(vt, "servono più corse") + "\nultime 6 settimane", vt.equals("in calo") ? Ui.ORANGE : Ui.GREEN));
+        String[] v2 = RunScreen.vo2(gar, s.optDouble("vdot", 0), vt);
+        top.addView(tile(v2[0], v2[1], v2[2].replace(" · ", "\n"), v2[3].equals("O") ? Ui.ORANGE : Ui.GREEN));
         top.addView(Ui.space(a, 8, 1));
         JSONObject load = s.optJSONObject("load");
         top.addView(tile("Stato di forma", load != null ? load.optDouble("acute") + " km / 7 gg" : "–",
@@ -197,7 +199,13 @@ public class RunDetailScreen extends Screen {
         if (shoes == null || shoes.length() == 0) {
             right.addView(Ui.text(a, "Nessuna scarpa su Strava (o permesso profilo non ancora dato: ricollega Strava).", 11, Ui.FAINT));
         } else {
-            for (int i = 0; i < shoes.length(); i++) right.addView(shoe(shoes.optJSONObject(i)));
+            int paused = 0;
+            for (int i = 0; i < shoes.length(); i++) {
+                JSONObject sh = shoes.optJSONObject(i);
+                if (sh.has("active") && !sh.optBoolean("active")) { paused++; if (paused > 1) continue; }
+                right.addView(shoe(sh));
+            }
+            if (paused > 1) right.addView(Ui.text(a, "+" + (paused - 1) + " altre scarpe in pausa", 10, Ui.FAINT));
         }
         right.addView(SportViews.section(a, "Ultime uscite"));
         JSONArray acts = s.optJSONArray("activities");
@@ -206,7 +214,7 @@ public class RunDetailScreen extends Screen {
         cols.addView(right, Ui.weight(1.2f));
         body.addView(cols, Ui.weightV(1));
 
-        TextView note = Ui.text(a, "VDOT e previsioni sono stime calcolate dalle tue corse (metodo Jack Daniels). VO₂max e stato di allenamento ufficiali Garmin arriveranno con l'API personale Garmin.", 9, Ui.FAINT);
+        TextView note = Ui.text(a, "Previsioni gara stimate dalle tue corse (metodo Jack Daniels). VO₂max da Garmin Connect.", 9, Ui.FAINT);
         note.setPadding(0, dp(4), 0, 0);
         body.addView(note);
     }
@@ -276,9 +284,11 @@ public class RunDetailScreen extends Screen {
         LinearLayout c = Ui.col(a);
         c.setPadding(0, dp(2), 0, dp(4));
         LinearLayout r = Ui.row(a);
-        r.addView(Ui.oneLine(Ui.bold(a, (sh.optBoolean("primary") ? "★ " : "👟 ") + sh.optString("name"), 12, Ui.TEXT)), Ui.weight(1));
+        boolean act = !sh.has("active") || sh.optBoolean("active");
+        r.addView(Ui.oneLine(Ui.bold(a, (act ? "👟 " : "💤 ") + sh.optString("name"), 12, act ? Ui.TEXT : Ui.FAINT)), Ui.weight(1));
         int km = sh.optInt("km");
-        r.addView(Ui.text(a, km + " km", 11, km > 650 ? Ui.RED : km > 500 ? Ui.ORANGE : Ui.MUTED));
+        String extra = act ? (sh.optInt("recentKm") > 0 ? "  · " + sh.optInt("recentKm") + " km in 60 gg" : "") : "  · in pausa";
+        r.addView(Ui.text(a, km + " km" + extra, 11, !act ? Ui.FAINT : km > 650 ? Ui.RED : km > 500 ? Ui.ORANGE : Ui.MUTED));
         c.addView(r);
         // usura: 700 km = da cambiare
         float used = Math.min(1f, km / 700f);

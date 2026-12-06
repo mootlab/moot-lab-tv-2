@@ -40,7 +40,11 @@ export default {
       // se il cron è fermo da più di 15 minuti, aggiorna subito
       if (!state.updatedAt || Date.now() - state.updatedAt > 15 * 60000) ctx.waitUntil(run(env, true));
       const dl = (await env.KV.get("deadlines", "json")) || [];
-      return json({ ...publicState(state), deadlines: enrichDeadlines(dl) });
+      const manual = (await env.KV.get("manual", "json")) || { vo2max: 51, vo2maxDate: "2026-12-06" };
+      const out = { ...publicState(state), deadlines: enrichDeadlines(dl), manual };
+      // VO2max: se Garmin non lo fornisce via API, uso quello inserito a mano (dalla pagina Impostazioni)
+      if (manual.vo2max && !(out.garmin && out.garmin.vo2max)) out.garmin = { ...(out.garmin || {}), vo2max: manual.vo2max, vo2maxDate: manual.vo2maxDate, vo2maxManual: true };
+      return json(out);
     }
 
     // ---- scadenze: pagina privata dal telefono + API
@@ -95,6 +99,52 @@ export default {
     if (url.pathname === "/api/traffic" || url.pathname === "/api/gaming") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       return json(url.pathname === "/api/traffic" ? await trafficApi(env) : await gamingApi(env));
+    }
+
+    // ---- Impostazioni dal telefono: VO2max a mano, foto per lo sfondo della TV
+    if (url.pathname === "/sfondo" || url.pathname.startsWith("/impostazioni")) {
+      const key = req.headers.get("X-App-Key") || url.searchParams.get("key");
+      if (!env.APP_KEY || key !== env.APP_KEY) return new Response("Non autorizzato", { status: 401 });
+      const manual = (await env.KV.get("manual", "json")) || { vo2max: 51, vo2maxDate: "2026-12-06" };
+      if (url.pathname === "/sfondo") {
+        const { value, metadata } = await env.KV.getWithMetadata("wallpaper_img", "arrayBuffer");
+        if (!value) return new Response("nessuna foto", { status: 404 });
+        return new Response(value, { headers: { "content-type": metadata?.type || "image/jpeg", "cache-control": "private, max-age=86400" } });
+      }
+      if (url.pathname === "/impostazioni/foto" && req.method === "POST") {
+        const buf = await req.arrayBuffer();
+        if (buf.byteLength < 1000 || buf.byteLength > 8 * 1024 * 1024) return json({ error: "foto troppo grande (max 8 MB)" }, 400);
+        await env.KV.put("wallpaper_img", buf, { metadata: { type: req.headers.get("content-type") || "image/jpeg" } });
+        manual.wallpaperAt = Date.now();
+        await env.KV.put("manual", JSON.stringify(manual));
+        return json({ ok: true });
+      }
+      if (url.pathname === "/impostazioni/api" && req.method === "POST") {
+        const b = await req.json().catch(() => ({}));
+        const v = parseFloat(String(b.vo2max || "").replace(",", "."));
+        if (v > 15 && v < 95) { manual.vo2max = v; manual.vo2maxDate = new Date().toISOString().slice(0, 10); }
+        if (b.vo2max === "") { delete manual.vo2max; }
+        await env.KV.put("manual", JSON.stringify(manual));
+        return json({ ok: true });
+      }
+      const st = (await env.KV.get("state", "json")) || {};
+      const gv = st.garmin?.vo2max;
+      const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      return new Response(`<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Impostazioni · MOOT LAB</title><style>body{font-family:-apple-system,system-ui,sans-serif;background:#0f1115;color:#eef;margin:0 auto;padding:18px;max-width:560px}
+.c{background:#1a1d23;border-radius:14px;padding:14px;margin:12px 0}h1{font-size:22px}h2{font-size:16px;margin:0 0 8px}p{color:#9aa;font-size:14px}
+input{background:#0f1115;color:#fff;border:1px solid #333;border-radius:8px;padding:10px;font-size:16px;width:100%;box-sizing:border-box}
+button{background:#ffd23f;color:#000;border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:700;margin-top:8px}#m{color:#2ecc71}</style></head><body>
+<h1>⚙️ Impostazioni MOOT LAB</h1><div id="m"></div>
+<div class="c"><h2>🫁 VO₂max</h2><p>${gv ? "Da Garmin (automatico): <b>" + esc(gv) + "</b>. Il valore a mano serve solo se Garmin non lo manda." : "Garmin non lo sta mandando in automatico: inserisci qui quello che vedi in Garmin Connect → Report → VO₂ Max."}</p>
+<input id="v" inputmode="decimal" value="${esc(manual.vo2max ?? "")}" placeholder="es. 51"><p>Ultimo inserito: ${esc(manual.vo2maxDate || "-")}</p><button onclick="sv()">Salva VO₂max</button></div>
+<div class="c"><h2>🖼 Sfondo della TV</h2><p>Scegli una foto: sulla TV seleziona poi lo sfondo <b>"Foto mia"</b> (⚙️ Impostazioni). Max 8 MB.</p>
+<input type="file" id="f" accept="image/*"><button onclick="up()">Carica foto</button>${manual.wallpaperAt ? '<p>Foto attuale:</p><img src="/sfondo?key=' + encodeURIComponent(key) + "&t=" + manual.wallpaperAt + '" style="width:100%;border-radius:10px">' : ""}</div>
+<script>const K=new URLSearchParams(location.search).get("key");const m=t=>document.getElementById("m").textContent=t;
+async function sv(){await fetch("/impostazioni/api?key="+encodeURIComponent(K),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({vo2max:document.getElementById("v").value})});m("✓ VO₂max salvato");}
+async function up(){const f=document.getElementById("f").files[0];if(!f)return m("Scegli prima una foto");m("Carico…");
+const img=await createImageBitmap(f);const sc=Math.min(1,1920/img.width,1080/img.height);const cv=document.createElement("canvas");cv.width=img.width*sc;cv.height=img.height*sc;cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
+const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));const r=await fetch("/impostazioni/foto?key="+encodeURIComponent(K),{method:"POST",headers:{"content-type":"image/jpeg"},body:b});m(r.ok?"✓ Foto caricata: sulla TV scegli lo sfondo Foto mia":"Errore nel caricamento");setTimeout(()=>location.reload(),1500)}</script></body></html>`, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
 
     if (url.pathname === "/api/markets") {
@@ -599,7 +649,12 @@ function buildRunProfile(me, stats, list, now) {
     predictions: { "5 km": predict(5000), "10 km": predict(10000), "Mezza": predict(21097.5), "Maratona": predict(42195) },
     load: { acute, chronic, ratio, status: load, idleDays }, gym, bike,
     avgHr, avgPace,
-    shoes: (me.shoes || []).map((s) => ({ name: s.name, km: Math.round(s.distance / 1000), primary: !!s.primary, retired: !!s.retired })).filter((s) => !s.retired).slice(0, 4),
+    shoes: (me.shoes || []).map((sh) => {
+      const used = runs.filter((a) => a.gear_id === sh.id);
+      const last = used.length ? used[used.length - 1].start_date : "";
+      const recentKm = Math.round(used.filter((a) => (Date.now() - new Date(a.start_date)) / 86400000 <= 60).reduce((t, a) => t + a.distance, 0) / 1000);
+      return { name: sh.name, km: Math.round(sh.distance / 1000), primary: !!sh.primary, retired: !!sh.retired, last, recentKm, active: !sh.retired && (recentKm > 0 || !!sh.primary) };
+    }).filter((x) => !x.retired).sort((a, b) => (b.active - a.active) || (b.recentKm - a.recentKm) || (b.last || "").localeCompare(a.last || "")).slice(0, 6),
     weeks,
     activities: list.slice().sort((a, b) => b.start_date.localeCompare(a.start_date)).slice(0, 8).map((a) => ({
       name: a.name, type: typeIt[a.sport_type] || a.sport_type, date: Date.parse(a.start_date),
@@ -649,6 +704,12 @@ async function garmin(env, state) {
   const hrvRaw = await get("hrv", `/hrv-service/hrv/daily/${iso(from)}/${iso(today)}`);
   const prof = await get("profile", `/userprofile-service/userprofile/user-settings`);
   const fit = await get("fitnessAge", `/fitnessage-service/fitnessage/${iso(today)}`);
+  // VO2max ufficiale Garmin: prima "maxmet" (storico giornaliero), poi lo stato di allenamento
+  const maxmet = await get("vo2max", `/metrics-service/metrics/maxmet/daily/${iso(new Date(today - 60 * 86400000))}/${iso(today)}`);
+  const ts = await get("trainingStatus", `/metrics-service/metrics/trainingstatus/aggregated/${iso(today)}`);
+  const vlist = (Array.isArray(maxmet) ? maxmet : []).map((m) => ({ d: m.generic?.calendarDate || m.calendarDate, run: m.generic?.vo2MaxPreciseValue ?? m.generic?.vo2MaxValue, bike: m.cycling?.vo2MaxPreciseValue ?? m.cycling?.vo2MaxValue })).filter((x) => x.run || x.bike);
+  const tsV = ts?.mostRecentVO2Max || null;
+  const tsStatus = ts?.mostRecentTrainingStatus?.latestTrainingStatusData ? Object.values(ts.mostRecentTrainingStatus.latestTrainingStatusData)[0] : null;
 
   const sl = sleepRaw ? (sleepRaw.dailySleepDTO || sleepRaw) : null;
   const hrvList = hrvRaw ? (hrvRaw.hrvSummaries || hrvRaw.hrvSummaryList || (Array.isArray(hrvRaw) ? hrvRaw : [])) : [];
@@ -673,7 +734,11 @@ async function garmin(env, state) {
     chronoAge: fit ? pick(fit, "chronologicalAge") : null,
     heightCm: ud ? pick(ud, "height") : null,
     weightKg: ud && pick(ud, "weight") ? Math.round(pick(ud, "weight") / 100) / 10 : null,
-    vo2max: ud ? pick(ud, "vo2MaxRunning", "vO2MaxRunning") : null,
+    vo2max: (vlist.length ? vlist[vlist.length - 1].run : null) ?? tsV?.generic?.vo2MaxPreciseValue ?? tsV?.generic?.vo2MaxValue ?? (ud ? pick(ud, "vo2MaxRunning", "vO2MaxRunning") : null),
+    vo2maxBike: (vlist.length ? vlist[vlist.length - 1].bike : null) ?? tsV?.cycling?.vo2MaxPreciseValue ?? tsV?.cycling?.vo2MaxValue ?? null,
+    vo2maxDate: vlist.length ? vlist[vlist.length - 1].d : (tsV?.generic?.calendarDate || null),
+    vo2maxTrend: vlist.filter((x) => x.run).slice(-30).map((x) => ({ d: (x.d || "").slice(5), v: Math.round(x.run * 10) / 10 })),
+    trainingStatus: tsStatus ? (tsStatus.trainingStatusFeedbackPhrase || tsStatus.trainingStatus || null) : null,
     lthr: ud ? pick(ud, "lactateThresholdHeartRate") : null,
     endpoints: status,
     updatedAt: Date.now(),

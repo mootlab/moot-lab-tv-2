@@ -18,13 +18,52 @@ import java.util.Random;
  */
 public class Wallpaper extends View {
 
-    public static final String[] NAMES = {"Antracite", "Synthwave", "Spazio", "Circuito", "Matrix", "Pixel night"};
+    public static final String[] NAMES = {"Antracite", "Synthwave", "Spazio", "Circuito", "Matrix", "Pixel night", "Foto mia"};
+    public static final int PHOTO = 6;
+    private static Bitmap photo;
+    private static String photoKey = "";
     private Bitmap cache;
     private int style;
 
     public Wallpaper(Context c) {
         super(c);
         style = current();
+    }
+
+    /** Anteprima di uno stile preciso (pagina Impostazioni). */
+    public Wallpaper(Context c, int fixedStyle) {
+        super(c);
+        style = fixedStyle;
+        fixed = true;
+    }
+
+    private boolean fixed;
+
+    /** Scarica (una volta) la foto caricata dal telefono; "ver" cambia quando la foto viene sostituita. */
+    private void loadPhoto() {
+        String ver = Prefs.str("wallpaperAt", "0");
+        if (photo != null && photoKey.equals(ver)) return;
+        if (Config.WORKER_URL.isEmpty()) return;
+        final String url = Config.WORKER_URL.replaceAll("/+$", "") + "/sfondo?key=" + Net.enc(Config.WORKER_KEY) + "&t=" + ver;
+        Net.POOL.execute(() -> {
+            try {
+                java.net.HttpURLConnection con = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                con.setConnectTimeout(10000);
+                con.setReadTimeout(20000);
+                if (con.getResponseCode() != 200) return;
+                byte[] data;
+                try (java.io.InputStream in = con.getInputStream(); java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream()) {
+                    byte[] buf = new byte[16384]; int n;
+                    while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                    data = bo.toByteArray();
+                }
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inPreferredConfig = Bitmap.Config.RGB_565;
+                Bitmap b = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, o);
+                if (b == null) return;
+                Net.MAIN.post(() -> { photo = b; photoKey = ver; cache = null; invalidate(); });
+            } catch (Exception ignored) { }
+        });
     }
 
     public static int current() {
@@ -36,8 +75,9 @@ public class Wallpaper extends View {
     }
 
     public void reload() {
+        if (fixed) return;
         int s = current();
-        if (s != style) { style = s; cache = null; invalidate(); }
+        if (s != style || (s == PHOTO && !photoKey.equals(Prefs.str("wallpaperAt", "0")))) { style = s; cache = null; invalidate(); }
     }
 
     @Override
@@ -52,11 +92,20 @@ public class Wallpaper extends View {
         if (cache == null) {
             cache = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565);
             Canvas c = new Canvas(cache);
-            draw(c, w, h, style);
+            if (style == PHOTO) {
+                loadPhoto();
+                if (photo != null) {
+                    // riempie lo schermo ritagliando al centro
+                    float sc = Math.max((float) w / photo.getWidth(), (float) h / photo.getHeight());
+                    float dw = photo.getWidth() * sc, dh = photo.getHeight() * sc;
+                    c.drawBitmap(photo, null, new android.graphics.RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2), new Paint(Paint.FILTER_BITMAP_FLAG));
+                } else draw(c, w, h, 0);
+            } else draw(c, w, h, style);
             // velo scuro per la leggibilità
             Paint veil = new Paint();
             veil.setShader(new LinearGradient(0, 0, 0, h, 0x66000000, 0xB3000000, Shader.TileMode.CLAMP));
             if (style != 0) c.drawRect(0, 0, w, h, veil);
+            if (style == PHOTO && photo == null) { Bitmap tmp = cache; cache = null; canvas.drawBitmap(tmp, 0, 0, null); return; }
         }
         canvas.drawBitmap(cache, 0, 0, null);
     }
