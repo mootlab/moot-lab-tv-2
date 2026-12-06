@@ -1,3 +1,4 @@
+import { newsApi, appHtml, manifest, ICON_PNG } from "./news.js";
 /**
  * MOOT LAB TV — Worker Cloudflare (piano gratuito)
  *
@@ -79,6 +80,18 @@ export default {
       await env.KV.put("down", JSON.stringify(fresh));
       return json(fresh);
     }
+    // ---- MOOT LAB News per iPhone (web app da aggiungere alla schermata Home)
+    if (url.pathname === "/app/icon.png") {
+      return new Response(Uint8Array.from(atob(ICON_PNG), (c) => c.charCodeAt(0)), { headers: { "content-type": "image/png", "cache-control": "public, max-age=604800" } });
+    }
+    if (url.pathname === "/app" || url.pathname === "/app/manifest.webmanifest" || url.pathname === "/api/news") {
+      const key = req.headers.get("X-App-Key") || url.searchParams.get("key");
+      if (!env.APP_KEY || key !== env.APP_KEY) return new Response("Non autorizzato", { status: 401 });
+      if (url.pathname === "/app") return new Response(appHtml(key), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+      if (url.pathname === "/app/manifest.webmanifest") return new Response(manifest(key), { headers: { "content-type": "application/manifest+json" } });
+      return json(await newsApi(env, url.searchParams.get("topic") || "Per te"));
+    }
+
     if (url.pathname === "/api/markets") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       const cached = await env.KV.get("markets", "json");

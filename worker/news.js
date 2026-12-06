@@ -1,0 +1,158 @@
+// MOOT LAB News: web app per iPhone (si installa sulla schermata Home) con le stesse fonti della TV.
+const g = (q) => "https://news.google.com/rss/search?q=" + encodeURIComponent(q) + "&hl=it&gl=IT&ceid=IT:it";
+
+export const TOPICS = [
+  { name: "Verona", color: "#ffd23f", feeds: [g("site:larena.it when:2d"), g("site:veronasera.it when:2d"), g("(site:daily.verona.network OR site:telenuovo.it OR site:veronaoggi.it OR site:verona-in.it) when:3d"), g("Verona (comune OR Tommasi OR traffico OR cantiere OR filobus OR quartiere) when:3d"), "https://www.ansa.it/veneto/notizie/veneto_rss.xml"] },
+  { name: "Hellas", color: "#4f8bff", feeds: ["https://www.hellaslive.it/feed/", g('"Hellas Verona" when:7d'), g("Verona (site:hellaslive.it OR site:hellasverona.it OR site:sport.sky.it) when:14d")] },
+  { name: "Lavoro AOUI", color: "#4fd1c5", pin: 2, feeds: [g('("AOUI Verona" OR "Azienda ospedaliera universitaria integrata" OR "ospedale Borgo Trento" OR "Borgo Trento" OR "Polo Confortini") when:21d'), g('("comparto sanità" OR "CCNL sanità" OR "contratto sanità") (rinnovo OR firma OR aumenti OR arretrati OR Aran OR trattativa) when:30d'), g('sciopero (sanità OR ospedali OR "personale sanitario") (nazionale OR Veneto OR Verona) when:14d'), g('("operatore tecnico" OR "operatori tecnici" OR magazziniere OR "personale tecnico") (sanità OR ospedale OR Ulss OR AOUI) when:60d'), g('(AOUI OR "ospedale di Verona") (sindacati OR Fials OR Nursind OR "Fp Cgil" OR "Cisl Fp" OR "Uil Fpl") when:30d')] },
+  { name: "Trail & run", color: "#fc4c02", feeds: ["https://thesingletracks.com/feed/", g('(UTMB OR "UTMB World Series" OR ITRA OR "Western States" OR Hardrock OR Lavaredo OR "Tor des Geants") when:7d'), g('("trail running" OR "ultra trail" OR ultratrail OR skyrunning OR "Golden Trail") when:3d'), g('(maratona OR "mezza maratona" OR podismo OR atletica) (Verona OR Veneto OR Italia) when:3d'), g('(trail OR "corsa in montagna") (Lessinia OR Baldo OR Garda OR Valpolicella OR Verona OR Veneto) when:21d')] },
+  { name: "Tech", color: "#22d3ee", feeds: ["https://www.ansa.it/sito/notizie/tecnologia/tecnologia_rss.xml", g("(site:hwupgrade.it OR site:tomshw.it) when:2d"), g("(NVIDIA OR AMD OR Intel OR Apple OR iPhone OR DJI OR Sony) when:2d"), g("(videogiochi OR gaming OR PlayStation OR Nintendo OR Steam) when:2d")] },
+  { name: "Crypto & borsa", color: "#2ecc71", feeds: [g("(bitcoin OR ethereum OR crypto) when:1d"), g("(Borsa OR Wall Street OR \"Piazza Affari\" OR Nasdaq) when:1d")] },
+  { name: "Montagna", color: "#2ecc71", feeds: [g('("soccorso alpino" OR CNSAS OR elisoccorso) (Veneto OR Verona OR Lessinia OR Baldo OR Trentino OR Dolomiti) when:7d'), g('(valanga OR valanghe OR "bollettino valanghe") when:4d'), g("(rifugio OR rifugi) (Lessinia OR Baldo OR Carega OR Fraccaroli OR Dolomiti OR Veneto) when:14d"), g('(CAI OR sentiero OR sentieri OR ferrata) (Verona OR Lessinia OR Baldo OR Carega OR "Piccole Dolomiti") when:14d'), g("neve (Lessinia OR Baldo OR Dolomiti OR Veneto OR Trentino) when:3d")] },
+  { name: "Eventi & bimbi", color: "#ff7ab6", local: true, feeds: [g("eventi Verona weekend when:14d"), g('(eventi OR mercatini OR sagra OR festa OR spettacolo) (Verona OR Lessinia OR Valpolicella OR Bardolino OR Peschiera OR Lazise OR Malcesine OR Soave OR Villafranca OR Legnago OR "San Bonifacio" OR Bussolengo) when:14d'), g("Gardaland when:21d"), g("(bambini OR famiglie) Verona (eventi OR laboratori OR spettacolo) when:21d")] },
+  { name: "Sanità", color: "#ff6b6b", feeds: [g('(stipendi OR aumenti OR indennità OR "buste paga") (infermieri OR "personale sanitario" OR OSS OR medici) when:14d'), g('(sanità OR ospedali OR "Azienda Zero") "Regione Veneto" when:7d'), g("site:quotidianosanita.it when:2d")] },
+  { name: "Italia", color: "#4fa3ff", feeds: ["https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml", "https://news.google.com/rss?hl=it&gl=IT&ceid=IT:it"] },
+  { name: "Mondo", color: "#8e7cff", feeds: ["https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml", g("esteri when:1d")] },
+];
+const FOR_YOU = ["Verona", "Hellas", "Lavoro AOUI", "Trail & run", "Tech", "Montagna", "Italia"];
+
+const PLACES = ["verona", "veronese", "lessinia", "valpolicella", "bardolino", "peschiera", "lazise", "malcesine", "lago di garda", "soave", "villafranca", "legnago", "bussolengo", "san bonifacio", "gardaland", "negrar", "bosco chiesanuova", "sommacampagna", "pescantina", "san giovanni lupatoto", "caldiero", "zevio", "valeggio", "castelnuovo del garda", "brenzone", "torri del benaco", "caprino", "affi", "cavaion", "arena"];
+const FAR = ["desenzano", "salò", "sirmione", "limone", "gardone", "toscolano", "riva del garda", "brescia", "trento", "rovereto", "mantova", "vicenza", "padova"];
+const CRONACA = ["incidente", "morto", "morta", "morti", "muore", "deced", "arrest", "rapina", "furto", "ladri", "aggredit", "aggression", "violenz", "accoltell", "indagat", "denunciat", "droga", "spaccio", "carabinier", "polizia", "schianto", "ferit", "omicid", "tragedia", "lutto", "sequestr", "truffa", "incendio", "processo", "condann", "abus", "molest", "scompars", "hellas", "serie a", "serie b"];
+
+const ent = (s) => String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&#039;|&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&nbsp;/g, " ");
+const tag = (x, t) => { const m = x.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`, "i")); return m ? ent(m[1]).trim() : ""; };
+const strip = (h) => ent(h).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+
+function parse(xml, feed) {
+  const out = [];
+  for (const m of xml.matchAll(/<item[\s>][\s\S]*?<\/item>/gi)) {
+    const x = m[0];
+    let title = strip(tag(x, "title"));
+    let source = strip(tag(x, "source"));
+    const gnews = feed.includes("news.google.com");
+    if (gnews) { const k = title.lastIndexOf(" - "); if (k > 0) { if (!source) source = title.slice(k + 3); title = title.slice(0, k); } }
+    if (!source) source = feed.includes("ansa.it") ? "ANSA" : feed.includes("hellaslive") ? "Hellas Live" : feed.includes("thesingletracks") ? "The Singletracks" : "";
+    const desc = tag(x, "description") + " " + tag(x, "content:encoded");
+    const img = (x.match(/<(?:enclosure|media:content|media:thumbnail)[^>]+url="([^"]+)"/i) || [])[1] || (desc.match(/<img[^>]+src="([^"]+)"/i) || [])[1] || "";
+    const t = Date.parse(tag(x, "pubDate") || tag(x, "dc:date")) || 0;
+    out.push({ title, link: tag(x, "link") || ((x.match(/<link[^>]*href="([^"]+)"/) || [])[1] || ""), source, time: t, img: gnews ? "" : img, summary: gnews ? "" : strip(desc).slice(0, 220) });
+  }
+  return out;
+}
+
+async function topicItems(tp) {
+  const lists = await Promise.all(tp.feeds.map(async (f) => {
+    try {
+      const r = await fetch(f, { headers: { "user-agent": "Mozilla/5.0 (MootLab)" }, cf: { cacheTtl: 300, cacheEverything: true } });
+      return parse(await r.text(), f);
+    } catch (e) { return []; }
+  }));
+  const seen = new Set();
+  const dedupe = (arr) => arr.filter((i) => { const k = i.title.toLowerCase().replace(/[^a-z0-9àèéìòù]/g, "").slice(0, 40); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+  let pinned = [];
+  if (tp.pin) pinned = dedupe(lists.slice(0, tp.pin).flat().sort((a, b) => b.time - a.time)).slice(0, 8).map((i) => ({ ...i, pinned: true }));
+  let all = dedupe(lists.flat().sort((a, b) => b.time - a.time));
+  if (tp.local) all = all.filter((i) => {
+    const t = (i.title + " " + i.summary + " " + i.source).toLowerCase();
+    if (CRONACA.some((c) => t.includes(c))) return false;
+    const vr = t.includes("verona") || t.includes("veronese");
+    if (!vr && FAR.some((f) => t.includes(f))) return false;
+    return PLACES.some((p) => t.includes(p));
+  });
+  return [...pinned, ...all].slice(0, 60);
+}
+
+export async function newsApi(env, topic) {
+  const key = "news:" + topic;
+  const c = await env.KV.get(key, "json");
+  if (c && Date.now() - c.at < 8 * 60000) return c;
+  let items;
+  if (topic === "Per te") {
+    const per = await Promise.all(FOR_YOU.map(async (n) => {
+      const tp = TOPICS.find((t) => t.name === n);
+      const its = (await newsApi(env, n)).items || [];
+      return its.slice(0, n === "Italia" ? 3 : 5).map((i) => ({ ...i, topic: n, color: tp.color }));
+    }));
+    items = per.flat().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.time - a.time);
+  } else {
+    const tp = TOPICS.find((t) => t.name === topic);
+    if (!tp) return { at: Date.now(), items: [] };
+    items = (await topicItems(tp)).map((i) => ({ ...i, topic: tp.name, color: tp.color }));
+  }
+  const res = { at: Date.now(), items };
+  if (items.length) await env.KV.put(key, JSON.stringify(res), { expirationTtl: 86400 });
+  return res;
+}
+
+export const ICON_PNG = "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";
+
+export function manifest(key) {
+  return JSON.stringify({
+    name: "MOOT LAB News", short_name: "MOOT News", start_url: "/app?key=" + encodeURIComponent(key), scope: "/",
+    display: "standalone", background_color: "#0f1115", theme_color: "#0f1115",
+    icons: [{ src: "/app/icon.png", sizes: "180x180", type: "image/png" }],
+  });
+}
+
+export function appHtml(key) {
+  const tabs = ["Per te", ...TOPICS.map((t) => t.name)];
+  const colors = Object.fromEntries(TOPICS.map((t) => [t.name, t.color]));
+  return `<!doctype html><html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="MOOT News">
+<meta name="theme-color" content="#0f1115"><link rel="apple-touch-icon" href="/app/icon.png">
+<link rel="manifest" href="/app/manifest.webmanifest?key=${encodeURIComponent(key)}">
+<title>MOOT LAB News</title>
+<style>
+:root{--bg:#0f1115;--card:#1a1d23;--card2:#22262e;--tx:#eef1f6;--mu:#9aa3b2;--fa:#6b7385;--acc:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+header{position:sticky;top:0;z-index:5;background:rgba(15,17,21,.88);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);padding:calc(env(safe-area-inset-top) + 10px) 16px 0}
+.top{display:flex;align-items:baseline;justify-content:space-between}
+h1{font-size:28px;margin:0 0 2px;letter-spacing:-.5px}h1 b{color:var(--acc)}
+.when{color:var(--fa);font-size:12px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:10px 0 12px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;border:0;background:var(--card);color:var(--mu);padding:8px 14px;border-radius:999px;font-size:14px;font-weight:600}
+.tab.on{background:var(--tx);color:#000}
+main{padding:6px 16px calc(env(safe-area-inset-bottom) + 30px)}
+.search{width:100%;background:var(--card);border:0;border-radius:12px;color:var(--tx);padding:11px 14px;font-size:16px;margin-bottom:12px}
+a.it{display:flex;gap:12px;text-decoration:none;color:inherit;background:var(--card);border-radius:16px;padding:12px;margin-bottom:10px}
+a.it:active{transform:scale(.985);background:var(--card2)}
+.hero{flex-direction:column}.hero .img{width:100%;height:180px}
+.img{flex:none;width:84px;height:84px;border-radius:12px;background:var(--card2) center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px;color:#000}
+.tx{min-width:0;flex:1}.meta{font-size:12px;color:var(--mu);margin-bottom:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.dot{width:8px;height:8px;border-radius:50%}.pin{background:var(--acc);color:#000;font-weight:700;border-radius:6px;padding:1px 6px;font-size:11px}
+.t{font-size:16px;font-weight:650;line-height:1.28;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.s{font-size:13px;color:var(--mu);margin-top:4px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.empty{color:var(--mu);text-align:center;padding:50px 0}
+.sk{height:96px;border-radius:16px;background:linear-gradient(90deg,#1a1d23,#22262e,#1a1d23);background-size:200% 100%;animation:sk 1.2s infinite;margin-bottom:10px}@keyframes sk{to{background-position:-200% 0}}
+.hint{background:#1f2a1f;color:#bfe8c4;border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;display:none}
+</style></head><body>
+<header><div class="top"><h1>MOOT <b>News</b></h1><span class="when" id="when"></span></div><div class="tabs" id="tabs"></div></header>
+<main><div class="hint" id="hint">📲 Per averla come app: tocca <b>Condividi</b> → <b>Aggiungi alla schermata Home</b>.</div>
+<input class="search" id="q" placeholder="Cerca nelle notizie…" autocomplete="off"><div id="list"></div></main>
+<script>
+const KEY=${JSON.stringify(key)},TABS=${JSON.stringify(tabs)},COL=${JSON.stringify(colors)};
+let cur=localStorage.getItem("tab")||"Per te",data=[],busy=false;
+if(!TABS.includes(cur))cur="Per te";
+if(!navigator.standalone&&/iPhone|iPad/.test(navigator.userAgent))document.getElementById("hint").style.display="block";
+const esc=s=>String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function ago(t){if(!t)return"";const m=Math.round((Date.now()-t)/6e4);if(m<1)return"ora";if(m<60)return m+" min fa";const h=Math.round(m/60);if(h<24)return h+" h fa";const d=Math.round(h/24);return d==1?"ieri":d+" giorni fa"}
+function tabs(){document.getElementById("tabs").innerHTML=TABS.map(t=>'<button class="tab'+(t==cur?' on':'')+'" onclick="go(\\''+t.replace(/'/g,"\\\\'")+'\\')">'+esc(t)+'</button>').join("");const on=document.querySelector(".tab.on");on&&on.scrollIntoView({inline:"center",block:"nearest"})}
+function render(){const q=document.getElementById("q").value.trim().toLowerCase();const it=data.filter(i=>!q||(i.title+" "+i.source+" "+i.summary).toLowerCase().includes(q));
+document.getElementById("list").innerHTML=it.length?it.map((i,k)=>{const c=i.color||COL[i.topic]||"#ffd23f";const big=k==0&&i.img&&!q;
+const img=i.img?'<div class="img" style="background-image:url(\\''+esc(i.img)+'\\')"></div>':'<div class="img" style="background:'+c+'">'+esc((i.source||i.topic||"?").trim()[0]||"?")+'</div>';
+return '<a class="it'+(big?' hero':'')+'" href="'+esc(i.link)+'" target="_blank" rel="noopener">'+img+'<div class="tx"><div class="meta">'+(i.pinned?'<span class="pin">AOUI</span>':'')+(cur=="Per te"?'<span class="dot" style="background:'+c+'"></span>'+esc(i.topic)+' ·':'')+' '+esc(i.source)+' · '+ago(i.time)+'</div><div class="t">'+esc(i.title)+'</div>'+(i.summary&&(big||k<6)?'<div class="s">'+esc(i.summary)+'</div>':'')+'</div></a>'}).join(""):'<div class="empty">Nessuna notizia</div>'}
+async function load(force){if(busy)return;busy=true;const t=cur;const ck="c:"+t;const c=localStorage.getItem(ck);
+if(c&&!force){try{const o=JSON.parse(c);if(t==cur){data=o.items;render();when(o.at)}}catch(e){}}else if(!c)document.getElementById("list").innerHTML='<div class="sk"></div>'.repeat(6);
+try{const r=await fetch("/api/news?topic="+encodeURIComponent(t),{headers:{"X-App-Key":KEY}});const o=await r.json();if(t==cur&&o.items){data=o.items;render();when(o.at);try{localStorage.setItem(ck,JSON.stringify(o))}catch(e){}}}catch(e){}busy=false}
+function when(a){document.getElementById("when").textContent=a?"agg. "+new Date(a).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}):""}
+function go(t){cur=t;localStorage.setItem("tab",t);document.getElementById("q").value="";tabs();window.scrollTo(0,0);busy=false;load()}
+document.getElementById("q").addEventListener("input",render);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)load(true)});
+let y0=0;addEventListener("touchstart",e=>{y0=scrollY==0?e.touches[0].clientY:-1},{passive:true});addEventListener("touchend",e=>{if(y0>=0&&e.changedTouches[0].clientY-y0>90)load(true)},{passive:true});
+tabs();load();setInterval(()=>load(true),5*60000);
+</script></body></html>`;
+}
