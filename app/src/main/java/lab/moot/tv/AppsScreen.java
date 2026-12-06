@@ -16,7 +16,7 @@ public class AppsScreen extends Screen {
 
     private LinearLayout grid;
     private View first;
-    private TextView homeChip, bootChip;
+    private TextView homeChip, bootChip, guardChip;
 
     public AppsScreen(MainActivity a) { super(a); }
 
@@ -35,6 +35,13 @@ public class AppsScreen extends Screen {
         });
         bar.addView(homeChip);
         bar.addView(Ui.space(a, 8, 1));
+        guardChip = Ui.chip(a, "", v -> {
+            try { a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+            catch (Exception e) { a.toast("Apri Impostazioni → Preferenze dispositivo → Accessibilità"); }
+            if (!HomeGuard.enabled(a)) a.toast("Scegli \"MOOT LAB · Home definitiva\" e attivalo");
+        });
+        bar.addView(guardChip);
+        bar.addView(Ui.space(a, 8, 1));
         bootChip = Ui.chip(a, "", v -> toggleBoot());
         bar.addView(bootChip);
         bar.addView(Ui.space(a, 8, 1));
@@ -50,9 +57,15 @@ public class AppsScreen extends Screen {
         TextView wp = Ui.chip(a, "Sfondo Home: " + Wallpaper.NAMES[Wallpaper.current()], null);
         wp.setOnClickListener(v -> { Wallpaper.next(); wp.setText("Sfondo Home: " + Wallpaper.NAMES[Wallpaper.current()]); });
         bar.addView(wp);
-        bar.addView(Ui.space(a, 1, 1), Ui.weight(1));
+        bar.addView(Ui.space(a, 16, 1));
         bar.addView(Ui.text(a, "Versione " + BuildInfo.version(a), 11, Ui.FAINT));
-        main.addView(bar);
+        android.widget.HorizontalScrollView hbar = new android.widget.HorizontalScrollView(a);
+        hbar.setHorizontalScrollBarEnabled(false);
+        hbar.setFocusable(false);
+        hbar.setClipToPadding(false);
+        hbar.setPadding(dp(4), dp(4), dp(4), dp(4));
+        hbar.addView(bar);
+        main.addView(hbar);
         main.addView(Ui.space(a, 1, 10));
         ScrollView sv = new ScrollView(a);
         sv.setFocusable(false);
@@ -71,6 +84,7 @@ public class AppsScreen extends Screen {
 
     private void updateHomeChip() {
         homeChip.setText(a.isHomeLauncher() ? "Schermata Home: ATTIVA" : "Usa come schermata Home");
+        if (guardChip != null) guardChip.setText(HomeGuard.enabled(a) ? "Home definitiva: ATTIVA ✓" : "★ Attiva Home definitiva");
         boolean on = BootReceiver.enabled(a);
         bootChip.setText(!on ? "Avvio all'accensione: NO"
                 : BootReceiver.canStart(a) ? "Avvio all'accensione: SÌ" : "Avvio all'accensione: manca permesso");

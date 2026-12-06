@@ -183,6 +183,7 @@ public class HomeScreen extends Screen {
         LinearLayout sc = Ui.row(a);
         sc.setGravity(Gravity.CENTER);
         addChip(sc, "● Live", () -> a.open(new LiveScreen(a)));
+        addChip(sc, "Verona Live", () -> a.open(new TrafficScreen(a)));
         addChip(sc, "Hellas", () -> a.open(new HellasScreen(a)));
         addChip(sc, "Sport", () -> a.open(new SportScreen(a)));
         addChip(sc, "Notizie", () -> a.open(new NewsScreen(a)));
@@ -190,8 +191,10 @@ public class HomeScreen extends Screen {
         addChip(sc, "Webcam", () -> a.open(new WebcamScreen(a)));
         addChip(sc, "Sito", () -> a.open(new SiteScreen(a)));
         addChip(sc, "Corsa", () -> a.open(new RunScreen(a)));
+        addChip(sc, "Bici", () -> a.open(new BikeScreen(a)));
         addChip(sc, "Cam", () -> a.open(new CamerasScreen(a)));
         addChip(sc, "Nerd", () -> a.open(new NerdScreen(a)));
+        addChip(sc, "Gaming", () -> a.open(new GamingScreen(a)));
         addChip(sc, "Terremoti", () -> a.open(new QuakeScreen(a)));
         addChip(sc, "Down?", () -> a.open(new DownScreen(a)));
         addChip(sc, "Scadenze", () -> a.open(new DeadlinesScreen(a)));
@@ -264,8 +267,14 @@ public class HomeScreen extends Screen {
 
     @Override public View firstFocus() { return firstDock; }
 
+    private static long guardHintAt;
+
     @Override
     public void onShow() {
+        if (!HomeGuard.enabled(a) && System.currentTimeMillis() - guardHintAt > 6 * 3600_000L) {
+            guardHintAt = System.currentTimeMillis();
+            a.toast("Per renderla Home definitiva: Tutte le app → ★ Attiva Home definitiva");
+        }
         if (wallpaper != null) wallpaper.reload();
         buildDock();
         refresh();

@@ -40,6 +40,18 @@ public final class Backend {
         });
     }
 
+    /** Chiamata generica a un endpoint privato del Worker (es. "/api/traffic"). */
+    public static void api(String path, long maxAgeMs, JsonCb cb) {
+        if (!configured()) { cb.done(null, 0); return; }
+        Map<String, String> h = new HashMap<>();
+        h.put("X-App-Key", Config.WORKER_KEY);
+        Net.cached("worker" + path, Config.WORKER_URL.replaceAll("/+$", "") + path, h, maxAgeMs, (body, fresh, saved) -> {
+            JSONObject o = null;
+            try { if (body != null) o = new JSONObject(body); } catch (Exception ignored) { }
+            cb.done(o, saved);
+        });
+    }
+
     /** Borsa (Worker, cache 5 minuti). */
     public static void markets(JsonCb cb) {
         if (!configured()) { cb.done(null, 0); return; }

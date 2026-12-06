@@ -177,3 +177,78 @@ export async function warmNews(env) {
   const i = Math.floor(Date.now() / 300000) % TOPICS.length;
   await newsApi(env, TOPICS[i].name);
 }
+
+
+// ------------------------------------------------------------------ Verona Live (viabilità quasi in diretta)
+
+export const TG_CHANNELS = []; // canali Telegram pubblici (nome dopo t.me/), letti da t.me/s/<nome>
+const TRAFFIC_FEEDS = [
+  g("Verona (incidente OR incidenti OR coda OR code OR traffico OR chiusa OR chiuso OR bloccata OR deviazione OR cantiere OR viabilità OR rallentamenti) when:1d"),
+  g('(site:larena.it OR site:veronasera.it OR site:daily.verona.network OR site:telenuovo.it) (incidente OR traffico OR viabilità OR "strada chiusa" OR cantiere OR code) when:2d'),
+  g('(A4 OR A22 OR tangenziale OR Transpolesana OR "statale 12" OR "statale 11") Verona (incidente OR coda OR chiusa OR rallentamenti OR chiusura) when:2d'),
+  g("site:stradeanas.it Verona when:7d"),
+  g("(ATV OR AMT3 OR filobus OR autobus) Verona (sciopero OR deviazione OR modifiche OR cantiere) when:3d"),
+];
+const ROUTE = ["san michele", "porto san pancrazio", "corso venezia", "porta vescovo", "unità d'italia", "via unità", "borgo trento", "valdonega", "ospedale maggiore", "ospedale di borgo trento", "lungadige", "ponte garibaldi", "ponte pietra", "ponte nuovo", "veronetta", "tangenziale est", "san martino buon albergo", "borgo venezia", "piazzale stefani", "via mameli"];
+const KIND = [
+  ["incidente", "🚨", /incident|scontr|investit|tampona|ribalt|sinistro|schianto|feriti/],
+  ["chiusura", "🚫", /chius|bloccat|interrott|deviaz|divieto/],
+  ["coda", "🐢", /coda|code|rallent|traffico intenso|congestion|bollino/],
+  ["cantiere", "🚧", /cantier|lavori|asfalt|manutenzion/],
+  ["trasporti", "🚌", /autobus|filobus|atv|amt3|treno|sciopero|metro/],
+  ["evento", "🎪", /manifestazion|corteo|maratona|evento|concerto|mercato|partita|bentegodi/],
+];
+
+async function telegramChannel(name) {
+  try {
+    const r = await fetch(`https://t.me/s/${name}`, { headers: { "user-agent": "Mozilla/5.0" } });
+    const h = await r.text();
+    const out = [];
+    for (const m of h.matchAll(/<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>[\s\S]*?<time[^>]+datetime="([^"]+)"/g)) {
+      const text = strip(m[1]);
+      if (text) out.push({ title: text.slice(0, 220), link: `https://t.me/${name}`, source: "Telegram · " + name, time: Date.parse(m[2]) || 0, summary: "" });
+    }
+    return out.slice(-30);
+  } catch (e) { return []; }
+}
+
+export async function trafficApi(env) {
+  const c = await env.KV.get("traffic", "json");
+  if (c && Date.now() - c.at < 4 * 60000) return c;
+  const tp = { name: "Verona Live", feeds: TRAFFIC_FEEDS };
+  let items = await topicItems(env, tp);
+  for (const ch of TG_CHANNELS) items = items.concat(await telegramChannel(ch));
+  const since = Date.now() - 48 * 3600000;
+  items = items.filter((i) => (i.time >= since || i.source.startsWith("Telegram")) && !/hellas|serie [ab]\b|calciomercato|bentegodi.*gol/i.test(i.title)).map((i) => {
+    const t = (i.title + " " + i.summary).toLowerCase();
+    const k = KIND.find(([, , re]) => re.test(t)) || ["notizia", "📰"];
+    return { ...i, kind: k[0], icon: k[1], route: ROUTE.some((r) => t.includes(r)) };
+  }).sort((a, b) => b.time - a.time).slice(0, 40);
+  const res = { at: Date.now(), items, diag: topicItems.diag["Verona Live"] };
+  if (items.length) await env.KV.put("traffic", JSON.stringify(res), { expirationTtl: 86400 });
+  return res;
+}
+
+// ------------------------------------------------------------------ Gaming
+
+const GAME_FEEDS = {
+  "GTA": [g('("GTA 6" OR "GTA VI" OR "GTA Online" OR Rockstar) when:3d')],
+  "Battlefield": [g('(Battlefield) (update OR aggiornamento OR stagione OR season OR patch OR EA) when:4d')],
+  "Call of Duty": [g('("Call of Duty" OR Warzone OR "Black Ops") when:3d')],
+  "PC gaming": [g("(site:multiplayer.it OR site:everyeye.it OR site:spaziogames.it OR site:hwupgrade.it) (PC OR uscita OR recensione) when:2d"), g('("Steam" OR "Epic Games") (saldi OR gratis OR offerta) when:4d')],
+};
+
+export async function gamingApi(env) {
+  const c = await env.KV.get("gaming", "json");
+  if (c && Date.now() - c.at < 15 * 60000) return c;
+  const news = {};
+  for (const [k, feeds] of Object.entries(GAME_FEEDS)) news[k] = (await topicItems(env, { name: "game:" + k, feeds })).slice(0, 8);
+  let deals = [];
+  try {
+    const r = await fetch("https://www.cheapshark.com/api/1.0/deals?pageSize=12&sortBy=Deal%20Rating&AAA=1&onSale=1&storeID=1,25,7");
+    deals = (await r.json()).map((d) => ({ title: d.title, sale: +d.salePrice, normal: +d.normalPrice, savings: Math.round(+d.savings), store: { 1: "Steam", 25: "Epic", 7: "GOG" }[d.storeID] || "PC", thumb: d.thumb, metacritic: +d.metacriticScore || 0, link: "https://www.cheapshark.com/redirect?dealID=" + d.dealID }));
+  } catch (e) {}
+  const res = { at: Date.now(), news, deals };
+  await env.KV.put("gaming", JSON.stringify(res), { expirationTtl: 86400 });
+  return res;
+}

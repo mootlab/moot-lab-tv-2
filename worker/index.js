@@ -1,4 +1,4 @@
-import { newsApi, appHtml, manifest, ICON_PNG, warmNews } from "./news.js";
+import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi } from "./news.js";
 /**
  * MOOT LAB TV — Worker Cloudflare (piano gratuito)
  *
@@ -90,6 +90,11 @@ export default {
       if (url.pathname === "/app") return new Response(appHtml(key), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
       if (url.pathname === "/app/manifest.webmanifest") return new Response(manifest(key), { headers: { "content-type": "application/manifest+json" } });
       return json(await newsApi(env, url.searchParams.get("topic") || "Per te"));
+    }
+
+    if (url.pathname === "/api/traffic" || url.pathname === "/api/gaming") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      return json(url.pathname === "/api/traffic" ? await trafficApi(env) : await gamingApi(env));
     }
 
     if (url.pathname === "/api/markets") {
@@ -433,6 +438,32 @@ async function strava(env) {
 function buildRunProfile(me, stats, list, now) {
   const isRun = (a) => /Run/.test(a.sport_type || a.type || "");
   const runs = list.filter(isRun).sort((a, b) => a.start_date.localeCompare(b.start_date));
+  // bici: gravel, strada, MTB, rulli (VirtualRide)
+  const isBike = (a) => /Ride/.test(a.sport_type || a.type || "");
+  const bikeList = list.filter(isBike).sort((a, b) => a.start_date.localeCompare(b.start_date));
+  const bAge = (a) => (Date.now() - new Date(a.start_date).getTime()) / 86400000;
+  const bsum = (arr) => ({ km: Math.round(arr.reduce((t, a) => t + (a.distance || 0), 0) / 100) / 10, hours: Math.round(arr.reduce((t, a) => t + (a.moving_time || 0), 0) / 360) / 10, elev: Math.round(arr.reduce((t, a) => t + (a.total_elevation_gain || 0), 0)), rides: arr.length });
+  const indoor = (a) => /Virtual/.test(a.sport_type || a.type || "") || a.trainer;
+  const bWeeks = [];
+  for (let i = 7; i >= 0; i--) { const s = bikeList.filter((a) => bAge(a) > i * 7 && bAge(a) <= (i + 1) * 7); bWeeks.push({ km: bsum(s).km, indoor: Math.round(s.filter(indoor).reduce((t, a) => t + (a.moving_time || 0), 0) / 60) }); }
+  const last30 = bikeList.filter((a) => bAge(a) <= 30), prev30 = bikeList.filter((a) => bAge(a) > 30 && bAge(a) <= 60);
+  const spd = (arr) => { const out = arr.filter((a) => !indoor(a) && a.moving_time > 0); const d = out.reduce((t, a) => t + a.distance, 0), tm = out.reduce((t, a) => t + a.moving_time, 0); return tm ? Math.round(d / tm * 3.6 * 10) / 10 : 0; };
+  const bikes = (me.bikes || []).filter((b) => !b.retired).map((b) => {
+    const km = Math.round((b.distance || 0) / 1000);
+    const next = (every) => Math.ceil((km + 1) / every) * every;
+    return { name: b.name || "Bici", km, primary: !!b.primary, service: [
+      { what: "Pulire e lubrificare la catena", every: 250, next: next(250) },
+      { what: "Controllare usura catena (calibro)", every: 1500, next: next(1500) },
+      { what: "Controllare pastiglie freni", every: 1000, next: next(1000) },
+      { what: "Controllare copertoni e lattice", every: 2000, next: next(2000) },
+      { what: "Tagliando completo (cuscinetti, cavi, serraggi)", every: 5000, next: next(5000) },
+    ] };
+  });
+  const bike = bikeList.length || bikes.length ? {
+    total: bsum(bikeList), last30: bsum(last30), prev30: bsum(prev30), week: bsum(bikeList.filter((a) => bAge(a) <= 7)),
+    indoor30: bsum(last30.filter(indoor)), outdoor30: bsum(last30.filter((a) => !indoor(a))), speed30: spd(last30), speedPrev: spd(prev30),
+    weeks: bWeeks, bikes, last: bikeList.slice(-5).reverse().map((a) => ({ name: a.name, date: a.start_date, km: Math.round(a.distance / 100) / 10, min: Math.round(a.moving_time / 60), elev: Math.round(a.total_elevation_gain || 0), indoor: !!indoor(a), hr: a.average_heartrate || 0, watts: a.average_watts || 0, type: a.sport_type || a.type })),
+  } : null;
   // palestra / forza / altri allenamenti (non corsa)
   const isGym = (a) => /WeightTraining|Workout|Crossfit|Yoga|Pilates|HighIntensityIntervalTraining|StairStepper|Elliptical|Rowing/.test(a.sport_type || a.type || "");
   const gymList = list.filter(isGym);
@@ -566,7 +597,7 @@ function buildRunProfile(me, stats, list, now) {
     vdot: Math.round(vdot * 10) / 10, vdotTrend: vTrend, trend,
     attributes: { now: nowA, prev: prevA }, verdict: { status: verdict, score, reasons: reasons.slice(0, 4) },
     predictions: { "5 km": predict(5000), "10 km": predict(10000), "Mezza": predict(21097.5), "Maratona": predict(42195) },
-    load: { acute, chronic, ratio, status: load, idleDays }, gym,
+    load: { acute, chronic, ratio, status: load, idleDays }, gym, bike,
     avgHr, avgPace,
     shoes: (me.shoes || []).map((s) => ({ name: s.name, km: Math.round(s.distance / 1000), primary: !!s.primary, retired: !!s.retired })).filter((s) => !s.retired).slice(0, 4),
     weeks,
@@ -743,6 +774,8 @@ const PINGS = [
   ["Amazon", "https://www.amazon.it/", "web"], ["Steam", "https://store.steampowered.com/", "gaming"], ["PlayStation", "https://www.playstation.com/it-it/", "gaming"],
   ["Xbox", "https://www.xbox.com/it-IT", "gaming"], ["iCloud", "https://www.icloud.com/", "web"], ["Outlook", "https://outlook.live.com/", "web"],
   ["Garmin Connect", "https://connect.garmin.com/", "web"],
+  ["Rockstar (GTA)", "https://www.rockstargames.com/", "gaming"], ["EA (Battlefield)", "https://www.ea.com/", "gaming"],
+  ["Call of Duty", "https://www.callofduty.com/", "gaming"], ["Battle.net", "https://battle.net/", "gaming"],
 ];
 
 async function downCheck() {

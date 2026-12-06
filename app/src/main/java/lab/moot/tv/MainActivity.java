@@ -131,7 +131,7 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         // premendo Home (quando è launcher) si torna sempre alla Home
-        if (intent != null && intent.hasCategory(Intent.CATEGORY_HOME)) goHome();
+        if (intent != null && (intent.hasCategory(Intent.CATEGORY_HOME) || intent.getBooleanExtra("fromGuard", false))) goHome();
     }
 
     // ------------------------------------------------------------------ utilità condivise
