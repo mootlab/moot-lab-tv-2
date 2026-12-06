@@ -119,7 +119,11 @@ async function run(env, all) {
     state.analytics.realtime = await gaRealtime(env, state).catch(() => state.analytics.realtime);
   }
   const tasks = [
-    async () => { if (env.GA_SA_JSON && env.GA_PROPERTY_ID) state.analytics = { ...(await gaReports(env, state)), realtime: state.analytics?.realtime }; },
+    async () => {
+      if (!(env.GA_SA_JSON && env.GA_PROPERTY_ID)) return;
+      try { state.analytics = { ...(await gaReports(env, state)), realtime: state.analytics?.realtime }; }
+      catch (e) { state.analytics = { ...(state.analytics || {}), error: String(e.message || e) }; }
+    },
     async () => { if (env.STRAVA_CLIENT_ID) { const s = await strava(env); if (s) state.strava = s; } },
     async () => { state.alerts = await alerts(); },
     async () => { state.wordpress = await wordpress(); },

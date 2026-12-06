@@ -49,6 +49,30 @@ jobs:
             if [ -n "$v" ]; then printf '%s' "$v" | npx -y wrangler@4 secret put "$n" >/dev/null && echo "secret $n ok"; fi
           done
 
+      - name: Verifica integrazioni (solo esito, nessun dato)
+        if: env.CF_TOKEN != '' && env.APP_KEY != '' && env.WORKER_URL != ''
+        continue-on-error: true
+        run: |
+          sleep 5
+          curl -s --max-time 90 "$WORKER_URL/api/refresh?key=$APP_KEY" -o state.json || true
+          python3 - <<'PY'
+          import json
+          try:
+              s = json.load(open("state.json"))
+          except Exception as e:
+              print("::warning title=Verifica::backend non leggibile"); raise SystemExit
+          ga = s.get("analytics") or {}
+          def note(t, m): print(f"::notice title={t}::{m}")
+          if "today" in ga: note("Google Analytics", "OK")
+          else: note("Google Analytics", "non attivo: " + str(ga.get("error") or ga.get("daysError") or "nessun dato (controlla GA_SA_JSON)")[:300])
+          seo = ga.get("seo") or {}
+          note("Search Console", "OK" if seo and "error" not in seo else "non attivo: " + str(seo.get("error", "nessun dato"))[:300])
+          note("Sito", "online" if (s.get("site") or {}).get("up") else "offline")
+          note("Strava", "collegato" if (s.get("strava") or {}).get("athlete") else "non collegato")
+          note("WordPress", "OK" if (s.get("wordpress") or {}).get("posts") else "nessun dato")
+          PY
+          rm -f state.json
+
       # ---------- 2. App Android
       - uses: actions/setup-java@v4
         with:
