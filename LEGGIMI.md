@@ -79,3 +79,10 @@ Garmin Connect sincronizza le attività su Strava, quindi le corse compaiono gi�
 ## Diventare launcher
 Tutte le app → **Usa come schermata Home** → premi Home sul telecomando → scegli MOOT LAB → Sempre.
 Su Google TV (Xiaomi Stick 2ª gen) il tasto Home può restare legato a Google: in quel caso serve il comando ADB reversibile `cmd package set-home-activity lab.moot.tv/.HomeAlias` oppure un'app di rimappatura dei tasti.
+
+## Avvio automatico e launcher
+- **Avvio all'accensione** (Tutte le app → chip): apre MOOT LAB quando si accende la chiavetta. Da Android 10 serve il permesso "Mostra sopra altre app"; se la TV non ha la schermata, via ADB:
+  `adb shell appops set lab.moot.tv SYSTEM_ALERT_WINDOW allow`
+- **Usa come schermata Home**: rende MOOT LAB selezionabile come Home. Se Android TV non chiede quale Home usare, via ADB si può spegnere il launcher Google (reversibile):
+  `adb shell pm disable-user --user 0 com.google.android.tvlauncher`
+  Per tornare indietro: `adb shell pm enable com.google.android.tvlauncher`

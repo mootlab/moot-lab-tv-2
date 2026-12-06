@@ -16,7 +16,7 @@ public class AppsScreen extends Screen {
 
     private LinearLayout grid;
     private View first;
-    private TextView homeChip;
+    private TextView homeChip, bootChip;
 
     public AppsScreen(MainActivity a) { super(a); }
 
@@ -34,6 +34,14 @@ public class AppsScreen extends Screen {
             if (a.isHomeLauncher()) a.toast("Ora premi Home e scegli MOOT LAB come predefinita");
         });
         bar.addView(homeChip);
+        bar.addView(Ui.space(a, 8, 1));
+        bootChip = Ui.chip(a, "", v -> toggleBoot());
+        bar.addView(bootChip);
+        bar.addView(Ui.space(a, 8, 1));
+        bar.addView(Ui.chip(a, "Impostazioni TV", v -> {
+            try { a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_SETTINGS)); }
+            catch (Exception e) { a.toast("Impostazioni non disponibili"); }
+        }));
         bar.addView(Ui.space(a, 8, 1));
         bar.addView(Ui.chip(a, "Ripristina preferiti", v -> resetFavs()));
         bar.addView(Ui.space(a, 8, 1));
@@ -63,11 +71,30 @@ public class AppsScreen extends Screen {
 
     private void updateHomeChip() {
         homeChip.setText(a.isHomeLauncher() ? "Schermata Home: ATTIVA" : "Usa come schermata Home");
+        boolean on = BootReceiver.enabled(a);
+        bootChip.setText(!on ? "Avvio all'accensione: NO"
+                : BootReceiver.canStart(a) ? "Avvio all'accensione: SÌ" : "Avvio all'accensione: manca permesso");
+    }
+
+    private void toggleBoot() {
+        boolean on = !BootReceiver.enabled(a);
+        BootReceiver.set(a, on);
+        if (on && !BootReceiver.canStart(a)) {
+            // Android 10+: serve "Mostra sopra altre app"
+            try {
+                a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        android.net.Uri.parse("package:" + a.getPackageName())));
+                a.toast("Attiva \"Mostra sopra altre app\" per MOOT LAB, poi torna qui");
+            } catch (Exception e) {
+                a.toast("Permesso da dare via ADB (vedi guida): appops set lab.moot.tv SYSTEM_ALERT_WINDOW allow");
+            }
+        } else if (on) a.toast("Alla prossima accensione si apre MOOT LAB");
+        updateHomeChip();
     }
 
     @Override public View firstFocus() { return first; }
 
-    @Override public void onShow() { render(); }
+    @Override public void onShow() { render(); if (bootChip != null) updateHomeChip(); }
 
     private void render() {
         grid.removeAllViews();
