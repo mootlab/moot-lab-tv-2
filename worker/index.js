@@ -1,4 +1,4 @@
-import { newsApi, appHtml, manifest, ICON_PNG } from "./news.js";
+import { newsApi, appHtml, manifest, ICON_PNG, warmNews } from "./news.js";
 /**
  * MOOT LAB TV — Worker Cloudflare (piano gratuito)
  *
@@ -213,6 +213,7 @@ async function run(env, all) {
 
   if (env.NETATMO_CLIENT_ID) state.netatmo = await netatmo(env, state).catch((e) => ({ ...(state.netatmo || {}), error: String(e.message || e) }));
   await deadlineReminders(env).catch((e) => console.log("scadenze", e));
+  if (!all) await warmNews(env).catch((e) => console.log("news", e));
   state.updatedAt = Date.now();
   await env.KV.put("state", JSON.stringify(state));
   return state;

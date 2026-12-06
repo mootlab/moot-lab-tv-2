@@ -3,7 +3,7 @@ const g = (q) => "https://news.google.com/rss/search?q=" + encodeURIComponent(q)
 
 export const TOPICS = [
   { name: "Verona", color: "#ffd23f", feeds: [g("site:larena.it when:2d"), g("site:veronasera.it when:2d"), g("(site:daily.verona.network OR site:telenuovo.it OR site:veronaoggi.it OR site:verona-in.it) when:3d"), g("Verona (comune OR Tommasi OR traffico OR cantiere OR filobus OR quartiere) when:3d"), "https://www.ansa.it/veneto/notizie/veneto_rss.xml"] },
-  { name: "Hellas", color: "#4f8bff", feeds: ["https://www.hellaslive.it/feed/", g('"Hellas Verona" when:7d'), g("Verona (site:hellaslive.it OR site:hellasverona.it OR site:sport.sky.it) when:14d")] },
+  { name: "Hellas", color: "#4f8bff", feeds: ["https://www.hellas1903.it/feed/", "https://www.calciohellas.it/feed/", g("Hellas Verona when:7d"), g("Verona (site:hellaslive.it OR site:hellasverona.it OR site:sport.sky.it) when:14d")] },
   { name: "Lavoro AOUI", color: "#4fd1c5", pin: 2, feeds: [g('("AOUI Verona" OR "Azienda ospedaliera universitaria integrata" OR "ospedale Borgo Trento" OR "Borgo Trento" OR "Polo Confortini") when:21d'), g('("comparto sanità" OR "CCNL sanità" OR "contratto sanità") (rinnovo OR firma OR aumenti OR arretrati OR Aran OR trattativa) when:30d'), g('sciopero (sanità OR ospedali OR "personale sanitario") (nazionale OR Veneto OR Verona) when:14d'), g('("operatore tecnico" OR "operatori tecnici" OR magazziniere OR "personale tecnico") (sanità OR ospedale OR Ulss OR AOUI) when:60d'), g('(AOUI OR "ospedale di Verona") (sindacati OR Fials OR Nursind OR "Fp Cgil" OR "Cisl Fp" OR "Uil Fpl") when:30d')] },
   { name: "Trail & run", color: "#fc4c02", feeds: ["https://thesingletracks.com/feed/", g('(UTMB OR "UTMB World Series" OR ITRA OR "Western States" OR Hardrock OR Lavaredo OR "Tor des Geants") when:7d'), g('("trail running" OR "ultra trail" OR ultratrail OR skyrunning OR "Golden Trail") when:3d'), g('(maratona OR "mezza maratona" OR podismo OR atletica) (Verona OR Veneto OR Italia) when:3d'), g('(trail OR "corsa in montagna") (Lessinia OR Baldo OR Garda OR Valpolicella OR Verona OR Veneto) when:21d')] },
   { name: "Tech", color: "#22d3ee", feeds: ["https://www.ansa.it/sito/notizie/tecnologia/tecnologia_rss.xml", g("(site:hwupgrade.it OR site:tomshw.it) when:2d"), g("(NVIDIA OR AMD OR Intel OR Apple OR iPhone OR DJI OR Sony) when:2d"), g("(videogiochi OR gaming OR PlayStation OR Nintendo OR Steam) when:2d")] },
@@ -42,16 +42,21 @@ function parse(xml, feed) {
 }
 
 topicItems.diag = {};
-async function topicItems(tp) {
+const hash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+async function topicItems(env, tp) {
   const diag = [];
   const lists = [];
   for (const f of tp.feeds) {
+    const ck = "feed:" + hash(f);
+    const cached = await env.KV.get(ck, "json");
+    if (cached && Date.now() - cached.at < 15 * 60000) { diag.push("kv:" + cached.items.length); lists.push(cached.items); continue; }
     try {
       const r = await fetch(f, { headers: { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", accept: "application/rss+xml, application/xml, text/xml, */*" } });
       const items = r.ok ? parse(await r.text(), f) : [];
       diag.push(r.status + ":" + items.length);
-      lists.push(items);
-    } catch (e) { diag.push("err"); lists.push([]); }
+      if (items.length) { await env.KV.put(ck, JSON.stringify({ at: Date.now(), items: items.slice(0, 40) }), { expirationTtl: 3 * 86400 }); lists.push(items); }
+      else lists.push(cached ? cached.items : []); // fonte giù: tengo le ultime notizie buone
+    } catch (e) { diag.push("err"); lists.push(cached ? cached.items : []); }
   }
   topicItems.diag[tp.name] = diag;
   const seen = new Set();
@@ -76,16 +81,18 @@ export async function newsApi(env, topic) {
   let items;
   if (topic === "Per te") {
     const per = [];
+    let fetched = 0;
     for (const n of FOR_YOU) {
       const tp = TOPICS.find((t) => t.name === n);
-      const its = (await newsApi(env, n)).items || [];
-      per.push(its.slice(0, n === "Italia" ? 3 : 5).map((i) => ({ ...i, topic: n, color: tp.color })));
+      let its = ((await env.KV.get("news:" + n, "json")) || {}).items;
+      if (!its && fetched < 2) { fetched++; its = (await newsApi(env, n)).items; }
+      per.push((its || []).slice(0, n === "Italia" ? 3 : 5).map((i) => ({ ...i, topic: n, color: tp.color })));
     }
     items = per.flat().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.time - a.time);
   } else {
     const tp = TOPICS.find((t) => t.name === topic);
     if (!tp) return { at: Date.now(), items: [] };
-    items = (await topicItems(tp)).map((i) => ({ ...i, topic: tp.name, color: tp.color }));
+    items = (await topicItems(env, tp)).map((i) => ({ ...i, topic: tp.name, color: tp.color }));
   }
   const res = { at: Date.now(), items, diag: topicItems.diag[topic] };
   if (items.length) await env.KV.put(key, JSON.stringify(res), { expirationTtl: 86400 });
@@ -162,4 +169,11 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)load(true)
 let y0=0;addEventListener("touchstart",e=>{y0=scrollY==0?e.touches[0].clientY:-1},{passive:true});addEventListener("touchend",e=>{if(y0>=0&&e.changedTouches[0].clientY-y0>90)load(true)},{passive:true});
 tabs();load();setInterval(()=>load(true),5*60000);
 </script></body></html>`;
+}
+
+
+/** Dal cron: tiene "calde" le notizie, un argomento ogni 5 minuti. */
+export async function warmNews(env) {
+  const i = Math.floor(Date.now() / 300000) % TOPICS.length;
+  await newsApi(env, TOPICS[i].name);
 }
