@@ -36,7 +36,7 @@ public class NewsScreen extends Screen {
                     "https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml",
                     Rss.googleNews("esteri when:1d")),
             new Topic("Hellas", Ui.BLUE,
-                    "https://www.hellaslive.it/feed/",
+                    "https://www.hellas1903.it/feed/",
                     Rss.googleNews("\"Hellas Verona\" when:7d"),
                     Rss.googleNews("Verona (site:hellaslive.it OR site:hellasverona.it OR site:sport.sky.it) when:14d")),
             new Topic("Eventi & bimbi", 0xFFFF7AB6,

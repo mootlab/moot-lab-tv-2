@@ -21,7 +21,7 @@ const METEOALARM = "https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-it
 const PROXY_HOSTS = {
   "site.api.espn.com": 45, "site.web.api.espn.com": 300, "a.espncdn.com": 86400,
   "api.coingecko.com": 120, "api.open-meteo.com": 300,
-  "news.google.com": 240, "www.ansa.it": 240, "www.hellaslive.it": 240, "thesingletracks.com": 60,
+  "news.google.com": 240, "www.ansa.it": 240, "www.hellaslive.it": 240, "www.hellas1903.it": 240, "thesingletracks.com": 60,
   "air-quality-api.open-meteo.com": 900, "store-site-backend-static.epicgames.com": 1800, "ll.thespacedevs.com": 3600,
   "www.gamerpower.com": 1800, "webservices.ingv.it": 120,
 };
