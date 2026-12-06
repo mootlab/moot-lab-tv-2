@@ -145,7 +145,7 @@ public class SportScreen extends Screen {
             r.setPadding(dp(8), dp(6), dp(8), dp(6));
             Ui.focusable(r, 8, Ui.SURFACE);
             TextView t = Ui.oneLine(Ui.bold(a, m.eventName, 13, Ui.TEXT));
-            r.addView(t, Ui.weight(1));
+            r.addView(t, Ui.weightW(1));
             r.addView(Ui.text(a, m.done() ? "Concluso" : m.live() ? "● LIVE" : Espn.when(m.time), 12, m.live() ? Ui.RED : Ui.MUTED));
             return r;
         }

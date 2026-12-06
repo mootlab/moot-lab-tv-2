@@ -52,14 +52,16 @@ public abstract class Screen {
         bar.setBackground(Ui.round(accent, dp(2)));
         h.addView(bar, new LinearLayout.LayoutParams(dp(4), dp(30)));
         h.addView(Ui.space(a, 10, 1));
-        LinearLayout titles = Ui.col(a);
-        titles.addView(Ui.bold(a, title, 24, Ui.TEXT));
+        // titolo e sottotitolo sulla stessa riga: non ruba altezza alle pagine
+        LinearLayout titles = Ui.row(a);
+        titles.setGravity(Gravity.BOTTOM);
+        titles.addView(Ui.oneLine(Ui.bold(a, title, 24, Ui.TEXT)));
         if (subtitle != null && !subtitle.isEmpty()) {
-            TextView s = Ui.text(a, subtitle, 12, Ui.MUTED);
-            s.setPadding(0, dp(3), 0, 0);
-            titles.addView(s);
+            TextView s = Ui.oneLine(Ui.text(a, subtitle, 12, Ui.MUTED));
+            s.setPadding(dp(14), 0, 0, dp(4));
+            titles.addView(s, Ui.weightW(1));
         }
-        h.addView(titles, Ui.weight(1));
+        h.addView(titles, Ui.weightW(1));
         headerStatus = Ui.text(a, "", 11, Ui.FAINT);
         headerStatus.setGravity(Gravity.END);
         h.addView(headerStatus);

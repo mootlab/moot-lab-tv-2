@@ -291,7 +291,7 @@ public class NewsScreen extends Screen {
         TextView t = Ui.lines(Ui.text(a, it.title, 13, Ui.TEXT), 2);
         t.setPadding(0, dp(3), 0, 0);
         txt.addView(t);
-        row.addView(txt, Ui.weight(1));
+        row.addView(txt, Ui.weightW(1));
         row.setOnClickListener(v -> a.open(new ArticleScreen(a, it)));
         return row;
     }

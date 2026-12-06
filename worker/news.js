@@ -27,11 +27,16 @@ const strip = (h) => ent(h).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
 function parse(xml, feed) {
   const out = [];
   for (const m of xml.matchAll(/<item[\s>][\s\S]*?<\/item>/gi)) {
-    const x = m[0];
+    let x = m[0];
     let title = strip(tag(x, "title"));
     let source = strip(tag(x, "source"));
     const gnews = feed.includes("news.google.com");
     if (gnews) { const k = title.lastIndexOf(" - "); if (k > 0) { if (!source) source = title.slice(k + 3); title = title.slice(0, k); } }
+    if (feed === "bing") {
+      source = source || strip(tag(x, "News:Source"));
+      const lk = tag(x, "link"); const u = (lk.match(/[?&]url=([^&]+)/) || [])[1];
+      if (u) x = x.replace(/<link>[\s\S]*?<\/link>/, "<link>" + decodeURIComponent(u) + "</link>");
+    }
     if (!source) source = feed.includes("ansa.it") ? "ANSA" : feed.includes("hellaslive") ? "Hellas Live" : feed.includes("thesingletracks") ? "The Singletracks" : "";
     const desc = tag(x, "description") + " " + tag(x, "content:encoded");
     const img = (x.match(/<(?:enclosure|media:content|media:thumbnail)[^>]+url="([^"]+)"/i) || [])[1] || (desc.match(/<img[^>]+src="([^"]+)"/i) || [])[1] || "";
@@ -51,9 +56,22 @@ async function topicItems(env, tp) {
     const cached = await env.KV.get(ck, "json");
     if (cached && Date.now() - cached.at < 15 * 60000) { diag.push("kv:" + cached.items.length); lists.push(cached.items); continue; }
     try {
-      const r = await fetch(f, { headers: { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", accept: "application/rss+xml, application/xml, text/xml, */*" } });
-      const items = r.ok ? parse(await r.text(), f) : [];
+      const UA = { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", accept: "application/rss+xml, application/xml, text/xml, */*" };
+      const r = await fetch(f, { headers: UA });
+      let items = r.ok ? parse(await r.text(), f) : [];
       diag.push(r.status + ":" + items.length);
+      // Google News a volte rifiuta (503): stessa ricerca su Bing News
+      if (!items.length && f.includes("news.google.com/rss/search")) {
+        const q = new URL(f).searchParams.get("q") || "";
+        const days = +(q.match(/when:(\d+)d/) || [])[1] || 3;
+        const bq = q.replace(/\s*when:\d+[dh]/g, "").trim();
+        try {
+          const b = await fetch("https://www.bing.com/news/search?format=rss&setlang=it&cc=IT&q=" + encodeURIComponent(bq), { headers: UA });
+          const since = Date.now() - days * 86400000;
+          items = b.ok ? parse(await b.text(), "bing").filter((i) => !i.time || i.time >= since) : [];
+          diag.push("bing" + b.status + ":" + items.length);
+        } catch (e) { diag.push("bing-err"); }
+      }
       if (items.length) { await env.KV.put(ck, JSON.stringify({ at: Date.now(), items: items.slice(0, 40) }), { expirationTtl: 3 * 86400 }); lists.push(items); }
       else lists.push(cached ? cached.items : []); // fonte giù: tengo le ultime notizie buone
     } catch (e) { diag.push("err"); lists.push(cached ? cached.items : []); }

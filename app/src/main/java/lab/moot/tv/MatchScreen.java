@@ -236,9 +236,9 @@ public class MatchScreen extends Screen {
                 row.addView(min, new LinearLayout.LayoutParams(dp(42), ViewGroup.LayoutParams.WRAP_CONTENT));
                 row.addView(ic);
                 row.addView(Ui.space(a, 8, 1));
-                row.addView(who, Ui.weight(1));
+                row.addView(who, Ui.weightW(1));
             } else {
-                row.addView(who, Ui.weight(1));
+                row.addView(who, Ui.weightW(1));
                 row.addView(Ui.space(a, 8, 1));
                 row.addView(ic);
                 row.addView(min, new LinearLayout.LayoutParams(dp(42), ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -304,7 +304,7 @@ public class MatchScreen extends Screen {
         top.addView(Ui.bold(a, fmt(h) + unit, 12, Ui.TEXT));
         TextView l = Ui.text(a, label, 11, Ui.MUTED);
         l.setGravity(Gravity.CENTER);
-        top.addView(l, Ui.weight(1));
+        top.addView(l, Ui.weightW(1));
         top.addView(Ui.bold(a, fmt(w) + unit, 12, Ui.TEXT));
         c.addView(top);
         LinearLayout b = Ui.row(a);

@@ -356,7 +356,7 @@ public class SiteScreen extends Screen {
         LinearLayout t = Ui.col(a);
         t.addView(Ui.lines(Ui.bold(a, p.optString("title"), 12, Ui.TEXT), 2));
         t.addView(Ui.text(a, Rss.ago(p.optLong("date")), 10, Ui.FAINT));
-        r.addView(t, Ui.weight(1));
+        r.addView(t, Ui.weightW(1));
         r.setOnClickListener(v -> {
             Rss.Item it = new Rss.Item();
             it.title = p.optString("title");

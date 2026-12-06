@@ -311,7 +311,7 @@ public class RunDetailScreen extends Screen {
         LinearLayout l = Ui.col(a);
         l.addView(Ui.oneLine(Ui.bold(a, x.optString("name"), 11, Ui.TEXT)));
         l.addView(Ui.oneLine(Ui.text(a, day(x.optLong("date")) + " · " + x.optString("type") + (x.optInt("hr") > 0 ? " · ❤ " + x.optInt("hr") : ""), 9, Ui.FAINT)));
-        r.addView(l, Ui.weight(1));
+        r.addView(l, Ui.weightW(1));
         LinearLayout rr = Ui.col(a);
         rr.setGravity(Gravity.END);
         TextView km = Ui.bold(a, String.format(Locale.ITALY, "%.1f km", x.optDouble("distance") / 1000), 12, ORANGE);

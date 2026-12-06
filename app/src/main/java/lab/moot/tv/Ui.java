@@ -113,6 +113,11 @@ public final class Ui {
         return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, w);
     }
 
+    /** Peso orizzontale con altezza "quanto serve": per colonne di testo dentro una riga (evita testo tagliato). */
+    public static LinearLayout.LayoutParams weightW(float w) {
+        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, w);
+    }
+
     public static LinearLayout.LayoutParams weightV(float w) {
         return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, w);
     }

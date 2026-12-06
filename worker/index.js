@@ -682,7 +682,10 @@ function buildRunProfile(me, stats, list, now) {
       const used = runs.filter((a) => a.gear_id === sh.id);
       const last = used.length ? used[used.length - 1].start_date : "";
       const recentKm = Math.round(used.filter((a) => (Date.now() - new Date(a.start_date)) / 86400000 <= 60).reduce((t, a) => t + a.distance, 0) / 1000);
-      return { name: sh.name, km: Math.round(sh.distance / 1000), primary: !!sh.primary, retired: !!sh.retired, last, recentKm, active: !sh.retired && (recentKm > 0 || !!sh.primary) };
+      const usedRecently = last && (Date.now() - new Date(last)) / 86400000 <= 120;
+      const km = Math.round(sh.distance / 1000);
+      // attive: usate negli ultimi 4 mesi, appena comprate (pochi km) o principali
+      return { name: sh.name, km, primary: !!sh.primary, retired: !!sh.retired, last, recentKm, active: !sh.retired && (usedRecently || km < 150 || !!sh.primary) };
     }).filter((x) => !x.retired).sort((a, b) => (b.active - a.active) || (b.recentKm - a.recentKm) || (b.last || "").localeCompare(a.last || "")).slice(0, 6),
     weeks,
     activities: list.slice().sort((a, b) => b.start_date.localeCompare(a.start_date)).slice(0, 8).map((a) => ({
@@ -869,7 +872,7 @@ const PINGS = [
   ["Xbox", "https://www.xbox.com/it-IT", "gaming"], ["iCloud", "https://www.icloud.com/", "web"], ["Outlook", "https://outlook.live.com/", "web"],
   ["Garmin Connect", "https://connect.garmin.com/", "web"],
   ["Rockstar (GTA)", "https://www.rockstargames.com/", "gaming"], ["EA (Battlefield)", "https://www.ea.com/", "gaming"],
-  ["Call of Duty", "https://www.callofduty.com/", "gaming"], ["Battle.net", "https://battle.net/", "gaming"],
+  ["Call of Duty", "https://www.callofduty.com/", "gaming"], ["Battle.net (Blizzard)", "https://www.blizzard.com/it-it/", "gaming"],
 ];
 
 async function downCheck() {

@@ -131,7 +131,7 @@ public class HomeScreen extends Screen {
         hRow.addView(hellasHome);
         hRow.addView(Ui.space(a, 6, 1));
         hellasTitle = Ui.oneLine(Ui.bold(a, "Hellas Verona", 14, Ui.TEXT));
-        hRow.addView(hellasTitle, Ui.weight(1));
+        hRow.addView(hellasTitle, Ui.weightW(1));
         hRow.addView(Ui.space(a, 6, 1));
         hRow.addView(hellasAway);
         hellas.addView(hRow);

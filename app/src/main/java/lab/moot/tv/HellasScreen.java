@@ -100,7 +100,7 @@ public class HellasScreen extends Screen {
             form.addView(b, p);
         }
         if (form.getChildCount() > 0) { form.addView(Ui.text(a, "  ultime partite", 11, Ui.FAINT)); t.addView(form); }
-        top.addView(t, Ui.weight(1));
+        top.addView(t, Ui.weightW(1));
         card.addView(top);
         midCol.addView(card);
         midCol.addView(Ui.space(a, 1, 10));
@@ -141,7 +141,7 @@ public class HellasScreen extends Screen {
         r.addView(h);
         r.addView(Ui.space(a, 8, 1));
         TextView names = Ui.oneLine(Ui.bold(a, m.home.shortName + "  –  " + m.away.shortName, 15, Ui.TEXT));
-        r.addView(names, Ui.weight(1));
+        r.addView(names, Ui.weightW(1));
         r.addView(w);
         c.addView(r);
         TextView when = Ui.oneLine(Ui.bold(a, Espn.when(m.time) + (m.venue.isEmpty() ? "" : "  ·  " + m.venue), 12, Ui.ACCENT));
