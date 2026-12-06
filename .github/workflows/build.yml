@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,9 +23,19 @@ jobs:
       - name: Compila APK
         run: gradle --no-daemon assembleRelease
       - name: Rinomina
-        run: cp app/build/outputs/apk/release/app-release.apk "MOOT-LAB-TV-2.0.${{ github.run_number }}.apk"
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "MOOT-LAB-TV-2.0.${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "MOOT-LAB-TV.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: MOOT-LAB-TV-2.0.${{ github.run_number }}
           path: MOOT-LAB-TV-2.0.${{ github.run_number }}.apk
           retention-days: 30
+      - name: Pubblica come "ultima versione" (link fisso per la TV)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest MOOT-LAB-TV.apk "MOOT-LAB-TV-2.0.${{ github.run_number }}.apk" \
+            --title "MOOT LAB TV 2.0.${{ github.run_number }}" \
+            --notes "Ultima versione compilata. Link fisso: releases/latest/download/MOOT-LAB-TV.apk"
