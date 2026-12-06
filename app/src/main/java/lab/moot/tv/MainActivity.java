@@ -1,0 +1,153 @@
+package lab.moot.tv;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.Toast;
+
+import java.util.ArrayDeque;
+
+/**
+ * Un'unica Activity che ospita le pagine. Tasto Indietro = pagina precedente, fino alla Home.
+ * Lo schermo resta acceso mentre l'app è in primo piano, così la Home funziona da "orologio da parete".
+ */
+public class MainActivity extends Activity {
+
+    private FrameLayout stage;
+    private final ArrayDeque<Screen> stack = new ArrayDeque<>();
+    private HomeScreen home;
+    private final Runnable ticker = new Runnable() {
+        @Override public void run() {
+            Screen s = stack.peek();
+            if (s != null) s.tick();
+            // allinea il tick al cambio di minuto per l'orologio
+            long now = System.currentTimeMillis();
+            long next = 30_000 - (now % 30_000) + 50;
+            Net.MAIN.postDelayed(this, next);
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Net.init(this);
+        Prefs.init(this);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        stage = new FrameLayout(this);
+        stage.setBackgroundColor(Ui.BG);
+        setContentView(stage);
+        home = new HomeScreen(this);
+        open(home);
+    }
+
+    public void open(Screen s) {
+        Screen cur = stack.peek();
+        if (cur != null) cur.onHide();
+        stack.push(s);
+        show(s);
+    }
+
+    private void show(Screen s) {
+        stage.removeAllViews();
+        View v = s.view();
+        if (v.getParent() != null) ((FrameLayout) v.getParent()).removeView(v);
+        stage.addView(v, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        s.onShow();
+        s.tick();
+        View f = s.firstFocus();
+        if (f != null) f.post(f::requestFocus);
+    }
+
+    public void back() {
+        if (stack.size() <= 1) return;
+        Screen top = stack.pop();
+        top.onHide();
+        show(stack.peek());
+    }
+
+    public void goHome() {
+        while (stack.size() > 1) stack.pop().onHide();
+        show(stack.peek());
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE) {
+            Screen s = stack.peek();
+            if (s instanceof Overlay && ((Overlay) s).consumeBack()) return true;
+            if (stack.size() > 1) { back(); return true; }
+            if (isHomeLauncher()) return true; // da launcher il tasto Indietro non esce
+            return super.onKeyDown(keyCode, event);
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Net.MAIN.removeCallbacks(ticker);
+        Net.MAIN.post(ticker);
+        Screen s = stack.peek();
+        if (s != null) s.refresh();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        Net.MAIN.removeCallbacks(ticker);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        // premendo Home (quando è launcher) si torna sempre alla Home
+        if (intent != null && intent.hasCategory(Intent.CATEGORY_HOME)) goHome();
+    }
+
+    // ------------------------------------------------------------------ utilità condivise
+
+    public void launchApp(String pkg) {
+        PackageManager pm = getPackageManager();
+        Intent i = pm.getLeanbackLaunchIntentForPackage(pkg);
+        if (i == null) i = pm.getLaunchIntentForPackage(pkg);
+        if (i == null) { toast("App non trovata"); return; }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { startActivity(i); } catch (Exception e) { toast("Impossibile aprire l'app"); }
+    }
+
+    public void openUrlExternal(String url) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (ActivityNotFoundException e) {
+            open(new WebScreen(this, url, url));
+        }
+    }
+
+    public void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+
+    public boolean isHomeLauncher() {
+        ComponentName cn = new ComponentName(this, "lab.moot.tv.HomeAlias");
+        return getPackageManager().getComponentEnabledSetting(cn) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+    }
+
+    /** Attiva/disattiva la possibilità di scegliere MOOT LAB come schermata Home di sistema. */
+    public void setHomeLauncher(boolean on) {
+        ComponentName cn = new ComponentName(this, "lab.moot.tv.HomeAlias");
+        getPackageManager().setComponentEnabledSetting(cn,
+                on ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP);
+    }
+
+    /** Pagine che gestiscono da sole il tasto Indietro (es. chiudere un dettaglio). */
+    public interface Overlay { boolean consumeBack(); }
+}

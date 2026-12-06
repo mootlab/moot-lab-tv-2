@@ -1,0 +1,217 @@
+package lab.moot.tv;
+
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Notizie stile Google News: una notizia principale grande + 10 compatte su due colonne, tutte visibili senza scorrere.
+ * Feed diretti degli editori quando esistono, Google News per i temi locali. Doppioni eliminati.
+ */
+public class NewsScreen extends Screen {
+
+    static final class Topic {
+        final String name; final String[] feeds; final int color;
+        Topic(String name, int color, String... feeds) { this.name = name; this.color = color; this.feeds = feeds; }
+    }
+
+    static final Topic[] TOPICS = {
+            new Topic("Verona", Ui.ACCENT,
+                    "https://www.ansa.it/veneto/notizie/veneto_rss.xml",
+                    Rss.googleNews("Verona when:2d"),
+                    Rss.googleNews("Verona (site:larena.it OR site:veronasera.it) when:3d")),
+            new Topic("Italia", 0xFF4FA3FF,
+                    "https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml",
+                    "https://news.google.com/rss?hl=it&gl=IT&ceid=IT:it"),
+            new Topic("Mondo", 0xFF8E7CFF,
+                    "https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml",
+                    Rss.googleNews("esteri when:1d")),
+            new Topic("Hellas", Ui.BLUE,
+                    Rss.googleNews("\"Hellas Verona\" when:7d"),
+                    Rss.googleNews("Verona (site:hellaslive.it OR site:hellasverona.it OR site:sport.sky.it) when:14d")),
+            new Topic("Eventi & bimbi", 0xFFFF7AB6,
+                    Rss.googleNews("eventi Verona weekend when:14d"),
+                    Rss.googleNews("Gardaland when:21d"),
+                    Rss.googleNews("(Lessinia OR \"lago di Garda\") eventi OR mercatini when:14d"),
+                    Rss.googleNews("Verona bambini eventi when:21d")),
+            new Topic("Montagna", Ui.GREEN,
+                    Rss.googleNews("(Lessinia OR \"Monte Baldo\" OR Carega OR Dolomiti) when:7d"),
+                    Rss.googleNews("(UTMB OR trail running OR Chamonix) when:14d")),
+            new Topic("Tech & gaming", 0xFF22D3EE,
+                    "https://www.ansa.it/sito/notizie/tecnologia/tecnologia_rss.xml",
+                    Rss.googleNews("(videogiochi OR gaming OR PlayStation OR Nintendo) when:2d"),
+                    Rss.googleNews("(bitcoin OR ethereum OR crypto) when:1d")),
+            new Topic("Ospedale", 0xFFFFA24C,
+                    Rss.googleNews("(\"AOUI Verona\" OR \"Borgo Trento\" OR \"ospedale di Verona\") when:30d"),
+                    Rss.googleNews("(\"Santa Giuliana\" Verona OR Fedrigoni) when:60d")),
+    };
+
+    private int topic = 0, page = 0;
+    private List<Rss.Item> items = new ArrayList<>();
+    private LinearLayout tabs, content;
+    private final List<TextView> tabViews = new ArrayList<>();
+    private long loadedAt;
+
+    public NewsScreen(MainActivity a) { super(a); }
+    public NewsScreen(MainActivity a, int topic) { super(a); this.topic = topic; }
+
+    @Override
+    protected View build() {
+        FrameLayout root = Ui.safeRoot(a);
+        root.setBackgroundColor(Ui.BG);
+        LinearLayout main = Ui.col(a);
+        root.addView(main);
+        main.addView(header("Notizie", "OK per leggere · QR per il telefono", Ui.ACCENT));
+        tabs = Ui.row(a);
+        for (int i = 0; i < TOPICS.length; i++) {
+            final int idx = i;
+            TextView t = Ui.chip(a, TOPICS[i].name, v -> select(idx));
+            LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            p.setMargins(0, 0, dp(6), 0);
+            tabs.addView(t, p);
+            tabViews.add(t);
+        }
+        TextView more = Ui.chip(a, "Altre ›", v -> { page++; render(); });
+        tabs.addView(Ui.space(a, 1, 1), Ui.weight(1));
+        tabs.addView(more);
+        main.addView(tabs);
+        main.addView(Ui.space(a, 1, 10));
+        content = Ui.row(a);
+        content.setGravity(Gravity.TOP);
+        main.addView(content, Ui.weightV(1));
+        return root;
+    }
+
+    @Override public View firstFocus() { return tabViews.get(topic); }
+
+    private void select(int idx) {
+        if (idx != topic) { topic = idx; page = 0; items.clear(); render(); }
+        load();
+    }
+
+    @Override
+    public void refresh() {
+        if (System.currentTimeMillis() - loadedAt > 10 * 60_000 || items.isEmpty()) load();
+    }
+
+    private void load() {
+        final int t = topic;
+        Topic tp = TOPICS[t];
+        Net.POOL.execute(() -> {
+            List<List<Rss.Item>> lists = new ArrayList<>();
+            for (String f : tp.feeds) {
+                String body = Net.sync("news-" + f, f, null, 10 * 60_000);
+                String src = f.contains("ansa.it") ? "ANSA" : "";
+                lists.add(Rss.parse(body, src));
+            }
+            List<Rss.Item> merged = Rss.merge(lists, 66);
+            Net.MAIN.post(() -> {
+                if (t != topic) return;
+                items = merged;
+                loadedAt = System.currentTimeMillis();
+                setUpdated(loadedAt, !merged.isEmpty());
+                render();
+            });
+        });
+    }
+
+    private void render() {
+        for (int i = 0; i < tabViews.size(); i++) {
+            tabViews.get(i).setTextColor(i == topic ? TOPICS[topic].color : Ui.TEXT);
+        }
+        content.removeAllViews();
+        int per = 11;
+        if (page * per >= items.size()) page = 0;
+        if (items.isEmpty()) { content.addView(empty("Caricamento notizie…"), Ui.weight(1)); return; }
+        List<Rss.Item> slice = items.subList(page * per, Math.min(items.size(), page * per + per));
+
+        // notizia principale
+        Rss.Item hero = slice.get(0);
+        LinearLayout h = Ui.col(a);
+        h.setPadding(dp(10), dp(10), dp(10), dp(12));
+        Ui.focusable(h, 14, Ui.SURFACE);
+        ImageView img = Ui.image(a, ViewGroup.LayoutParams.MATCH_PARENT, 190);
+        img.setBackground(Ui.round(Ui.SURFACE_2, dp(10)));
+        img.setClipToOutline(true);
+        h.addView(img);
+        loadImage(hero, img, 900);
+        TextView src = Ui.bold(a, Ui.or(hero.source, "") + "  ·  " + Rss.ago(hero.time), 11, TOPICS[topic].color);
+        src.setPadding(0, dp(10), 0, dp(6));
+        h.addView(src);
+        h.addView(Ui.lines(Ui.bold(a, hero.title, 19, Ui.TEXT), 3));
+        if (!hero.summary.isEmpty()) {
+            TextView s = Ui.lines(Ui.text(a, hero.summary, 13, Ui.MUTED), 3);
+            s.setPadding(0, dp(6), 0, 0);
+            h.addView(s);
+        }
+        h.setOnClickListener(v -> a.open(new ArticleScreen(a, hero)));
+        content.addView(h, new LinearLayout.LayoutParams(dp(330), ViewGroup.LayoutParams.MATCH_PARENT));
+        content.addView(Ui.space(a, 12, 1));
+
+        // due colonne di notizie compatte
+        for (int c = 0; c < 2; c++) {
+            LinearLayout col = Ui.col(a);
+            for (int r = 0; r < 5; r++) {
+                int idx = 1 + c * 5 + r;
+                if (idx >= slice.size()) break;
+                Rss.Item it = slice.get(idx);
+                col.addView(small(it), Ui.weightV(1));
+                if (r < 4) col.addView(Ui.space(a, 1, 6));
+            }
+            content.addView(col, Ui.weight(1));
+            if (c == 0) content.addView(Ui.space(a, 10, 1));
+        }
+    }
+
+    private View small(Rss.Item it) {
+        LinearLayout row = Ui.row(a);
+        row.setPadding(dp(8), dp(6), dp(10), dp(6));
+        Ui.focusable(row, 10, Ui.SURFACE);
+        ImageView th = Ui.image(a, 74, 50);
+        th.setBackground(Ui.round(Ui.SURFACE_2, dp(6)));
+        th.setClipToOutline(true);
+        row.addView(th);
+        loadImage(it, th, 240);
+        row.addView(Ui.space(a, 10, 1));
+        LinearLayout txt = Ui.col(a);
+        txt.addView(Ui.oneLine(Ui.bold(a, Ui.or(it.source, "") + " · " + Rss.ago(it.time), 10, TOPICS[topic].color)));
+        TextView t = Ui.lines(Ui.text(a, it.title, 13, Ui.TEXT), 2);
+        t.setPadding(0, dp(3), 0, 0);
+        txt.addView(t);
+        row.addView(txt, Ui.weight(1));
+        row.setOnClickListener(v -> a.open(new ArticleScreen(a, it)));
+        return row;
+    }
+
+    private void loadImage(Rss.Item it, ImageView iv, int px) {
+        if (!it.image.isEmpty()) { Img.load(iv, it.image, px); return; }
+        if (it.link.contains("news.google.")) { placeholder(iv, it); return; }
+        Og.image(it.link, u -> {
+            if (u != null) { it.image = u; Img.load(iv, u, px); } else placeholder(iv, it);
+        });
+    }
+
+    private void placeholder(ImageView iv, Rss.Item it) {
+        // nessuna foto: tessera con l'iniziale della fonte nel colore della sezione
+        iv.setImageDrawable(null);
+        iv.setBackground(Ui.round(Ui.SURFACE_2, dp(6)));
+        String letter = it.source.isEmpty() ? "•" : it.source.substring(0, 1).toUpperCase();
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(120, 80, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(b);
+        cv.drawColor(Ui.SURFACE_2);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setColor(TOPICS[topic].color);
+        p.setTextSize(44);
+        p.setTextAlign(android.graphics.Paint.Align.CENTER);
+        p.setFakeBoldText(true);
+        cv.drawText(letter, 60, 56, p);
+        iv.setImageBitmap(b);
+    }
+}

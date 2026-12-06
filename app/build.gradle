@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+}
+
+def run = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInteger()
+
+android {
+    namespace 'lab.moot.tv'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'lab.moot.tv'
+        minSdk 23
+        targetSdk 35
+        // sempre crescente: ogni build di GitHub aggiorna la precedente senza disinstallare
+        versionCode 100 + run
+        versionName "2.0." + run
+    }
+
+    // Chiave di firma FISSA nel repository privato: tutte le build hanno la stessa firma,
+    // quindi si installano una sopra l'altra mantenendo preferiti e impostazioni.
+    signingConfigs {
+        mootlab {
+            storeFile file('mootlab.keystore')
+            storePassword 'mootlabtv'
+            keyAlias 'mootlab'
+            keyPassword 'mootlabtv'
+        }
+    }
+
+    def fixedKey = file('mootlab.keystore').exists()
+    buildTypes {
+        debug {
+            if (fixedKey) signingConfig signingConfigs.mootlab
+        }
+        release {
+            minifyEnabled false
+            // senza la chiave fissa usa la firma di debug (temporanea)
+            signingConfig fixedKey ? signingConfigs.mootlab : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

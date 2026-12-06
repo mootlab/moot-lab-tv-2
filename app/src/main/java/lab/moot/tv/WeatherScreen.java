@@ -1,0 +1,185 @@
+package lab.moot.tv;
+
+import android.graphics.Bitmap;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.Calendar;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Meteo pensato per lo scooter: semaforo per i prossimi 4 tragitti (andata 7-8, ritorno 15:30-16:30),
+ * prossime 24 ore ogni 2 ore, previsione 10 giorni e avvisi ufficiali.
+ */
+public class WeatherScreen extends Screen {
+
+    private LinearLayout rides, hourly, daily, alerts;
+    private long loadedAt;
+
+    public WeatherScreen(MainActivity a) { super(a); }
+
+    @Override
+    protected View build() {
+        FrameLayout root = Ui.safeRoot(a);
+        root.setBackgroundColor(Ui.BG);
+        LinearLayout main = Ui.col(a);
+        root.addView(main);
+        main.addView(header("Meteo · " + Config.CITY, "Scooter: andata " + Weather.hm(Config.GO_FROM) + "–" + Weather.hm(Config.GO_TO)
+                + " · ritorno " + Weather.hm(Config.BACK_FROM) + "–" + Weather.hm(Config.BACK_TO), 0xFF4FA3FF));
+
+        LinearLayout top = Ui.row(a);
+        top.setGravity(Gravity.TOP);
+        rides = Ui.row(a);
+        top.addView(rides, Ui.weight(1));
+        top.addView(Ui.space(a, 12, 1));
+        alerts = Ui.panel(a);
+        top.addView(alerts, new LinearLayout.LayoutParams(dp(200), ViewGroup.LayoutParams.MATCH_PARENT));
+        main.addView(top, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(140)));
+
+        main.addView(SportViews.section(a, "Prossime 24 ore"));
+        hourly = Ui.row(a);
+        main.addView(hourly, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(86)));
+        main.addView(SportViews.section(a, "Prossimi giorni"));
+        daily = Ui.row(a);
+        main.addView(daily, Ui.weightV(1));
+        rides.addView(empty("Carico le previsioni…"), Ui.weight(1));
+        return root;
+    }
+
+    @Override public View firstFocus() { return rides.getChildCount() > 0 ? rides.getChildAt(0) : null; }
+
+    @Override public void tick() { super.tick(); refresh(); }
+
+    @Override
+    public void refresh() {
+        if (System.currentTimeMillis() - loadedAt < 10 * 60_000) return;
+        loadedAt = System.currentTimeMillis();
+        Net.cached("weather", Weather.url(), null, 10 * 60_000, (body, fresh, saved) -> {
+            Weather w = Weather.parse(body);
+            if (w == null) { setUpdated(0, false); return; }
+            setUpdated(saved, true);
+            render(w);
+        });
+        renderAlerts(null);
+        Backend.state((o, saved) -> renderAlerts(o));
+    }
+
+    private void render(Weather w) {
+        rides.removeAllViews();
+        List<Weather.Ride> list = w.nextRides(4);
+        for (int i = 0; i < list.size(); i++) {
+            rides.addView(rideCard(list.get(i)), Ui.weight(1));
+            if (i < list.size() - 1) rides.addView(Ui.space(a, 8, 1));
+        }
+
+        // ore: dalle prossime, ogni 2 ore, 12 caselle
+        hourly.removeAllViews();
+        Calendar now = Calendar.getInstance();
+        String key = String.format(Locale.ROOT, "%04d-%02d-%02dT%02d", now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1, now.get(Calendar.DAY_OF_MONTH), now.get(Calendar.HOUR_OF_DAY));
+        int start = 0;
+        for (int i = 0; i < w.hours.size(); i++) if (w.hours.get(i).time.startsWith(key)) { start = i; break; }
+        for (int k = 0; k < 12; k++) {
+            int i = start + k * 2;
+            if (i >= w.hours.size()) break;
+            Weather.Hour h = w.hours.get(i);
+            LinearLayout c = Ui.col(a);
+            c.setGravity(Gravity.CENTER_HORIZONTAL);
+            c.setPadding(0, dp(6), 0, dp(6));
+            c.setBackground(Ui.round(k % 2 == 0 ? Ui.SURFACE : Ui.SURFACE_2, dp(8)));
+            int hh = Integer.parseInt(h.time.substring(11, 13));
+            c.addView(Ui.bold(a, String.format(Locale.ROOT, "%02d", hh), 12, Ui.MUTED));
+            c.addView(Ui.text(a, Weather.icon(h.code, hh >= 7 && hh <= 17), 18, Ui.TEXT));
+            c.addView(Ui.bold(a, Weather.fmt(h.t) + "°", 15, h.t <= 1 ? 0xFF7FD3FF : Ui.TEXT));
+            c.addView(Ui.text(a, Math.round(h.prob) + "%", 10, h.prob >= 50 ? 0xFF4FA3FF : Ui.FAINT));
+            c.addView(Ui.text(a, Math.round(h.gust) + " km/h", 9, h.gust >= 35 ? Ui.ORANGE : Ui.FAINT));
+            LinearLayout.LayoutParams p = Ui.weight(1);
+            p.setMargins(dp(2), 0, dp(2), 0);
+            hourly.addView(c, p);
+        }
+
+        // giorni (salta ieri: past_days=1)
+        daily.removeAllViews();
+        for (int i = 1; i < w.days.size() && i <= 10; i++) {
+            Weather.Day d = w.days.get(i);
+            LinearLayout c = Ui.col(a);
+            c.setGravity(Gravity.CENTER_HORIZONTAL);
+            c.setPadding(0, dp(8), 0, dp(8));
+            Ui.focusable(c, 10, Ui.SURFACE);
+            c.addView(Ui.bold(a, Weather.dayName(d.date), 12, i == 1 ? Ui.ACCENT : Ui.TEXT));
+            c.addView(Ui.text(a, Weather.icon(d.code, true), 22, Ui.TEXT));
+            c.addView(Ui.oneLine(Ui.text(a, Weather.desc(d.code), 9, Ui.MUTED)));
+            c.addView(Ui.bold(a, Weather.fmt(d.max) + "°", 15, Ui.TEXT));
+            c.addView(Ui.text(a, Weather.fmt(d.min) + "°", 13, d.min <= 0 ? 0xFF7FD3FF : Ui.MUTED));
+            c.addView(Ui.text(a, "☔ " + Math.round(d.prob) + "%", 10, d.prob >= 50 ? 0xFF4FA3FF : Ui.FAINT));
+            c.addView(Ui.text(a, "💨 " + Math.round(d.gust), 10, d.gust >= 40 ? Ui.ORANGE : Ui.FAINT));
+            if (d.snow > 0) c.addView(Ui.text(a, "❄ " + Weather.fmt(d.snow) + " cm", 10, 0xFF7FD3FF));
+            LinearLayout.LayoutParams p = Ui.weight(1);
+            p.setMargins(dp(2), 0, dp(2), 0);
+            daily.addView(c, p);
+        }
+    }
+
+    private View rideCard(Weather.Ride r) {
+        LinearLayout c = Ui.col(a);
+        c.setPadding(dp(12), dp(10), dp(12), dp(10));
+        Ui.focusable(c, 14, Ui.SURFACE);
+        LinearLayout head = Ui.row(a);
+        head.addView(Ui.dot(a, Weather.color(r.level), 12));
+        head.addView(Ui.space(a, 8, 1));
+        head.addView(Ui.oneLine(Ui.bold(a, r.label, 14, Ui.TEXT)), Ui.weight(1));
+        c.addView(head);
+        c.addView(Ui.text(a, r.window, 11, Ui.MUTED));
+        TextView v = Ui.bold(a, Weather.verdict(r.level), 15, Weather.color(r.level));
+        v.setPadding(0, dp(6), 0, dp(4));
+        c.addView(v);
+        if (r.valid) {
+            c.addView(Ui.oneLine(Ui.text(a, Weather.fmt(r.tMin) + "°/" + Weather.fmt(r.tMax) + "°  ☔ " + Math.round(r.probMax) + "%  💨 " + Math.round(r.gustMax), 11, Ui.TEXT)));
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < Math.min(2, r.reasons.size()); i++) { if (sb.length() > 0) sb.append("\n"); sb.append("• ").append(r.reasons.get(i)); }
+        TextView why = Ui.lines(Ui.text(a, sb.toString(), 11, Ui.MUTED), 3);
+        why.setPadding(0, dp(4), 0, 0);
+        c.addView(why);
+        return c;
+    }
+
+    private void renderAlerts(JSONObject o) {
+        alerts.removeAllViews();
+        alerts.addView(SportViews.section(a, "Avvisi ufficiali"));
+        JSONObject al = o != null ? o.optJSONObject("alerts") : null;
+        JSONArray items = al != null ? al.optJSONArray("items") : null;
+        if (items != null && items.length() > 0) {
+            for (int i = 0; i < Math.min(3, items.length()); i++) {
+                JSONObject it = items.optJSONObject(i);
+                if (it == null) continue;
+                String lv = it.optString("level", "yellow");
+                int col = lv.equals("red") ? Ui.RED : lv.equals("orange") ? Ui.ORANGE : Ui.YELLOW;
+                alerts.addView(Ui.lines(Ui.bold(a, it.optString("event"), 12, col), 2));
+                alerts.addView(Ui.oneLine(Ui.text(a, it.optString("when"), 10, Ui.MUTED)));
+                alerts.addView(Ui.space(a, 1, 4));
+            }
+            alerts.addView(Ui.text(a, "Fonte: " + al.optString("source", "Meteoalarm"), 9, Ui.FAINT));
+        } else {
+            alerts.addView(Ui.text(a, o == null ? "Bollettino allerta Veneto:" : "Nessun avviso in corso", 11, Ui.MUTED));
+            if (o == null) {
+                ImageView q = new ImageView(a);
+                Bitmap b = Ui.qr("https://www.regione.veneto.it/web/protezione-civile/cfd", dp(80));
+                if (b != null) q.setImageBitmap(b);
+                q.setPadding(dp(4), dp(4), dp(4), dp(4));
+                q.setBackground(Ui.round(0xFFFFFFFF, dp(6)));
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(84), dp(84));
+                p.topMargin = dp(6);
+                alerts.addView(q, p);
+            }
+        }
+    }
+}

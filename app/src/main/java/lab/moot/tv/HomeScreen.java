@@ -1,0 +1,356 @@
+package lab.moot.tv;
+
+import android.graphics.Color;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+import java.util.Calendar;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Home minimal: orologio grande, meteo, semaforo scooter, tre schede informative, dock preferiti centrato
+ * e una riga di scorciatoie. Tutto dentro i margini sicuri della TV (niente testo tagliato).
+ */
+public class HomeScreen extends Screen {
+
+    private TextView clock, date, temp, wDesc, wMinMax, alertBar;
+    private TextView rideDot, rideText;
+    private LinearLayout dock;
+    private TextView hellasTitle, hellasSub, siteTitle, siteSub, cryptoTitle, cryptoSub;
+    private View siteDot;
+    private ImageView hellasHome, hellasAway;
+    private long lastWeather, lastCrypto, lastHellas, lastSite;
+    private View firstDock;
+
+    public HomeScreen(MainActivity a) { super(a); }
+
+    @Override public boolean isHome() { return true; }
+
+    @Override
+    protected View build() {
+        FrameLayout root = Ui.safeRoot(a);
+        root.setBackgroundColor(Ui.BG);
+        LinearLayout main = Ui.col(a);
+        root.addView(main, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // Avviso meteo ufficiale (nascosto se non ce ne sono)
+        alertBar = Ui.bold(a, "", 13, Color.BLACK);
+        alertBar.setPadding(dp(12), dp(6), dp(12), dp(6));
+        alertBar.setBackground(Ui.round(Ui.ORANGE, dp(8)));
+        alertBar.setVisibility(View.GONE);
+        main.addView(alertBar, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // ---------- riga alta: orologio | meteo
+        LinearLayout top = Ui.row(a);
+        top.setGravity(Gravity.TOP);
+        LinearLayout left = Ui.col(a);
+        TextView brand = Ui.bold(a, "M O O T   L A B", 12, Ui.FAINT);
+        left.addView(brand);
+        clock = Ui.light(a, Screen.clock(), 104, Ui.TEXT);
+        clock.setPadding(0, dp(4), 0, 0);
+        left.addView(clock);
+        date = Ui.text(a, "", 20, Ui.MUTED);
+        date.setPadding(dp(4), dp(2), 0, 0);
+        left.addView(date);
+        top.addView(left, Ui.weight(1));
+
+        LinearLayout right = Ui.col(a);
+        right.setGravity(Gravity.END);
+        temp = Ui.light(a, "–°", 56, Ui.TEXT);
+        temp.setGravity(Gravity.END);
+        right.addView(temp);
+        wDesc = Ui.text(a, Config.CITY, 16, Ui.MUTED);
+        wDesc.setGravity(Gravity.END);
+        right.addView(wDesc);
+        wMinMax = Ui.text(a, "", 13, Ui.FAINT);
+        wMinMax.setGravity(Gravity.END);
+        wMinMax.setPadding(0, dp(3), 0, dp(10));
+        right.addView(wMinMax);
+
+        // semaforo scooter
+        LinearLayout ride = Ui.row(a);
+        ride.setPadding(dp(12), dp(8), dp(12), dp(8));
+        Ui.focusable(ride, 12, Ui.SURFACE);
+        rideDot = Ui.bold(a, "●", 16, Ui.GREEN);
+        ride.addView(rideDot);
+        ride.addView(Ui.space(a, 8, 1));
+        rideText = Ui.lines(Ui.text(a, "Scooter: carico previsioni…", 13, Ui.TEXT), 2);
+        rideText.setMaxWidth(dp(300));
+        ride.addView(rideText);
+        ride.setOnClickListener(v -> a.open(new WeatherScreen(a)));
+        right.addView(ride, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        top.addView(right, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        main.addView(top, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        main.addView(Ui.space(a, 1, 1), Ui.weightV(1));
+
+        // ---------- tre schede informative
+        LinearLayout info = Ui.row(a);
+        info.setGravity(Gravity.CENTER);
+
+        LinearLayout hellas = infoCard();
+        LinearLayout hRow = Ui.row(a);
+        hellasHome = Ui.image(a, 22, 22); hellasHome.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        hellasAway = Ui.image(a, 22, 22); hellasAway.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        hRow.addView(hellasHome);
+        hRow.addView(Ui.space(a, 6, 1));
+        hellasTitle = Ui.oneLine(Ui.bold(a, "Hellas Verona", 14, Ui.TEXT));
+        hRow.addView(hellasTitle, Ui.weight(1));
+        hRow.addView(Ui.space(a, 6, 1));
+        hRow.addView(hellasAway);
+        hellas.addView(hRow);
+        hellasSub = Ui.oneLine(Ui.text(a, "Classifica e prossime partite", 12, Ui.MUTED));
+        hellasSub.setPadding(0, dp(4), 0, 0);
+        hellas.addView(hellasSub);
+        hellas.setOnClickListener(v -> a.open(new HellasScreen(a)));
+        info.addView(hellas, new LinearLayout.LayoutParams(dp(290), dp(62)));
+        info.addView(Ui.space(a, 12, 1));
+
+        LinearLayout site = infoCard();
+        LinearLayout sRow = Ui.row(a);
+        siteDot = Ui.dot(a, Ui.FAINT, 10);
+        sRow.addView(siteDot);
+        sRow.addView(Ui.space(a, 8, 1));
+        siteTitle = Ui.oneLine(Ui.bold(a, Config.SITE_NAME, 14, Ui.TEXT));
+        sRow.addView(siteTitle);
+        site.addView(sRow);
+        siteSub = Ui.oneLine(Ui.text(a, "Controllo in corso…", 12, Ui.MUTED));
+        siteSub.setPadding(0, dp(4), 0, 0);
+        site.addView(siteSub);
+        site.setOnClickListener(v -> a.open(new SiteScreen(a)));
+        info.addView(site, new LinearLayout.LayoutParams(dp(270), dp(62)));
+        info.addView(Ui.space(a, 12, 1));
+
+        LinearLayout crypto = infoCard();
+        cryptoTitle = Ui.oneLine(Ui.bold(a, "₿ —", 14, Ui.TEXT));
+        crypto.addView(cryptoTitle);
+        cryptoSub = Ui.oneLine(Ui.text(a, "Ξ —", 12, Ui.MUTED));
+        cryptoSub.setPadding(0, dp(4), 0, 0);
+        crypto.addView(cryptoSub);
+        crypto.setOnClickListener(v -> a.open(new WebScreen(a, "Mercati", "https://www.coingecko.com/it")));
+        info.addView(crypto, new LinearLayout.LayoutParams(dp(220), dp(62)));
+        main.addView(info, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        main.addView(Ui.space(a, 1, 16));
+
+        // ---------- dock preferiti (centrato, larghezza fissa per elemento)
+        dock = Ui.row(a);
+        dock.setGravity(Gravity.CENTER);
+        main.addView(dock, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(70)));
+
+        main.addView(Ui.space(a, 1, 12));
+
+        // ---------- scorciatoie
+        LinearLayout sc = Ui.row(a);
+        sc.setGravity(Gravity.CENTER);
+        addChip(sc, "Hellas", () -> a.open(new HellasScreen(a)));
+        addChip(sc, "Sport", () -> a.open(new SportScreen(a)));
+        addChip(sc, "Notizie", () -> a.open(new NewsScreen(a)));
+        addChip(sc, "Meteo", () -> a.open(new WeatherScreen(a)));
+        addChip(sc, "Webcam", () -> a.open(new WebcamScreen(a)));
+        addChip(sc, "Singletracks", () -> a.open(new SiteScreen(a)));
+        addChip(sc, "Corsa", () -> a.open(new RunScreen(a)));
+        addChip(sc, "Tutte le app", () -> a.open(new AppsScreen(a)));
+        main.addView(sc, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return root;
+    }
+
+    private LinearLayout infoCard() {
+        LinearLayout c = Ui.col(a);
+        c.setGravity(Gravity.CENTER_VERTICAL);
+        c.setPadding(dp(12), dp(8), dp(12), dp(8));
+        Ui.focusable(c, 12, Ui.SURFACE);
+        return c;
+    }
+
+    private void addChip(LinearLayout parent, String label, Runnable r) {
+        TextView t = Ui.chip(a, label, v -> r.run());
+        LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.setMargins(dp(4), 0, dp(4), 0);
+        parent.addView(t, p);
+    }
+
+    @Override public View firstFocus() { return firstDock; }
+
+    @Override
+    public void onShow() {
+        buildDock();
+        refresh();
+    }
+
+    private void buildDock() {
+        dock.removeAllViews();
+        List<Apps.App> all = Apps.all(a);
+        List<Apps.App> fav = Apps.favorites(a, all);
+        firstDock = null;
+        int max = Math.min(fav.size(), 7);
+        for (int i = 0; i < max; i++) {
+            Apps.App app = fav.get(i);
+            View tile = appTile(app);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(96), dp(54));
+            p.setMargins(dp(5), 0, dp(5), 0);
+            dock.addView(tile, p);
+            if (firstDock == null) firstDock = tile;
+        }
+        // tile "altre app"
+        TextView more = Ui.bold(a, "⋯\nAltre app", 12, Ui.MUTED);
+        more.setGravity(Gravity.CENTER);
+        Ui.focusable(more, 10, Ui.SURFACE);
+        more.setOnClickListener(v -> a.open(new AppsScreen(a)));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(76), dp(54));
+        p.setMargins(dp(5), 0, dp(5), 0);
+        dock.addView(more, p);
+        if (firstDock == null) firstDock = more;
+    }
+
+    View appTile(Apps.App app) {
+        FrameLayout f = new FrameLayout(a);
+        Ui.focusable(f, 10, Ui.SURFACE_2);
+        f.setClipToOutline(true);
+        if (app.banner != null) {
+            ImageView iv = new ImageView(a);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setImageDrawable(app.banner);
+            f.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        } else {
+            LinearLayout c = Ui.col(a);
+            c.setGravity(Gravity.CENTER);
+            ImageView iv = new ImageView(a);
+            if (app.icon != null) iv.setImageDrawable(app.icon);
+            c.addView(iv, new LinearLayout.LayoutParams(dp(30), dp(30)));
+            TextView t = Ui.oneLine(Ui.text(a, app.label, 10, Ui.TEXT));
+            t.setGravity(Gravity.CENTER);
+            c.addView(t);
+            f.addView(c, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        f.setContentDescription(app.label);
+        f.setOnClickListener(v -> a.launchApp(app.pkg));
+        return f;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        clock.setText(Screen.clock());
+        Calendar c = Calendar.getInstance();
+        String[] days = {"", "domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"};
+        String[] months = {"gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"};
+        date.setText(days[c.get(Calendar.DAY_OF_WEEK)] + " " + c.get(Calendar.DAY_OF_MONTH) + " " + months[c.get(Calendar.MONTH)]);
+        refresh();
+    }
+
+    @Override
+    public void refresh() {
+        long now = System.currentTimeMillis();
+        if (now - lastWeather > 10 * 60_000) { lastWeather = now; loadWeather(); }
+        if (now - lastCrypto > 5 * 60_000) { lastCrypto = now; loadCrypto(); }
+        boolean matchSoon = HellasData.cached() != null && HellasData.cached().live != null;
+        if (now - lastHellas > (matchSoon ? 60_000 : 15 * 60_000)) { lastHellas = now; loadHellas(); }
+        if (now - lastSite > 60_000) { lastSite = now; loadSite(); }
+    }
+
+    private void loadWeather() {
+        Net.cached("weather", Weather.url(), null, 10 * 60_000, (body, fresh, saved) -> {
+            Weather w = Weather.parse(body);
+            if (w == null) return;
+            temp.setText(Weather.icon(w.curCode, w.isDay) + " " + Weather.fmt(w.curTemp) + "°");
+            wDesc.setText(Config.CITY + " · " + Weather.desc(w.curCode));
+            if (!w.days.isEmpty()) {
+                Weather.Day today = w.days.size() > 1 ? w.days.get(1) : w.days.get(0); // past_days=1 → indice 1 = oggi
+                Weather.Day tom = w.days.size() > 2 ? w.days.get(2) : null;
+                String s = "oggi " + Weather.fmt(today.min) + "° / " + Weather.fmt(today.max) + "°";
+                if (tom != null) s += "   ·   domani " + Weather.icon(tom.code, true) + " " + Weather.fmt(tom.min) + "° / " + Weather.fmt(tom.max) + "°";
+                wMinMax.setText(s);
+            }
+            List<Weather.Ride> rides = w.nextRides(1);
+            if (!rides.isEmpty()) {
+                Weather.Ride r = rides.get(0);
+                rideDot.setTextColor(Weather.color(r.level));
+                rideText.setText("Scooter " + r.label + " " + r.window + "\n" + Weather.verdict(r.level) + " · " + r.reasons.get(0));
+            }
+        });
+        Backend.state((o, saved) -> {
+            if (o == null) return;
+            JSONObject al = o.optJSONObject("alerts");
+            String txt = al != null ? al.optString("headline", "") : "";
+            if (!txt.isEmpty()) {
+                alertBar.setText("⚠  " + txt);
+                String lv = al.optString("level", "yellow");
+                alertBar.setBackground(Ui.round(lv.equals("red") ? Ui.RED : lv.equals("orange") ? Ui.ORANGE : Ui.YELLOW, dp(8)));
+                alertBar.setVisibility(View.VISIBLE);
+            } else alertBar.setVisibility(View.GONE);
+        });
+    }
+
+    private void loadCrypto() {
+        String url = "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=eur&include_24hr_change=true";
+        java.util.Map<String, String> h = null;
+        if (!Config.COINGECKO_DEMO_KEY.isEmpty()) { h = new java.util.HashMap<>(); h.put("x-cg-demo-api-key", Config.COINGECKO_DEMO_KEY); }
+        Net.cached("crypto", url, h, 5 * 60_000, (body, fresh, saved) -> {
+            try {
+                JSONObject o = new JSONObject(body);
+                cryptoTitle.setText(coin("₿", o.getJSONObject("bitcoin")));
+                cryptoSub.setText(coin("Ξ", o.getJSONObject("ethereum")));
+            } catch (Exception ignored) { }
+        });
+    }
+
+    private static String coin(String sym, JSONObject o) {
+        double p = o.optDouble("eur"), ch = o.optDouble("eur_24h_change", 0);
+        String price = String.format(Locale.ITALY, "%,.0f €", p);
+        return sym + "  " + price + "   " + (ch >= 0 ? "▲" : "▼") + String.format(Locale.ITALY, "%.1f%%", Math.abs(ch));
+    }
+
+    private void loadHellas() {
+        HellasData.load(d -> {
+            if (d == null) return;
+            if (d.live != null) {
+                Espn.Match m = d.live;
+                hellasTitle.setText("LIVE  " + m.home.shortName + " " + m.home.score + "-" + m.away.score + " " + m.away.shortName);
+                hellasTitle.setTextColor(Ui.RED);
+                hellasSub.setText(m.detail);
+                Img.load(hellasHome, m.home.logo, 64);
+                Img.load(hellasAway, m.away.logo, 64);
+            } else if (!d.next.isEmpty()) {
+                Espn.Match m = d.next.get(0);
+                hellasTitle.setTextColor(Ui.TEXT);
+                hellasTitle.setText(m.home.shortName + " – " + m.away.shortName);
+                String pos = d.me != null ? d.me.rank + "° in " + d.league.name + " · " : "";
+                hellasSub.setText(pos + Espn.when(m.time));
+                Img.load(hellasHome, m.home.logo, 64);
+                Img.load(hellasAway, m.away.logo, 64);
+            } else if (d.me != null) {
+                hellasSub.setText(d.me.rank + "° in " + d.league.name + " · " + d.me.points + " punti");
+            }
+        });
+    }
+
+    private void loadSite() {
+        Backend.checkSite(c -> {
+            ((android.graphics.drawable.GradientDrawable) siteDot.getBackground()).setColor(c.up ? Ui.GREEN : Ui.RED);
+            siteTitle.setText(Config.SITE_NAME + (c.up ? "" : " · OFFLINE"));
+            siteTitle.setTextColor(c.up ? Ui.TEXT : Ui.RED);
+            final String base = c.up ? "Online · " + c.ms + " ms" : c.error;
+            siteSub.setText(base);
+            Backend.state((o, saved) -> {
+                if (o == null) return;
+                JSONObject ga = o.optJSONObject("analytics");
+                if (ga == null) return;
+                int rt = ga.optInt("realtime", -1);
+                JSONObject today = ga.optJSONObject("today");
+                String extra = "";
+                if (rt >= 0) extra += " · " + rt + " ora";
+                if (today != null) extra += " · " + today.optInt("users") + " oggi";
+                siteSub.setText(base + extra);
+            });
+        });
+    }
+}

@@ -1,0 +1,325 @@
+/**
+ * MOOT LAB TV — Worker Cloudflare (piano gratuito)
+ *
+ * Ogni 5 minuti: controlla thesingletracks.com e legge gli utenti in tempo reale di Google Analytics.
+ * A rotazione (un compito per giro, per restare nei limiti CPU del piano gratuito):
+ *   GA4 completo · Strava · avvisi meteo Veneto · WordPress
+ * La TV legge tutto con una sola chiamata: GET /api/state  (header X-App-Key)
+ *
+ * Binding richiesti:  KV (KV namespace)
+ * Secret richiesti:   APP_KEY
+ * Facoltativi:        GA_PROPERTY_ID, GA_SA_JSON, SITE_SINCE (AAAA-MM-GG)
+ *                     STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET
+ *                     TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID   (avviso sul telefono se il sito va giù)
+ */
+
+const SITE = "https://thesingletracks.com/";
+const ALERT_AREA = "Veneto";
+const METEOALARM = "https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-italy";
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+
+    if (url.pathname === "/api/state") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      const state = (await env.KV.get("state", "json")) || {};
+      // se il cron è fermo da più di 15 minuti, aggiorna subito
+      if (!state.updatedAt || Date.now() - state.updatedAt > 15 * 60000) ctx.waitUntil(run(env, true));
+      return json(publicState(state));
+    }
+
+    if (url.pathname === "/api/refresh") {
+      if (url.searchParams.get("key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      const s = await run(env, true);
+      return json(publicState(s));
+    }
+
+    if (url.pathname === "/strava/connect") {
+      if (url.searchParams.get("key") !== env.APP_KEY) return new Response("Aggiungi ?key=LA_TUA_APP_KEY", { status: 401 });
+      const redirect = `${url.origin}/strava/callback`;
+      const auth = `https://www.strava.com/oauth/authorize?client_id=${env.STRAVA_CLIENT_ID}&response_type=code&redirect_uri=${encodeURIComponent(redirect)}&approval_prompt=auto&scope=read,activity:read_all&state=${encodeURIComponent(env.APP_KEY)}`;
+      return Response.redirect(auth, 302);
+    }
+
+    if (url.pathname === "/strava/callback") {
+      if (url.searchParams.get("state") !== env.APP_KEY) return new Response("Richiesta non valida", { status: 401 });
+      const code = url.searchParams.get("code");
+      const r = await fetch("https://www.strava.com/oauth/token", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ client_id: env.STRAVA_CLIENT_ID, client_secret: env.STRAVA_CLIENT_SECRET, code, grant_type: "authorization_code" }),
+      });
+      const t = await r.json();
+      if (!t.refresh_token) return new Response("Errore Strava: " + JSON.stringify(t), { status: 500 });
+      await env.KV.put("strava_refresh", t.refresh_token);
+      const state = (await env.KV.get("state", "json")) || {};
+      state.strava = await strava(env).catch((e) => ({ error: String(e) }));
+      await env.KV.put("state", JSON.stringify(state));
+      return new Response("<h2>Strava collegato ✔</h2><p>Puoi chiudere questa pagina: la TV mostrerà le tue corse.</p>", { headers: { "content-type": "text/html; charset=utf-8" } });
+    }
+
+    return new Response("MOOT LAB TV backend attivo", { headers: { "content-type": "text/plain; charset=utf-8" } });
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(run(env, false));
+  },
+};
+
+function publicState(s) {
+  const { gaToken, ...rest } = s || {};
+  return rest;
+}
+
+async function run(env, all) {
+  const state = (await env.KV.get("state", "json")) || {};
+  const slot = Math.floor(Date.now() / 300000) % 4;
+
+  state.site = await siteCheck(env, state.site || {}).catch((e) => ({ ...(state.site || {}), error: String(e) }));
+  if (env.GA_SA_JSON && env.GA_PROPERTY_ID) {
+    state.analytics = state.analytics || {};
+    state.analytics.realtime = await gaRealtime(env, state).catch(() => state.analytics.realtime);
+  }
+  const tasks = [
+    async () => { if (env.GA_SA_JSON && env.GA_PROPERTY_ID) state.analytics = { ...(await gaReports(env, state)), realtime: state.analytics?.realtime }; },
+    async () => { if (env.STRAVA_CLIENT_ID) { const s = await strava(env); if (s) state.strava = s; } },
+    async () => { state.alerts = await alerts(); },
+    async () => { state.wordpress = await wordpress(); },
+  ];
+  if (all) { for (const t of tasks) await t().catch((e) => console.log("task", e)); }
+  else await tasks[slot]().catch((e) => console.log("task", e));
+
+  state.updatedAt = Date.now();
+  await env.KV.put("state", JSON.stringify(state));
+  return state;
+}
+
+// ------------------------------------------------------------------ sito
+
+async function siteCheck(env, prev) {
+  const t0 = Date.now();
+  let up = false, code = 0, reason = "";
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    const r = await fetch(SITE + "?uptime=" + Math.floor(t0 / 60000), { signal: ctrl.signal, headers: { "user-agent": "MOOT LAB uptime" }, cf: { cacheTtl: 0 } });
+    clearTimeout(timer);
+    code = r.status;
+    const body = await r.text();
+    up = r.ok && body.toLowerCase().includes("</html>");
+    if (!up) reason = r.status >= 500 ? "Errore server " + r.status : "HTTP " + r.status;
+  } catch (e) {
+    reason = e.name === "AbortError" ? "Nessuna risposta (15 s)" : "Irraggiungibile";
+  }
+  const ms = Date.now() - t0;
+  const checks = (prev.checks || []).concat([{ t: t0, up, ms }]).slice(-288);
+  const days = prev.days || {};
+  const d = new Date(t0).toISOString().slice(0, 10);
+  days[d] = days[d] || { ok: 0, total: 0 };
+  days[d].total++; if (up) days[d].ok++;
+  for (const k of Object.keys(days).sort().slice(0, -7)) delete days[k];
+  const incidents = prev.incidents || [];
+  const wasUp = prev.up !== false;
+  if (wasUp && !up) { incidents.unshift({ start: t0, reason }); await notify(env, `🔴 ${SITE} OFFLINE: ${reason}`); }
+  if (!wasUp && up) { if (incidents[0] && !incidents[0].end) incidents[0].end = t0; await notify(env, `🟢 ${SITE} di nuovo online (${ms} ms)`); }
+  const pct = (arr) => arr.length ? (Math.round(arr.filter((c) => c.up).length / arr.length * 1000) / 10).toFixed(1) : "–";
+  const tot = Object.values(days).reduce((a, x) => ({ ok: a.ok + x.ok, total: a.total + x.total }), { ok: 0, total: 0 });
+  return {
+    up, code, ms, reason, checkedAt: t0, checks, days,
+    incidents: incidents.slice(0, 10),
+    uptime24h: pct(checks),
+    uptime7d: tot.total ? (Math.round(tot.ok / tot.total * 1000) / 10).toFixed(1) : "–",
+  };
+}
+
+async function notify(env, text) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
+  await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text }),
+  }).catch(() => {});
+}
+
+// ------------------------------------------------------------------ Google Analytics 4
+
+async function gaToken(env, state) {
+  if (state.gaToken && state.gaToken.exp > Date.now() + 60000) return state.gaToken.value;
+  const sa = JSON.parse(env.GA_SA_JSON);
+  const now = Math.floor(Date.now() / 1000);
+  const enc = (o) => b64url(new TextEncoder().encode(JSON.stringify(o)));
+  const unsigned = enc({ alg: "RS256", typ: "JWT" }) + "." + enc({
+    iss: sa.client_email, scope: "https://www.googleapis.com/auth/analytics.readonly",
+    aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600,
+  });
+  const pem = sa.private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned)));
+  const jwt = unsigned + "." + b64url(sig);
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: jwt }),
+  });
+  const t = await r.json();
+  if (!t.access_token) throw new Error("GA token: " + JSON.stringify(t));
+  state.gaToken = { value: t.access_token, exp: Date.now() + (t.expires_in || 3600) * 1000 };
+  return t.access_token;
+}
+
+function b64url(bytes) {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function ga(env, state, method, body) {
+  const token = await gaToken(env, state);
+  const r = await fetch(`https://analyticsdata.googleapis.com/v1beta/properties/${env.GA_PROPERTY_ID}:${method}`, {
+    method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  const j = await r.json();
+  if (j.error) throw new Error(j.error.message);
+  return j;
+}
+
+async function gaRealtime(env, state) {
+  const j = await ga(env, state, "runRealtimeReport", { metrics: [{ name: "activeUsers" }] });
+  return Number(j.rows?.[0]?.metricValues?.[0]?.value || 0);
+}
+
+async function gaReports(env, state) {
+  const since = env.SITE_SINCE || "2020-01-01";
+  const m = (n) => ({ name: n });
+  const j = await ga(env, state, "batchRunReports", {
+    requests: [
+      { dateRanges: [{ startDate: "today", endDate: "today", name: "today" }, { startDate: "yesterday", endDate: "yesterday", name: "yesterday" }, { startDate: "7daysAgo", endDate: "yesterday", name: "d7" }, { startDate: "30daysAgo", endDate: "yesterday", name: "d30" }], metrics: [m("activeUsers"), m("screenPageViews")] },
+      { dateRanges: [{ startDate: "60daysAgo", endDate: "31daysAgo" }], metrics: [m("activeUsers"), m("screenPageViews")] },
+      { dateRanges: [{ startDate: since, endDate: "today" }], metrics: [m("totalUsers"), m("screenPageViews")] },
+      { dateRanges: [{ startDate: "365daysAgo", endDate: "today" }], dimensions: [m("yearMonth")], metrics: [m("activeUsers"), m("screenPageViews")], orderBys: [{ dimension: { dimensionName: "yearMonth" } }] },
+      { dateRanges: [{ startDate: "30daysAgo", endDate: "yesterday" }], dimensions: [m("pageTitle")], metrics: [m("screenPageViews")], orderBys: [{ metric: { metricName: "screenPageViews" }, desc: true }], limit: 8 },
+    ],
+  });
+  const R = j.reports || [];
+  const val = (row, i) => Number(row?.metricValues?.[i]?.value || 0);
+  const out = { updatedAt: Date.now() };
+  for (const row of R[0]?.rows || []) {
+    const name = row.dimensionValues?.[0]?.value;
+    out[name] = { users: val(row, 0), views: val(row, 1) };
+  }
+  for (const k of ["today", "yesterday", "d7", "d30"]) out[k] = out[k] || { users: 0, views: 0 };
+  const prev = R[1]?.rows?.[0];
+  out.d30.prevUsers = val(prev, 0);
+  out.d30.prevViews = val(prev, 1);
+  const tot = R[2]?.rows?.[0];
+  out.total = { users: val(tot, 0), views: val(tot, 1), since: since.split("-").reverse().join("/") };
+  out.months = (R[3]?.rows || []).map((r) => ({ ym: r.dimensionValues[0].value, users: val(r, 0), views: val(r, 1) })).slice(-12);
+  out.top = (R[4]?.rows || []).map((r) => ({ title: r.dimensionValues[0].value, views: val(r, 0) }));
+  return out;
+}
+
+// ------------------------------------------------------------------ Strava
+
+async function strava(env) {
+  const refresh = await env.KV.get("strava_refresh");
+  if (!refresh) return null;
+  const tr = await fetch("https://www.strava.com/oauth/token", {
+    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: env.STRAVA_CLIENT_ID, client_secret: env.STRAVA_CLIENT_SECRET, grant_type: "refresh_token", refresh_token: refresh }),
+  });
+  const t = await tr.json();
+  if (!t.access_token) throw new Error("Strava token: " + JSON.stringify(t));
+  if (t.refresh_token && t.refresh_token !== refresh) await env.KV.put("strava_refresh", t.refresh_token);
+  const H = { authorization: "Bearer " + t.access_token };
+  const api = (p) => fetch("https://www.strava.com/api/v3" + p, { headers: H }).then((r) => r.json());
+  const me = await api("/athlete");
+  const stats = await api(`/athletes/${me.id}/stats`);
+  const after = Math.floor(Date.now() / 1000) - 84 * 86400;
+  const acts = await api(`/athlete/activities?per_page=100&after=${after}`);
+  const tot = (x) => x ? { count: x.count, distance: x.distance, moving: x.moving_time, elev: x.elevation_gain } : null;
+  const list = Array.isArray(acts) ? acts : [];
+  // km per settimana (ultime 12), solo corsa
+  const weeks = [];
+  const monday = (d) => { const x = new Date(d); const day = (x.getUTCDay() + 6) % 7; x.setUTCDate(x.getUTCDate() - day); x.setUTCHours(0, 0, 0, 0); return x.getTime(); };
+  const thisWeek = monday(Date.now());
+  for (let i = 11; i >= 0; i--) {
+    const start = thisWeek - i * 7 * 86400000;
+    const km = list.filter((a) => /Run/.test(a.sport_type || a.type) && monday(a.start_date) === start).reduce((s, a) => s + a.distance / 1000, 0);
+    const d = new Date(start);
+    weeks.push({ label: `${d.getUTCDate()}/${d.getUTCMonth() + 1}`, km: Math.round(km * 10) / 10 });
+  }
+  const typeIt = { Run: "Corsa", TrailRun: "Trail", Walk: "Camminata", Hike: "Escursione", Ride: "Bici", MountainBikeRide: "MTB", Workout: "Allenamento" };
+  return {
+    athlete: { name: `${me.firstname || ""} ${me.lastname || ""}`.trim(), photo: me.profile, city: [me.city, me.country].filter(Boolean).join(", ") },
+    ytd: tot(stats.ytd_run_totals), recent: tot(stats.recent_run_totals), all: tot(stats.all_run_totals),
+    weeks,
+    activities: list.sort((a, b) => b.start_date.localeCompare(a.start_date)).slice(0, 10).map((a) => ({
+      name: a.name, type: typeIt[a.sport_type] || a.sport_type, date: Date.parse(a.start_date),
+      distance: a.distance, moving: a.moving_time, elev: a.total_elevation_gain, hr: Math.round(a.average_heartrate || 0),
+    })),
+    updatedAt: Date.now(),
+  };
+}
+
+// ------------------------------------------------------------------ Avvisi meteo (Meteoalarm / MeteoAM)
+
+async function alerts() {
+  const r = await fetch(METEOALARM, { cf: { cacheTtl: 600 } });
+  const xml = await r.text();
+  const items = [];
+  const now = Date.now();
+  let i = 0;
+  while ((i = xml.indexOf("<entry>", i)) >= 0) {
+    const j = xml.indexOf("</entry>", i);
+    if (j < 0) break;
+    const e = xml.slice(i, j);
+    i = j;
+    const tag = (n) => { const m = e.match(new RegExp(`<${n}[^>]*>([\\s\\S]*?)</${n}>`)); return m ? m[1].trim() : ""; };
+    if (!tag("cap:areaDesc").includes(ALERT_AREA)) continue;
+    const expires = Date.parse(tag("cap:expires"));
+    if (expires && expires < now) continue;
+    const aw = tag("cap:awareness_level").toLowerCase();
+    const level = aw.includes("red") ? "red" : aw.includes("orange") ? "orange" : aw.includes("yellow") ? "yellow" : "";
+    if (!level) continue;
+    const onset = Date.parse(tag("cap:onset"));
+    const type = (tag("cap:awareness_type").split(";")[1] || tag("cap:event")).trim();
+    const f = (t) => new Date(t).toLocaleString("it-IT", { timeZone: "Europe/Rome", weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    items.push({ level, event: `Allerta ${{ yellow: "gialla", orange: "arancione", red: "rossa" }[level]} · ${tradType(type)}`, when: onset ? `dal ${f(onset)} al ${f(expires)}` : "", onset });
+  }
+  const rank = { red: 3, orange: 2, yellow: 1 };
+  items.sort((a, b) => rank[b.level] - rank[a.level] || a.onset - b.onset);
+  const uniq = [];
+  for (const it of items) if (!uniq.find((u) => u.event === it.event && u.when === it.when)) uniq.push(it);
+  return {
+    items: uniq.slice(0, 5),
+    headline: uniq[0] ? `${uniq[0].event} ${ALERT_AREA} · ${uniq[0].when}` : "",
+    level: uniq[0]?.level || "",
+    source: "Meteoalarm/MeteoAM (avvisi meteo; l'allerta ufficiale è quella della Protezione Civile del Veneto)",
+    updatedAt: now,
+  };
+}
+
+function tradType(t) {
+  const m = { wind: "vento", "snow-ice": "neve e ghiaccio", thunderstorm: "temporali", fog: "nebbia", "high-temperature": "caldo", "low-temperature": "freddo", rain: "pioggia", flooding: "alluvioni", "rain-flood": "piogge e allagamenti", avalanches: "valanghe", "forest-fire": "incendi" };
+  const k = (t || "").toLowerCase().trim();
+  return m[k] || t;
+}
+
+// ------------------------------------------------------------------ WordPress (dati pubblici)
+
+async function wordpress() {
+  const base = SITE.replace(/\/$/, "") + "/wp-json/wp/v2/";
+  const p = await fetch(base + "posts?per_page=1&_fields=id");
+  const c = await fetch(base + "comments?per_page=5&_fields=author_name,date_gmt,content");
+  const comments = c.ok ? await c.json() : [];
+  return {
+    posts: Number(p.headers.get("X-WP-Total") || 0),
+    comments: Number(c.headers.get("X-WP-Total") || 0),
+    latestComments: (Array.isArray(comments) ? comments : []).map((x) => ({
+      author: x.author_name, date: Date.parse(x.date_gmt + "Z"),
+      excerpt: (x.content?.rendered || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160),
+    })),
+    updatedAt: Date.now(),
+  };
+}

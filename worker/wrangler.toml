@@ -1,0 +1,10 @@
+name = "mootlab-tv"
+main = "index.js"
+compatibility_date = "2026-11-01"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[kv_namespaces]]
+binding = "KV"
+id = "INCOLLA_QUI_ID_DEL_KV"
