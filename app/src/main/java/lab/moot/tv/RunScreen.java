@@ -58,6 +58,7 @@ public class RunScreen extends Screen {
             }
             setUpdated(saved, true);
             render(s);
+            renderGarmin(o.optJSONObject("garmin"));
         });
     }
 
@@ -121,7 +122,10 @@ public class RunScreen extends Screen {
         top.addView(tile("Stato di forma", load != null ? load.optDouble("acute") + " km / 7 gg" : "–",
                 load != null ? load.optString("status") + "\nmedia " + load.optDouble("chronic") + " km/sett" : "", loadColor(load)));
         body.addView(top);
-        body.addView(Ui.space(a, 1, 10));
+        body.addView(Ui.space(a, 1, 8));
+        garminRow = Ui.row(a);
+        body.addView(garminRow);
+        body.addView(Ui.space(a, 1, 8));
 
         // ---------------- riga 2: previsioni | km/settimana | scarpe + uscite
         LinearLayout cols = Ui.row(a);
@@ -205,6 +209,49 @@ public class RunScreen extends Screen {
         TextView note = Ui.text(a, "VDOT e previsioni sono stime calcolate dalle tue corse (metodo Jack Daniels). VO₂max e stato di allenamento ufficiali Garmin arriveranno con l'API personale Garmin.", 9, Ui.FAINT);
         note.setPadding(0, dp(4), 0, 0);
         body.addView(note);
+    }
+
+    private LinearLayout garminRow;
+
+    /** Striscia "Salute Garmin": compare solo con i valori che Garmin restituisce davvero. */
+    private void renderGarmin(JSONObject g) {
+        if (garminRow == null) return;
+        garminRow.removeAllViews();
+        if (g == null || !g.has("endpoints")) return;
+        java.util.List<String[]> items = new java.util.ArrayList<>();
+        if (!g.isNull("restingHr") && g.optInt("restingHr") > 0) items.add(new String[]{"❤", "Riposo " + g.optInt("restingHr") + " bpm" + (g.optInt("restingHr7") > 0 ? " (7gg " + g.optInt("restingHr7") + ")" : "")});
+        if (!g.isNull("hrvLast") && g.optInt("hrvLast") > 0) items.add(new String[]{"〰", "HRV " + g.optInt("hrvLast") + " ms" + (g.optString("hrvStatus").isEmpty() || g.isNull("hrvStatus") ? "" : " · " + hrv(g.optString("hrvStatus")))});
+        if (!g.isNull("sleepHours") && g.optDouble("sleepHours") > 0) items.add(new String[]{"😴", String.format(Locale.ITALY, "%.1f h", g.optDouble("sleepHours")) + (g.optInt("sleepScore") > 0 ? " · score " + g.optInt("sleepScore") : "")});
+        if (!g.isNull("bodyBattery") && g.optInt("bodyBattery") > 0) items.add(new String[]{"🔋", "Body Battery " + g.optInt("bodyBattery")});
+        if (!g.isNull("steps") && g.optInt("steps") > 0) items.add(new String[]{"👣", String.format(Locale.ITALY, "%,d passi", g.optInt("steps"))});
+        if (!g.isNull("stress") && g.optInt("stress") > 0) items.add(new String[]{"🧠", "Stress " + g.optInt("stress")});
+        if (!g.isNull("vo2max") && g.optDouble("vo2max") > 0) items.add(new String[]{"🫁", "VO₂max Garmin " + Math.round(g.optDouble("vo2max"))});
+        if (!g.isNull("fitnessAge") && g.optInt("fitnessAge") > 0) items.add(new String[]{"🧬", "Età fitness " + g.optInt("fitnessAge")});
+        if (!g.isNull("heightCm") && g.optDouble("heightCm") > 0) items.add(new String[]{"📏", Math.round(g.optDouble("heightCm")) + " cm"});
+        if (!g.isNull("weightKg") && g.optDouble("weightKg") > 0) items.add(new String[]{"⚖", String.format(Locale.ITALY, "%.1f kg", g.optDouble("weightKg"))});
+        if (items.isEmpty()) {
+            garminRow.addView(Ui.text(a, "Garmin collegato: i dati di salute arrivano entro pochi minuti.", 11, Ui.FAINT));
+            return;
+        }
+        garminRow.addView(Ui.bold(a, "GARMIN  ", 10, 0xFF00A6E3));
+        for (String[] it : items) {
+            TextView t = Ui.oneLine(Ui.bold(a, it[0] + " " + it[1], 11, Ui.TEXT));
+            t.setPadding(dp(8), dp(4), dp(8), dp(4));
+            t.setBackground(Ui.round(Ui.SURFACE, dp(8)));
+            LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            p.setMargins(0, 0, dp(6), 0);
+            garminRow.addView(t, p);
+        }
+    }
+
+    private static String hrv(String s) {
+        switch (s.toUpperCase(Locale.ROOT)) {
+            case "BALANCED": return "bilanciato";
+            case "UNBALANCED": return "sbilanciato";
+            case "LOW": return "basso";
+            case "POOR": return "scarso";
+            default: return s.toLowerCase(Locale.ROOT);
+        }
     }
 
     private static int loadColor(JSONObject l) {

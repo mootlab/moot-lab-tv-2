@@ -31,6 +31,7 @@ jobs:
           SITE_SINCE: ${{ secrets.SITE_SINCE }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GARMIN_API_KEY: ${{ secrets.GARMIN_API_KEY }}
         run: |
           set -o pipefail
           echo "::notice::APP_KEY presente: $([ -n "$APP_KEY" ] && echo si || echo NO) · STRAVA: $([ -n "$STRAVA_CLIENT_ID" ] && echo si || echo NO)"
@@ -44,7 +45,7 @@ jobs:
           echo "::notice title=Backend::$URL"
           echo "Backend: $URL"
           echo "WORKER_URL=$URL" >> "$GITHUB_ENV"
-          for n in APP_KEY STRAVA_CLIENT_ID STRAVA_CLIENT_SECRET GA_SA_JSON SITE_SINCE TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID; do
+          for n in APP_KEY STRAVA_CLIENT_ID STRAVA_CLIENT_SECRET GA_SA_JSON SITE_SINCE TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID GARMIN_API_KEY; do
             v="${!n}"
             if [ -n "$v" ]; then printf '%s' "$v" | npx -y wrangler@4 secret put "$n" >/dev/null && echo "secret $n ok"; fi
           done
@@ -70,6 +71,24 @@ jobs:
           note("Sito", "online" if (s.get("site") or {}).get("up") else "offline")
           note("Strava", "collegato" if (s.get("strava") or {}).get("athlete") else "non collegato")
           note("WordPress", "OK" if (s.get("wordpress") or {}).get("posts") else "nessun dato")
+          g = s.get("garmin") or {}
+          note("Garmin", ("OK" if g.get("endpoints") else "non attivo") + " " + str(g.get("error", "")) + " endpoint=" + json.dumps(g.get("endpoints", {})) + " campi=" + ",".join(k for k, v in g.items() if v not in (None, [], {}) and k not in ("endpoints", "updatedAt", "hrvTrend")))
+          PY
+          # diagnostica link Strava (solo esito)
+          python3 - <<'PY'
+          import os, re, urllib.request, urllib.parse
+          key = os.environ.get("APP_KEY", "")
+          print(f"::notice title=APP_KEY::lunghezza {len(key)}, spazi o a capo: {'SI' if key != key.strip() or ' ' in key else 'no'}")
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *a, **k): return None
+          op = urllib.request.build_opener(NoRedirect)
+          url = os.environ["WORKER_URL"] + "/strava/connect?key=" + urllib.parse.quote(key.strip())
+          try:
+              r = op.open(url, timeout=20); print(f"::notice title=Strava connect::HTTP {r.status} (nessun rimando)")
+          except urllib.error.HTTPError as e:
+              loc = e.headers.get("Location", "")
+              q = urllib.parse.parse_qs(urllib.parse.urlparse(loc).query)
+              print(f"::notice title=Strava connect::HTTP {e.code} -> {urllib.parse.urlparse(loc).netloc} client_id={q.get('client_id',['?'])[0]} redirect_uri={q.get('redirect_uri',['?'])[0]}")
           PY
           rm -f state.json
 

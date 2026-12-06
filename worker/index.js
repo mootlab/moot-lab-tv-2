@@ -105,13 +105,13 @@ export default {
 };
 
 function publicState(s) {
-  const { gaToken, ...rest } = s || {};
+  const { gaToken, garminToken, ...rest } = s || {};
   return rest;
 }
 
 async function run(env, all) {
   const state = (await env.KV.get("state", "json")) || {};
-  const slot = Math.floor(Date.now() / 300000) % 4;
+  const slot = Math.floor(Date.now() / 300000) % 5;
 
   state.site = await siteCheck(env, state.site || {}).catch((e) => ({ ...(state.site || {}), error: String(e) }));
   if (env.GA_SA_JSON && env.GA_PROPERTY_ID) {
@@ -127,6 +127,7 @@ async function run(env, all) {
     async () => { if (env.STRAVA_CLIENT_ID) { const s = await strava(env); if (s) state.strava = s; } },
     async () => { state.alerts = await alerts(); },
     async () => { state.wordpress = await wordpress(); },
+    async () => { if (env.GARMIN_API_KEY) state.garmin = await garmin(env, state).catch((e) => ({ ...(state.garmin || {}), error: String(e.message || e) })); },
   ];
   if (all) { for (const t of tasks) await t().catch((e) => console.log("task", e)); }
   else await tasks[slot]().catch((e) => console.log("task", e));
@@ -416,6 +417,77 @@ function buildRunProfile(me, stats, list, now) {
       name: a.name, type: typeIt[a.sport_type] || a.sport_type, date: Date.parse(a.start_date),
       distance: a.distance, moving: a.moving_time, elev: a.total_elevation_gain, hr: Math.round(a.average_heartrate || 0),
     })),
+    updatedAt: Date.now(),
+  };
+}
+
+// ------------------------------------------------------------------ Garmin (Personal API ufficiale)
+
+const GARMIN = "https://personal.connectapi.garmin.com";
+
+async function garminToken(env, state) {
+  if (state.garminToken && state.garminToken.exp > Date.now() + 10 * 60000) return state.garminToken.value;
+  const r = await fetch(GARMIN + "/personalapitoken-service/personal-api/personal-api-key/token", {
+    method: "POST", headers: { authorization: "ApiKey " + env.GARMIN_API_KEY.trim() },
+  });
+  const txt = (await r.text()).trim();
+  if (!r.ok) throw new Error("Garmin token HTTP " + r.status);
+  let tok = txt;
+  try { const j = JSON.parse(txt); tok = j.access_token || j.token || j.accessToken || txt; } catch {}
+  state.garminToken = { value: tok, exp: Date.now() + 23 * 3600000 };
+  return tok;
+}
+
+async function garmin(env, state) {
+  const tok = await garminToken(env, state);
+  const status = {};
+  const get = async (name, path) => {
+    try {
+      const r = await fetch(GARMIN + path, { headers: { authorization: "Bearer " + tok, accept: "application/json" } });
+      status[name] = r.status;
+      if (!r.ok) return null;
+      return await r.json();
+    } catch (e) { status[name] = "err"; return null; }
+  };
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const today = new Date(Date.now() + 3600000); // ora italiana (circa)
+  const yday = new Date(today - 86400000);
+  const from = new Date(today - 28 * 86400000);
+  const pick = (o, ...keys) => { for (const k of keys) if (o && o[k] != null) return o[k]; return null; };
+
+  const sum = (await get("summary", `/usersummary-service/usersummary/daily?calendarDate=${iso(today)}`)) || {};
+  const sumY = (await get("summaryIeri", `/usersummary-service/usersummary/daily?calendarDate=${iso(yday)}`)) || {};
+  const sleepRaw = await get("sleep", `/sleep-service/sleep/dailySleep?date=${iso(today)}`);
+  const hrvRaw = await get("hrv", `/hrv-service/hrv/daily/${iso(from)}/${iso(today)}`);
+  const prof = await get("profile", `/userprofile-service/userprofile/user-settings`);
+  const fit = await get("fitnessAge", `/fitnessage-service/fitnessage/${iso(today)}`);
+
+  const sl = sleepRaw ? (sleepRaw.dailySleepDTO || sleepRaw) : null;
+  const hrvList = hrvRaw ? (hrvRaw.hrvSummaries || hrvRaw.hrvSummaryList || (Array.isArray(hrvRaw) ? hrvRaw : [])) : [];
+  const hrvLast = hrvList.length ? hrvList[hrvList.length - 1] : null;
+  const ud = prof ? (prof.userData || prof) : null;
+  const s = sum.totalSteps != null ? sum : sumY;
+  return {
+    steps: pick(s, "totalSteps"), stepGoal: pick(s, "dailyStepGoal"),
+    restingHr: pick(sum, "restingHeartRate") ?? pick(sumY, "restingHeartRate"),
+    restingHr7: pick(sum, "lastSevenDaysAvgRestingHeartRate") ?? pick(sumY, "lastSevenDaysAvgRestingHeartRate"),
+    stress: pick(s, "averageStressLevel"),
+    bodyBattery: pick(sum, "bodyBatteryMostRecentValue") ?? pick(sumY, "bodyBatteryMostRecentValue"),
+    bodyBatteryHigh: pick(s, "bodyBatteryHighestValue"),
+    activeKcal: pick(s, "activeKilocalories"),
+    sleepHours: sl && pick(sl, "sleepTimeSeconds") ? Math.round(pick(sl, "sleepTimeSeconds") / 360) / 10 : null,
+    sleepScore: sl?.sleepScores?.overall?.value ?? null,
+    hrvLast: hrvLast ? pick(hrvLast, "lastNightAvg", "lastNight5MinHigh") : null,
+    hrvWeekly: hrvLast ? pick(hrvLast, "weeklyAvg") : null,
+    hrvStatus: hrvLast ? pick(hrvLast, "status") : null,
+    hrvTrend: hrvList.slice(-14).map((h) => ({ d: (h.calendarDate || "").slice(5), v: h.lastNightAvg || 0 })),
+    fitnessAge: fit ? Math.round(pick(fit, "fitnessAge", "achievableFitnessAge") || 0) || null : null,
+    chronoAge: fit ? pick(fit, "chronologicalAge") : null,
+    heightCm: ud ? pick(ud, "height") : null,
+    weightKg: ud && pick(ud, "weight") ? Math.round(pick(ud, "weight") / 100) / 10 : null,
+    vo2max: ud ? pick(ud, "vo2MaxRunning", "vO2MaxRunning") : null,
+    lthr: ud ? pick(ud, "lactateThresholdHeartRate") : null,
+    endpoints: status,
     updatedAt: Date.now(),
   };
 }
