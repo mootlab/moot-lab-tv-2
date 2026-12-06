@@ -2,6 +2,7 @@ name = "mootlab-tv"
 main = "index.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
+account_id = "d2b65b4e47a54d23ecbadd632a282b87"
 
 [triggers]
 crons = ["*/5 * * * *"]
