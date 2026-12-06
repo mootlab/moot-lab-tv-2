@@ -74,9 +74,9 @@ async function topicItems(env, tp) {
   return [...pinned, ...all].slice(0, 60);
 }
 
-export async function newsApi(env, topic) {
+export async function newsApi(env, topic, force) {
   const key = "news:" + topic;
-  const c = await env.KV.get(key, "json");
+  const c = force ? null : await env.KV.get(key, "json");
   if (c && Date.now() - c.at < 8 * 60000) return c;
   let items;
   if (topic === "Per te") {

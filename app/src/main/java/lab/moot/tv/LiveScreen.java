@@ -92,6 +92,7 @@ public class LiveScreen extends Screen {
                 for (Espn.Match m : ms) {
                     m.leagueCode = l.code;
                     if (m.live()) nLive++;
+                    if (m.stale()) any = true; // ricontrolla spesso finché arriva il risultato
                     if (!live || m.live()) keep.add(m);
                 }
                 if (nLive > 0) any = true;
@@ -163,8 +164,8 @@ public class LiveScreen extends Screen {
         LinearLayout r = Ui.row(a);
         r.setPadding(dp(4), dp(3), dp(4), dp(3));
         Ui.focusable(r, 6, m.live() ? 0xFF2A1A1C : Ui.SURFACE);
-        String st = m.live() ? SportViews.shortStatus(m.detail) : m.done() ? "FIN" : Espn.hour(m.time);
-        TextView s = Ui.lines(Ui.bold(a, st, 10, m.live() ? Ui.RED : Ui.FAINT), 2);
+        String st = m.live() ? SportViews.shortStatus(m.detail) : m.done() ? "FIN" : m.stale() ? Espn.hour(m.time) + "\n" + m.staleLabel() : Espn.hour(m.time);
+        TextView s = Ui.lines(Ui.bold(a, st, m.stale() ? 9 : 10, m.live() ? Ui.RED : m.stale() ? Ui.ORANGE : Ui.FAINT), 2);
         r.addView(s, new LinearLayout.LayoutParams(dp(44), ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout teams = Ui.col(a);
         teams.addView(teamLine(m.home, hl, m));

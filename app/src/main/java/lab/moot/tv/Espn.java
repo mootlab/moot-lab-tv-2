@@ -57,6 +57,9 @@ public final class Espn {
         public Team home = new Team(), away = new Team();
         public boolean live() { return "in".equals(state); }
         public boolean done() { return "post".equals(state); }
+        /** Doveva già iniziare ma la fonte non l'ha ancora aggiornata: la trattiamo "come live" e ricontrolliamo spesso. */
+        public boolean stale() { return "pre".equals(state) && time > 0 && System.currentTimeMillis() > time + 5 * 60_000L && System.currentTimeMillis() < time + 4 * 3600_000L; }
+        public String staleLabel() { return System.currentTimeMillis() < time + 125 * 60_000L ? "in corso" : "risultato in arrivo"; }
     }
 
     public static final class Row {
@@ -228,11 +231,19 @@ public final class Espn {
         return String.format(Locale.ROOT, "%04d%02d%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH));
     }
 
+    private static final String[] DOW = {"", "dom", "lun", "mar", "mer", "gio", "ven", "sab"};
+
+    /** Giorno esplicito: "dom 6/12". */
+    public static String date(Calendar c) {
+        return DOW[c.get(Calendar.DAY_OF_WEEK)] + " " + c.get(Calendar.DAY_OF_MONTH) + "/" + (c.get(Calendar.MONTH) + 1);
+    }
+
+    /** "dom 6/12 · 15:00" (sempre con la data, mai "ieri/oggi"). */
     public static String when(long t) {
         if (t <= 0) return "";
         Calendar c = Calendar.getInstance();
         c.setTimeInMillis(t);
-        return Weather.dayName(c, true) + " · " + String.format(Locale.ROOT, "%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
+        return date(c) + " · " + String.format(Locale.ROOT, "%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
     }
 
     public static String hour(long t) {

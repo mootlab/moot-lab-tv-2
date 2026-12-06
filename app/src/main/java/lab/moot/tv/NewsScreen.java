@@ -56,10 +56,13 @@ public class NewsScreen extends Screen {
                     Rss.googleNews("(\"trail running\" OR \"ultra trail\" OR ultratrail OR skyrunning OR \"Golden Trail\") when:3d"),
                     Rss.googleNews("(maratona OR \"mezza maratona\" OR podismo OR \"corsa su strada\" OR atletica) (Verona OR Veneto OR Italia) when:3d"),
                     Rss.googleNews("(trail OR \"corsa in montagna\") (Lessinia OR Baldo OR Garda OR Valpolicella OR Verona OR Veneto) when:21d")),
-            new Topic("Tech & gaming", 0xFF22D3EE,
+            new Topic("Tech", 0xFF22D3EE,
                     "https://www.ansa.it/sito/notizie/tecnologia/tecnologia_rss.xml",
                     Rss.googleNews("(videogiochi OR gaming OR PlayStation OR Nintendo) when:2d"),
                     Rss.googleNews("(bitcoin OR ethereum OR crypto) when:1d")),
+            new Topic("Crypto & borsa", 0xFF2ECC71,
+                    Rss.googleNews("(bitcoin OR ethereum OR crypto) when:1d"),
+                    Rss.googleNews("(Borsa OR \"Wall Street\" OR \"Piazza Affari\" OR Nasdaq) when:1d")),
             new Topic("Lavoro AOUI", 0xFF4FD1C5,
                     Rss.googleNews("(\"AOUI Verona\" OR \"Azienda ospedaliera universitaria integrata\" OR \"ospedale Borgo Trento\" OR \"Borgo Trento\" OR \"Polo Confortini\") when:21d"),
                     Rss.googleNews("(\"comparto sanità\" OR \"CCNL sanità\" OR \"contratto sanità\") (rinnovo OR firma OR aumenti OR arretrati OR Aran OR trattativa) when:30d"),
@@ -118,6 +121,7 @@ public class NewsScreen extends Screen {
         content = Ui.row(a);
         content.setGravity(Gravity.TOP);
         main.addView(content, Ui.weightV(1));
+        Net.MAIN.postDelayed(this::prefetch, 1500);
         return root;
     }
 
@@ -138,6 +142,40 @@ public class NewsScreen extends Screen {
     private void load() {
         final int t = topic;
         Topic tp = TOPICS[t];
+        // 1) veloce: le notizie già pronte sul server (aggiornate di continuo), mostrate subito dalla cache locale
+        Backend.api("/api/news?topic=" + Net.enc(tp.name), 3 * 60_000, (o, saved) -> {
+            if (t != topic) return;
+            List<Rss.Item> fromServer = fromJson(o);
+            if (!fromServer.isEmpty()) {
+                items = fromServer;
+                loadedAt = System.currentTimeMillis();
+                setUpdated(o.optLong("at", saved), true);
+                render();
+            } else if (items.isEmpty() || o == null) loadDirect(t);
+        });
+    }
+
+    static List<Rss.Item> fromJson(org.json.JSONObject o) {
+        List<Rss.Item> out = new ArrayList<>();
+        org.json.JSONArray arr = o != null ? o.optJSONArray("items") : null;
+        for (int i = 0; arr != null && i < arr.length(); i++) {
+            org.json.JSONObject x = arr.optJSONObject(i);
+            Rss.Item it = new Rss.Item();
+            it.title = x.optString("title"); it.link = x.optString("link"); it.source = x.optString("source");
+            it.summary = x.optString("summary"); it.image = x.optString("img"); it.time = x.optLong("time");
+            out.add(it);
+        }
+        return out;
+    }
+
+    /** Prepara in anticipo tutte le sezioni, così cambiando argomento le notizie sono già lì. */
+    private void prefetch() {
+        for (Topic tp : TOPICS) Backend.api("/api/news?topic=" + Net.enc(tp.name), 3 * 60_000, (o, s) -> { });
+    }
+
+    /** 2) di riserva: le fonti scaricate direttamente dalla TV (se il server non risponde). */
+    private void loadDirect(final int t) {
+        Topic tp = TOPICS[t];
         Net.POOL.execute(() -> {
             List<List<Rss.Item>> lists = new ArrayList<>();
             for (String f : tp.feeds) {
@@ -146,13 +184,6 @@ public class NewsScreen extends Screen {
                 lists.add(Rss.parse(body, src));
             }
             List<Rss.Item> all = Rss.merge(lists, 66);
-            if ((tp.name.equals("Sanità") || tp.name.equals("Lavoro AOUI")) && lists.size() > 2) {
-                // in cima le notizie sull'AOUI di Verona (primi due feed), poi tutto il resto
-                List<Rss.Item> pinned = Rss.merge(lists.subList(0, 2), 8);
-                List<Rss.Item> out = new ArrayList<>(pinned);
-                for (Rss.Item i : all) if (!pinned.contains(i)) out.add(i);
-                all = out.size() > 66 ? new ArrayList<>(out.subList(0, 66)) : out;
-            }
             final List<Rss.Item> merged = tp.name.startsWith("Eventi") ? local(all) : all;
             Net.MAIN.post(() -> {
                 if (t != topic) return;

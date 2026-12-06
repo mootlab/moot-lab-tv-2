@@ -93,7 +93,14 @@ export default {
       if (!env.APP_KEY || key !== env.APP_KEY) return new Response("Non autorizzato", { status: 401 });
       if (url.pathname === "/app") return new Response(appHtml(key), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
       if (url.pathname === "/app/manifest.webmanifest") return new Response(manifest(key), { headers: { "content-type": "application/manifest+json" } });
-      return json(await newsApi(env, url.searchParams.get("topic") || "Per te"));
+      // risposta immediata con l'ultima versione salvata; se è vecchia la aggiorno in sottofondo
+      const topic = url.searchParams.get("topic") || "Per te";
+      const saved = await env.KV.get("news:" + topic, "json");
+      if (saved && saved.items && saved.items.length) {
+        if (Date.now() - saved.at > 6 * 60000) ctx.waitUntil(newsApi(env, topic, true).catch(() => {}));
+        return json(saved);
+      }
+      return json(await newsApi(env, topic));
     }
 
     if (url.pathname === "/api/traffic" || url.pathname === "/api/gaming") {
@@ -268,6 +275,7 @@ async function run(env, all) {
 
   if (env.NETATMO_CLIENT_ID) state.netatmo = await netatmo(env, state).catch((e) => ({ ...(state.netatmo || {}), error: String(e.message || e) }));
   await deadlineReminders(env).catch((e) => console.log("scadenze", e));
+  await commentAlerts(env, state).catch((e) => console.log("commenti", e));
   if (!all) await warmNews(env).catch((e) => console.log("news", e));
   state.updatedAt = Date.now();
   await env.KV.put("state", JSON.stringify(state));
@@ -378,7 +386,7 @@ async function gaReports(env, state) {
       { dateRanges: [{ startDate: "60daysAgo", endDate: "31daysAgo" }], metrics: [m("activeUsers"), m("screenPageViews")] },
       { dateRanges: [{ startDate: since, endDate: "today" }], metrics: [m("totalUsers"), m("screenPageViews")] },
       { dateRanges: [{ startDate: "365daysAgo", endDate: "today" }], dimensions: [m("yearMonth")], metrics: [m("activeUsers"), m("screenPageViews")], orderBys: [{ dimension: { dimensionName: "yearMonth" } }] },
-      { dateRanges: [{ startDate: "30daysAgo", endDate: "yesterday" }], dimensions: [m("pageTitle")], metrics: [m("screenPageViews")], orderBys: [{ metric: { metricName: "screenPageViews" }, desc: true }], limit: 8 },
+      { dateRanges: [{ startDate: "30daysAgo", endDate: "yesterday" }], dimensions: [m("pageTitle"), m("pagePath")], metrics: [m("screenPageViews")], orderBys: [{ metric: { metricName: "screenPageViews" }, desc: true }], limit: 8 },
     ],
   });
   const R = j.reports || [];
@@ -395,7 +403,7 @@ async function gaReports(env, state) {
   const tot = R[2]?.rows?.[0];
   out.total = { users: val(tot, 0), views: val(tot, 1), since: since.split("-").reverse().join("/") };
   out.months = (R[3]?.rows || []).map((r) => ({ ym: r.dimensionValues[0].value, users: val(r, 0), views: val(r, 1) })).slice(-12);
-  out.top = (R[4]?.rows || []).map((r) => ({ title: r.dimensionValues[0].value, views: val(r, 0) }));
+  out.top = (R[4]?.rows || []).map((r) => ({ title: r.dimensionValues[0].value, path: r.dimensionValues[1]?.value || "", views: val(r, 0) }));
   try {
     const j2 = await ga(env, state, "batchRunReports", {
       requests: [
@@ -442,11 +450,19 @@ async function searchConsole(env, state) {
     try {
       const range = { startDate: d(31), endDate: d(3) };
       const tot = (await q({ ...range }))[0] || {};
-      const queries = await q({ ...range, dimensions: ["query"], rowLimit: 5 });
+      const queries = await q({ ...range, dimensions: ["query"], rowLimit: 250 });
+      const pages = await q({ ...range, dimensions: ["page"], rowLimit: 10 });
+      const r1 = (x) => Math.round(x * 10) / 10;
+      // Radar SEO: ricerche in posizione 5–15 con impressioni → basta poco per salire in prima pagina
+      const opp = queries.filter((r) => r.position >= 4.5 && r.position <= 15 && r.impressions >= 20)
+        .map((r) => ({ q: r.keys[0], clicks: r.clicks, impressions: r.impressions, position: r1(r.position), ctr: r1(r.ctr * 100) }))
+        .sort((a, b) => b.impressions - a.impressions).slice(0, 10);
       return {
         clicks: tot.clicks || 0, impressions: tot.impressions || 0,
         ctr: Math.round((tot.ctr || 0) * 1000) / 10, position: Math.round((tot.position || 0) * 10) / 10,
-        queries: queries.map((r) => ({ q: r.keys[0], clicks: r.clicks, impressions: r.impressions })),
+        queries: queries.slice(0, 10).map((r) => ({ q: r.keys[0], clicks: r.clicks, impressions: r.impressions, position: r1(r.position) })),
+        opportunities: opp,
+        pages: pages.map((r) => ({ url: r.keys[0], clicks: r.clicks, impressions: r.impressions, position: r1(r.position) })),
         period: "ultimi 28 giorni", property: prop,
       };
     } catch (e) { lastErr = String(e.message || e); }
@@ -512,7 +528,20 @@ function buildRunProfile(me, stats, list, now) {
   const bike = bikeList.length || bikes.length ? {
     total: bsum(bikeList), last30: bsum(last30), prev30: bsum(prev30), week: bsum(bikeList.filter((a) => bAge(a) <= 7)),
     indoor30: bsum(last30.filter(indoor)), outdoor30: bsum(last30.filter((a) => !indoor(a))), speed30: spd(last30), speedPrev: spd(prev30),
-    weeks: bWeeks, bikes, last: bikeList.slice(-5).reverse().map((a) => ({ name: a.name, date: a.start_date, km: Math.round(a.distance / 100) / 10, min: Math.round(a.moving_time / 60), elev: Math.round(a.total_elevation_gain || 0), indoor: !!indoor(a), hr: a.average_heartrate || 0, watts: a.average_watts || 0, type: a.sport_type || a.type })),
+    weeks: bWeeks, bikes, last: bikeList.slice(-5).reverse().map((a) => {
+      const h = (a.moving_time || 0) / 3600, kg = me.weight || 75, ind = !!indoor(a);
+      // kcal: dai kJ del misuratore di potenza (1 kJ ≈ 1 kcal in bici), altrimenti stima da durata e peso
+      const kcal = a.kilojoules ? Math.round(a.kilojoules) : Math.round((ind ? 7 : 8) * kg * h);
+      return { name: a.name, date: a.start_date, km: Math.round(a.distance / 100) / 10, min: Math.round(a.moving_time / 60), elev: Math.round(a.total_elevation_gain || 0), indoor: ind, hr: a.average_heartrate || 0, watts: a.average_watts || 0, type: a.sport_type || a.type,
+        kcal, kcalEst: !a.kilojoules, fluids: Math.round((ind ? 0.9 : 0.6) * h * 10) / 10, poly: a.map?.summary_polyline || "" };
+    }),
+    form: (() => {
+      // carico combinato corsa + bici (minuti): ultima settimana contro media delle 4 precedenti
+      const mins = (from, to) => list.filter((a) => (isRun(a) || isBike(a)) && bAge(a) > from && bAge(a) <= to).reduce((t, a) => t + (a.moving_time || 0), 0) / 60;
+      const acute = Math.round(mins(0, 7)), chronic = Math.round(mins(7, 35) / 4);
+      const r = chronic ? acute / chronic : 0;
+      return { acute, chronic, status: !chronic ? "servono più settimane di dati" : r > 1.5 ? "carico in forte aumento: attenzione" : r > 1.15 ? "stai costruendo forma" : r >= 0.8 ? "carico stabile" : "settimana di scarico" };
+    })(),
   } : null;
   // palestra / forza / altri allenamenti (non corsa)
   const isGym = (a) => /WeightTraining|Workout|Crossfit|Yoga|Pilates|HighIntensityIntervalTraining|StairStepper|Elliptical|Rowing/.test(a.sport_type || a.type || "");
@@ -804,7 +833,7 @@ function decode(t) {
 async function wordpress() {
   const base = SITE.replace(/\/$/, "") + "/wp-json/wp/v2/";
   const p = await fetch(base + "posts?per_page=6&_fields=id,title,link,date_gmt,jetpack_featured_media_url,excerpt");
-  const c = await fetch(base + "comments?per_page=5&_fields=author_name,date_gmt,content,post");
+  const c = await fetch(base + "comments?per_page=5&_fields=id,author_name,date_gmt,content,post,link");
   const posts = p.ok ? await p.json() : [];
   const comments = c.ok ? await c.json() : [];
   return {
@@ -815,8 +844,8 @@ async function wordpress() {
       image: x.jetpack_featured_media_url || "", excerpt: decode(x.excerpt?.rendered).slice(0, 220),
     })),
     latestComments: (Array.isArray(comments) ? comments : []).map((x) => ({
-      author: decode(x.author_name), date: Date.parse(x.date_gmt + "Z"),
-      excerpt: decode(x.content?.rendered).slice(0, 160),
+      author: decode(x.author_name), date: Date.parse(x.date_gmt + "Z"), link: x.link || "",
+      excerpt: decode(x.content?.rendered).slice(0, 300),
     })),
     updatedAt: Date.now(),
   };
@@ -1034,4 +1063,23 @@ async function markets() {
   };
   const items = await Promise.all(MARKETS.map(one));
   return { at: Date.now(), items, source: [...new Set(items.map((i) => i.src).filter(Boolean))].join("+") || "nessuna" };
+}
+
+
+// ------------------------------------------------------------------ avviso nuovi commenti (Telegram), ogni 5 minuti
+
+async function commentAlerts(env, state) {
+  const r = await fetch(SITE.replace(/\/$/, "") + "/wp-json/wp/v2/comments?per_page=5&_fields=id,author_name,date_gmt,content,link");
+  if (!r.ok) return;
+  const list = await r.json();
+  if (!Array.isArray(list) || !list.length) return;
+  const lastSeen = Number(await env.KV.get("lastCommentId")) || 0;
+  const maxId = Math.max(...list.map((x) => x.id || 0));
+  if (!lastSeen) { await env.KV.put("lastCommentId", String(maxId)); return; } // prima volta: solo memorizza
+  const fresh = list.filter((x) => x.id > lastSeen).reverse();
+  if (!fresh.length) return;
+  await env.KV.put("lastCommentId", String(maxId));
+  // aggiorna anche la pagina Sito senza aspettare il giro completo
+  if (state.wordpress) state.wordpress.latestComments = list.map((x) => ({ author: decode(x.author_name), date: Date.parse(x.date_gmt + "Z"), link: x.link || "", excerpt: decode(x.content?.rendered).slice(0, 300) }));
+  for (const x of fresh.slice(0, 3)) await notify(env, `💬 Nuovo commento su The Singletracks\n${decode(x.author_name)}: ${decode(x.content?.rendered).slice(0, 300)}\n${x.link || ""}`);
 }

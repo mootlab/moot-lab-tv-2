@@ -77,6 +77,7 @@ final class SportViews {
         int stColor = Ui.MUTED;
         if (m.live()) { st = "● " + shortStatus(m.detail).replace("\n", " "); stColor = Ui.RED; }
         else if (m.done()) st = "Finale";
+        else if (m.stale()) { st = "● " + m.staleLabel(); stColor = Ui.ORANGE; }
         else st = Espn.hour(m.time);
         TextView s = Ui.oneLine(Ui.bold(a, st, 11, stColor));
         s.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(a, 52), ViewGroup.LayoutParams.WRAP_CONTENT));

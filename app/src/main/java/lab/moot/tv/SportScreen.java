@@ -87,7 +87,7 @@ public class SportScreen extends Screen {
                 long maxAge = i == 0 ? 60_000 : i < 0 ? 30 * 60_000 : 60 * 60_000;
                 List<Espn.Match> ms = Espn.parseScoreboard(Net.sync("sb-" + l.code + "-" + day, Espn.scoreboardUrl(l, day), null, maxAge), l.name);
                 if (!ms.isEmpty()) {
-                    labels.add(i == -1 ? "Ieri" : i == 0 ? "Oggi" : Weather.dayName(c, true));
+                    labels.add(Espn.date(c) + (i == 0 ? " (oggi)" : ""));
                     days.add(ms);
                     total += ms.size();
                     for (Espn.Match m : ms) if (m.live()) live = true;

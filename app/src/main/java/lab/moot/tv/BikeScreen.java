@@ -75,7 +75,8 @@ public class BikeScreen extends Screen {
         if (b == null) {
             left.addView(Ui.bold(a, "🚴 In attesa della prima uscita", 18, Ui.TEXT));
             TextView t = Ui.text(a, "Appena registri su Strava un'uscita in bici (gravel, strada, MTB) o sui rulli (Zwift, MyWhoosh…), qui compaiono km, ore, dislivello, fuori contro rulli e velocità.\n\n"
-                    + "Aggiungi la bici su Strava (Impostazioni → La mia attrezzatura → Aggiungi bici): così calcolo la manutenzione sui km veri.", 12, Ui.MUTED);
+                    + "Aggiungi la bici su Strava (Impostazioni → La mia attrezzatura → Aggiungi bici): così calcolo la manutenzione sui km veri.\n\n"
+                    + "Zwift, MyWhoosh, Rouvy, TrainerRoad: collegali a Strava dalle loro impostazioni (\"Collega Strava\") e le uscite sui rulli arrivano qui da sole.", 12, Ui.MUTED);
             t.setPadding(0, dp(8), 0, 0);
             left.addView(t);
             tips(right);
@@ -92,6 +93,12 @@ public class BikeScreen extends Screen {
         JSONObject in = b.optJSONObject("indoor30"), out = b.optJSONObject("outdoor30");
         k.addView(kpi("Fuori / rulli · 30 gg", fmt(out.optDouble("hours")) + " h / " + fmt(in.optDouble("hours")) + " h", "velocità media fuori " + fmt(b.optDouble("speed30")) + " km/h"), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         left.addView(k);
+        JSONObject form = b.optJSONObject("form");
+        if (form != null) {
+            TextView f = Ui.oneLine(Ui.bold(a, "📈 Forma (corsa + bici): " + form.optString("status") + " · " + form.optInt("acute") + " min questa settimana, media " + form.optInt("chronic") + " min", 11, Ui.TEXT));
+            f.setPadding(0, dp(6), 0, 0);
+            left.addView(f);
+        }
         left.addView(SportViews.section(a, "Km a settimana (8 settimane)"));
         JSONArray w = b.optJSONArray("weeks");
         double[] v = new double[w != null ? w.length() : 0];
@@ -110,9 +117,21 @@ public class BikeScreen extends Screen {
             r.addView(Ui.text(a, x.optBoolean("indoor") ? "🏠" : x.optString("type").contains("Gravel") ? "🪨" : "🚴", 14, Ui.TEXT));
             r.addView(Ui.space(a, 8, 1));
             r.addView(Ui.oneLine(Ui.bold(a, x.optString("name"), 12, Ui.TEXT)), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            r.addView(Ui.text(a, fmt(x.optDouble("km")) + " km · " + x.optInt("min") + " min · " + x.optInt("elev") + " m" + (x.optDouble("watts") > 0 ? " · " + Math.round(x.optDouble("watts")) + " W" : ""), 11, Ui.MUTED));
+            r.addView(Ui.text(a, fmt(x.optDouble("km")) + " km · " + x.optInt("min") + " min · " + x.optInt("elev") + " m" + (x.optDouble("watts") > 0 ? " · " + Math.round(x.optDouble("watts")) + " W" : "")
+                    + " · 🔥 " + (x.optBoolean("kcalEst") ? "~" : "") + x.optInt("kcal") + " kcal · 💧 ~" + fmt(x.optDouble("fluids")) + " L", 11, Ui.MUTED));
             left.addView(r);
             left.addView(Ui.space(a, 1, 3));
+        }
+        // traccia dell'ultima uscita all'aperto
+        for (int i = 0; last != null && i < last.length(); i++) {
+            JSONObject x = last.optJSONObject(i);
+            if (x.optString("poly").isEmpty()) continue;
+            right.addView(SportViews.section(a, "🗺 Ultimo giro: " + x.optString("name")));
+            RouteView rv = new RouteView(a).set(x.optString("poly"), BLUE);
+            rv.setBackground(Ui.round(Ui.SURFACE_2, dp(10)));
+            right.addView(rv, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(110)));
+            right.addView(Ui.oneLine(Ui.text(a, fmt(x.optDouble("km")) + " km · " + x.optInt("elev") + " m D+ · 🔥 " + (x.optBoolean("kcalEst") ? "~" : "") + x.optInt("kcal") + " kcal · 💧 bevi ~" + fmt(x.optDouble("fluids")) + " L", 10, Ui.MUTED)));
+            break;
         }
         // manutenzione
         right.addView(SportViews.section(a, "🔧 Manutenzione (sui km di Strava)"));

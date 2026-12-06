@@ -136,10 +136,24 @@ public class SiteScreen extends Screen {
             left.addView(SportViews.section(a, "Ultimi commenti · " + wp.optInt("comments") + " totali"));
             for (int i = 0; i < Math.min(2, com.length()); i++) {
                 JSONObject c = com.optJSONObject(i);
-                left.addView(Ui.oneLine(Ui.bold(a, c.optString("author") + " · " + Rss.ago(c.optLong("date")), 10, Ui.ACCENT)));
+                LinearLayout box = Ui.col(a);
+                box.setPadding(dp(6), dp(3), dp(6), dp(3));
+                Ui.focusable(box, 8, Ui.BG);
+                box.addView(Ui.oneLine(Ui.bold(a, c.optString("author") + " · " + Rss.ago(c.optLong("date")), 10, Ui.ACCENT)));
                 TextView ex = Ui.lines(Ui.text(a, Rss.clean(c.optString("excerpt")), 11, Ui.MUTED), 2);
-                ex.setPadding(0, 0, 0, dp(4));
-                left.addView(ex);
+                box.addView(ex);
+                // OK sul commento: testo intero + QR per rispondere dal telefono
+                box.setOnClickListener(v -> {
+                    Rss.Item it = new Rss.Item();
+                    it.title = "Commento di " + c.optString("author");
+                    it.summary = Rss.clean(c.optString("excerpt")) + "\n\nInquadra il QR per rispondere dal telefono.";
+                    it.link = c.optString("link", Config.SITE_URL);
+                    it.source = "The Singletracks";
+                    it.time = c.optLong("date");
+                    a.open(new ArticleScreen(a, it));
+                });
+                left.addView(box);
+                left.addView(Ui.space(a, 1, 3));
             }
         }
     }
@@ -292,7 +306,17 @@ public class SiteScreen extends Screen {
             for (int i = 0; i < Math.min(4, top.length()); i++) {
                 JSONObject x = top.optJSONObject(i);
                 LinearLayout r = Ui.row(a);
-                r.setPadding(0, dp(2), 0, dp(2));
+                r.setPadding(dp(4), dp(2), dp(4), dp(2));
+                Ui.focusable(r, 6, Ui.BG);
+                final String title = x.optString("title").replaceAll("\\s*[-|–]\\s*The Singletracks.*$", "");
+                final String path = x.optString("path");
+                r.setOnClickListener(v -> {
+                    Rss.Item it = new Rss.Item();
+                    it.title = title; it.source = "The Singletracks · più letti";
+                    it.summary = Bars.compact(x.optDouble("views")) + " visualizzazioni negli ultimi 30 giorni.";
+                    it.link = Config.SITE_URL.replaceAll("/+$", "") + (path.startsWith("/") ? path : "/" + path);
+                    a.open(new ArticleScreen(a, it));
+                });
                 r.addView(Ui.bold(a, (i + 1) + "", 12, Ui.ACCENT), new LinearLayout.LayoutParams(dp(18), ViewGroup.LayoutParams.WRAP_CONTENT));
                 r.addView(Ui.oneLine(Ui.text(a, x.optString("title").replaceAll("\\s*[-|–]\\s*The Singletracks.*$", ""), 12, Ui.TEXT)), Ui.weight(1));
                 r.addView(Ui.text(a, Bars.compact(x.optDouble("views")), 11, Ui.MUTED));
@@ -309,6 +333,12 @@ public class SiteScreen extends Screen {
                 for (int i = 0; i < Math.min(3, q.length()); i++) { if (i > 0) sb.append(" · "); sb.append(q.optJSONObject(i).optString("q")); }
                 right.addView(Ui.oneLine(Ui.text(a, sb.toString(), 11, Ui.FAINT)));
             }
+            JSONArray op = seo.optJSONArray("opportunities");
+            TextView radar = Ui.oneLine(Ui.bold(a, "🎯 Radar SEO: " + (op != null ? op.length() : 0) + " ricerche vicine alla prima pagina ›", 11, Ui.ACCENT));
+            radar.setPadding(dp(6), dp(4), dp(6), dp(4));
+            Ui.focusable(radar, 6, Ui.BG);
+            radar.setOnClickListener(v -> a.open(new SeoScreen(a, seo)));
+            right.addView(radar);
         }
     }
 
