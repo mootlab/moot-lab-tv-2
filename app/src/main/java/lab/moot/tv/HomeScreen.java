@@ -195,6 +195,8 @@ public class HomeScreen extends Screen {
         addChip(sc, "Terremoti", () -> a.open(new QuakeScreen(a)));
         addChip(sc, "Down?", () -> a.open(new DownScreen(a)));
         addChip(sc, "Scadenze", () -> a.open(new DeadlinesScreen(a)));
+        addChip(sc, "Borsa", () -> a.open(new MarketsScreen(a)));
+        addChip(sc, "Casa", () -> a.open(new HouseScreen(a)));
         android.widget.HorizontalScrollView hsc = new android.widget.HorizontalScrollView(a);
         hsc.setHorizontalScrollBarEnabled(false);
         hsc.setFillViewport(true);

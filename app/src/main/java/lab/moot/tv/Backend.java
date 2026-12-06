@@ -40,6 +40,18 @@ public final class Backend {
         });
     }
 
+    /** Borsa (Worker, cache 5 minuti). */
+    public static void markets(JsonCb cb) {
+        if (!configured()) { cb.done(null, 0); return; }
+        Map<String, String> h = new HashMap<>();
+        h.put("X-App-Key", Config.WORKER_KEY);
+        Net.cached("worker-markets", Config.WORKER_URL.replaceAll("/+$", "") + "/api/markets", h, 110_000, (body, fresh, saved) -> {
+            JSONObject o = null;
+            try { if (body != null) o = new JSONObject(body); } catch (Exception ignored) { }
+            cb.done(o, saved);
+        });
+    }
+
     public static final class Check { public boolean up; public int code; public long ms; public long at; public String error = ""; }
 
     public interface CheckCb { void done(Check c); }

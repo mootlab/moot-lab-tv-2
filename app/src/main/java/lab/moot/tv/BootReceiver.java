@@ -15,7 +15,7 @@ public class BootReceiver extends BroadcastReceiver {
     public static final String KEY = "autostart";
 
     public static boolean enabled(Context c) {
-        return "1".equals(c.getSharedPreferences("mootlab", 0).getString(KEY, "0"));
+        return "1".equals(c.getSharedPreferences("mootlab", 0).getString(KEY, "1"));
     }
 
     public static void set(Context c, boolean on) {

@@ -159,7 +159,9 @@ public class MainActivity extends Activity {
 
     public boolean isHomeLauncher() {
         ComponentName cn = new ComponentName(this, "lab.moot.tv.HomeAlias");
-        return getPackageManager().getComponentEnabledSetting(cn) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+        int st = getPackageManager().getComponentEnabledSetting(cn);
+        // nel manifest è acceso: "default" vuol dire acceso
+        return st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || st == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
     }
 
     /** Attiva/disattiva la possibilità di scegliere MOOT LAB come schermata Home di sistema. */

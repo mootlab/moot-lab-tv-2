@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- avvio automatico all'accensione della chiavetta -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -47,11 +49,11 @@
             </intent-filter>
         </activity>
 
-        <!-- Spento di default: si attiva dall'app (Tutte le app > "Usa come schermata Home").
+        <!-- Acceso di default: MOOT LAB è proponibile come schermata Home. Si spegne da Tutte le app.
              Quando è attivo, Android propone MOOT LAB come schermata Home di sistema. -->
         <activity-alias
             android:name=".HomeAlias"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true"
             android:targetActivity=".MainActivity">
             <intent-filter>

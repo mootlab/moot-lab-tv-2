@@ -79,6 +79,32 @@ export default {
       await env.KV.put("down", JSON.stringify(fresh));
       return json(fresh);
     }
+    if (url.pathname === "/api/markets") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      const cached = await env.KV.get("markets", "json");
+      if (cached && Date.now() - cached.at < 5 * 60000) return json(cached);
+      const fresh = await markets();
+      if (fresh.items.some((i) => i.price)) await env.KV.put("markets", JSON.stringify(fresh));
+      return json(fresh.items.some((i) => i.price) || !cached ? fresh : cached);
+    }
+
+    if (url.pathname === "/netatmo/connect") {
+      if (url.searchParams.get("key") !== env.APP_KEY) return new Response("Aggiungi ?key=LA_TUA_APP_KEY", { status: 401 });
+      if (!env.NETATMO_CLIENT_ID) return new Response("Manca NETATMO_CLIENT_ID nei secret di GitHub", { status: 400 });
+      const redirect = `${url.origin}/netatmo/callback`;
+      return Response.redirect(`https://api.netatmo.com/oauth2/authorize?client_id=${encodeURIComponent(env.NETATMO_CLIENT_ID.trim())}&redirect_uri=${encodeURIComponent(redirect)}&scope=read_thermostat&state=${encodeURIComponent(env.APP_KEY)}`, 302);
+    }
+    if (url.pathname === "/netatmo/callback") {
+      if (url.searchParams.get("state") !== env.APP_KEY) return new Response("Richiesta non valida", { status: 401 });
+      const body = new URLSearchParams({ grant_type: "authorization_code", client_id: env.NETATMO_CLIENT_ID.trim(), client_secret: (env.NETATMO_CLIENT_SECRET || "").trim(), code: url.searchParams.get("code") || "", redirect_uri: `${url.origin}/netatmo/callback`, scope: "read_thermostat" });
+      const r = await fetch("https://api.netatmo.com/oauth2/token", { method: "POST", body });
+      const t = await r.json().catch(() => ({}));
+      if (!t.refresh_token) return new Response("Errore Netatmo: " + JSON.stringify(t), { status: 400 });
+      await env.KV.put("netatmo_refresh", t.refresh_token);
+      ctx.waitUntil(run(env, false));
+      return new Response("<h2>Netatmo collegato ✔</h2><p>Tra qualche minuto le temperature compaiono nella pagina Casa della TV.</p>", { headers: { "content-type": "text/html; charset=utf-8" } });
+    }
+
     if (url.pathname === "/p") {
       const key = req.headers.get("X-App-Key") || url.searchParams.get("key");
       if (!env.APP_KEY || key !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
@@ -145,7 +171,7 @@ export default {
 };
 
 function publicState(s) {
-  const { gaToken, garminToken, ...rest } = s || {};
+  const { gaToken, garminToken, netatmoToken, ...rest } = s || {};
   return rest;
 }
 
@@ -172,6 +198,7 @@ async function run(env, all) {
   if (all) { for (const t of tasks) await t().catch((e) => console.log("task", e)); }
   else await tasks[slot]().catch((e) => console.log("task", e));
 
+  if (env.NETATMO_CLIENT_ID) state.netatmo = await netatmo(env, state).catch((e) => ({ ...(state.netatmo || {}), error: String(e.message || e) }));
   await deadlineReminders(env).catch((e) => console.log("scadenze", e));
   state.updatedAt = Date.now();
   await env.KV.put("state", JSON.stringify(state));
@@ -817,4 +844,82 @@ function act(a,id){post({action:a,id})}
 function chg(id,d){const n=prompt("Nuova data (AAAA-MM-GG)",d);if(n&&/^\\d{4}-\\d{2}-\\d{2}$/.test(n))post({action:"edit",id,date:n})}
 function add(e){e.preventDefault();const v=i=>document.getElementById(i).value;post({action:"add",title:v("title"),group:v("group"),date:v("date"),repeat:v("repeat"),note:v("note")})}
 </script></body></html>`;
+}
+
+
+// ------------------------------------------------------------------ Netatmo (termostato)
+
+async function netatmo(env, state) {
+  const refresh = await env.KV.get("netatmo_refresh");
+  if (!refresh) return { error: "non collegato" };
+  let tok = state.netatmoToken;
+  if (!tok || Date.now() > tok.exp - 120000) {
+    const r = await fetch("https://api.netatmo.com/oauth2/token", { method: "POST", body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refresh, client_id: env.NETATMO_CLIENT_ID.trim(), client_secret: (env.NETATMO_CLIENT_SECRET || "").trim() }) });
+    const t = await r.json();
+    if (!t.access_token) throw new Error("token: " + JSON.stringify(t).slice(0, 120));
+    if (t.refresh_token && t.refresh_token !== refresh) await env.KV.put("netatmo_refresh", t.refresh_token);
+    tok = state.netatmoToken = { v: t.access_token, exp: Date.now() + (t.expires_in || 10800) * 1000 };
+  }
+  const api = async (path) => {
+    const r = await fetch("https://api.netatmo.com/api/" + path, { headers: { authorization: "Bearer " + tok.v } });
+    const j = await r.json();
+    if (j.error) throw new Error(path + ": " + (j.error.message || JSON.stringify(j.error)));
+    return j.body;
+  };
+  const hd = await api("homesdata");
+  const home = (hd.homes || []).find((h) => (h.modules || []).some((m) => /NATherm1|OTH|OTM|NRV|NAPlug|BNS/.test(m.type))) || (hd.homes || [])[0];
+  if (!home) return { error: "nessuna casa nell'account" };
+  const st = (await api("homestatus?home_id=" + encodeURIComponent(home.id))).home || {};
+  const roomName = Object.fromEntries((home.rooms || []).map((r) => [r.id, r.name]));
+  const modInfo = Object.fromEntries((home.modules || []).map((m) => [m.id, m]));
+  const rooms = (st.rooms || []).filter((r) => r.therm_measured_temperature !== undefined).map((r) => ({
+    name: roomName[r.id] || "Stanza", temp: r.therm_measured_temperature, set: r.therm_setpoint_temperature,
+    mode: r.therm_setpoint_mode, heating: (r.heating_power_request || 0) > 0, reachable: r.reachable !== false,
+    openWindow: !!r.open_window,
+  }));
+  const modules = (st.modules || []).map((m) => ({
+    name: modInfo[m.id]?.name || m.type, type: m.type, boiler: m.boiler_status, battery: m.battery_state || "", reachable: m.reachable !== false,
+    wifi: m.wifi_strength, rf: m.rf_strength,
+  }));
+  const boilerOn = modules.some((m) => m.boiler === true) || rooms.some((r) => r.heating);
+  return { updatedAt: Date.now(), home: home.name, mode: home.therm_mode || st.therm_mode || "", rooms, modules, boilerOn, lowBattery: modules.filter((m) => /low|very_low/.test(m.battery)).map((m) => m.name) };
+}
+
+// ------------------------------------------------------------------ Borsa
+
+const MARKETS = [
+  ["BTC-EUR", "Bitcoin", "crypto", "btc.v"], ["ETH-EUR", "Ethereum", "crypto", "eth.v"], ["SOL-EUR", "Solana", "crypto", ""],
+  ["TSLA", "Tesla", "usa", "tsla.us"], ["NVDA", "NVIDIA", "usa", "nvda.us"], ["MSFT", "Microsoft", "usa", "msft.us"],
+  ["AAPL", "Apple", "usa", "aapl.us"], ["AMZN", "Amazon", "usa", "amzn.us"], ["GOOGL", "Alphabet (Google)", "usa", "googl.us"],
+  ["META", "Meta", "usa", "meta.us"], ["FTSEMIB.MI", "FTSE MIB", "indice", ""], ["^GSPC", "S&P 500", "indice", "^spx"],
+  ["^IXIC", "Nasdaq", "indice", "^ndq"], ["EURUSD=X", "Euro / Dollaro", "valuta", "eurusd"], ["GC=F", "Oro", "materia", "xauusd"],
+];
+
+async function markets() {
+  const one = async ([sym, name, cat, stooq]) => {
+    try {
+      const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1mo&interval=1d`, { headers: { "user-agent": "Mozilla/5.0" } });
+      const j = await r.json();
+      const res = j.chart?.result?.[0];
+      const m = res?.meta;
+      if (!m?.regularMarketPrice) throw new Error("vuoto");
+      const closes = (res.indicators?.quote?.[0]?.close || []).filter((x) => x != null);
+      const prev = m.chartPreviousClose && closes.length < 2 ? m.chartPreviousClose : (closes.length >= 2 ? closes[closes.length - 2] : m.previousClose);
+      const price = m.regularMarketPrice;
+      const live = Date.now() / 1000 - (m.regularMarketTime || 0) < 20 * 60;
+      return { sym, name, cat, price, currency: m.currency || "", change: prev ? (price - prev) / prev * 100 : 0, spark: closes.slice(-22), live, time: (m.regularMarketTime || 0) * 1000, src: "Yahoo" };
+    } catch (e) {
+      if (!stooq) return { sym, name, cat };
+      try {
+        const r = await fetch(`https://stooq.com/q/d/l/?s=${encodeURIComponent(stooq)}&i=d`);
+        const rows = (await r.text()).trim().split("\n").slice(1).map((l) => l.split(",")).filter((x) => x.length >= 5 && !isNaN(+x[4]));
+        const closes = rows.slice(-22).map((x) => +x[4]);
+        if (closes.length < 2) return { sym, name, cat };
+        const price = closes[closes.length - 1], prev = closes[closes.length - 2];
+        return { sym, name, cat, price, currency: /\.us$|\^|xau|eurusd/.test(stooq) ? "USD" : "", change: (price - prev) / prev * 100, spark: closes, live: false, src: "Stooq" };
+      } catch (e2) { return { sym, name, cat }; }
+    }
+  };
+  const items = await Promise.all(MARKETS.map(one));
+  return { at: Date.now(), items, source: [...new Set(items.map((i) => i.src).filter(Boolean))].join("+") || "nessuna" };
 }
