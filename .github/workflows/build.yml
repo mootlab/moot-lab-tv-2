@@ -59,6 +59,10 @@ jobs:
         run: |
           sleep 5
           curl -s --max-time 90 "$WORKER_URL/api/refresh?key=$APP_KEY" -o state.json || true
+          curl -s --max-time 60 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/down" -o down.json || true
+          python3 -c "import json;d=json.load(open('down.json'));it=d.get('items',[]);print('::notice title=Down detector::servizi',len(it),'problemi',d.get('problems'),'non verificabili',sum(1 for i in it if i.get('level')==-1))" || echo "::notice title=Down detector::errore"
+          curl -s --max-time 60 -o ingv.json -w "%{http_code}" "$WORKER_URL/p?key=$APP_KEY&u=$(python3 -c "import urllib.parse,datetime;print(urllib.parse.quote('https://webservices.ingv.it/fdsnws/event/1/query?starttime='+(datetime.datetime.utcnow()-datetime.timedelta(days=2)).strftime('%Y-%m-%dT00:00:00')+'&minmag=2&format=geojson&limit=5',safe=''))")" > ingv.code || true
+          python3 -c "import json;d=json.load(open('ingv.json'));f=d.get('features',[]);print('::notice title=INGV::HTTP',open('ingv.code').read(),'eventi',len(f),'chiavi',sorted(f[0]['properties'].keys()) if f else '-')" || echo "::notice title=INGV::HTTP $(cat ingv.code) non JSON"
           python3 - <<'PY'
           import json
           try:

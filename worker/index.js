@@ -22,7 +22,7 @@ const PROXY_HOSTS = {
   "api.coingecko.com": 120, "api.open-meteo.com": 300,
   "news.google.com": 240, "www.ansa.it": 240, "www.hellaslive.it": 240, "thesingletracks.com": 60,
   "air-quality-api.open-meteo.com": 900, "store-site-backend-static.epicgames.com": 1800, "ll.thespacedevs.com": 3600,
-  "www.gamerpower.com": 1800,
+  "www.gamerpower.com": 1800, "webservices.ingv.it": 120,
 };
 
 export { buildRunProfile };
@@ -42,6 +42,14 @@ export default {
     }
 
     // Proxy dati per la TV: alcune fonti non rispondono bene dalla chiavetta, da Cloudflare sì (con cache)
+    if (url.pathname === "/api/down") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      const cached = await env.KV.get("down", "json");
+      if (cached && Date.now() - cached.at < 180000) return json(cached);
+      const fresh = await downCheck();
+      await env.KV.put("down", JSON.stringify(fresh));
+      return json(fresh);
+    }
     if (url.pathname === "/p") {
       const key = req.headers.get("X-App-Key") || url.searchParams.get("key");
       if (!env.APP_KEY || key !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
@@ -267,12 +275,21 @@ async function gaReports(env, state) {
       requests: [
         { dateRanges: [{ startDate: "29daysAgo", endDate: "today" }], dimensions: [m("date")], metrics: [m("activeUsers"), m("screenPageViews")], orderBys: [{ dimension: { dimensionName: "date" } }] },
         { dateRanges: [{ startDate: "30daysAgo", endDate: "yesterday" }], dimensions: [m("sessionDefaultChannelGroup")], metrics: [m("sessions")], orderBys: [{ metric: { metricName: "sessions" }, desc: true }], limit: 6 },
+        { dateRanges: [{ startDate: since, endDate: "today" }], dimensions: [m("date")], metrics: [m("activeUsers")], orderBys: [{ dimension: { dimensionName: "date" } }], limit: 1 },
+        { dateRanges: [{ startDate: "30daysAgo", endDate: "yesterday" }], dimensions: [m("deviceCategory")], metrics: [m("activeUsers")], orderBys: [{ metric: { metricName: "activeUsers" }, desc: true }], limit: 3 },
+        { dateRanges: [{ startDate: "30daysAgo", endDate: "yesterday" }], dimensions: [m("country")], metrics: [m("activeUsers")], orderBys: [{ metric: { metricName: "activeUsers" }, desc: true }], limit: 3 },
       ],
     });
     const R2 = j2.reports || [];
     out.days = (R2[0]?.rows || []).map((r) => ({ d: r.dimensionValues[0].value, users: val(r, 0), views: val(r, 1) }));
     const tr = { "Organic Search": "Google", "Direct": "Diretti", "Organic Social": "Social", "Referral": "Altri siti", "Unassigned": "Altro", "Email": "Email", "Paid Search": "Annunci" };
     out.channels = (R2[1]?.rows || []).map((r) => ({ name: tr[r.dimensionValues[0].value] || r.dimensionValues[0].value, sessions: val(r, 0) }));
+    const fd = R2[2]?.rows?.[0]?.dimensionValues?.[0]?.value; // AAAAMMGG del primo giorno con visite
+    if (fd) out.total.since = `${fd.slice(6, 8)}.${fd.slice(4, 6)}.${fd.slice(2, 4)}`;
+    const dev = { mobile: "📱 Smartphone", desktop: "💻 PC", tablet: "Tablet" };
+    out.devices = (R2[3]?.rows || []).map((r) => ({ name: dev[r.dimensionValues[0].value] || r.dimensionValues[0].value, users: val(r, 0) }));
+    const cn = { Italy: "Italia", Switzerland: "Svizzera", Germany: "Germania", France: "Francia", Spain: "Spagna", "United States": "USA", "United Kingdom": "Regno Unito", Austria: "Austria" };
+    out.countries = (R2[4]?.rows || []).map((r) => ({ name: cn[r.dimensionValues[0].value] || r.dimensionValues[0].value, users: val(r, 0) }));
   } catch (e) { out.daysError = String(e.message || e); }
   out.seo = await searchConsole(env, state).catch((e) => ({ error: String(e.message || e) }));
   return out;
@@ -636,4 +653,62 @@ async function wordpress() {
     })),
     updatedAt: Date.now(),
   };
+}
+
+
+// ------------------------------------------------------------------ servizi down
+
+const STATUSPAGES = [
+  ["Cloudflare", "www.cloudflarestatus.com"], ["Discord", "discordstatus.com"], ["GitHub", "www.githubstatus.com"],
+  ["Reddit", "www.redditstatus.com"], ["Epic Games", "status.epicgames.com"], ["Twitch", "status.twitch.com"],
+  ["Strava", "status.strava.com"], ["Claude", "status.anthropic.com"], ["ChatGPT", "status.openai.com"],
+  ["Dropbox", "status.dropbox.com"], ["Zoom", "status.zoom.us"],
+];
+const PINGS = [
+  ["Google", "https://www.google.com/", "web"], ["YouTube", "https://www.youtube.com/", "video"], ["Netflix", "https://www.netflix.com/it/", "video"],
+  ["Prime Video", "https://www.primevideo.com/", "video"], ["DAZN", "https://www.dazn.com/it-IT/home", "video"], ["Spotify", "https://open.spotify.com/", "video"],
+  ["Instagram", "https://www.instagram.com/", "social"], ["WhatsApp", "https://web.whatsapp.com/", "social"], ["Facebook", "https://www.facebook.com/", "social"],
+  ["TikTok", "https://www.tiktok.com/", "social"], ["Telegram", "https://web.telegram.org/", "social"], ["X / Twitter", "https://x.com/", "social"],
+  ["Amazon", "https://www.amazon.it/", "web"], ["Steam", "https://store.steampowered.com/", "gaming"], ["PlayStation", "https://www.playstation.com/it-it/", "gaming"],
+  ["Xbox", "https://www.xbox.com/it-IT", "gaming"], ["iCloud", "https://www.icloud.com/", "web"], ["Outlook", "https://outlook.live.com/", "web"],
+  ["Garmin Connect", "https://connect.garmin.com/", "web"],
+];
+
+async function downCheck() {
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error("timeout")), ms))]);
+  const sp = STATUSPAGES.map(async ([name, host]) => {
+    try {
+      const r = await withTimeout(fetch(`https://${host}/api/v2/status.json`, { headers: { "user-agent": "MootLabTV/2" } }), 7000);
+      const j = await r.json();
+      const ind = j.status?.indicator || "none";
+      const level = ind === "none" ? 0 : ind === "minor" ? 1 : 2;
+      return { name, kind: "ufficiale", level, text: level === 0 ? "Tutto ok" : (j.status?.description || "Problemi in corso") };
+    } catch (e) {
+      return { name, kind: "ufficiale", level: -1, text: "stato non disponibile" };
+    }
+  });
+  const pg = PINGS.map(async ([name, url, cat]) => {
+    const t0 = Date.now();
+    try {
+      const r = await withTimeout(fetch(url, { method: "GET", redirect: "follow", headers: { "user-agent": "Mozilla/5.0 (MootLabTV)" } }), 8000);
+      const ms = Date.now() - t0;
+      try { r.body?.cancel(); } catch (e) {}
+      const level = r.status >= 500 ? 2 : ms > 4000 ? 1 : 0;
+      return { name, cat, kind: "test", level, ms, code: r.status, text: level === 2 ? `Errore server (${r.status})` : level === 1 ? `Lento: ${(ms / 1000).toFixed(1)} s` : `Risponde in ${ms} ms` };
+    } catch (e) {
+      return { name, cat, kind: "test", level: 2, ms: Date.now() - t0, text: String(e.message) === "timeout" ? "Non risponde (8 s)" : "Non raggiungibile" };
+    }
+  });
+  // Google Workspace (Gmail, Drive, Meet…): incidenti ancora aperti
+  const gw = (async () => {
+    try {
+      const r = await withTimeout(fetch("https://www.google.com/appsstatus/dashboard/incidents.json"), 7000);
+      const list = await r.json();
+      const open = (list || []).filter((i) => !i.end).slice(0, 3);
+      return open.map((i) => ({ name: "Google " + ((i.affected_products || [])[0]?.title || i.service_name || "Workspace"), kind: "ufficiale", level: i.severity === "high" ? 2 : 1, text: (i.external_desc || "Problema in corso").split("\n")[0].slice(0, 120) }));
+    } catch (e) { return []; }
+  })();
+  const items = [...(await Promise.all(sp)), ...(await Promise.all(pg)), ...(await gw)];
+  items.sort((a, b) => b.level - a.level || a.name.localeCompare(b.name));
+  return { at: Date.now(), items, problems: items.filter((i) => i.level >= 1).length };
 }

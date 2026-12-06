@@ -28,6 +28,18 @@ public final class Backend {
         });
     }
 
+    /** Servizi down (Worker, cache 3 minuti). */
+    public static void down(JsonCb cb) {
+        if (!configured()) { cb.done(null, 0); return; }
+        Map<String, String> h = new HashMap<>();
+        h.put("X-App-Key", Config.WORKER_KEY);
+        Net.cached("worker-down", Config.WORKER_URL.replaceAll("/+$", "") + "/api/down", h, 170_000, (body, fresh, saved) -> {
+            JSONObject o = null;
+            try { if (body != null) o = new JSONObject(body); } catch (Exception ignored) { }
+            cb.done(o, saved);
+        });
+    }
+
     public static final class Check { public boolean up; public int code; public long ms; public long at; public String error = ""; }
 
     public interface CheckCb { void done(Check c); }

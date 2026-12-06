@@ -156,8 +156,8 @@ public class SiteScreen extends Screen {
         kpi(r1, "7 giorni", val(ga, "d7", "users"), "visualizz. " + val(ga, "d7", "views"), Ui.TEXT);
         kpi(r2, "30 giorni", val(ga, "d30", "users"), trend(ga), Ui.TEXT);
         JSONObject tot = ga != null ? ga.optJSONObject("total") : null;
-        kpi(r2, "Da sempre · utenti", val(ga, "total", "users"), tot != null ? "dal " + tot.optString("since") : "", Ui.ACCENT);
-        kpi(r2, "Da sempre · visual.", val(ga, "total", "views"), "", Ui.ACCENT);
+        kpi(r2, "Utenti totali", val(ga, "total", "users"), tot != null ? "dal " + tot.optString("since") : "", Ui.ACCENT);
+        kpi(r2, "Pagine viste totali", val(ga, "total", "views"), "articoli aperti in tutto", Ui.ACCENT);
         center.addView(r1, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)));
         center.addView(Ui.space(a, 1, 6));
         center.addView(r2, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)));
@@ -197,7 +197,7 @@ public class SiteScreen extends Screen {
             center.addView(SportViews.section(a, "Da dove arrivano · 30 giorni"));
             double total = 0;
             for (int i = 0; i < ch.length(); i++) total += ch.optJSONObject(i).optDouble("sessions");
-            for (int i = 0; i < Math.min(5, ch.length()); i++) {
+            for (int i = 0; i < Math.min(4, ch.length()); i++) {
                 JSONObject c = ch.optJSONObject(i);
                 double share = total > 0 ? c.optDouble("sessions") / total : 0;
                 LinearLayout r = Ui.row(a);
@@ -212,6 +212,23 @@ public class SiteScreen extends Screen {
                 center.addView(r);
             }
         }
+        String dv = shares(ga.optJSONArray("devices")), cy = shares(ga.optJSONArray("countries"));
+        if (!dv.isEmpty()) center.addView(Ui.oneLine(Ui.text(a, dv, 11, Ui.MUTED)));
+        if (!cy.isEmpty()) center.addView(Ui.oneLine(Ui.text(a, "🌍 " + cy, 11, Ui.MUTED)));
+    }
+
+    /** "📱 Smartphone 72% · 💻 PC 26%" */
+    private static String shares(JSONArray arr) {
+        if (arr == null || arr.length() == 0) return "";
+        double tot = 0;
+        for (int i = 0; i < arr.length(); i++) tot += arr.optJSONObject(i).optDouble("users");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.optJSONObject(i);
+            if (sb.length() > 0) sb.append("  ·  ");
+            sb.append(o.optString("name")).append(" ").append(tot > 0 ? Math.round(o.optDouble("users") / tot * 100) : 0).append("%");
+        }
+        return sb.toString();
     }
 
     private void kpi(LinearLayout parent, String label, String value, String sub, int color) {

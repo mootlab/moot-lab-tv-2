@@ -183,9 +183,18 @@ public class HomeScreen extends Screen {
         addChip(sc, "Webcam", () -> a.open(new WebcamScreen(a)));
         addChip(sc, "Sito", () -> a.open(new SiteScreen(a)));
         addChip(sc, "Corsa", () -> a.open(new RunScreen(a)));
-        addChip(sc, "Telecamere", () -> a.open(new CamerasScreen(a)));
+        addChip(sc, "Cam", () -> a.open(new CamerasScreen(a)));
         addChip(sc, "Nerd", () -> a.open(new NerdScreen(a)));
-        main.addView(sc, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        addChip(sc, "Terremoti", () -> a.open(new QuakeScreen(a)));
+        addChip(sc, "Down?", () -> a.open(new DownScreen(a)));
+        android.widget.HorizontalScrollView hsc = new android.widget.HorizontalScrollView(a);
+        hsc.setHorizontalScrollBarEnabled(false);
+        hsc.setFillViewport(true);
+        hsc.setFocusable(false);
+        hsc.setClipToPadding(false);
+        hsc.setPadding(dp(4), dp(6), dp(4), dp(6));
+        hsc.addView(sc, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
+        main.addView(hsc, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // ---------- ultim'ora (una notizia alla volta, cambia ogni 15 secondi)
         ticker = Ui.oneLine(Ui.text(a, "", 13, Ui.MUTED));
