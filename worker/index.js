@@ -681,8 +681,11 @@ async function downCheck() {
       const r = await withTimeout(fetch(`https://${host}/api/v2/status.json`, { headers: { "user-agent": "MootLabTV/2" } }), 7000);
       const j = await r.json();
       const ind = j.status?.indicator || "none";
+      if (ind === "maintenance") return { name, kind: "ufficiale", level: 0, text: "Manutenzione programmata" };
       const level = ind === "none" ? 0 : ind === "minor" ? 1 : 2;
-      return { name, kind: "ufficiale", level, text: level === 0 ? "Tutto ok" : (j.status?.description || "Problemi in corso") };
+      const tr = { "Partially Degraded Service": "Rallentamenti parziali", "Minor Service Outage": "Disservizio lieve", "Major Service Outage": "Disservizio grave", "Partial System Outage": "Disservizio parziale" };
+      const d = j.status?.description || "";
+      return { name, kind: "ufficiale", level, text: level === 0 ? "Tutto ok" : (tr[d] || d || "Problemi in corso") };
     } catch (e) {
       return { name, kind: "ufficiale", level: -1, text: "stato non disponibile" };
     }
