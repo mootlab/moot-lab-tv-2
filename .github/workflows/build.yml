@@ -57,6 +57,26 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      # Chiave di firma fissa custodita nel KV privato di Cloudflare (creata la prima volta):
+      # così ogni nuova versione si installa sopra la precedente senza disinstallare.
+      - name: Chiave di firma
+        if: env.CF_TOKEN != ''
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          NS=f517dc9b19c04c59ae0622f534029ba1
+          npx -y wrangler@4 kv key get signing_keystore --namespace-id=$NS --remote --text > /tmp/ks.b64 2>/dev/null || true
+          if base64 -d /tmp/ks.b64 > ../app/mootlab.keystore 2>/dev/null && keytool -list -keystore ../app/mootlab.keystore -storepass mootlabtv >/dev/null 2>&1; then
+            echo "::notice::Chiave di firma esistente riutilizzata"
+          else
+            rm -f ../app/mootlab.keystore
+            keytool -genkeypair -keystore ../app/mootlab.keystore -alias mootlab -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass mootlabtv -keypass mootlabtv -dname "CN=MOOT LAB TV, O=MOOT LAB, C=IT"
+            base64 -w0 ../app/mootlab.keystore > /tmp/ks.b64
+            npx -y wrangler@4 kv key put signing_keystore --path=/tmp/ks.b64 --namespace-id=$NS --remote
+            echo "::notice::Nuova chiave di firma creata e salvata su Cloudflare"
+          fi
       - name: Compila APK
         env:
           WORKER_KEY: ${{ secrets.APP_KEY }}
