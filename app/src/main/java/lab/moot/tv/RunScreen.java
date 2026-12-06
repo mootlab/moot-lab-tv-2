@@ -202,6 +202,14 @@ public class RunScreen extends Screen {
         strip.addView(mini("👟 Attrezzatura", shoe != null ? sk + " km" : "–",
                 shoe != null ? shoe.optString("name") + (sk >= 700 ? " · da cambiare" : sk >= 550 ? " · quasi a fine vita" : "") + (shoes.length() > 1 ? " · +" + (shoes.length() - 1) : "") : "aggiungi le scarpe su Strava",
                 sk >= 700 ? Ui.RED : sk >= 550 ? Ui.ORANGE : Ui.TEXT), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f));
+        JSONObject gym = s.optJSONObject("gym");
+        if (gym != null && (gym.optInt("month") > 0 || gym.optInt("prevMonth") > 0)) {
+            strip.addView(Ui.space(a, 8, 1));
+            int gm = gym.optInt("month"), gp = gym.optInt("prevMonth");
+            strip.addView(mini("🏋 Palestra · 30 gg", gm + " sedute",
+                    gym.optInt("week") + " questa sett. · " + gym.optInt("minutesMonth") + " min" + (gm != gp ? (gm > gp ? " · ▲" : " · ▼") + Math.abs(gm - gp) : ""),
+                    gm >= gp ? Ui.GREEN : Ui.ORANGE), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        }
         body.addView(strip);
 
         // ---- verdetto

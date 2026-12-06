@@ -345,6 +345,17 @@ async function strava(env) {
 function buildRunProfile(me, stats, list, now) {
   const isRun = (a) => /Run/.test(a.sport_type || a.type || "");
   const runs = list.filter(isRun).sort((a, b) => a.start_date.localeCompare(b.start_date));
+  // palestra / forza / altri allenamenti (non corsa)
+  const isGym = (a) => /WeightTraining|Workout|Crossfit|Yoga|Pilates|HighIntensityIntervalTraining|StairStepper|Elliptical|Rowing/.test(a.sport_type || a.type || "");
+  const gymList = list.filter(isGym);
+  const ageD = (a) => (Date.now() - new Date(a.start_date).getTime()) / 86400000;
+  const gym = {
+    week: gymList.filter((a) => ageD(a) <= 7).length,
+    month: gymList.filter((a) => ageD(a) <= 30).length,
+    prevMonth: gymList.filter((a) => ageD(a) > 30 && ageD(a) <= 60).length,
+    minutesMonth: Math.round(gymList.filter((a) => ageD(a) <= 30).reduce((t, a) => t + (a.moving_time || 0), 0) / 60),
+    last: gymList.length ? gymList.reduce((m, a) => (a.start_date > m.start_date ? a : m)).start_date : "",
+  };
   const yearOf = (a) => new Date(a.start_date).getUTCFullYear();
   const Y = now.getUTCFullYear();
   const dayOfYear = Math.floor((now - Date.UTC(Y, 0, 1)) / 86400000);
@@ -447,6 +458,11 @@ function buildRunProfile(me, stats, list, now) {
     const e = (nowA.raw.eff - prevA.raw.eff) / prevA.raw.eff * 100;
     if (Math.abs(e) >= 2) { score += e > 0 ? 1 : -1; reasons.unshift({ good: e > 0, text: `A parità di battito corri ${Math.abs(Math.round(e))}% ${e > 0 ? "più veloce" : "più lento"}` }); }
   }
+  if (gym.month + gym.prevMonth > 0 && Math.abs(gym.month - gym.prevMonth) >= 2) {
+    const g = gym.month > gym.prevMonth;
+    score += g ? 1 : -1;
+    reasons.push({ good: g, text: `Palestra: ${gym.prevMonth} → ${gym.month} sedute al mese` });
+  }
   const verdict = score >= 2 ? "Stai migliorando" : score <= -2 ? "In calo" : "Stabile";
 
   const tot = (x) => x ? { count: x.count, distance: x.distance, moving: x.moving_time, elev: x.elevation_gain } : null;
@@ -462,7 +478,7 @@ function buildRunProfile(me, stats, list, now) {
     vdot: Math.round(vdot * 10) / 10, vdotTrend: vTrend, trend,
     attributes: { now: nowA, prev: prevA }, verdict: { status: verdict, score, reasons: reasons.slice(0, 4) },
     predictions: { "5 km": predict(5000), "10 km": predict(10000), "Mezza": predict(21097.5), "Maratona": predict(42195) },
-    load: { acute, chronic, ratio, status: load, idleDays },
+    load: { acute, chronic, ratio, status: load, idleDays }, gym,
     avgHr, avgPace,
     shoes: (me.shoes || []).map((s) => ({ name: s.name, km: Math.round(s.distance / 1000), primary: !!s.primary, retired: !!s.retired })).filter((s) => !s.retired).slice(0, 4),
     weeks,

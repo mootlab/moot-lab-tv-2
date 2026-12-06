@@ -50,6 +50,12 @@ public class NewsScreen extends Screen {
                     Rss.googleNews("(rifugio OR rifugi) (Lessinia OR Baldo OR Carega OR Fraccaroli OR Dolomiti OR Veneto) when:14d"),
                     Rss.googleNews("(CAI OR sentiero OR sentieri OR ferrata) (Verona OR Lessinia OR Baldo OR Carega OR \"Piccole Dolomiti\") when:14d"),
                     Rss.googleNews("neve (Lessinia OR Baldo OR Dolomiti OR Veneto OR Trentino) when:3d")),
+            new Topic("Trail & run", 0xFFFC4C02,
+                    "https://thesingletracks.com/feed/",
+                    Rss.googleNews("(UTMB OR \"UTMB World Series\" OR \"by UTMB\" OR ITRA OR \"Western States\" OR \"Hardrock\" OR \"Lavaredo\" OR \"Tor des Geants\") when:7d"),
+                    Rss.googleNews("(\"trail running\" OR \"ultra trail\" OR ultratrail OR skyrunning OR \"Golden Trail\") when:3d"),
+                    Rss.googleNews("(maratona OR \"mezza maratona\" OR podismo OR \"corsa su strada\" OR atletica) (Verona OR Veneto OR Italia) when:3d"),
+                    Rss.googleNews("(trail OR \"corsa in montagna\") (Lessinia OR Baldo OR Garda OR Valpolicella OR Verona OR Veneto) when:21d")),
             new Topic("Tech & gaming", 0xFF22D3EE,
                     "https://www.ansa.it/sito/notizie/tecnologia/tecnologia_rss.xml",
                     Rss.googleNews("(videogiochi OR gaming OR PlayStation OR Nintendo) when:2d"),
@@ -91,9 +97,17 @@ public class NewsScreen extends Screen {
             tabViews.add(t);
         }
         TextView more = Ui.chip(a, "Altre ›", v -> { page++; render(); });
-        tabs.addView(Ui.space(a, 1, 1), Ui.weight(1));
-        tabs.addView(more);
-        main.addView(tabs);
+        LinearLayout bar = Ui.row(a);
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(a);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.setFocusable(false);
+        hs.setClipToPadding(false);
+        hs.setPadding(dp(4), dp(4), dp(4), dp(4));
+        hs.addView(tabs);
+        bar.addView(hs, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        bar.addView(Ui.space(a, 6, 1));
+        bar.addView(more);
+        main.addView(bar);
         main.addView(Ui.space(a, 1, 10));
         content = Ui.row(a);
         content.setGravity(Gravity.TOP);
