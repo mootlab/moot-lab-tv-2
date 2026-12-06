@@ -52,7 +52,7 @@ public final class Espn {
     public static final class Team { public String id = "", name = "", shortName = "", abbr = "", logo = "", score = ""; public boolean winner; }
 
     public static final class Match {
-        public String id = "", state = "pre", detail = "", venue = "", league = "", eventName = "";
+        public String id = "", state = "pre", detail = "", venue = "", league = "", eventName = "", leagueCode = "";
         public long time;
         public Team home = new Team(), away = new Team();
         public boolean live() { return "in".equals(state); }
@@ -72,10 +72,24 @@ public final class Espn {
             if (ev == null) return out;
             for (int i = 0; i < ev.length(); i++) {
                 Match m = parseEvent(ev.getJSONObject(i));
-                if (m != null) { m.league = leagueName; out.add(m); }
+                if (m != null) { m.league = leagueName; m.leagueCode = codeOf(leagueName); out.add(m); }
             }
         } catch (Exception ignored) { }
         return out;
+    }
+
+    static String codeOf(String leagueName) {
+        for (League l : LEAGUES) if (l.name.equals(leagueName)) return l.code;
+        return "";
+    }
+
+    public static League league(String code) {
+        for (League l : LEAGUES) if (l.code.equals(code)) return l;
+        return new League("soccer", code, code, "");
+    }
+
+    public static String summaryUrl(String leagueCode, String eventId) {
+        return "https://site.api.espn.com/apis/site/v2/sports/soccer/" + leagueCode + "/summary?event=" + eventId + "&lang=it&region=it";
     }
 
     public static Match parseEvent(JSONObject e) {
@@ -190,7 +204,7 @@ public final class Espn {
             if (ev == null) return out;
             for (int i = 0; i < ev.length(); i++) {
                 Match m = parseEvent(ev.getJSONObject(i));
-                if (m != null) { m.league = leagueName; out.add(m); }
+                if (m != null) { m.league = leagueName; m.leagueCode = codeOf(leagueName); out.add(m); }
             }
         } catch (Exception ignored) { }
         return out;

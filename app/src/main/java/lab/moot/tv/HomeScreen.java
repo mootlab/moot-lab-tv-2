@@ -119,7 +119,10 @@ public class HomeScreen extends Screen {
         hellasSub = Ui.oneLine(Ui.text(a, "Classifica e prossime partite", 12, Ui.MUTED));
         hellasSub.setPadding(0, dp(4), 0, 0);
         hellas.addView(hellasSub);
-        hellas.setOnClickListener(v -> a.open(new HellasScreen(a)));
+        hellas.setOnClickListener(v -> {
+            HellasData.Data d = HellasData.cached();
+            if (d != null && d.live != null) a.open(new MatchScreen(a, d.live)); else a.open(new HellasScreen(a));
+        });
         info.addView(hellas, new LinearLayout.LayoutParams(dp(280), dp(62)));
         info.addView(Ui.space(a, 12, 1));
 

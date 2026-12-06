@@ -148,7 +148,9 @@ public class HellasScreen extends Screen {
         when.setPadding(0, dp(5), 0, dp(2));
         c.addView(when);
         String tv = Espn.whereToWatch(l.code);
-        if (!tv.isEmpty()) c.addView(Ui.oneLine(Ui.text(a, "📺  " + tv, 11, Ui.MUTED)));
+        boolean home = id.equals(m.home.id);
+        if (!tv.isEmpty()) c.addView(Ui.oneLine(Ui.text(a, (home ? "🏟  In casa: c'è il tuo abbonamento   ·   " : "✈  Trasferta   ·   ") + "📺 " + tv, 11, home ? Ui.ACCENT : Ui.MUTED)));
+        c.setOnClickListener(v -> a.open(new MatchScreen(a, m)));
         return c;
     }
 

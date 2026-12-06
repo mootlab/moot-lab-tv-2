@@ -88,6 +88,7 @@ final class SportViews {
         sc.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(a, 56), ViewGroup.LayoutParams.WRAP_CONTENT));
         row.addView(sc);
         row.addView(team(a, m.away, false, highlightId, m), Ui.weight(1));
+        if (!m.leagueCode.isEmpty() && m.leagueCode.contains(".")) row.setOnClickListener(v -> a.open(new MatchScreen(a, m)));
         return row;
     }
 
