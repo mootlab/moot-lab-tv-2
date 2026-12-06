@@ -25,6 +25,8 @@ const PROXY_HOSTS = {
 };
 
 export { buildRunProfile };
+const sid = (env) => String(env.STRAVA_CLIENT_ID || "").trim();
+const ssec = (env) => String(env.STRAVA_CLIENT_SECRET || "").trim();
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -75,7 +77,7 @@ export default {
     if (url.pathname === "/strava/connect") {
       if (url.searchParams.get("key") !== env.APP_KEY) return new Response("Aggiungi ?key=LA_TUA_APP_KEY", { status: 401 });
       const redirect = `${url.origin}/strava/callback`;
-      const auth = `https://www.strava.com/oauth/authorize?client_id=${env.STRAVA_CLIENT_ID}&response_type=code&redirect_uri=${encodeURIComponent(redirect)}&approval_prompt=auto&scope=read,activity:read_all,profile:read_all&state=${encodeURIComponent(env.APP_KEY)}`;
+      const auth = `https://www.strava.com/oauth/authorize?client_id=${sid(env)}&response_type=code&redirect_uri=${encodeURIComponent(redirect)}&approval_prompt=auto&scope=read,activity:read_all,profile:read_all&state=${encodeURIComponent(env.APP_KEY)}`;
       return Response.redirect(auth, 302);
     }
 
@@ -85,7 +87,7 @@ export default {
       const r = await fetch("https://www.strava.com/oauth/token", {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ client_id: env.STRAVA_CLIENT_ID, client_secret: env.STRAVA_CLIENT_SECRET, code, grant_type: "authorization_code" }),
+        body: new URLSearchParams({ client_id: sid(env), client_secret: ssec(env), code, grant_type: "authorization_code" }),
       });
       const t = await r.json();
       if (!t.refresh_token) return new Response("Errore Strava: " + JSON.stringify(t), { status: 500 });
@@ -315,7 +317,7 @@ async function strava(env) {
   if (!refresh) return null;
   const tr = await fetch("https://www.strava.com/oauth/token", {
     method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: env.STRAVA_CLIENT_ID, client_secret: env.STRAVA_CLIENT_SECRET, grant_type: "refresh_token", refresh_token: refresh }),
+    body: new URLSearchParams({ client_id: sid(env), client_secret: ssec(env), grant_type: "refresh_token", refresh_token: refresh }),
   });
   const t = await tr.json();
   if (!t.access_token) throw new Error("Strava token: " + JSON.stringify(t));

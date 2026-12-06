@@ -53,6 +53,9 @@ jobs:
       - name: Verifica integrazioni (solo esito, nessun dato)
         if: env.CF_TOKEN != '' && env.APP_KEY != '' && env.WORKER_URL != ''
         continue-on-error: true
+        env:
+          STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
+          STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
         run: |
           sleep 5
           curl -s --max-time 90 "$WORKER_URL/api/refresh?key=$APP_KEY" -o state.json || true
@@ -78,6 +81,8 @@ jobs:
           python3 - <<'PY'
           import os, re, urllib.request, urllib.parse
           key = os.environ.get("APP_KEY", "")
+          cid = os.environ.get("STRAVA_CLIENT_ID", ""); sec = os.environ.get("STRAVA_CLIENT_SECRET", "")
+          print(f"::notice title=Strava chiavi::ID: {len(cid.strip())} caratteri, solo cifre: {'si' if cid.strip().isdigit() else 'NO'}, spazi: {'SI' if cid != cid.strip() else 'no'} · SECRET: {len(sec.strip())} caratteri (atteso 40), esadecimale: {'si' if all(c in '0123456789abcdef' for c in sec.strip()) and sec.strip() else 'NO'}, spazi: {'SI' if sec != sec.strip() else 'no'}")
           print(f"::notice title=APP_KEY::lunghezza {len(key)}, spazi o a capo: {'SI' if key != key.strip() or ' ' in key else 'no'}")
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, *a, **k): return None
