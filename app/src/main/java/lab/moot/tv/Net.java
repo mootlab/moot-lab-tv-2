@@ -44,7 +44,8 @@ public final class Net {
     /** Host che passano dal backend (più affidabile dalla chiavetta + cache Cloudflare). */
     private static final String[] PROXY = {
             "site.api.espn.com", "site.web.api.espn.com", "a.espncdn.com", "api.coingecko.com",
-            "api.open-meteo.com", "news.google.com", "www.ansa.it", "www.hellaslive.it"
+            "api.open-meteo.com", "news.google.com", "www.ansa.it", "www.hellaslive.it", "thesingletracks.com",
+            "air-quality-api.open-meteo.com", "store-site-backend-static.epicgames.com", "ll.thespacedevs.com"
     };
 
     /** Diagnostica: ultimo esito per ogni sito (mostrato in Tutte le app > Diagnostica). */

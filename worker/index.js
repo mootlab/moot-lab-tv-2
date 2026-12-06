@@ -21,6 +21,7 @@ const PROXY_HOSTS = {
   "site.api.espn.com": 45, "site.web.api.espn.com": 300, "a.espncdn.com": 86400,
   "api.coingecko.com": 120, "api.open-meteo.com": 300,
   "news.google.com": 240, "www.ansa.it": 240, "www.hellaslive.it": 240, "thesingletracks.com": 60,
+  "air-quality-api.open-meteo.com": 900, "store-site-backend-static.epicgames.com": 1800, "ll.thespacedevs.com": 3600,
 };
 
 export { buildRunProfile };
@@ -253,6 +254,18 @@ async function gaReports(env, state) {
   out.total = { users: val(tot, 0), views: val(tot, 1), since: since.split("-").reverse().join("/") };
   out.months = (R[3]?.rows || []).map((r) => ({ ym: r.dimensionValues[0].value, users: val(r, 0), views: val(r, 1) })).slice(-12);
   out.top = (R[4]?.rows || []).map((r) => ({ title: r.dimensionValues[0].value, views: val(r, 0) }));
+  try {
+    const j2 = await ga(env, state, "batchRunReports", {
+      requests: [
+        { dateRanges: [{ startDate: "29daysAgo", endDate: "today" }], dimensions: [m("date")], metrics: [m("activeUsers"), m("screenPageViews")], orderBys: [{ dimension: { dimensionName: "date" } }] },
+        { dateRanges: [{ startDate: "30daysAgo", endDate: "yesterday" }], dimensions: [m("sessionDefaultChannelGroup")], metrics: [m("sessions")], orderBys: [{ metric: { metricName: "sessions" }, desc: true }], limit: 6 },
+      ],
+    });
+    const R2 = j2.reports || [];
+    out.days = (R2[0]?.rows || []).map((r) => ({ d: r.dimensionValues[0].value, users: val(r, 0), views: val(r, 1) }));
+    const tr = { "Organic Search": "Google", "Direct": "Diretti", "Organic Social": "Social", "Referral": "Altri siti", "Unassigned": "Altro", "Email": "Email", "Paid Search": "Annunci" };
+    out.channels = (R2[1]?.rows || []).map((r) => ({ name: tr[r.dimensionValues[0].value] || r.dimensionValues[0].value, sessions: val(r, 0) }));
+  } catch (e) { out.daysError = String(e.message || e); }
   out.seo = await searchConsole(env, state).catch((e) => ({ error: String(e.message || e) }));
   return out;
 }
@@ -377,7 +390,7 @@ function buildRunProfile(me, stats, list, now) {
   const allKm = stats.all_run_totals ? stats.all_run_totals.distance / 1000 : km(runs);
   const typeIt = { Run: "Corsa", TrailRun: "Trail", Walk: "Camminata", Hike: "Escursione", Ride: "Bici", MountainBikeRide: "MTB", Workout: "Allenamento" };
   return {
-    athlete: { name: `${me.firstname || ""} ${me.lastname || ""}`.trim(), photo: me.profile, city: [me.city, me.country].filter(Boolean).join(", ") },
+    athlete: { name: `${me.firstname || ""} ${me.lastname || ""}`.trim(), photo: me.profile, city: [me.city, me.country].filter(Boolean).join(", "), weight: me.weight || 0, sex: me.sex || "", since: me.created_at ? me.created_at.slice(0, 4) : "" },
     level: Math.floor(allKm / 250) + 1, levelProgress: Math.round((allKm % 250) / 250 * 100), allKm: Math.round(allKm),
     ytd: tot(stats.ytd_run_totals), recent: tot(stats.recent_run_totals), all: tot(stats.all_run_totals),
     yearKm: km(thisYear), prevYearKm: km(prevYear), prevYearToDateKm: km(prevYearToDate), yearRuns: thisYear.length,
@@ -441,17 +454,32 @@ function tradType(t) {
 
 // ------------------------------------------------------------------ WordPress (dati pubblici)
 
+function decode(t) {
+  return String(t || "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&rsquo;|&lsquo;/g, "'").replace(/&hellip;/g, "…")
+    .replace(/\s+/g, " ").trim();
+}
+
 async function wordpress() {
   const base = SITE.replace(/\/$/, "") + "/wp-json/wp/v2/";
-  const p = await fetch(base + "posts?per_page=1&_fields=id");
-  const c = await fetch(base + "comments?per_page=5&_fields=author_name,date_gmt,content");
+  const p = await fetch(base + "posts?per_page=6&_fields=id,title,link,date_gmt,jetpack_featured_media_url,excerpt");
+  const c = await fetch(base + "comments?per_page=5&_fields=author_name,date_gmt,content,post");
+  const posts = p.ok ? await p.json() : [];
   const comments = c.ok ? await c.json() : [];
   return {
     posts: Number(p.headers.get("X-WP-Total") || 0),
     comments: Number(c.headers.get("X-WP-Total") || 0),
+    latestPosts: (Array.isArray(posts) ? posts : []).map((x) => ({
+      title: decode(x.title?.rendered), link: x.link, date: Date.parse(x.date_gmt + "Z"),
+      image: x.jetpack_featured_media_url || "", excerpt: decode(x.excerpt?.rendered).slice(0, 220),
+    })),
     latestComments: (Array.isArray(comments) ? comments : []).map((x) => ({
-      author: x.author_name, date: Date.parse(x.date_gmt + "Z"),
-      excerpt: (x.content?.rendered || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160),
+      author: decode(x.author_name), date: Date.parse(x.date_gmt + "Z"),
+      excerpt: decode(x.content?.rendered).slice(0, 160),
     })),
     updatedAt: Date.now(),
   };

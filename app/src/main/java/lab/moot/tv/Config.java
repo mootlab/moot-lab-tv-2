@@ -12,8 +12,8 @@ public final class Config {
     public static final String APP_NAME = "MOOT LAB";
 
     // ---- Posizione (casa / percorso scooter verso Borgo Trento) ----
-    public static final double LAT = 45.440;
-    public static final double LON = 11.010;
+    public static final double LAT = 45.429;   // CAP 37132 (San Michele Extra / Borgo Venezia)
+    public static final double LON = 11.043;
     public static final String CITY = "Verona";
 
     // ---- Orari scooter (lunedì-venerdì) ----

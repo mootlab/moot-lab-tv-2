@@ -91,7 +91,9 @@ public class RunScreen extends Screen {
 
         LinearLayout who = Ui.col(a);
         who.addView(Ui.oneLine(Ui.bold(a, Ui.or(ath.optString("name"), Config.OWNER_NAME), 24, Ui.TEXT)));
-        who.addView(Ui.oneLine(Ui.text(a, ath.optString("city") + "   ·   " + String.format(Locale.ITALY, "%,d", s.optInt("allKm")) + " km in carriera", 12, Ui.MUTED)));
+        String extra = (ath.optDouble("weight") > 0 ? "   ·   " + String.format(Locale.ITALY, "%.1f kg", ath.optDouble("weight")) : "")
+                + (ath.optString("since").isEmpty() ? "" : "   ·   su Strava dal " + ath.optString("since"));
+        who.addView(Ui.oneLine(Ui.text(a, ath.optString("city") + "   ·   " + String.format(Locale.ITALY, "%,d", s.optInt("allKm")) + " km in carriera" + extra, 12, Ui.MUTED)));
         // barra esperienza
         LinearLayout xp = Ui.row(a);
         xp.setPadding(0, dp(8), 0, dp(2));

@@ -38,6 +38,10 @@ public class AppsScreen extends Screen {
         bar.addView(Ui.chip(a, "Ripristina preferiti", v -> resetFavs()));
         bar.addView(Ui.space(a, 8, 1));
         bar.addView(Ui.chip(a, "Diagnostica", v -> a.open(new DiagScreen(a))));
+        bar.addView(Ui.space(a, 8, 1));
+        TextView wp = Ui.chip(a, "Sfondo Home: " + Wallpaper.NAMES[Wallpaper.current()], null);
+        wp.setOnClickListener(v -> { Wallpaper.next(); wp.setText("Sfondo Home: " + Wallpaper.NAMES[Wallpaper.current()]); });
+        bar.addView(wp);
         bar.addView(Ui.space(a, 1, 1), Ui.weight(1));
         bar.addView(Ui.text(a, "Versione " + BuildInfo.version(a), 11, Ui.FAINT));
         main.addView(bar);

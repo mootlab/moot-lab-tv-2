@@ -37,10 +37,18 @@ public class HomeScreen extends Screen {
 
     @Override public boolean isHome() { return true; }
 
+    private Wallpaper wallpaper;
+    private TextView airLine;
+    private long lastAir;
+
     @Override
     protected View build() {
+        FrameLayout outer = new FrameLayout(a);
+        outer.setBackgroundColor(Ui.BG);
+        wallpaper = new Wallpaper(a);
+        outer.addView(wallpaper, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        outer.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         LinearLayout main = Ui.col(a);
         root.addView(main, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -81,8 +89,12 @@ public class HomeScreen extends Screen {
         right.addView(wMinMax);
         alertLine = Ui.bold(a, "Allerta meteo: verifica…", 12, Ui.FAINT);
         alertLine.setGravity(Gravity.END);
-        alertLine.setPadding(0, 0, 0, dp(8));
+        alertLine.setPadding(0, 0, 0, dp(3));
         right.addView(alertLine);
+        airLine = Ui.bold(a, "", 12, Ui.FAINT);
+        airLine.setGravity(Gravity.END);
+        airLine.setPadding(0, 0, 0, dp(8));
+        right.addView(airLine);
 
         // semaforo scooter
         LinearLayout ride = Ui.row(a);
@@ -163,15 +175,16 @@ public class HomeScreen extends Screen {
         // ---------- scorciatoie
         LinearLayout sc = Ui.row(a);
         sc.setGravity(Gravity.CENTER);
+        addChip(sc, "● Live", () -> a.open(new LiveScreen(a)));
         addChip(sc, "Hellas", () -> a.open(new HellasScreen(a)));
         addChip(sc, "Sport", () -> a.open(new SportScreen(a)));
         addChip(sc, "Notizie", () -> a.open(new NewsScreen(a)));
         addChip(sc, "Meteo", () -> a.open(new WeatherScreen(a)));
         addChip(sc, "Webcam", () -> a.open(new WebcamScreen(a)));
-        addChip(sc, "Singletracks", () -> a.open(new SiteScreen(a)));
+        addChip(sc, "Sito", () -> a.open(new SiteScreen(a)));
         addChip(sc, "Corsa", () -> a.open(new RunScreen(a)));
         addChip(sc, "Telecamere", () -> a.open(new CamerasScreen(a)));
-        addChip(sc, "Tutte le app", () -> a.open(new AppsScreen(a)));
+        addChip(sc, "Nerd", () -> a.open(new NerdScreen(a)));
         main.addView(sc, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // ---------- ultim'ora (una notizia alla volta, cambia ogni 15 secondi)
@@ -182,7 +195,7 @@ public class HomeScreen extends Screen {
         ticker.setOnClickListener(v -> { if (!headlines.isEmpty()) a.open(new ArticleScreen(a, headlines.get(headIdx % headlines.size()))); });
         main.addView(ticker, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         Net.MAIN.postDelayed(rotate, 15_000);
-        return root;
+        return outer;
     }
 
     private final Runnable rotate = new Runnable() {
@@ -234,6 +247,7 @@ public class HomeScreen extends Screen {
 
     @Override
     public void onShow() {
+        if (wallpaper != null) wallpaper.reload();
         buildDock();
         refresh();
     }
@@ -309,6 +323,7 @@ public class HomeScreen extends Screen {
         if (now - lastHellas > (matchSoon ? 60_000 : 15 * 60_000)) { lastHellas = now; loadHellas(); }
         if (now - lastSite > 60_000) { lastSite = now; loadSite(); }
         if (now - lastNews > 10 * 60_000) { lastNews = now; loadHeadlines(); }
+        if (now - lastAir > 20 * 60_000) { lastAir = now; loadAir(); }
     }
 
     private void loadWeather() {
@@ -344,6 +359,27 @@ public class HomeScreen extends Screen {
                 alertLine.setText("⚠  " + it.optString("event") + (items.length() > 1 ? "  (+" + (items.length() - 1) + ")" : ""));
                 alertLine.setTextColor(lv.equals("red") ? Ui.RED : lv.equals("orange") ? Ui.ORANGE : Ui.YELLOW);
             }
+        });
+    }
+
+    /** Qualità dell'aria (indice europeo EAQI, Copernicus via Open-Meteo) per il CAP di casa. */
+    private void loadAir() {
+        String url = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" + Config.LAT + "&longitude=" + Config.LON
+                + "&current=european_aqi,pm10,pm2_5,nitrogen_dioxide,ozone&timezone=Europe%2FRome";
+        Net.cached("air", url, null, 20 * 60_000, (body, fresh, saved) -> {
+            try {
+                JSONObject c = new JSONObject(body).getJSONObject("current");
+                int aqi = (int) Math.round(c.optDouble("european_aqi"));
+                String q; int col;
+                if (aqi <= 20) { q = "buona"; col = Ui.GREEN; }
+                else if (aqi <= 40) { q = "discreta"; col = 0xFF9BE15D; }
+                else if (aqi <= 60) { q = "moderata"; col = Ui.YELLOW; }
+                else if (aqi <= 80) { q = "scadente"; col = Ui.ORANGE; }
+                else if (aqi <= 100) { q = "molto scadente"; col = Ui.RED; }
+                else { q = "pessima"; col = 0xFFB0306A; }
+                airLine.setText("🍃  Aria " + q + " · AQI " + aqi + " · PM10 " + Math.round(c.optDouble("pm10")) + " · PM2,5 " + Math.round(c.optDouble("pm2_5")));
+                airLine.setTextColor(col);
+            } catch (Exception ignored) { }
         });
     }
 
