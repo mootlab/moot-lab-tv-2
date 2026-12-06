@@ -82,7 +82,11 @@ public class RunScreen extends Screen {
 
     /** Forma 0-100 dal rapporto carico acuto/cronico: il massimo nella zona 0.9–1.3. */
     private static int form(JSONObject load) {
-        if (load == null || load.optDouble("chronic") <= 0) return 50;
+        if (load == null) return 50;
+        int idle = load.optInt("idleDays");
+        if (idle >= 21) return 20;
+        if (idle >= 10) return 35;
+        if (load.optDouble("chronic") <= 0) return 50;
         double r = load.optDouble("ratio");
         if (r > 1.5) return 40;
         if (r > 1.3) return 70;

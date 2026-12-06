@@ -387,7 +387,10 @@ function buildRunProfile(me, stats, list, now) {
   const chronic = Math.round(km(runs.filter((a) => { const age = (now - new Date(a.start_date)) / day; return age > 7 && age <= 35; })) / 4 * 10) / 10;
   const ratio = chronic > 0 ? Math.round(acute / chronic * 100) / 100 : 0;
   let load = "Dati insufficienti";
-  if (chronic > 0) load = ratio > 1.5 ? "Carico in forte aumento: rischio infortuni" : ratio > 1.15 ? "In crescita: stai costruendo" : ratio >= 0.8 ? "Mantenimento: carico stabile" : "Scarico / recupero";
+  const lastRun = runs.reduce((m, a) => Math.max(m, new Date(a.start_date).getTime()), 0);
+  const idleDays = lastRun ? Math.floor((now - lastRun) / day) : 0;
+  if (idleDays >= 7) load = `Fermo da ${idleDays} giorni: riparti con calma`;
+  else if (chronic > 0) load = ratio > 1.5 ? "Carico in forte aumento: rischio infortuni" : ratio > 1.15 ? "In crescita: stai costruendo" : ratio >= 0.8 ? "Mantenimento: carico stabile" : "Scarico / recupero";
   const vTrend = vdot && vdotPrev ? (vdot - vdotPrev > 0.5 ? "in crescita" : vdot - vdotPrev < -0.5 ? "in calo" : "stabile") : "";
   // settimane (12)
   const monday = (d) => { const x = new Date(d); const w = (x.getUTCDay() + 6) % 7; x.setUTCDate(x.getUTCDate() - w); x.setUTCHours(0, 0, 0, 0); return x.getTime(); };
@@ -459,7 +462,7 @@ function buildRunProfile(me, stats, list, now) {
     vdot: Math.round(vdot * 10) / 10, vdotTrend: vTrend, trend,
     attributes: { now: nowA, prev: prevA }, verdict: { status: verdict, score, reasons: reasons.slice(0, 4) },
     predictions: { "5 km": predict(5000), "10 km": predict(10000), "Mezza": predict(21097.5), "Maratona": predict(42195) },
-    load: { acute, chronic, ratio, status: load },
+    load: { acute, chronic, ratio, status: load, idleDays },
     avgHr, avgPace,
     shoes: (me.shoes || []).map((s) => ({ name: s.name, km: Math.round(s.distance / 1000), primary: !!s.primary, retired: !!s.retired })).filter((s) => !s.retired).slice(0, 4),
     weeks,
