@@ -21,6 +21,7 @@ jobs:
       # ---------- 1. Backend Cloudflare (solo se il token è configurato)
       - name: Pubblica il backend su Cloudflare
         if: env.CF_TOKEN != ''
+        continue-on-error: true
         working-directory: worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -31,8 +32,16 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          npx -y wrangler@4 deploy 2>&1 | tee deploy.log
+          set -o pipefail
+          echo "::notice::APP_KEY presente: $([ -n "$APP_KEY" ] && echo si || echo NO) · STRAVA: $([ -n "$STRAVA_CLIENT_ID" ] && echo si || echo NO)"
+          if ! npx -y wrangler@4 deploy > deploy.log 2>&1; then
+            cat deploy.log
+            echo "::error title=Deploy Cloudflare fallito::$(grep -v '^\s*$' deploy.log | tail -n 15 | tr '\n' ' ' | cut -c1-1500)"
+            exit 1
+          fi
+          cat deploy.log
           URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          echo "::notice title=Backend::$URL"
           echo "Backend: $URL"
           echo "WORKER_URL=$URL" >> "$GITHUB_ENV"
           for n in APP_KEY STRAVA_CLIENT_ID STRAVA_CLIENT_SECRET GA_SA_JSON SITE_SINCE TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID; do
