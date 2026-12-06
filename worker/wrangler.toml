@@ -1,10 +1,14 @@
 name = "mootlab-tv"
 main = "index.js"
 compatibility_date = "2026-11-01"
+workers_dev = true
 
 [triggers]
 crons = ["*/5 * * * *"]
 
+[vars]
+GA_PROPERTY_ID = "538056756"
+
 [[kv_namespaces]]
 binding = "KV"
-id = "INCOLLA_QUI_ID_DEL_KV"
+id = "f517dc9b19c04c59ae0622f534029ba1"

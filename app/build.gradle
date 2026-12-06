@@ -15,6 +15,13 @@ android {
         // sempre crescente: ogni build di GitHub aggiorna la precedente senza disinstallare
         versionCode 100 + run
         versionName "2.0." + run
+        // indirizzo e chiave del backend: arrivano dai secret di GitHub, mai scritti nel codice
+        buildConfigField "String", "WORKER_URL", '"' + (System.getenv("WORKER_URL") ?: "") + '"'
+        buildConfigField "String", "WORKER_KEY", '"' + (System.getenv("WORKER_KEY") ?: "") + '"'
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     // Chiave di firma FISSA nel repository privato: tutte le build hanno la stessa firma,

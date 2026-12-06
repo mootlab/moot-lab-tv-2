@@ -36,6 +36,15 @@ export default {
       return json(publicState(s));
     }
 
+    // APK sempre aggiornato per la TV (app Downloader): /tv/<APP_KEY>.apk
+    if (url.pathname.startsWith("/tv/") && url.pathname.endsWith(".apk")) {
+      const k = decodeURIComponent(url.pathname.slice(4, -4));
+      if (!env.APP_KEY || k !== env.APP_KEY) return new Response("Non trovato", { status: 404 });
+      const apk = await env.KV.get("apk", "arrayBuffer");
+      if (!apk) return new Response("APK non ancora caricato", { status: 404 });
+      return new Response(apk, { headers: { "content-type": "application/vnd.android.package-archive", "content-disposition": 'attachment; filename="MOOT-LAB-TV.apk"', "cache-control": "no-store" } });
+    }
+
     if (url.pathname === "/strava/connect") {
       if (url.searchParams.get("key") !== env.APP_KEY) return new Response("Aggiungi ?key=LA_TUA_APP_KEY", { status: 401 });
       const redirect = `${url.origin}/strava/callback`;

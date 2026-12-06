@@ -24,9 +24,10 @@ public final class Config {
     public static final boolean WORK_ON_WEEKEND = false;
 
     // ---- Backend Cloudflare Worker (statistiche sito, uptime 24/7, Strava, avvisi meteo) ----
-    // Lascia vuoto finché il Worker non è pubblicato: l'app funziona lo stesso con i controlli locali.
-    public static final String WORKER_URL = "";      // es. "https://mootlab.tuonome.workers.dev"
-    public static final String WORKER_KEY = "";      // la stessa chiave impostata come secret APP_KEY nel Worker
+    // Riempiti automaticamente da GitHub Actions (secret APP_KEY + indirizzo del Worker pubblicato).
+    // Se sono vuoti l'app funziona lo stesso con i controlli locali.
+    public static final String WORKER_URL = BuildConfig.WORKER_URL;
+    public static final String WORKER_KEY = BuildConfig.WORKER_KEY;
 
     // ---- The Singletracks ----
     public static final String SITE_URL = "https://thesingletracks.com/";
