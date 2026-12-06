@@ -45,7 +45,8 @@ public final class Net {
     private static final String[] PROXY = {
             "site.api.espn.com", "site.web.api.espn.com", "a.espncdn.com", "api.coingecko.com",
             "api.open-meteo.com", "news.google.com", "www.ansa.it", "www.hellaslive.it", "thesingletracks.com",
-            "air-quality-api.open-meteo.com", "store-site-backend-static.epicgames.com", "ll.thespacedevs.com"
+            "air-quality-api.open-meteo.com", "store-site-backend-static.epicgames.com", "ll.thespacedevs.com",
+            "www.gamerpower.com"
     };
 
     /** Diagnostica: ultimo esito per ogni sito (mostrato in Tutte le app > Diagnostica). */

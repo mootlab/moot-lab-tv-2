@@ -22,6 +22,7 @@ const PROXY_HOSTS = {
   "api.coingecko.com": 120, "api.open-meteo.com": 300,
   "news.google.com": 240, "www.ansa.it": 240, "www.hellaslive.it": 240, "thesingletracks.com": 60,
   "air-quality-api.open-meteo.com": 900, "store-site-backend-static.epicgames.com": 1800, "ll.thespacedevs.com": 3600,
+  "www.gamerpower.com": 1800,
 };
 
 export { buildRunProfile };
