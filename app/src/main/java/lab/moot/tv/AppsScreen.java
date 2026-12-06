@@ -35,10 +35,17 @@ public class AppsScreen extends Screen {
         });
         bar.addView(homeChip);
         bar.addView(Ui.space(a, 8, 1));
-        guardChip = Ui.chip(a, "", v -> {
-            try { a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
-            catch (Exception e) { a.toast("Apri Impostazioni → Preferenze dispositivo → Accessibilità"); }
-            if (!HomeGuard.enabled(a)) a.toast("Scegli \"MOOT LAB · Home definitiva\" e attivalo");
+        guardChip = Ui.chip(a, "★ Home definitiva: come fare", v -> {
+            Rss.Item it = new Rss.Item();
+            it.title = "Rendere MOOT LAB la Home definitiva";
+            it.source = "MOOT LAB";
+            it.summary = "1) Accensione: già automatica (Avvio all'accensione: SÌ).\n"
+                    + "2) Tasto Home: premilo; se Android chiede quale Home usare scegli MOOT LAB → Sempre.\n"
+                    + "3) Se torna alla Home Google serve un comando dal PC, una volta sola: sulla chiavetta Impostazioni → Preferenze dispositivo → Info → premi 7 volte Build; poi Opzioni sviluppatore → Debug USB attivo. "
+                    + "Dal PC: adb connect IP-CHIAVETTA:5555 e poi adb shell pm disable-user --user 0 com.google.android.tvlauncher\n"
+                    + "Per tornare indietro: adb shell pm enable com.google.android.tvlauncher";
+            it.link = "https://developer.android.com/tools/releases/platform-tools";
+            a.open(new ArticleScreen(a, it));
         });
         bar.addView(guardChip);
         bar.addView(Ui.space(a, 8, 1));
@@ -84,7 +91,6 @@ public class AppsScreen extends Screen {
 
     private void updateHomeChip() {
         homeChip.setText(a.isHomeLauncher() ? "Schermata Home: ATTIVA" : "Usa come schermata Home");
-        if (guardChip != null) guardChip.setText(HomeGuard.enabled(a) ? "Home definitiva: ATTIVA ✓" : "★ Attiva Home definitiva");
         boolean on = BootReceiver.enabled(a);
         bootChip.setText(!on ? "Avvio all'accensione: NO"
                 : BootReceiver.canStart(a) ? "Avvio all'accensione: SÌ" : "Avvio all'accensione: manca permesso");

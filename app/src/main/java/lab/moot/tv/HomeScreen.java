@@ -271,10 +271,7 @@ public class HomeScreen extends Screen {
 
     @Override
     public void onShow() {
-        if (!HomeGuard.enabled(a) && System.currentTimeMillis() - guardHintAt > 6 * 3600_000L) {
-            guardHintAt = System.currentTimeMillis();
-            a.toast("Per renderla Home definitiva: Tutte le app → ★ Attiva Home definitiva");
-        }
+
         if (wallpaper != null) wallpaper.reload();
         buildDock();
         refresh();
