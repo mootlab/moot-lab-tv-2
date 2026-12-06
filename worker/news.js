@@ -223,7 +223,7 @@ export async function trafficApi(env) {
     const t = (i.title + " " + i.summary).toLowerCase();
     const k = KIND.find(([, , re]) => re.test(t)) || ["notizia", "📰"];
     return { ...i, kind: k[0], icon: k[1], route: ROUTE.some((r) => t.includes(r)) };
-  }).sort((a, b) => b.time - a.time).slice(0, 40);
+  }).filter((i) => i.kind !== "notizia" || i.source.startsWith("Telegram")).sort((a, b) => b.time - a.time).slice(0, 40);
   const res = { at: Date.now(), items, diag: topicItems.diag["Verona Live"] };
   if (items.length) await env.KV.put("traffic", JSON.stringify(res), { expirationTtl: 86400 });
   return res;
@@ -245,6 +245,12 @@ export async function gamingApi(env) {
   for (const [k, feeds] of Object.entries(GAME_FEEDS)) news[k] = (await topicItems(env, { name: "game:" + k, feeds })).slice(0, 8);
   let deals = [];
   try {
+    // offerte Steam in euro (prezzi italiani)
+    const r = await fetch("https://store.steampowered.com/api/featuredcategories?cc=it&l=italian", { headers: { "user-agent": "Mozilla/5.0" } });
+    const j = await r.json();
+    deals = (j.specials?.items || []).filter((x) => x.discounted).slice(0, 12).map((x) => ({ title: x.name, sale: x.final_price / 100, normal: x.original_price / 100, savings: x.discount_percent, store: "Steam", thumb: x.small_capsule_image || x.header_image, metacritic: 0, currency: "EUR", link: "https://store.steampowered.com/app/" + x.id }));
+  } catch (e) {}
+  if (!deals.length) try {
     const r = await fetch("https://www.cheapshark.com/api/1.0/deals?pageSize=12&sortBy=Deal%20Rating&AAA=1&onSale=1&storeID=1,25,7");
     deals = (await r.json()).map((d) => ({ title: d.title, sale: +d.salePrice, normal: +d.normalPrice, savings: Math.round(+d.savings), store: { 1: "Steam", 25: "Epic", 7: "GOG" }[d.storeID] || "PC", thumb: d.thumb, metacritic: +d.metacriticScore || 0, link: "https://www.cheapshark.com/redirect?dealID=" + d.dealID }));
   } catch (e) {}

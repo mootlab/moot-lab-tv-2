@@ -114,7 +114,7 @@ public class GamingScreen extends Screen {
     }
 
     private void renderDeals(JSONArray d) {
-        right.addView(SportViews.section(a, "🏷 Offerte PC (Steam · Epic · GOG)"));
+        right.addView(SportViews.section(a, "🏷 Offerte PC su Steam"));
         if (d == null || d.length() == 0) { right.addView(Ui.text(a, "Offerte non disponibili ora", 11, Ui.FAINT)); return; }
         for (int i = 0; i < Math.min(8, d.length()); i++) {
             JSONObject x = d.optJSONObject(i);
@@ -133,12 +133,14 @@ public class GamingScreen extends Screen {
             LinearLayout p = Ui.col(a);
             p.setGravity(Gravity.END);
             p.addView(Ui.bold(a, "-" + x.optInt("savings") + "%", 12, Ui.GREEN));
-            p.addView(Ui.text(a, String.format(Locale.ITALY, "$%.2f", x.optDouble("sale")), 10, Ui.MUTED));
+            String cur = x.optString("currency").equals("EUR") ? "€" : "$";
+            p.addView(Ui.text(a, cur + String.format(Locale.ITALY, "%.2f", x.optDouble("sale")), 10, Ui.MUTED));
             r.addView(p);
             r.setOnClickListener(v -> {
                 Rss.Item ri = new Rss.Item();
                 ri.title = x.optString("title") + " in offerta (-" + x.optInt("savings") + "%)";
-                ri.summary = "Prezzo in offerta " + String.format(Locale.ITALY, "$%.2f", x.optDouble("sale")) + " invece di " + String.format(Locale.ITALY, "$%.2f", x.optDouble("normal")) + " su " + x.optString("store") + ". Inquadra il QR per aprire l'offerta.";
+                String cu = x.optString("currency").equals("EUR") ? "€" : "$";
+                ri.summary = "Prezzo in offerta " + cu + String.format(Locale.ITALY, "%.2f", x.optDouble("sale")) + " invece di " + cu + String.format(Locale.ITALY, "%.2f", x.optDouble("normal")) + " su " + x.optString("store") + ". Inquadra il QR per aprire l'offerta.";
                 ri.link = x.optString("link"); ri.source = x.optString("store");
                 a.open(new ArticleScreen(a, ri));
             });
