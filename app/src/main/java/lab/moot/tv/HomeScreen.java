@@ -21,7 +21,7 @@ import java.util.Locale;
  */
 public class HomeScreen extends Screen {
 
-    private TextView clock, date, temp, wDesc, wMinMax, alertBar, alertLine, ticker;
+    private TextView clock, date, temp, wDesc, wMinMax, alertBar, alertLine, ticker, dlLine;
     private java.util.List<Rss.Item> headlines = new java.util.ArrayList<>();
     private int headIdx;
     private long lastNews;
@@ -93,8 +93,15 @@ public class HomeScreen extends Screen {
         right.addView(alertLine);
         airLine = Ui.bold(a, "", 12, Ui.FAINT);
         airLine.setGravity(Gravity.END);
-        airLine.setPadding(0, 0, 0, dp(8));
+        airLine.setPadding(0, 0, 0, dp(3));
         right.addView(airLine);
+        dlLine = Ui.oneLine(Ui.bold(a, "", 12, Ui.FAINT));
+        dlLine.setGravity(Gravity.END);
+        dlLine.setPadding(0, 0, 0, dp(8));
+        Ui.focusable(dlLine, 6, Ui.BG);
+        dlLine.setFocusable(false);
+        dlLine.setOnClickListener(v -> a.open(new DeadlinesScreen(a)));
+        right.addView(dlLine);
 
         // semaforo scooter
         LinearLayout ride = Ui.row(a);
@@ -187,6 +194,7 @@ public class HomeScreen extends Screen {
         addChip(sc, "Nerd", () -> a.open(new NerdScreen(a)));
         addChip(sc, "Terremoti", () -> a.open(new QuakeScreen(a)));
         addChip(sc, "Down?", () -> a.open(new DownScreen(a)));
+        addChip(sc, "Scadenze", () -> a.open(new DeadlinesScreen(a)));
         android.widget.HorizontalScrollView hsc = new android.widget.HorizontalScrollView(a);
         hsc.setHorizontalScrollBarEnabled(false);
         hsc.setFillViewport(true);
@@ -356,6 +364,16 @@ public class HomeScreen extends Screen {
             }
         });
         Backend.state((o, saved) -> {
+            org.json.JSONArray dl = o != null ? o.optJSONArray("deadlines") : null;
+            JSONObject near = dl != null && dl.length() > 0 ? dl.optJSONObject(0) : null;
+            if (near != null && near.optInt("days") <= 30) {
+                int lv = Math.max(0, Math.min(3, near.optInt("level")));
+                String g = near.optString("group");
+                dlLine.setText("📅  " + near.optString("title") + (g.isEmpty() ? "" : " " + g) + ": " + DeadlinesScreen.when(near)
+                        + (dl.length() > 1 && dl.optJSONObject(1).optInt("days") <= 30 ? "  (+altre)" : ""));
+                dlLine.setTextColor(DeadlinesScreen.COLORS[lv]);
+                dlLine.setFocusable(true);
+            } else { dlLine.setText(""); dlLine.setFocusable(false); }
             JSONObject al = o != null ? o.optJSONObject("alerts") : null;
             if (al == null) { alertLine.setText(o == null ? "" : "Allerta meteo: dato non disponibile"); return; }
             org.json.JSONArray items = al.optJSONArray("items");

@@ -25,7 +25,7 @@ const PROXY_HOSTS = {
   "www.gamerpower.com": 1800, "webservices.ingv.it": 120,
 };
 
-export { buildRunProfile };
+export { buildRunProfile, enrichDeadlines, nextDate, deadlinesPage };
 const sid = (env) => String(env.STRAVA_CLIENT_ID || "").trim();
 const ssec = (env) => String(env.STRAVA_CLIENT_SECRET || "").trim();
 export default {
@@ -38,7 +38,36 @@ export default {
       const state = (await env.KV.get("state", "json")) || {};
       // se il cron è fermo da più di 15 minuti, aggiorna subito
       if (!state.updatedAt || Date.now() - state.updatedAt > 15 * 60000) ctx.waitUntil(run(env, true));
-      return json(publicState(state));
+      const dl = (await env.KV.get("deadlines", "json")) || [];
+      return json({ ...publicState(state), deadlines: enrichDeadlines(dl) });
+    }
+
+    // ---- scadenze: pagina privata dal telefono + API
+    if (url.pathname.startsWith("/scadenze")) {
+      const key = req.headers.get("X-App-Key") || url.searchParams.get("key");
+      if (!env.APP_KEY || key !== env.APP_KEY) return new Response("Non autorizzato", { status: 401 });
+      let list = (await env.KV.get("deadlines", "json")) || [];
+      const save = async () => { list.sort((a, b) => a.date.localeCompare(b.date)); await env.KV.put("deadlines", JSON.stringify(list)); };
+      if (url.pathname === "/scadenze/import") {
+        try {
+          const b = (url.searchParams.get("d") || "").replace(/-/g, "+").replace(/_/g, "/");
+          const items = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), (c) => c.charCodeAt(0))));
+          for (const it of items) if (it.title && /^\d{4}-\d{2}-\d{2}$/.test(it.date) && !list.some((x) => x.title === it.title && x.group === (it.group || ""))) list.push({ id: crypto.randomUUID().slice(0, 8), repeat: "", note: "", group: "", ...it });
+          await save();
+        } catch (e) { return new Response("Dati non validi: " + e.message, { status: 400 }); }
+        return Response.redirect(`${url.origin}/scadenze?key=${encodeURIComponent(key)}`, 302);
+      }
+      if (url.pathname === "/scadenze/api" && req.method === "POST") {
+        const b = await req.json().catch(() => ({}));
+        const i = list.findIndex((x) => x.id === b.id);
+        if (b.action === "add" && b.title && /^\d{4}-\d{2}-\d{2}$/.test(b.date)) list.push({ id: crypto.randomUUID().slice(0, 8), title: String(b.title).slice(0, 80), group: String(b.group || "").slice(0, 40), date: b.date, repeat: b.repeat || "", note: String(b.note || "").slice(0, 160) });
+        else if (b.action === "del" && i >= 0) list.splice(i, 1);
+        else if (b.action === "done" && i >= 0) { const n = nextDate(list[i].date, list[i].repeat); if (n) { list[i].date = n; list[i].note = (list[i].note || "").replace(/\s*·?\s*da (confermare|verificare)[^·]*/i, ""); } else list.splice(i, 1); }
+        else if (b.action === "edit" && i >= 0) { for (const k of ["title", "group", "date", "repeat", "note"]) if (b[k] !== undefined) list[i][k] = String(b[k]); }
+        await save();
+        return json({ ok: true, list: enrichDeadlines(list) });
+      }
+      return new Response(deadlinesPage(enrichDeadlines(list)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
 
     // Proxy dati per la TV: alcune fonti non rispondono bene dalla chiavetta, da Cloudflare sì (con cache)
@@ -143,6 +172,7 @@ async function run(env, all) {
   if (all) { for (const t of tasks) await t().catch((e) => console.log("task", e)); }
   else await tasks[slot]().catch((e) => console.log("task", e));
 
+  await deadlineReminders(env).catch((e) => console.log("scadenze", e));
   state.updatedAt = Date.now();
   await env.KV.put("state", JSON.stringify(state));
   return state;
@@ -714,4 +744,77 @@ async function downCheck() {
   const items = [...(await Promise.all(sp)), ...(await Promise.all(pg)), ...(await gw)];
   items.sort((a, b) => b.level - a.level || a.name.localeCompare(b.name));
   return { at: Date.now(), items, problems: items.filter((i) => i.level >= 1).length };
+}
+
+
+// ------------------------------------------------------------------ scadenze
+
+function nextDate(date, repeat) {
+  const m = { "6m": 6, "1y": 12, "2y": 24 }[repeat];
+  if (!m) return "";
+  const [y, mo, d] = date.split("-").map(Number);
+  const t = new Date(Date.UTC(y, mo - 1 + m, 1));
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  t.setUTCDate(Math.min(d, last));
+  return t.toISOString().slice(0, 10);
+}
+
+function enrichDeadlines(list) {
+  const today = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Rome" }));
+  today.setHours(0, 0, 0, 0);
+  return (list || []).map((x) => {
+    const [y, m, d] = x.date.split("-").map(Number);
+    const days = Math.round((new Date(y, m - 1, d) - today) / 86400000);
+    return { ...x, days, level: days < 0 ? 3 : days <= 7 ? 2 : days <= 30 ? 1 : 0 };
+  }).sort((a, b) => a.days - b.days);
+}
+
+async function deadlineReminders(env) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
+  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Rome" }));
+  if (now.getHours() < 8) return;
+  const day = now.toISOString().slice(0, 10);
+  if ((await env.KV.get("dlNotified")) === day) return;
+  await env.KV.put("dlNotified", day);
+  const items = enrichDeadlines((await env.KV.get("deadlines", "json")) || []).filter((x) => [30, 14, 7, 3, 1, 0].includes(x.days) || x.days === -1 || (x.days < 0 && x.days % 7 === 0));
+  if (!items.length) return;
+  const fmt = (x) => `${x.days < 0 ? "🔴 SCADUTA da " + -x.days + " gg" : x.days === 0 ? "🔴 OGGI" : x.days <= 7 ? "🟠 tra " + x.days + " gg" : "🟡 tra " + x.days + " gg"} · ${x.title}${x.group ? " (" + x.group + ")" : ""} · ${x.date.split("-").reverse().join("/")}`;
+  await notify(env, "📅 Scadenze MOOT LAB\n" + items.map(fmt).join("\n"));
+}
+
+function deadlinesPage(list) {
+  const esc = (t) => String(t || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const rep = { "": "una volta", "6m": "ogni 6 mesi", "1y": "ogni anno", "2y": "ogni 2 anni" };
+  const col = ["#2ecc71", "#f5c542", "#f39c12", "#e74c3c"];
+  const rows = list.map((x) => `<div class="it" style="border-left:5px solid ${col[x.level]}">
+  <div class="t"><b>${esc(x.title)}</b> <span class="g">${esc(x.group)}</span></div>
+  <div class="d">${x.date.split("-").reverse().join("/")} · <b style="color:${col[x.level]}">${x.days < 0 ? "scaduta da " + -x.days + " gg" : x.days === 0 ? "oggi" : "tra " + x.days + " gg"}</b> · ${rep[x.repeat] || ""}</div>
+  ${x.note ? `<div class="n">${esc(x.note)}</div>` : ""}
+  <div class="b"><button onclick="act('done','${x.id}')">✓ Fatto${x.repeat ? " → prossima" : ""}</button>
+  <button onclick="chg('${x.id}','${x.date}')">📅 Cambia data</button>
+  <button class="del" onclick="if(confirm('Eliminare?'))act('del','${x.id}')">🗑</button></div></div>`).join("");
+  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scadenze · MOOT LAB</title><style>
+body{font-family:-apple-system,system-ui,sans-serif;background:#0f1115;color:#eef;margin:0;padding:16px;max-width:640px;margin:auto}
+h1{font-size:22px}.it{background:#1a1d23;border-radius:12px;padding:12px;margin:10px 0}.g{color:#9aa;font-size:13px}
+.d{font-size:14px;margin-top:4px}.n{font-size:13px;color:#9aa;margin-top:4px}.b{margin-top:8px;display:flex;gap:6px}
+button{background:#2a2f37;color:#fff;border:0;border-radius:8px;padding:8px 10px;font-size:14px}button.del{margin-left:auto}
+form{background:#1a1d23;border-radius:12px;padding:12px;margin-top:18px;display:grid;gap:8px}
+input,select{background:#0f1115;color:#fff;border:1px solid #333;border-radius:8px;padding:10px;font-size:16px}
+.add{background:#ffd23f;color:#000;font-weight:700}</style></head><body>
+<h1>📅 Scadenze</h1>${rows || "<p>Nessuna scadenza.</p>"}
+<form onsubmit="add(event)"><b>Aggiungi</b>
+<input id="title" placeholder="Cosa (es. Bollo, Revisione, Tagliando)" required>
+<input id="group" placeholder="Per cosa (es. Mitsubishi, Beverly, Casa)">
+<input id="date" type="date" required>
+<select id="repeat"><option value="1y">Ogni anno</option><option value="2y">Ogni 2 anni</option><option value="6m">Ogni 6 mesi</option><option value="">Una volta</option></select>
+<input id="note" placeholder="Nota (facoltativa)">
+<button class="add">Salva</button></form>
+<script>
+const K=new URLSearchParams(location.search).get("key");
+async function post(b){await fetch("/scadenze/api?key="+encodeURIComponent(K),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});location.reload()}
+function act(a,id){post({action:a,id})}
+function chg(id,d){const n=prompt("Nuova data (AAAA-MM-GG)",d);if(n&&/^\\d{4}-\\d{2}-\\d{2}$/.test(n))post({action:"edit",id,date:n})}
+function add(e){e.preventDefault();const v=i=>document.getElementById(i).value;post({action:"add",title:v("title"),group:v("group"),date:v("date"),repeat:v("repeat"),note:v("note")})}
+</script></body></html>`;
 }

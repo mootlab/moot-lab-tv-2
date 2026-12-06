@@ -60,6 +60,12 @@ public class NewsScreen extends Screen {
                     "https://www.ansa.it/sito/notizie/tecnologia/tecnologia_rss.xml",
                     Rss.googleNews("(videogiochi OR gaming OR PlayStation OR Nintendo) when:2d"),
                     Rss.googleNews("(bitcoin OR ethereum OR crypto) when:1d")),
+            new Topic("Lavoro AOUI", 0xFF4FD1C5,
+                    Rss.googleNews("(\"AOUI Verona\" OR \"Azienda ospedaliera universitaria integrata\" OR \"ospedale Borgo Trento\" OR \"Borgo Trento\" OR \"Polo Confortini\") when:21d"),
+                    Rss.googleNews("(\"comparto sanità\" OR \"CCNL sanità\" OR \"contratto sanità\") (rinnovo OR firma OR aumenti OR arretrati OR Aran OR trattativa) when:30d"),
+                    Rss.googleNews("sciopero (sanità OR ospedali OR \"personale sanitario\") (nazionale OR Veneto OR Verona) when:14d"),
+                    Rss.googleNews("(\"operatore tecnico\" OR \"operatori tecnici\" OR magazziniere OR \"personale tecnico\") (sanità OR ospedale OR Ulss OR AOUI) when:60d"),
+                    Rss.googleNews("(AOUI OR \"ospedale di Verona\") (sindacati OR Fials OR Nursind OR \"Fp Cgil\" OR \"Cisl Fp\" OR \"Uil Fpl\") when:30d")),
             new Topic("Sanità", 0xFFFF6B6B,
                     // prima l'Azienda Ospedaliera Universitaria Integrata di Verona (Borgo Trento / Borgo Roma)
                     Rss.googleNews("(\"AOUI Verona\" OR \"Azienda ospedaliera universitaria integrata\" OR \"Borgo Trento\" OR \"Borgo Roma\" OR \"ospedale di Verona\" OR \"Polo confortini\") when:14d"),
@@ -140,7 +146,7 @@ public class NewsScreen extends Screen {
                 lists.add(Rss.parse(body, src));
             }
             List<Rss.Item> all = Rss.merge(lists, 66);
-            if (tp.name.equals("Sanità") && lists.size() > 2) {
+            if ((tp.name.equals("Sanità") || tp.name.equals("Lavoro AOUI")) && lists.size() > 2) {
                 // in cima le notizie sull'AOUI di Verona (primi due feed), poi tutto il resto
                 List<Rss.Item> pinned = Rss.merge(lists.subList(0, 2), 8);
                 List<Rss.Item> out = new ArrayList<>(pinned);
@@ -160,15 +166,32 @@ public class NewsScreen extends Screen {
 
     /** Solo Verona e provincia (+ Gardaland). */
     private static final String[] PLACES = {"verona", "veronese", "lessinia", "valpolicella", "bardolino", "peschiera", "lazise",
-            "malcesine", "garda", "soave", "villafranca", "legnago", "bussolengo", "san bonifacio", "gardaland", "negrar",
+            "malcesine", "garda (vr)", "comune di garda", "lago di garda", "soave", "villafranca", "legnago", "bussolengo", "san bonifacio", "gardaland", "negrar",
             "bosco chiesanuova", "sommacampagna", "pescantina", "san giovanni lupatoto", "caldiero", "cologna veneta",
             "isola della scala", "nogara", "zevio", "valeggio", "castelnuovo del garda", "brenzone", "torri del benaco",
             "caprino", "affi", "cavaion", "san zeno", "arena", "bentegodi"};
+
+    /** Sponda bresciana/trentina del lago e zone lontane: fuori (a meno che si parli anche di Verona). */
+    private static final String[] FAR = {"desenzano", "salò", "salo'", "sirmione", "limone", "gardone", "toscolano", "riva del garda",
+            "arco ", "brescia", "trento", "rovereto", "mantova", "vicenza", "padova"};
+
+    /** Niente cronaca negli eventi per famiglie. */
+    private static final String[] CRONACA = {"incidente", "morto", "morta", "morti", "muore", "deced", "arrest", "rapina", "furto", "ladri",
+            "aggredit", "aggression", "violenz", "accoltell", "indagat", "denunciat", "droga", "spaccio", "carabinier", "polizia",
+            "schianto", "ferit", "omicid", "tragedia", "lutto", "sequestr", "truffa", "incendio", "processo", "condann", "abus",
+            "molest", "scompars", "soccors", "hellas", "serie a", "serie b"};
 
     static List<Rss.Item> local(List<Rss.Item> in) {
         List<Rss.Item> out = new ArrayList<>();
         for (Rss.Item i : in) {
             String t = (i.title + " " + i.summary + " " + i.source).toLowerCase(java.util.Locale.ROOT);
+            boolean bad = false;
+            for (String c : CRONACA) if (t.contains(c)) { bad = true; break; }
+            if (bad) continue;
+            boolean veronese = t.contains("verona") || t.contains("veronese");
+            boolean far = false;
+            for (String f : FAR) if (t.contains(f)) { far = true; break; }
+            if (far && !veronese) continue;
             for (String p : PLACES) if (t.contains(p)) { out.add(i); break; }
         }
         return out;
