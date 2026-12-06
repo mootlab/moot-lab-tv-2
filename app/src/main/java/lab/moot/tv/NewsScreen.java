@@ -39,12 +39,15 @@ public class NewsScreen extends Screen {
                     Rss.googleNews("Verona (site:hellaslive.it OR site:hellasverona.it OR site:sport.sky.it) when:14d")),
             new Topic("Eventi & bimbi", 0xFFFF7AB6,
                     Rss.googleNews("eventi Verona weekend when:14d"),
+                    Rss.googleNews("(eventi OR mercatini OR sagra OR festa OR spettacolo) (Verona OR Lessinia OR Valpolicella OR Bardolino OR Peschiera OR Lazise OR Malcesine OR Soave OR Villafranca OR Legnago OR \"San Bonifacio\" OR \"Bussolengo\") when:14d"),
                     Rss.googleNews("Gardaland when:21d"),
-                    Rss.googleNews("(Lessinia OR \"lago di Garda\") eventi OR mercatini when:14d"),
-                    Rss.googleNews("Verona bambini eventi when:21d")),
+                    Rss.googleNews("(bambini OR famiglie) Verona (eventi OR laboratori OR spettacolo) when:21d")),
             new Topic("Montagna", Ui.GREEN,
-                    Rss.googleNews("(Lessinia OR \"Monte Baldo\" OR Carega OR Dolomiti) when:7d"),
-                    Rss.googleNews("(UTMB OR trail running OR Chamonix) when:14d")),
+                    Rss.googleNews("(\"soccorso alpino\" OR CNSAS OR \"elisoccorso\") (Veneto OR Verona OR Lessinia OR Baldo OR Trentino OR Dolomiti) when:7d"),
+                    Rss.googleNews("(valanga OR valanghe OR \"pericolo valanghe\" OR \"bollettino valanghe\") when:4d"),
+                    Rss.googleNews("(rifugio OR rifugi) (Lessinia OR Baldo OR Carega OR Fraccaroli OR Dolomiti OR Veneto) when:14d"),
+                    Rss.googleNews("(CAI OR sentiero OR sentieri OR ferrata) (Verona OR Lessinia OR Baldo OR Carega OR \"Piccole Dolomiti\") when:14d"),
+                    Rss.googleNews("neve (Lessinia OR Baldo OR Dolomiti OR Veneto OR Trentino) when:3d")),
             new Topic("Tech & gaming", 0xFF22D3EE,
                     "https://www.ansa.it/sito/notizie/tecnologia/tecnologia_rss.xml",
                     Rss.googleNews("(videogiochi OR gaming OR PlayStation OR Nintendo) when:2d"),
@@ -117,7 +120,8 @@ public class NewsScreen extends Screen {
                 String src = f.contains("ansa.it") ? "ANSA" : "";
                 lists.add(Rss.parse(body, src));
             }
-            List<Rss.Item> merged = Rss.merge(lists, 66);
+            List<Rss.Item> all = Rss.merge(lists, 66);
+            final List<Rss.Item> merged = tp.name.startsWith("Eventi") ? local(all) : all;
             Net.MAIN.post(() -> {
                 if (t != topic) return;
                 items = merged;
@@ -126,6 +130,22 @@ public class NewsScreen extends Screen {
                 render();
             });
         });
+    }
+
+    /** Solo Verona e provincia (+ Gardaland). */
+    private static final String[] PLACES = {"verona", "veronese", "lessinia", "valpolicella", "bardolino", "peschiera", "lazise",
+            "malcesine", "garda", "soave", "villafranca", "legnago", "bussolengo", "san bonifacio", "gardaland", "negrar",
+            "bosco chiesanuova", "sommacampagna", "pescantina", "san giovanni lupatoto", "caldiero", "cologna veneta",
+            "isola della scala", "nogara", "zevio", "valeggio", "castelnuovo del garda", "brenzone", "torri del benaco",
+            "caprino", "affi", "cavaion", "san zeno", "arena", "bentegodi"};
+
+    static List<Rss.Item> local(List<Rss.Item> in) {
+        List<Rss.Item> out = new ArrayList<>();
+        for (Rss.Item i : in) {
+            String t = (i.title + " " + i.summary + " " + i.source).toLowerCase(java.util.Locale.ROOT);
+            for (String p : PLACES) if (t.contains(p)) { out.add(i); break; }
+        }
+        return out;
     }
 
     private void render() {
