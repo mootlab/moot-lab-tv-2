@@ -41,13 +41,19 @@ function parse(xml, feed) {
   return out;
 }
 
+topicItems.diag = {};
 async function topicItems(tp) {
-  const lists = await Promise.all(tp.feeds.map(async (f) => {
+  const diag = [];
+  const lists = [];
+  for (const f of tp.feeds) {
     try {
-      const r = await fetch(f, { headers: { "user-agent": "Mozilla/5.0 (MootLab)" }, cf: { cacheTtl: 300, cacheEverything: true } });
-      return parse(await r.text(), f);
-    } catch (e) { return []; }
-  }));
+      const r = await fetch(f, { headers: { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", accept: "application/rss+xml, application/xml, text/xml, */*" } });
+      const items = r.ok ? parse(await r.text(), f) : [];
+      diag.push(r.status + ":" + items.length);
+      lists.push(items);
+    } catch (e) { diag.push("err"); lists.push([]); }
+  }
+  topicItems.diag[tp.name] = diag;
   const seen = new Set();
   const dedupe = (arr) => arr.filter((i) => { const k = i.title.toLowerCase().replace(/[^a-z0-9àèéìòù]/g, "").slice(0, 40); if (!k || seen.has(k)) return false; seen.add(k); return true; });
   let pinned = [];
@@ -69,18 +75,19 @@ export async function newsApi(env, topic) {
   if (c && Date.now() - c.at < 8 * 60000) return c;
   let items;
   if (topic === "Per te") {
-    const per = await Promise.all(FOR_YOU.map(async (n) => {
+    const per = [];
+    for (const n of FOR_YOU) {
       const tp = TOPICS.find((t) => t.name === n);
       const its = (await newsApi(env, n)).items || [];
-      return its.slice(0, n === "Italia" ? 3 : 5).map((i) => ({ ...i, topic: n, color: tp.color }));
-    }));
+      per.push(its.slice(0, n === "Italia" ? 3 : 5).map((i) => ({ ...i, topic: n, color: tp.color })));
+    }
     items = per.flat().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.time - a.time);
   } else {
     const tp = TOPICS.find((t) => t.name === topic);
     if (!tp) return { at: Date.now(), items: [] };
     items = (await topicItems(tp)).map((i) => ({ ...i, topic: tp.name, color: tp.color }));
   }
-  const res = { at: Date.now(), items };
+  const res = { at: Date.now(), items, diag: topicItems.diag[topic] };
   if (items.length) await env.KV.put(key, JSON.stringify(res), { expirationTtl: 86400 });
   return res;
 }
