@@ -401,6 +401,50 @@ function buildRunProfile(me, stats, list, now) {
   const hrRuns = last4.filter((a) => a.average_heartrate);
   const avgHr = hrRuns.length ? Math.round(sum(hrRuns, (a) => a.average_heartrate) / hrRuns.length) : 0;
   const avgPace = km(last4) > 0 ? Math.round(sum(last4, (a) => a.moving_time) / (sum(last4, (a) => a.distance) / 1000)) : 0;
+  // ---------- attributi stile videogioco (0-100) su finestre di 6 settimane: ora vs prima
+  const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
+  const win = (a0, a1) => runs.filter((a) => { const age = (now - new Date(a.start_date)) / day; return age > a0 && age <= a1; });
+  const attrs = (a0, a1) => {
+    const rs = win(a0, a1), weeks = (a1 - a0) / 7;
+    const kmTot = sum(rs, (a) => a.distance) / 1000;
+    const vd = bestVdot(rs);
+    const longest = rs.reduce((m, a) => Math.max(m, a.distance / 1000), 0);
+    const elev = sum(rs, (a) => a.total_elevation_gain || 0);
+    const elevPerKm = kmTot > 0 ? elev / kmTot : 0;
+    const wk = new Set(rs.map((a) => Math.floor((now - new Date(a.start_date)) / (7 * day))));
+    const withHr = rs.filter((a) => a.average_heartrate && a.average_speed);
+    const eff = withHr.length ? sum(withHr, (a) => a.average_speed / a.average_heartrate) / withHr.length * 1000 : 0;
+    return {
+      speed: clamp((vd - 30) / 35 * 100),
+      endurance: clamp(longest / 30 * 60 + (kmTot / weeks) / 60 * 40),
+      hill: clamp(elevPerKm / 30 * 70 + (elev / weeks) / 700 * 30),
+      consistency: clamp(wk.size / weeks * 60 + Math.min(1, (rs.length / weeks) / 5) * 40),
+      raw: { vdot: Math.round(vd * 10) / 10, longest: Math.round(longest * 10) / 10, kmWeek: Math.round(kmTot / weeks * 10) / 10,
+        elevPerKm: Math.round(elevPerKm * 10) / 10, elevWeek: Math.round(elev / weeks), runsWeek: Math.round(rs.length / weeks * 10) / 10, eff: Math.round(eff * 100) / 100 },
+    };
+  };
+  const nowA = attrs(0, 42), prevA = attrs(42, 84);
+  // verdetto: cosa migliora e cosa peggiora
+  const reasons = [];
+  let score = 0;
+  const cmp = (label, a, b, unit, better, g = "o", fmt = (x) => x) => {
+    if (!a || !b) return;
+    const d = a - b, rel = b ? d / b : 0;
+    if (Math.abs(rel) < 0.04) return;
+    const good = better === "up" ? d > 0 : d < 0;
+    score += good ? 1 : -1;
+    reasons.push({ good, text: `${label} ${good ? "migliorat" + g : "peggiorat" + g}: ${fmt(b)} → ${fmt(a)}${unit}` });
+  };
+  cmp("Velocità (VDOT)", nowA.raw.vdot, prevA.raw.vdot, "", "up", "a");
+  cmp("Volume settimanale", nowA.raw.kmWeek, prevA.raw.kmWeek, " km", "up", "o");
+  cmp("Corsa lunga", nowA.raw.longest, prevA.raw.longest, " km", "up", "a");
+  cmp("Dislivello settimanale", nowA.raw.elevWeek, prevA.raw.elevWeek, " m", "up", "o");
+  if (nowA.raw.eff && prevA.raw.eff) {
+    const e = (nowA.raw.eff - prevA.raw.eff) / prevA.raw.eff * 100;
+    if (Math.abs(e) >= 2) { score += e > 0 ? 1 : -1; reasons.unshift({ good: e > 0, text: `A parità di battito corri ${Math.abs(Math.round(e))}% ${e > 0 ? "più veloce" : "più lento"}` }); }
+  }
+  const verdict = score >= 2 ? "Stai migliorando" : score <= -2 ? "In calo" : "Stabile";
+
   const tot = (x) => x ? { count: x.count, distance: x.distance, moving: x.moving_time, elev: x.elevation_gain } : null;
   const allKm = stats.all_run_totals ? stats.all_run_totals.distance / 1000 : km(runs);
   const typeIt = { Run: "Corsa", TrailRun: "Trail", Walk: "Camminata", Hike: "Escursione", Ride: "Bici", MountainBikeRide: "MTB", Workout: "Allenamento" };
@@ -410,6 +454,7 @@ function buildRunProfile(me, stats, list, now) {
     ytd: tot(stats.ytd_run_totals), recent: tot(stats.recent_run_totals), all: tot(stats.all_run_totals),
     yearKm: km(thisYear), prevYearKm: km(prevYear), prevYearToDateKm: km(prevYearToDate), yearRuns: thisYear.length,
     vdot: Math.round(vdot * 10) / 10, vdotTrend: vTrend, trend,
+    attributes: { now: nowA, prev: prevA }, verdict: { status: verdict, score, reasons: reasons.slice(0, 4) },
     predictions: { "5 km": predict(5000), "10 km": predict(10000), "Mezza": predict(21097.5), "Maratona": predict(42195) },
     load: { acute, chronic, ratio, status: load },
     avgHr, avgPace,

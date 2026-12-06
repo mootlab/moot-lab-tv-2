@@ -1,5 +1,6 @@
 package lab.moot.tv;
 
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -11,19 +12,21 @@ import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.util.Calendar;
 import java.util.Iterator;
 import java.util.Locale;
 
 /**
- * Scheda giocatore stile videogioco: avatar Strava, livello ed esperienza (km), anno vs anno scorso,
- * VDOT (stima VO2max) e tendenza, previsioni gara, carico di allenamento, scarpe con usura, km a settimana, ultime uscite.
+ * Scheda giocatore: avatar al centro dentro l'esagono delle statistiche (Velocità, Resistenza, Salita,
+ * Costanza, Recupero, Forma), RUNNER SCORE, verdetto "stai migliorando / stabile / in calo" con i motivi,
+ * e intorno le card con i numeri veri. "Dettagli" apre previsioni, scarpe, Garmin e ultime uscite.
  */
 public class RunScreen extends Screen {
 
     private static final int ORANGE = 0xFFFC4C02;
+    private static final String[] NAMES = {"VELOCITÀ", "RESISTENZA", "SALITA", "COSTANZA", "RECUPERO", "FORMA"};
     private LinearLayout body;
     private long loadedAt;
+    private View first;
 
     public RunScreen(MainActivity a) { super(a); }
 
@@ -33,13 +36,14 @@ public class RunScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Corsa · " + Config.OWNER_NAME, "Strava · Garmin — scheda atleta", ORANGE));
+        main.addView(header("Scheda atleta · " + Config.OWNER_NAME, "Strava + Garmin · ultime 6 settimane contro le 6 precedenti", ORANGE));
         body = Ui.col(a);
         main.addView(body, Ui.weightV(1));
         body.addView(empty("Carico la tua scheda…"));
         return root;
     }
 
+    @Override public View firstFocus() { return first; }
     @Override public void tick() { super.tick(); refresh(); }
 
     @Override
@@ -57,282 +61,185 @@ public class RunScreen extends Screen {
                 return;
             }
             setUpdated(saved, true);
-            render(s);
-            renderGarmin(o.optJSONObject("garmin"));
+            render(s, o.optJSONObject("garmin"));
         });
     }
 
-    private void render(JSONObject s) {
-        body.removeAllViews();
-        JSONObject ath = s.optJSONObject("athlete");
+    // ------------------------------------------------------------------ attributi calcolati in app
 
-        // ---------------- riga 1: giocatore + 3 indicatori
-        LinearLayout top = Ui.row(a);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        FrameLayout av = new FrameLayout(a);
+    /** Recupero 0-100 da Garmin: stato HRV, punteggio sonno, Body Battery massima, battito a riposo vs media 7 gg. */
+    private static int recovery(JSONObject g) {
+        if (g == null) return -1;
+        double sum = 0; int n = 0;
+        String st = g.optString("hrvStatus", "").toUpperCase(Locale.ROOT);
+        if (!st.isEmpty() && !st.equals("NULL")) { sum += st.equals("BALANCED") ? 85 : st.equals("UNBALANCED") ? 55 : st.equals("LOW") ? 35 : 25; n++; }
+        if (g.optInt("sleepScore") > 0) { sum += g.optInt("sleepScore"); n++; }
+        if (g.optInt("bodyBatteryHigh") > 0) { sum += g.optInt("bodyBatteryHigh"); n++; }
+        int rhr = g.optInt("restingHr"), rhr7 = g.optInt("restingHr7");
+        if (rhr > 0 && rhr7 > 0) { sum += Math.max(0, Math.min(100, 75 - (rhr - rhr7) * 8)); n++; }
+        return n == 0 ? -1 : (int) Math.round(sum / n);
+    }
+
+    /** Forma 0-100 dal rapporto carico acuto/cronico: il massimo nella zona 0.9–1.3. */
+    private static int form(JSONObject load) {
+        if (load == null || load.optDouble("chronic") <= 0) return 50;
+        double r = load.optDouble("ratio");
+        if (r > 1.5) return 40;
+        if (r > 1.3) return 70;
+        if (r >= 0.9) return 90;
+        if (r >= 0.8) return 75;
+        return 55;
+    }
+
+    private void render(JSONObject s, JSONObject g) {
+        body.removeAllViews();
+        JSONObject attrs = s.optJSONObject("attributes");
+        JSONObject now = attrs != null ? attrs.optJSONObject("now") : null;
+        JSONObject prev = attrs != null ? attrs.optJSONObject("prev") : null;
+        if (now == null) now = new JSONObject();
+        if (prev == null) prev = new JSONObject();
+        JSONObject raw = now.optJSONObject("raw");
+        if (raw == null) raw = new JSONObject();
+        JSONObject load = s.optJSONObject("load");
+        int rec = recovery(g);
+        float[] vNow = {now.optInt("speed"), now.optInt("endurance"), now.optInt("hill"), now.optInt("consistency"), rec >= 0 ? rec : 50, form(load)};
+        float[] vPrev = {prev.optInt("speed"), prev.optInt("endurance"), prev.optInt("hill"), prev.optInt("consistency"), rec >= 0 ? rec : 50, form(load)};
+        float total = 0;
+        for (float v : vNow) total += v;
+        int score = Math.round(total / vNow.length);
+
+        LinearLayout row = Ui.row(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        // ---- sinistra
+        LinearLayout left = Ui.col(a);
+        left.addView(stat("⚡ VELOCITÀ", vNow[0], vPrev[0], "VDOT " + fmt(raw.optDouble("vdot", Double.NaN)) + predict10k(s)));
+        left.addView(Ui.space(a, 1, 8));
+        left.addView(stat("🫀 RESISTENZA", vNow[1], vPrev[1], "Lungo " + fmt(raw.optDouble("longest", Double.NaN)) + " km · " + fmt(raw.optDouble("kmWeek", Double.NaN)) + " km/sett"));
+        left.addView(Ui.space(a, 1, 8));
+        left.addView(stat("⛰ SALITA", vNow[2], vPrev[2], fmt(raw.optDouble("elevPerKm", Double.NaN)) + " m D+/km · " + raw.optInt("elevWeek") + " m/sett"));
+        row.addView(left, new LinearLayout.LayoutParams(dp(240), ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // ---- centro: esagono + avatar
+        FrameLayout center = new FrameLayout(a);
+        RadarView radar = new RadarView(a);
+        radar.set(NAMES, vNow, vPrev, dp(52));
+        center.addView(radar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        LinearLayout mid = Ui.col(a);
+        mid.setGravity(Gravity.CENTER_HORIZONTAL);
         ImageView photo = new ImageView(a);
         photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
-        circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        GradientDrawable circle = new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
         circle.setColor(Ui.SURFACE_2);
         circle.setStroke(dp(3), ORANGE);
         photo.setBackground(circle);
         photo.setClipToOutline(true);
         photo.setPadding(dp(3), dp(3), dp(3), dp(3));
+        JSONObject ath = s.optJSONObject("athlete");
         Img.load(photo, ath.optString("photo"), 300);
-        av.addView(photo, new FrameLayout.LayoutParams(dp(84), dp(84)));
-        TextView lvl = Ui.bold(a, "LV " + s.optInt("level", 1), 12, 0xFF000000);
-        lvl.setPadding(dp(7), dp(2), dp(7), dp(2));
+        mid.addView(photo, new LinearLayout.LayoutParams(dp(80), dp(80)));
+        TextView lvl = Ui.bold(a, "LV " + s.optInt("level", 1) + "  ·  SCORE " + score, 11, 0xFF000000);
+        lvl.setPadding(dp(8), dp(2), dp(8), dp(2));
         lvl.setBackground(Ui.round(Ui.ACCENT, dp(8)));
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        av.addView(lvl, lp);
-        top.addView(av, new LinearLayout.LayoutParams(dp(90), dp(92)));
-        top.addView(Ui.space(a, 12, 1));
+        LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = -dp(8);
+        mid.addView(lvl, lp);
+        FrameLayout.LayoutParams mp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mp.gravity = Gravity.CENTER;
+        center.addView(mid, mp);
+        row.addView(center, new LinearLayout.LayoutParams(0, dp(300), 1));
 
-        LinearLayout who = Ui.col(a);
-        who.addView(Ui.oneLine(Ui.bold(a, Ui.or(ath.optString("name"), Config.OWNER_NAME), 24, Ui.TEXT)));
-        String extra = (ath.optDouble("weight") > 0 ? "   ·   " + String.format(Locale.ITALY, "%.1f kg", ath.optDouble("weight")) : "")
-                + (ath.optString("since").isEmpty() ? "" : "   ·   su Strava dal " + ath.optString("since"));
-        who.addView(Ui.oneLine(Ui.text(a, ath.optString("city") + "   ·   " + String.format(Locale.ITALY, "%,d", s.optInt("allKm")) + " km in carriera" + extra, 12, Ui.MUTED)));
-        // barra esperienza
-        LinearLayout xp = Ui.row(a);
-        xp.setPadding(0, dp(8), 0, dp(2));
-        int prog = s.optInt("levelProgress");
-        View fill = new View(a);
-        fill.setBackground(Ui.round(Ui.ACCENT, dp(4)));
-        View rest = new View(a);
-        rest.setBackground(Ui.round(Ui.SURFACE_2, dp(4)));
-        xp.addView(fill, new LinearLayout.LayoutParams(0, dp(8), Math.max(1, prog)));
-        xp.addView(rest, new LinearLayout.LayoutParams(0, dp(8), Math.max(1, 100 - prog)));
-        who.addView(xp, Ui.lp(dp(260), ViewGroup.LayoutParams.WRAP_CONTENT));
-        who.addView(Ui.text(a, "Esperienza: " + prog + "% verso il livello " + (s.optInt("level", 1) + 1) + " (250 km per livello)", 10, Ui.FAINT));
-        top.addView(who, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-
-        int year = Calendar.getInstance().get(Calendar.YEAR);
-        double yk = s.optDouble("yearKm"), pk = s.optDouble("prevYearToDateKm");
-        String cmp = pk > 0 ? ((yk >= pk ? "▲ " : "▼ ") + Math.round(Math.abs(yk - pk) / pk * 100) + "% vs " + (year - 1) + " a oggi") : "";
-        top.addView(tile("Anno " + year, String.format(Locale.ITALY, "%,.0f km", yk), cmp + "\n" + (year - 1) + ": " + String.format(Locale.ITALY, "%,.0f km", s.optDouble("prevYearKm")), yk >= pk ? Ui.GREEN : Ui.ORANGE));
-        top.addView(Ui.space(a, 8, 1));
-        String vt = s.optString("vdotTrend");
-        top.addView(tile("VO₂max stimato (VDOT)", s.optDouble("vdot") > 0 ? String.format(Locale.ITALY, "%.1f", s.optDouble("vdot")) : "–",
-                (vt.equals("in crescita") ? "▲ " : vt.equals("in calo") ? "▼ " : "● ") + Ui.or(vt, "servono più corse") + "\nultime 6 settimane", vt.equals("in calo") ? Ui.ORANGE : Ui.GREEN));
-        top.addView(Ui.space(a, 8, 1));
-        JSONObject load = s.optJSONObject("load");
-        top.addView(tile("Stato di forma", load != null ? load.optDouble("acute") + " km / 7 gg" : "–",
-                load != null ? load.optString("status") + "\nmedia " + load.optDouble("chronic") + " km/sett" : "", loadColor(load)));
-        body.addView(top);
-        body.addView(Ui.space(a, 1, 8));
-        garminRow = Ui.row(a);
-        body.addView(garminRow);
-        body.addView(Ui.space(a, 1, 8));
-
-        // ---------------- riga 2: previsioni | km/settimana | scarpe + uscite
-        LinearLayout cols = Ui.row(a);
-        cols.setGravity(Gravity.TOP);
-
-        LinearLayout pred = Ui.panel(a);
-        pred.addView(SportViews.section(a, "Previsioni gara"));
-        JSONObject p = s.optJSONObject("predictions");
-        if (p != null) {
-            double[] dist = {5, 10, 21.0975, 42.195};
-            int k = 0;
-            for (Iterator<String> it = p.keys(); it.hasNext(); k++) {
-                String name = it.next();
-                long sec = p.optLong(name);
-                LinearLayout r = Ui.row(a);
-                r.setPadding(0, dp(3), 0, dp(3));
-                r.addView(Ui.text(a, name, 13, Ui.MUTED), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-                LinearLayout right = Ui.col(a);
-                right.setGravity(Gravity.END);
-                TextView t = Ui.bold(a, sec > 0 ? time(sec) : "–", 16, Ui.TEXT);
-                t.setGravity(Gravity.END);
-                right.addView(t);
-                if (sec > 0 && k < dist.length) {
-                    TextView pc = Ui.text(a, pace(sec / dist[k]) + "/km", 10, Ui.FAINT);
-                    pc.setGravity(Gravity.END);
-                    right.addView(pc);
-                }
-                r.addView(right);
-                pred.addView(r);
-            }
+        // ---- destra
+        LinearLayout right = Ui.col(a);
+        right.addView(stat("📅 COSTANZA", vNow[3], vPrev[3], fmt(raw.optDouble("runsWeek", Double.NaN)) + " uscite/sett · anno " + String.format(Locale.ITALY, "%,.0f km", s.optDouble("yearKm", 0))));
+        right.addView(Ui.space(a, 1, 8));
+        String recTxt;
+        if (g == null) recTxt = "Garmin non collegato";
+        else {
+            StringBuilder r = new StringBuilder();
+            if (g.optInt("restingHr") > 0) r.append("Riposo ").append(g.optInt("restingHr")).append(" bpm");
+            if (g.optInt("hrvLast") > 0) r.append(r.length() > 0 ? " · " : "").append("HRV ").append(g.optInt("hrvLast"));
+            if (g.optInt("sleepScore") > 0) r.append(r.length() > 0 ? " · " : "").append("sonno ").append(g.optInt("sleepScore"));
+            recTxt = r.length() > 0 ? r.toString() : "dati Garmin in arrivo";
         }
-        pred.addView(Ui.space(a, 1, 6));
-        int avgPace = s.optInt("avgPace"), hr = s.optInt("avgHr");
-        pred.addView(Ui.text(a, "Ultime 4 settimane:  " + (avgPace > 0 ? pace(avgPace) + "/km" : "–") + (hr > 0 ? "   ·   ❤ " + hr + " bpm" : ""), 11, Ui.MUTED));
-        cols.addView(pred, Ui.weight(0.9f));
-        cols.addView(Ui.space(a, 10, 1));
+        right.addView(stat("🔋 RECUPERO", vNow[4], vPrev[4], recTxt));
+        right.addView(Ui.space(a, 1, 8));
+        right.addView(stat("📈 FORMA", vNow[5], vPrev[5], load != null ? Ui.or(load.optString("status"), "carico n/d") : "carico n/d"));
+        row.addView(right, new LinearLayout.LayoutParams(dp(240), ViewGroup.LayoutParams.WRAP_CONTENT));
+        body.addView(row);
 
-        LinearLayout chart = Ui.panel(a);
-        chart.addView(SportViews.section(a, "Km a settimana"));
-        Bars bars = new Bars(a);
-        JSONArray weeks = s.optJSONArray("weeks");
-        if (weeks != null) {
-            double[] v = new double[weeks.length()];
-            String[] l = new String[weeks.length()];
-            for (int i = 0; i < weeks.length(); i++) {
-                JSONObject w = weeks.optJSONObject(i);
-                v[i] = w.optDouble("km");
-                l[i] = i % 2 == 1 ? w.optString("label") : "";
-            }
-            bars.set(v, l, ORANGE);
+        // ---- verdetto
+        JSONObject v = s.optJSONObject("verdict");
+        String status = v != null ? Ui.or(v.optString("status"), "Stabile") : "Stabile";
+        boolean up = status.startsWith("Stai"), down = status.startsWith("In calo");
+        int col = up ? Ui.GREEN : down ? Ui.RED : Ui.ACCENT;
+        LinearLayout vb = Ui.row(a);
+        vb.setGravity(Gravity.CENTER_VERTICAL);
+        vb.setPadding(dp(14), dp(8), dp(14), dp(8));
+        Ui.focusable(vb, 12, Ui.SURFACE);
+        first = vb;
+        vb.addView(Ui.bold(a, (up ? "▲ " : down ? "▼ " : "● ") + status.toUpperCase(Locale.ROOT), 16, col));
+        vb.addView(Ui.space(a, 14, 1));
+        StringBuilder sb = new StringBuilder();
+        JSONArray rs = v != null ? v.optJSONArray("reasons") : null;
+        for (int i = 0; rs != null && i < Math.min(3, rs.length()); i++) {
+            JSONObject r = rs.optJSONObject(i);
+            if (r == null) continue;
+            if (sb.length() > 0) sb.append("   ·   ");
+            sb.append(r.optBoolean("good") ? "✓ " : "✗ ").append(r.optString("text"));
         }
-        chart.addView(bars, Ui.weightV(1));
-        JSONArray trend = s.optJSONArray("trend");
-        if (trend != null && trend.length() > 0) {
-            chart.addView(SportViews.section(a, "Andamento VDOT (blocchi di 4 settimane)"));
-            Bars tb = new Bars(a);
-            double[] v = new double[trend.length()];
-            String[] l = new String[trend.length()];
-            for (int i = 0; i < trend.length(); i++) { v[i] = trend.optJSONObject(i).optDouble("vdot"); l[i] = trend.optJSONObject(i).optString("label"); }
-            tb.set(v, l, Ui.GREEN);
-            chart.addView(tb, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(70)));
-        }
-        cols.addView(chart, Ui.weight(1.1f));
-        cols.addView(Ui.space(a, 10, 1));
+        if (sb.length() == 0) sb.append("Nessuna variazione importante rispetto alle 6 settimane precedenti");
+        vb.addView(Ui.lines(Ui.text(a, sb.toString(), 11, Ui.TEXT), 2), Ui.weight(1));
+        vb.addView(Ui.text(a, "  Dettagli ›", 12, Ui.ACCENT));
+        vb.setOnClickListener(x -> a.open(new RunDetailScreen(a)));
+        LinearLayout.LayoutParams vlp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        vlp.topMargin = dp(6);
+        body.addView(vb, vlp);
 
-        LinearLayout right = Ui.panel(a);
-        JSONArray shoes = s.optJSONArray("shoes");
-        right.addView(SportViews.section(a, "Le mie scarpe"));
-        if (shoes == null || shoes.length() == 0) {
-            right.addView(Ui.text(a, "Nessuna scarpa su Strava (o permesso profilo non ancora dato: ricollega Strava).", 11, Ui.FAINT));
-        } else {
-            for (int i = 0; i < shoes.length(); i++) right.addView(shoe(shoes.optJSONObject(i)));
-        }
-        right.addView(SportViews.section(a, "Ultime uscite"));
-        JSONArray acts = s.optJSONArray("activities");
-        int max = shoes == null || shoes.length() <= 2 ? 5 : 3;
-        for (int i = 0; acts != null && i < Math.min(max, acts.length()); i++) right.addView(activity(acts.optJSONObject(i)));
-        cols.addView(right, Ui.weight(1.2f));
-        body.addView(cols, Ui.weightV(1));
-
-        TextView note = Ui.text(a, "VDOT e previsioni sono stime calcolate dalle tue corse (metodo Jack Daniels). VO₂max e stato di allenamento ufficiali Garmin arriveranno con l'API personale Garmin.", 9, Ui.FAINT);
+        TextView note = Ui.text(a, "Valori 0-100 calcolati dalle tue corse · linea tratteggiata = 6 settimane precedenti · VO₂max stimato con VDOT (Jack Daniels)", 9, Ui.FAINT);
         note.setPadding(0, dp(4), 0, 0);
         body.addView(note);
     }
 
-    private LinearLayout garminRow;
-
-    /** Striscia "Salute Garmin": compare solo con i valori che Garmin restituisce davvero. */
-    private void renderGarmin(JSONObject g) {
-        if (garminRow == null) return;
-        garminRow.removeAllViews();
-        if (g == null || !g.has("endpoints")) return;
-        java.util.List<String[]> items = new java.util.ArrayList<>();
-        if (!g.isNull("restingHr") && g.optInt("restingHr") > 0) items.add(new String[]{"❤", "Riposo " + g.optInt("restingHr") + " bpm" + (g.optInt("restingHr7") > 0 ? " (7gg " + g.optInt("restingHr7") + ")" : "")});
-        if (!g.isNull("hrvLast") && g.optInt("hrvLast") > 0) items.add(new String[]{"〰", "HRV " + g.optInt("hrvLast") + " ms" + (g.optString("hrvStatus").isEmpty() || g.isNull("hrvStatus") ? "" : " · " + hrv(g.optString("hrvStatus")))});
-        if (!g.isNull("sleepHours") && g.optDouble("sleepHours") > 0) items.add(new String[]{"😴", String.format(Locale.ITALY, "%.1f h", g.optDouble("sleepHours")) + (g.optInt("sleepScore") > 0 ? " · score " + g.optInt("sleepScore") : "")});
-        if (!g.isNull("bodyBattery") && g.optInt("bodyBattery") > 0) items.add(new String[]{"🔋", "Body Battery " + g.optInt("bodyBattery")});
-        if (!g.isNull("steps") && g.optInt("steps") > 0) items.add(new String[]{"👣", String.format(Locale.ITALY, "%,d passi", g.optInt("steps"))});
-        if (!g.isNull("stress") && g.optInt("stress") > 0) items.add(new String[]{"🧠", "Stress " + g.optInt("stress")});
-        if (!g.isNull("vo2max") && g.optDouble("vo2max") > 0) items.add(new String[]{"🫁", "VO₂max Garmin " + Math.round(g.optDouble("vo2max"))});
-        if (!g.isNull("fitnessAge") && g.optInt("fitnessAge") > 0) items.add(new String[]{"🧬", "Età fitness " + g.optInt("fitnessAge")});
-        if (!g.isNull("heightCm") && g.optDouble("heightCm") > 0) items.add(new String[]{"📏", Math.round(g.optDouble("heightCm")) + " cm"});
-        if (!g.isNull("weightKg") && g.optDouble("weightKg") > 0) items.add(new String[]{"⚖", String.format(Locale.ITALY, "%.1f kg", g.optDouble("weightKg"))});
-        if (items.isEmpty()) {
-            garminRow.addView(Ui.text(a, "Garmin collegato: i dati di salute arrivano entro pochi minuti.", 11, Ui.FAINT));
-            return;
-        }
-        garminRow.addView(Ui.bold(a, "GARMIN  ", 10, 0xFF00A6E3));
-        for (String[] it : items) {
-            TextView t = Ui.oneLine(Ui.bold(a, it[0] + " " + it[1], 11, Ui.TEXT));
-            t.setPadding(dp(8), dp(4), dp(8), dp(4));
-            t.setBackground(Ui.round(Ui.SURFACE, dp(8)));
-            LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            p.setMargins(0, 0, dp(6), 0);
-            garminRow.addView(t, p);
-        }
-    }
-
-    private static String hrv(String s) {
-        switch (s.toUpperCase(Locale.ROOT)) {
-            case "BALANCED": return "bilanciato";
-            case "UNBALANCED": return "sbilanciato";
-            case "LOW": return "basso";
-            case "POOR": return "scarso";
-            default: return s.toLowerCase(Locale.ROOT);
-        }
-    }
-
-    private static int loadColor(JSONObject l) {
-        if (l == null) return Ui.MUTED;
-        double r = l.optDouble("ratio");
-        return r > 1.5 ? Ui.RED : r > 1.15 ? Ui.GREEN : r >= 0.8 ? Ui.ACCENT : 0xFF4FA3FF;
-    }
-
-    private View tile(String label, String value, String sub, int color) {
+    private View stat(String label, float val, float prevVal, String sub) {
         LinearLayout c = Ui.col(a);
         c.setPadding(dp(12), dp(8), dp(12), dp(8));
         c.setBackground(Ui.roundStroke(Ui.SURFACE, dp(14), dp(1), Ui.LINE));
-        c.addView(Ui.oneLine(Ui.text(a, label, 10, Ui.MUTED)));
-        c.addView(Ui.oneLine(Ui.bold(a, value, 22, color)));
-        c.addView(Ui.lines(Ui.text(a, sub, 10, Ui.FAINT), 2));
-        c.setMinimumWidth(dp(150));
-        c.setLayoutParams(new LinearLayout.LayoutParams(dp(158), ViewGroup.LayoutParams.WRAP_CONTENT));
-        return c;
-    }
-
-    private View shoe(JSONObject sh) {
-        LinearLayout c = Ui.col(a);
-        c.setPadding(0, dp(2), 0, dp(4));
-        LinearLayout r = Ui.row(a);
-        r.addView(Ui.oneLine(Ui.bold(a, (sh.optBoolean("primary") ? "★ " : "👟 ") + sh.optString("name"), 12, Ui.TEXT)), Ui.weight(1));
-        int km = sh.optInt("km");
-        r.addView(Ui.text(a, km + " km", 11, km > 650 ? Ui.RED : km > 500 ? Ui.ORANGE : Ui.MUTED));
-        c.addView(r);
-        // usura: 700 km = da cambiare
-        float used = Math.min(1f, km / 700f);
+        LinearLayout top = Ui.row(a);
+        top.addView(Ui.bold(a, label, 11, Ui.MUTED), Ui.weight(1));
+        int d = Math.round(val - prevVal);
+        top.addView(Ui.bold(a, d > 0 ? "▲ " + d : d < 0 ? "▼ " + (-d) : "=", 11, d > 0 ? Ui.GREEN : d < 0 ? Ui.RED : Ui.FAINT));
+        c.addView(top);
+        LinearLayout mid = Ui.row(a);
+        mid.setGravity(Gravity.CENTER_VERTICAL);
+        mid.addView(Ui.bold(a, String.valueOf(Math.round(val)), 24, val >= 70 ? Ui.GREEN : val >= 45 ? Ui.ACCENT : Ui.ORANGE));
+        mid.addView(Ui.space(a, 8, 1));
         LinearLayout bar = Ui.row(a);
-        bar.setPadding(0, dp(3), 0, 0);
         View f = new View(a);
-        f.setBackground(Ui.round(used > 0.93f ? Ui.RED : used > 0.7f ? Ui.ORANGE : Ui.GREEN, dp(2)));
+        f.setBackground(Ui.round(ORANGE, dp(3)));
         View e = new View(a);
-        e.setBackground(Ui.round(Ui.SURFACE_2, dp(2)));
-        bar.addView(f, new LinearLayout.LayoutParams(0, dp(4), Math.max(0.01f, used)));
-        bar.addView(e, new LinearLayout.LayoutParams(0, dp(4), Math.max(0.01f, 1 - used)));
-        c.addView(bar);
+        e.setBackground(Ui.round(Ui.SURFACE_2, dp(3)));
+        bar.addView(f, new LinearLayout.LayoutParams(0, dp(6), Math.max(1, val)));
+        bar.addView(e, new LinearLayout.LayoutParams(0, dp(6), Math.max(1, 100 - val)));
+        mid.addView(bar, Ui.weight(1));
+        c.addView(mid);
+        c.addView(Ui.oneLine(Ui.text(a, sub, 10, Ui.FAINT)));
         return c;
     }
 
-    private View activity(JSONObject x) {
-        LinearLayout r = Ui.row(a);
-        r.setPadding(dp(6), dp(3), dp(6), dp(3));
-        Ui.focusable(r, 8, Ui.SURFACE);
-        LinearLayout l = Ui.col(a);
-        l.addView(Ui.oneLine(Ui.bold(a, x.optString("name"), 11, Ui.TEXT)));
-        l.addView(Ui.oneLine(Ui.text(a, day(x.optLong("date")) + " · " + x.optString("type") + (x.optInt("hr") > 0 ? " · ❤ " + x.optInt("hr") : ""), 9, Ui.FAINT)));
-        r.addView(l, Ui.weight(1));
-        LinearLayout rr = Ui.col(a);
-        rr.setGravity(Gravity.END);
-        TextView km = Ui.bold(a, String.format(Locale.ITALY, "%.1f km", x.optDouble("distance") / 1000), 12, ORANGE);
-        km.setGravity(Gravity.END);
-        rr.addView(km);
-        double d = x.optDouble("distance");
-        TextView pc = Ui.text(a, d > 0 ? pace(x.optLong("moving") / (d / 1000)) + "/km" : "", 9, Ui.MUTED);
-        pc.setGravity(Gravity.END);
-        rr.addView(pc);
-        r.addView(rr);
-        return r;
+    private static String predict10k(JSONObject s) {
+        JSONObject p = s.optJSONObject("predictions");
+        if (p == null) return "";
+        for (Iterator<String> it = p.keys(); it.hasNext(); ) {
+            String k = it.next();
+            if (k.startsWith("10")) return " · 10 km in " + RunDetailScreen.time(p.optLong(k));
+        }
+        return "";
     }
 
-    static String time(long sec) {
-        long h = sec / 3600, m = (sec % 3600) / 60, s = sec % 60;
-        return h > 0 ? String.format(Locale.ROOT, "%d:%02d:%02d", h, m, s) : String.format(Locale.ROOT, "%d:%02d", m, s);
-    }
-
-    static String pace(double secPerKm) {
-        if (secPerKm <= 0 || Double.isNaN(secPerKm) || Double.isInfinite(secPerKm)) return "";
-        return String.format(Locale.ROOT, "%d'%02d\"", (int) (secPerKm / 60), (int) (secPerKm % 60));
-    }
-
-    static String day(long t) {
-        Calendar c = Calendar.getInstance();
-        c.setTimeInMillis(t);
-        return Weather.dayName(c, true);
-    }
-
-    static String hours(long sec) {
-        long h = sec / 3600, m = (sec % 3600) / 60;
-        return h > 0 ? h + " h " + m + "'" : m + " min";
+    private static String fmt(double v) {
+        if (Double.isNaN(v)) return "–";
+        return v == Math.floor(v) ? String.valueOf((long) v) : String.format(Locale.ITALY, "%.1f", v);
     }
 }
