@@ -685,7 +685,9 @@ function buildRunProfile(me, stats, list, now) {
       const usedRecently = last && (Date.now() - new Date(last)) / 86400000 <= 120;
       const km = Math.round(sh.distance / 1000);
       // attive: usate negli ultimi 4 mesi, appena comprate (pochi km) o principali
-      return { name: sh.name, km, primary: !!sh.primary, retired: !!sh.retired, last, recentKm, active: !sh.retired && (usedRecently || km < 150 || !!sh.primary) };
+      return { name: sh.name, km, primary: !!sh.primary, retired: !!sh.retired, last, recentKm, active: !sh.retired && (km >= 700
+        ? !!last && (Date.now() - new Date(last)) / 86400000 <= 21 // scarpe "a fine vita": attive solo se usate nelle ultime 3 settimane
+        : (usedRecently || km < 150 || !!sh.primary)) };
     }).filter((x) => !x.retired).sort((a, b) => (b.active - a.active) || (b.recentKm - a.recentKm) || (b.last || "").localeCompare(a.last || "")).slice(0, 6),
     weeks,
     activities: list.slice().sort((a, b) => b.start_date.localeCompare(a.start_date)).slice(0, 8).map((a) => ({
