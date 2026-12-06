@@ -105,6 +105,28 @@ public class MainActivity extends Activity {
         Net.MAIN.removeCallbacks(ticker);
     }
 
+    /** Quando apri un'altra app (es. MigliorPlus): spegne telecamere/video e libera la memoria delle immagini. */
+    @Override
+    protected void onStop() {
+        super.onStop();
+        Screen s = stack.peek();
+        if (s != null) s.onHide();
+        Img.clear();
+    }
+
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        Screen s = stack.peek();
+        if (s != null) s.onShow();
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_RUNNING_LOW) Img.clear();
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);

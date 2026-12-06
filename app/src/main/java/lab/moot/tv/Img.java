@@ -30,6 +30,9 @@ public final class Img {
         });
     }
 
+    /** Svuota la cache in memoria (app in background o sistema a corto di RAM). */
+    public static void clear() { MEM.evictAll(); }
+
     /** Scarica sempre di nuovo (webcam), aggiungendo un parametro per evitare cache intermedie. */
     public static void fresh(String url, int maxPx, BitmapCb cb) {
         fetch(url, maxPx, true, cb);
