@@ -277,26 +277,34 @@ async function gaReports(env, state) {
 // ------------------------------------------------------------------ Search Console
 
 async function searchConsole(env, state) {
-  const site = encodeURIComponent(env.SC_SITE || "sc-domain:thesingletracks.com");
+  // prova la proprietà con prefisso URL e quella di dominio: usa la prima a cui l'account ha accesso
+  const candidates = [env.SC_SITE, "https://thesingletracks.com/", "sc-domain:thesingletracks.com"].filter(Boolean);
   const token = await gaToken(env, state);
   const d = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
-  const q = async (body) => {
-    const r = await fetch(`https://searchconsole.googleapis.com/webmasters/v3/sites/${site}/searchAnalytics/query`, {
-      method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify(body),
-    });
-    const j = await r.json();
-    if (j.error) throw new Error(j.error.message);
-    return j.rows || [];
-  };
-  const range = { startDate: d(31), endDate: d(3) };
-  const tot = (await q({ ...range }))[0] || {};
-  const queries = await q({ ...range, dimensions: ["query"], rowLimit: 5 });
-  return {
-    clicks: tot.clicks || 0, impressions: tot.impressions || 0,
-    ctr: Math.round((tot.ctr || 0) * 1000) / 10, position: Math.round((tot.position || 0) * 10) / 10,
-    queries: queries.map((r) => ({ q: r.keys[0], clicks: r.clicks, impressions: r.impressions })),
-    period: "ultimi 28 giorni",
-  };
+  let lastErr = "";
+  for (const prop of candidates) {
+    const site = encodeURIComponent(prop);
+    const q = async (body) => {
+      const r = await fetch(`https://searchconsole.googleapis.com/webmasters/v3/sites/${site}/searchAnalytics/query`, {
+        method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify(body),
+      });
+      const j = await r.json();
+      if (j.error) throw new Error(j.error.message);
+      return j.rows || [];
+    };
+    try {
+      const range = { startDate: d(31), endDate: d(3) };
+      const tot = (await q({ ...range }))[0] || {};
+      const queries = await q({ ...range, dimensions: ["query"], rowLimit: 5 });
+      return {
+        clicks: tot.clicks || 0, impressions: tot.impressions || 0,
+        ctr: Math.round((tot.ctr || 0) * 1000) / 10, position: Math.round((tot.position || 0) * 10) / 10,
+        queries: queries.map((r) => ({ q: r.keys[0], clicks: r.clicks, impressions: r.impressions })),
+        period: "ultimi 28 giorni", property: prop,
+      };
+    } catch (e) { lastErr = String(e.message || e); }
+  }
+  throw new Error(lastErr);
 }
 
 // ------------------------------------------------------------------ Strava
