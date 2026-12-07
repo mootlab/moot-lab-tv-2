@@ -171,11 +171,13 @@ async function italianize(env, items, rewrite) {
       ? "Sei un redattore italiano. Per ogni notizia scrivi un titolo chiaro e concreto in italiano (max 14 parole) che dica esattamente cosa succede o cosa esce, senza frasi acchiappa-click, e una frase di riassunto (max 25 parole). Non inventare nulla che non sia nel testo."
       : "Sei un traduttore. Traduci in italiano corretto e naturale il titolo (max 16 parole) e il testo in una frase di riassunto (max 25 parole). Non inventare nulla.";
     try {
-      const out = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
-        messages: [{ role: "system", content: sys + " Rispondi SOLO con righe nel formato: numero|titolo|riassunto" }, { role: "user", content: list }],
-        max_tokens: 900,
-      });
-      const txt = String(out?.response || "");
+      const req = { messages: [{ role: "system", content: sys + " Rispondi SOLO con righe nel formato: numero|titolo|riassunto" }, { role: "user", content: list }], max_tokens: 1200 };
+      let out = null;
+      for (const model of ["@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-3.1-8b-instruct-fast", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"]) {
+        try { out = await env.AI.run(model, req); if (out) break; } catch (e) { topicItems.diag.ai = model + ": " + String(e).slice(0, 100); }
+      }
+      const txt = String(out?.response ?? out?.choices?.[0]?.message?.content ?? (typeof out === "string" ? out : ""));
+      if (txt) topicItems.diag.ai = "ok";
       for (const line of txt.split("\n")) {
         const m = line.match(/^\s*(\d+)[).]?\s*\|\s*([^|]+)\|\s*(.*)$/);
         if (!m) continue;
