@@ -237,6 +237,14 @@ jobs:
           gh release view apk-store >/dev/null 2>&1 || gh release create apk-store --title "APK cifrati (solo per il backend)" --notes "File cifrati: si scaricano solo dal link privato del backend." --prerelease
           gh release upload apk-store apk.bin $( [ -f apk_genitori.bin ] && echo apk_genitori.bin ) --clobber && echo "::notice title=APK pubblicati::cifrati su GitHub" || echo "::warning title=APK su GitHub::caricamento non riuscito"
           echo "Scarica sulla TV: $WORKER_URL/tv/<APP_KEY>.apk"
+          # verifica: i link privati devono restituire un APK vero (inizia con "PK"), stampo solo esito e dimensione
+          FAM=$(python3 -c "import hashlib,os;print('g'+hashlib.sha256((os.environ['APP_KEY'].strip()+':genitori').encode()).hexdigest()[:23])")
+          echo "::add-mask::$FAM"
+          for who in casa genitori; do
+            k=$APP_KEY; [ $who = genitori ] && k=$FAM
+            curl -s --max-time 120 "$WORKER_URL/tv/$k.apk" -o dl.apk || true
+            echo "::notice title=Download $who::$( [ "$(head -c 2 dl.apk)" = "PK" ] && echo 'APK valido' || echo 'NON valido') $(stat -c %s dl.apk 2>/dev/null) byte"
+          done
       # Senza backend (APK senza chiavi): release pubblica con link fisso.
       - name: Pubblica come release "latest"
         if: env.CF_TOKEN == '' || env.APP_KEY == ''
