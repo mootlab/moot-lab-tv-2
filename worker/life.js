@@ -85,7 +85,7 @@ export async function readRecipe(url) {
   };
 }
 
-async function feedLinks(url, n) {
+async function feedLinks(url, n, only) {
   const r = await fetch(url, { headers: { ...UA, accept: "application/rss+xml, application/xml, text/xml, */*" } });
   if (!r.ok) return [];
   const xml = await r.text();
@@ -93,7 +93,7 @@ async function feedLinks(url, n) {
   for (const m of xml.matchAll(/<item[\s>][\s\S]*?<\/item>/gi)) {
     const x = m[0];
     const link = tag(x, "link");
-    if (!link) continue;
+    if (!link || (only && !link.includes(only))) continue;
     const desc = tag(x, "description") + " " + tag(x, "content:encoded");
     out.push({ title: strip(tag(x, "title")), link, time: Date.parse(tag(x, "pubDate")) || 0, img: (x.match(/<(?:enclosure|media:content|media:thumbnail)[^>]+url="([^"]+)"/i) || [])[1] || (desc.match(/<img[^>]+src="([^"]+)"/i) || [])[1] || "", text: strip(desc).slice(0, 4000) });
     if (out.length >= n) break;
@@ -104,9 +104,10 @@ async function feedLinks(url, n) {
 async function dailyRecipes() {
   const sources = [
     ["GialloZafferano", "https://www.giallozafferano.it/feed/", 12],
-    ["Gambero Rosso", "https://www.gamberorosso.it/ricette/feed/", 8],
+    ["Gambero Rosso", "https://www.gamberorosso.it/feed/", 6, "/ricette/"],
+    ["Misya", "https://www.misya.info/feed", 6],
   ];
-  const lists = await Promise.all(sources.map(async ([src, url, n]) => (await feedLinks(url, n).catch(() => [])).map((x) => ({ ...x, source: src }))));
+  const lists = await Promise.all(sources.map(async ([src, url, n, only]) => (await feedLinks(url, n, only).catch(() => [])).map((x) => ({ ...x, source: src }))));
   const all = lists.flat();
   const out = await Promise.all(all.map(async (x) => {
     try {
