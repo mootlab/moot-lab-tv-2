@@ -53,6 +53,17 @@ def f1():
                     out["races"].append({"name": e.get("name", ""), "date": d, "place": c.get("fullName", ""), "country": (c.get("address") or {}).get("country", "")})
         except Exception:
             pass
+    if not out["races"]:
+        for y in (now.year, now.year + 1):
+            try:
+                rs = get(f"https://api.jolpi.ca/ergast/f1/{y}.json")["MRData"]["RaceTable"]["Races"]
+                for r in rs:
+                    if r.get("date", "") >= now.strftime("%Y-%m-%d"):
+                        c = r.get("Circuit", {})
+                        out["races"].append({"name": r.get("raceName", ""), "date": r["date"] + "T" + r.get("time", "12:00:00Z"), "place": c.get("circuitName", ""),
+                                             "country": (c.get("Location") or {}).get("country", "")})
+            except Exception:
+                pass
     out["races"] = sorted({r["date"] + r["name"]: r for r in out["races"]}.values(), key=lambda r: r["date"])[:8]
     return out
 
@@ -69,23 +80,27 @@ def motogp():
 
 def _motogp(B):
     out = {"riders": [], "races": []}
+    year = dt.datetime.utcnow().year
     try:
         seasons = sorted(get(B + "/results/seasons"), key=lambda s: -s["year"])
-        year = dt.datetime.utcnow().year
         for se in [s for s in seasons if s["year"] <= year][:2]:
-            cats = get(f"{B}/results/categories?seasonUuid={se['id']}")
-            cat = next((c for c in cats if c.get("name", "").lower().startswith("motogp")), cats[0] if cats else None)
-            if not cat:
-                continue
-            stn = get(f"{B}/results/standings?seasonUuid={se['id']}&categoryUuid={cat['id']}")
-            cl = stn.get("classification") or []
-            if cl:
-                out["season"] = se["year"]
-                for i, x in enumerate(cl[:22]):
-                    r = x.get("rider") or {}
-                    out["riders"].append({"pos": x.get("position") or i + 1, "name": r.get("full_name", ""), "flag": (r.get("country") or {}).get("iso", ""),
-                                          "team": (x.get("team") or {}).get("name", ""), "pts": x.get("points", 0)})
-                break
+            try:
+                cats = get(f"{B}/results/categories?seasonUuid={se['id']}")
+                cat = next((c for c in cats if c.get("name", "").lower().startswith("motogp")), cats[0] if cats else None)
+                stn = get(f"{B}/results/standings?seasonUuid={se['id']}&categoryUuid={cat['id']}")
+                cl = stn.get("classification") or []
+                if cl:
+                    out["season"] = se["year"]
+                    for i, x in enumerate(cl[:22]):
+                        r = x.get("rider") or {}
+                        out["riders"].append({"pos": x.get("position") or i + 1, "name": r.get("full_name", ""), "flag": (r.get("country") or {}).get("iso", ""),
+                                              "team": (x.get("team") or {}).get("name", ""), "pts": x.get("points", 0)})
+                    break
+            except Exception as ex:
+                out["error"] = str(ex)
+    except Exception as ex:
+        out["error"] = str(ex)
+    try:
         today = dt.datetime.utcnow().strftime("%Y-%m-%d")
         for y in (year, year + 1):
             for e in get(f"{B}/events?seasonYear={y}"):
@@ -97,8 +112,30 @@ def _motogp(B):
                     out["races"].append({"name": e.get("name") or e.get("sponsored_name") or "", "date": d, "place": c.get("name", ""), "country": c.get("country", e.get("country", ""))})
         out["races"] = sorted(out["races"], key=lambda r: r["date"])[:8]
     except Exception as ex:
-        out["error"] = str(ex)
+        out["error"] = (out.get("error", "") + " " + str(ex)).strip()
     return out
+
+
+def motogp_standings_fallback():
+    """Classifica piloti MotoGP dalla pagina pubblica di motorsport.com (se l'API ufficiale non risponde)."""
+    import re
+    req = urllib.request.Request("https://www.motorsport.com/motogp/standings/", headers={"user-agent": "Mozilla/5.0"})
+    html = urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "ignore")
+    table = re.search(r"<table.*?</table>", html, re.S)
+    out = []
+    if not table:
+        return out
+    for row in re.findall(r"<tr.*?</tr>", table.group(0), re.S):
+        cells = [re.sub(r"<[^>]+>", " ", c) for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S)]
+        cells = [re.sub(r"\s+", " ", c).strip() for c in cells]
+        if len(cells) < 3 or not cells[0].isdigit():
+            continue
+        name_i = next((i for i, c in enumerate(cells[1:], 1) if re.search(r"[A-Za-z]{3}", c)), None)
+        if name_i is None:
+            continue
+        pts = next((int(c) for c in cells[name_i + 1:] if c.isdigit()), 0)
+        out.append({"pos": int(cells[0]), "name": cells[name_i], "flag": "", "team": "", "pts": pts})
+    return out[:22]
 
 
 ISO = {"italy": "IT", "spain": "ES", "france": "FR", "united kingdom": "GB", "great britain": "GB", "netherlands": "NL", "germany": "DE", "australia": "AU",
@@ -112,6 +149,13 @@ def iso(f):
 
 if __name__ == "__main__":
     data = {"at": int(dt.datetime.utcnow().timestamp() * 1000), "f1": f1(), "motogp": motogp()}
+    if not data["motogp"]["riders"]:
+        try:
+            data["motogp"]["riders"] = motogp_standings_fallback()
+            data["motogp"]["season"] = data["motogp"].get("season") or dt.datetime.utcnow().year
+            data["motogp"]["source"] = "motorsport.com"
+        except Exception as ex:
+            data["motogp"]["error"] = (data["motogp"].get("error", "") + " fallback: " + str(ex)).strip()
     json.dump(data, open(sys.argv[1], "w"))
     f, m = data["f1"], data["motogp"]
     print(f"::notice title=Classifiche esterne::F1 piloti {len(f['drivers'])} team {len(f['teams'])} gare {len(f['races'])} {f.get('error','')} | MotoGP {m.get('season')} piloti {len(m['riders'])} gare {len(m['races'])} {m.get('error','')} | primo F1 {f['drivers'][:1]} primo MotoGP {m['riders'][:1]} gara {m['races'][:1]}")

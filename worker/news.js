@@ -74,8 +74,8 @@ async function topicItems(env, tp) {
         const days = +(q.match(/when:(\d+)d/) || [])[1] || 3;
         const bq = bingQuery(q);
         try {
-          const b = await fetch("https://www.bing.com/news/search?format=rss&setlang=it&cc=IT&q=" + encodeURIComponent(bq), { headers: UA });
-          const since = Date.now() - days * 86400000;
+          const b = await fetch("https://www.bing.com/news/search?format=rss&setlang=it&cc=IT&qft=" + encodeURIComponent('sortbydate="1"') + "&q=" + encodeURIComponent(bq), { headers: UA });
+          const since = Date.now() - Math.max(days, 2) * 86400000;
           items = b.ok ? parse(await b.text(), "bing").filter((i) => !i.time || i.time >= since) : [];
           diag.push("bing" + b.status + ":" + items.length);
         } catch (e) { diag.push("bing-err"); }
