@@ -87,8 +87,11 @@ public class DeadlinesScreen extends Screen {
             list.addView(empty("Nessuna scadenza. Inquadra il QR a destra per aggiungerle."));
             return;
         }
+        String lastYear = "";
         for (int i = 0; i < arr.length(); i++) {
             JSONObject x = arr.optJSONObject(i);
+            String yr = x.optString("date").length() >= 4 ? x.optString("date").substring(0, 4) : "";
+            if (!yr.equals(lastYear)) { lastYear = yr; list.addView(SportViews.section(a, "📅 " + yr)); }
             int lv = Math.max(0, Math.min(3, x.optInt("level")));
             LinearLayout r = Ui.row(a);
             r.setPadding(dp(12), dp(8), dp(12), dp(8));

@@ -41,7 +41,10 @@ public class HomeScreen extends Screen {
     private TextView fuelLine;
     private long lastFuel;
     private WeatherFx fx;
-    private TextView airLine;
+    private TextView airLine, pollenLine;
+
+    /** Semaforo pollini: verde pochi, arancione medi, rosso tanti (granuli/m³). */
+    private static int pollenColor(double v) { return v < 10 ? Ui.GREEN : v < 50 ? Ui.ORANGE : Ui.RED; }
     private long lastAir;
 
     @Override
@@ -100,6 +103,10 @@ public class HomeScreen extends Screen {
         airLine.setGravity(Gravity.END);
         airLine.setPadding(0, 0, 0, dp(3));
         right.addView(airLine);
+        pollenLine = Ui.text(a, "", 11, Ui.MUTED);
+        pollenLine.setGravity(Gravity.END);
+        pollenLine.setPadding(0, 0, 0, dp(3));
+        right.addView(pollenLine);
         dlLine = Ui.oneLine(Ui.bold(a, "", 12, Ui.FAINT));
         dlLine.setGravity(Gravity.END);
         dlLine.setPadding(0, 0, 0, dp(8));
@@ -209,12 +216,12 @@ public class HomeScreen extends Screen {
             addChip(sc, "Down?", () -> a.open(new DownScreen(a)));
             addChip(sc, "Borsa", () -> a.open(new MarketsScreen(a)));
         } else {
+            addChip(sc, "Gaming", () -> a.open(new GamingScreen(a)));
+            addChip(sc, "Nerd", () -> a.open(new NerdScreen(a)));
             addChip(sc, "Corsa", () -> a.open(new RunScreen(a)));
             addChip(sc, "UTMB", () -> a.open(new UtmbScreen(a)));
             addChip(sc, "Bici", () -> a.open(new BikeScreen(a)));
             addChip(sc, "Cam", () -> a.open(new CamerasScreen(a)));
-            addChip(sc, "Nerd", () -> a.open(new NerdScreen(a)));
-            addChip(sc, "Gaming", () -> a.open(new GamingScreen(a)));
             addChip(sc, "Terremoti", () -> a.open(new QuakeScreen(a)));
             addChip(sc, "Down?", () -> a.open(new DownScreen(a)));
             addChip(sc, "Scadenze", () -> a.open(new DeadlinesScreen(a)));
@@ -447,7 +454,7 @@ public class HomeScreen extends Screen {
     /** Qualità dell'aria (indice europeo EAQI, Copernicus via Open-Meteo) per il CAP di casa. */
     private void loadAir() {
         String url = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" + Config.LAT + "&longitude=" + Config.LON
-                + "&current=european_aqi,pm10,pm2_5,nitrogen_dioxide,ozone&timezone=Europe%2FRome";
+                + "&current=european_aqi,pm10,pm2_5,nitrogen_dioxide,ozone,grass_pollen,olive_pollen&timezone=Europe%2FRome";
         Net.cached("air", url, null, 20 * 60_000, (body, fresh, saved) -> {
             try {
                 JSONObject c = new JSONObject(body).getJSONObject("current");
@@ -461,6 +468,15 @@ public class HomeScreen extends Screen {
                 else { q = "pessima"; col = 0xFFB0306A; }
                 airLine.setText("🍃  Aria " + q + " · AQI " + aqi + " · PM10 " + Math.round(c.optDouble("pm10")) + " · PM2,5 " + Math.round(c.optDouble("pm2_5")));
                 airLine.setTextColor(col);
+                double gr = c.optDouble("grass_pollen", 0), ol = c.optDouble("olive_pollen", 0);
+                if (Double.isNaN(gr)) gr = 0;
+                if (Double.isNaN(ol)) ol = 0;
+                android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+                sb.append("Graminacee ");
+                int st = sb.length(); sb.append("●"); sb.setSpan(new android.text.style.ForegroundColorSpan(pollenColor(gr)), st, sb.length(), 0);
+                sb.append("   Ulivo ");
+                st = sb.length(); sb.append("●"); sb.setSpan(new android.text.style.ForegroundColorSpan(pollenColor(ol)), st, sb.length(), 0);
+                pollenLine.setText(sb);
             } catch (Exception ignored) { }
         });
     }

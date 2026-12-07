@@ -47,12 +47,14 @@ public class LiveScreen extends Screen {
             // 🏎 motori
             Espn.league("f1"),
             new Espn.League("racing", "irl", "IndyCar", "🇺🇸"),
+            new Espn.League("racing", "nascar-premier", "NASCAR", "🇺🇸"),
             // 🥊 MMA
             new Espn.League("mma", "ufc", "UFC", "🥊"),
+            new Espn.League("mma", "pfl", "PFL", "🥊"),
     };
 
     private static final String[][] SPORTS = {{"", "Tutti"}, {"soccer", "⚽ Calcio"}, {"basketball", "🏀 Basket"}, {"football", "🏈 Football"},
-            {"baseball", "⚾ Baseball"}, {"hockey", "🏒 Hockey"}, {"racing", "🏎 Motori"}, {"mma", "🥊 MMA"}};
+            {"baseball", "⚾ Baseball"}, {"hockey", "🏒 Hockey"}, {"racing", "🏎 Motori"}, {"mma", "🥊 MMA · Boxe"}};
     private static final java.util.concurrent.ExecutorService FETCH = java.util.concurrent.Executors.newFixedThreadPool(6);
     private String sport = "";
     private final List<TextView> sportChips = new ArrayList<>();
@@ -79,7 +81,13 @@ public class LiveScreen extends Screen {
         bar.addView(Ui.space(a, 8, 1));
         bar.addView(Ui.chip(a, "Classifiche", v -> a.open(new SportScreen(a))));
         bar.addView(Ui.space(a, 8, 1));
-        bar.addView(Ui.chip(a, "F1 · MotoGP · Tennis", v -> a.open(new RacingScreen(a, "f1"))));
+        bar.addView(Ui.chip(a, "🏎 F1 · MotoGP", v -> a.open(new RacingScreen(a, "f1"))));
+        bar.addView(Ui.space(a, 8, 1));
+        bar.addView(Ui.chip(a, "🏁 Rally e altre corse", v -> a.open(new OtherSportScreen(a, OtherSportScreen.MOTORS))));
+        bar.addView(Ui.space(a, 8, 1));
+        bar.addView(Ui.chip(a, "🎾 Tennis", v -> a.open(new RacingScreen(a, "atp"))));
+        bar.addView(Ui.space(a, 8, 1));
+        bar.addView(Ui.chip(a, "🥊 Prossimi incontri MMA e boxe", v -> a.open(new OtherSportScreen(a, OtherSportScreen.FIGHT))));
         bar.addView(Ui.space(a, 16, 1));
         // uno sport alla volta, per non mescolare tutto
         for (String[] sp : SPORTS) {

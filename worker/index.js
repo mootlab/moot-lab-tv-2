@@ -1182,6 +1182,7 @@ const STATUSPAGES = [
   ["Dropbox", "status.dropbox.com"], ["Zoom", "status.zoom.us"],
 ];
 const PINGS = [
+  ["The Singletracks", "https://thesingletracks.com/", "web"],
   ["Google", "https://www.google.com/", "web"], ["YouTube", "https://www.youtube.com/", "video"], ["Netflix", "https://www.netflix.com/it/", "video"],
   ["Prime Video", "https://www.primevideo.com/", "video"], ["DAZN", "https://www.dazn.com/it-IT/home", "video"], ["Spotify", "https://open.spotify.com/", "video"],
   ["Instagram", "https://www.instagram.com/", "social"], ["WhatsApp", "https://web.whatsapp.com/", "social"], ["Facebook", "https://www.facebook.com/", "social"],
@@ -1255,7 +1256,8 @@ function enrichDeadlines(list) {
     const [y, m, d] = x.date.split("-").map(Number);
     const days = Math.round((new Date(y, m - 1, d) - today) / 86400000);
     return { ...x, days, level: days < 0 ? 3 : days <= 7 ? 2 : days <= 30 ? 1 : 0 };
-  }).sort((a, b) => a.days - b.days);
+  }).filter((x) => x.days <= 366) // anno per anno: quelle oltre i prossimi 12 mesi (es. 2028) compaiono quando scadono le attuali
+    .sort((a, b) => a.days - b.days);
 }
 
 async function deadlineReminders(env) {
@@ -1408,21 +1410,13 @@ async function markets() {
     if (it.spark) it.spark = it.spark.map((v) => v / div);
     it.currency = "EUR";
   }
-  // unità comprensibili: alimenti e rame al kg, metalli preziosi al grammo, petrolio al litro, gas al MWh
-  // (dopo la conversione in euro il prezzo è per unità di borsa: bushel, libbra, tonnellata, oncia, barile, MMBtu)
-  const BU_WHEAT = 27.2155, BU_CORN = 25.4012, LB = 0.453592, CWT = 45.3592, OZT = 31.1035;
-  const PER = {
-    "ZW=F": [1 / BU_WHEAT, "kg"], "ZC=F": [1 / BU_CORN, "kg"], "ZS=F": [1 / BU_WHEAT, "kg"], "ZR=F": [1 / CWT, "kg"],
-    "KC=F": [1 / LB, "kg"], "SB=F": [1 / LB, "kg"], "LE=F": [1 / LB, "kg peso vivo"], "CC=F": [1 / 1000, "kg"], "HG=F": [1 / LB, "kg"],
-    "GC=F": [1 / OZT, "g"], "SI=F": [1 / OZT, "g"], "PL=F": [1 / OZT, "g"], "BZ=F": [1 / 158.987, "litro"], "NG=F": [1 / 0.293071, "MWh"],
+  // unità di borsa scritte di fianco al prezzo (in euro), con l'equivalente per capirsi
+  const UNIT = {
+    "ZW=F": "bushel (≈27 kg)", "ZC=F": "bushel (≈25 kg)", "ZS=F": "bushel (≈27 kg)", "ZR=F": "quintale USA (≈45 kg)",
+    "KC=F": "libbra (≈0,45 kg)", "SB=F": "libbra (≈0,45 kg)", "LE=F": "libbra peso vivo", "CC=F": "tonnellata", "HG=F": "libbra (≈0,45 kg)",
+    "GC=F": "oncia (31,1 g)", "SI=F": "oncia (31,1 g)", "PL=F": "oncia (31,1 g)", "BZ=F": "barile (159 litri)", "NG=F": "MMBtu (≈0,29 MWh)",
   };
-  for (const it of items) {
-    const u = PER[it.sym];
-    if (!u || !it.price || it.currency !== "EUR") continue;
-    it.price *= u[0];
-    if (it.spark) it.spark = it.spark.map((v) => v * u[0]);
-    it.unit = u[1];
-  }
+  for (const it of items) if (UNIT[it.sym] && it.price && it.currency === "EUR") it.unit = UNIT[it.sym];
   // IPO in arrivo (Nasdaq): nuove società che si quotano a breve
   let ipos = [];
   try {

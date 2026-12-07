@@ -121,7 +121,10 @@ public class MarketsScreen extends Screen {
         name.setGravity(Gravity.CENTER_VERTICAL);
         name.addView(Ui.oneLine(Ui.bold(a, (mine ? "★ " : "") + it.optString("name"), big ? 13 : 12, Ui.TEXT)));
         if (it.optBoolean("live")) { name.addView(Ui.space(a, 6, 1)); name.addView(Ui.text(a, "●", 9, Ui.GREEN)); }
-        r.addView(name, Ui.weightW(1));
+        LinearLayout nameCol = Ui.col(a);
+        nameCol.addView(name);
+        if (!it.optString("unit").isEmpty()) nameCol.addView(Ui.oneLine(Ui.text(a, "al " + it.optString("unit"), 10, Ui.FAINT)));
+        r.addView(nameCol, Ui.weightW(1));
         r.addView(Ui.oneLine(Ui.bold(a, has ? price(it) : "–", big ? 13 : 12, Ui.TEXT)), new LinearLayout.LayoutParams(dp(104), ViewGroup.LayoutParams.WRAP_CONTENT));
         r.addView(Ui.oneLine(Ui.bold(a, has ? (ch >= 0 ? "▲ " : "▼ ") + String.format(Locale.ITALY, "%.1f%%", Math.abs(ch)) : "", 12, col)), new LinearLayout.LayoutParams(dp(70), ViewGroup.LayoutParams.WRAP_CONTENT));
         JSONArray sp = it.optJSONArray("spark");
@@ -195,7 +198,7 @@ public class MarketsScreen extends Screen {
         if (it.optString("cat").equals("indice")) return String.format(Locale.ITALY, "%,.0f", p);
         String u = it.optString("unit");
         String num = String.format(Locale.ITALY, p >= 1000 ? "%,.0f" : p < 1 ? "%,.3f" : "%,.2f", p);
-        if (!u.isEmpty()) return num + " €/" + (u.startsWith("kg ") ? "kg" : u);
+        if (!u.isEmpty()) return num + " €";
         return sym + num;
     }
 }

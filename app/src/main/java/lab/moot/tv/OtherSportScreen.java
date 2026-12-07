@@ -24,7 +24,7 @@ import java.util.TimeZone;
  */
 public class OtherSportScreen extends Screen {
 
-    public static final String FIGHT = "fight", CYCLING = "cycling", BALL = "ball", RACKET = "racket";
+    public static final String FIGHT = "fight", CYCLING = "cycling", BALL = "ball", RACKET = "racket", MOTORS = "motors";
     private final String kind;
     private LinearLayout left, right;
     private View first;
@@ -41,6 +41,7 @@ public class OtherSportScreen extends Screen {
         String[] h = kind.equals(FIGHT) ? new String[]{"🥊 MMA · Boxe · Kickboxing", "Prossimi eventi UFC e incontri annunciati · dove vederli"}
                 : kind.equals(CYCLING) ? new String[]{"🚴 Ciclismo e gravel", "Grandi giri, classiche, mondiali · dove si corre oggi e dove vederlo"}
                 : kind.equals(BALL) ? new String[]{"🏀 Basket · 🏐 Volley", "Serie A di basket e SuperLega · Tezenis Verona e Rana Verona in evidenza"}
+                : kind.equals(MOTORS) ? new String[]{"🏁 Motori", "F1 e MotoGP · rally, endurance, Nürburgring, Superbike, Formula E, Dakar"}
                 : new String[]{"🏓 Padel e ping pong", "Premier Padel, tennistavolo · per il tennis apri la pagina Tennis"};
         main.addView(header(h[0], h[1], 0xFFFC4C02));
         LinearLayout cols = Ui.row(a);
@@ -74,6 +75,7 @@ public class OtherSportScreen extends Screen {
             case FIGHT: fight(); break;
             case CYCLING: cycling(); break;
             case BALL: ball(); break;
+            case MOTORS: motors(); break;
             default: racket();
         }
     }
@@ -255,6 +257,28 @@ public class OtherSportScreen extends Screen {
         vl.addView(Ui.chip(a, "Serie A1 femminile", v -> a.open(new WebScreen(a, "Classifica A1 femminile", "https://www.legavolleyfemminile.it/classifica/"))));
         left.addView(vl);
         news(right, "📰 Verona e i campionati", "(\"Tezenis Verona\" OR \"Scaligera Basket\") when:14d", "(\"Rana Verona\" OR \"Verona Volley\") when:14d", "(\"Serie A\" basket OR LBA) when:3d", "(SuperLega OR \"volley femminile\" OR \"Serie A1\" volley) when:3d");
+    }
+
+    // ------------------------------------------------------------------ motori
+
+    private void motors() {
+        left.removeAllViews();
+        right.removeAllViews();
+        first = null;
+        left.addView(SportViews.section(a, "🏆 Campionati principali"));
+        View f1 = card("🏎 Formula 1", "Classifica finale 2026 e calendario 2027 (24 GP, si parte in Bahrain il 14 marzo)", Ui.ACCENT);
+        f1.setOnClickListener(v -> a.open(new RacingScreen(a, "f1")));
+        left.addView(f1);
+        View mg = card("🏍 MotoGP", "Classifica e prossimi GP", Ui.ACCENT);
+        mg.setOnClickListener(v -> a.open(new RacingScreen(a, "motogp")));
+        left.addView(mg);
+        left.addView(card("🚗 Rally (WRC)", "Mondiale rally: da gennaio con il Monte-Carlo, poi Svezia, Kenya, Sardegna… Date e risultati nelle notizie.", Ui.TEXT));
+        left.addView(card("⏱ Endurance (WEC) e 24 Ore di Le Mans", "Mondiale endurance con la Ferrari in lotta; la 24 Ore di Le Mans a giugno.", Ui.TEXT));
+        left.addView(card("🌲 24 Ore del Nürburgring", "La corsa più folle nell'\"Inferno verde\": di solito tra maggio e giugno.", Ui.TEXT));
+        left.addView(card("🏍 Superbike (WorldSBK)", "Mondiale delle moto derivate dalla serie.", Ui.TEXT));
+        tv(left, "Superbike: Sky Sport MotoGP e NOW, gare anche su TV8 · Per WRC, WEC, Nürburgring e Formula E controlla \"dove vederlo\" nelle notizie");
+        left.addView(card("⚡ Formula E e 🏜 Dakar", "Monoposto elettriche; la Dakar, il raid nel deserto, a gennaio.", Ui.TEXT));
+        news(right, "📰 Motori", "(WRC OR rally) when:7d", "(WEC OR \"Le Mans\" OR endurance) when:10d", "(Nürburgring OR Nurburgring) when:30d", "(Superbike OR WorldSBK) when:7d", "(\"Formula E\" OR Dakar) when:10d", "\"dove vederlo\" (rally OR WEC OR Superbike OR Dakar) when:20d");
     }
 
     // ------------------------------------------------------------------ padel e ping pong

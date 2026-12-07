@@ -24,7 +24,7 @@ public class MatchScreen extends Screen {
 
     private final Espn.Match base;
     private ImageView homeLogo, awayLogo;
-    private TextView homeName, awayName, score, minute, info, tv;
+    private TextView homeName, awayName, homeForm, awayForm, score, minute, info, tv;
     private LinearLayout events, stats;
     private long loadedAt;
     private boolean live, done;
@@ -45,7 +45,7 @@ public class MatchScreen extends Screen {
         board.setPadding(dp(16), dp(12), dp(16), dp(12));
         board.setBackground(Ui.round(Ui.SURFACE, dp(18)));
         LinearLayout h = side(true);
-        board.addView(h, Ui.weight(1));
+        board.addView(h, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         LinearLayout mid = Ui.col(a);
         mid.setGravity(Gravity.CENTER_HORIZONTAL);
         score = Ui.bold(a, "– : –", 56, Ui.TEXT);
@@ -54,12 +54,12 @@ public class MatchScreen extends Screen {
         minute.setGravity(Gravity.CENTER);
         mid.addView(score);
         mid.addView(minute);
-        board.addView(mid, new LinearLayout.LayoutParams(dp(220), ViewGroup.LayoutParams.WRAP_CONTENT));
+        board.addView(mid, new LinearLayout.LayoutParams(dp(200), ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout w = side(false);
-        board.addView(w, Ui.weight(1));
+        board.addView(w, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         main.addView(board);
 
-        info = Ui.oneLine(Ui.text(a, "", 13, Ui.MUTED));
+        info = Ui.lines(Ui.text(a, "", 13, Ui.MUTED), 2);
         info.setGravity(Gravity.CENTER);
         info.setPadding(0, dp(8), 0, dp(2));
         main.addView(info);
@@ -84,22 +84,29 @@ public class MatchScreen extends Screen {
     private LinearLayout side(boolean home) {
         LinearLayout c = Ui.col(a);
         c.setGravity(Gravity.CENTER_HORIZONTAL);
-        ImageView logo = Ui.image(a, 72, 72);
+        ImageView logo = Ui.image(a, 58, 58);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        TextView n = Ui.lines(Ui.bold(a, "", 18, Ui.TEXT), 2);
+        // nome per intero: va a capo invece di tagliarsi, e si rimpicciolisce se è molto lungo
+        TextView n = Ui.bold(a, "", 17, Ui.TEXT);
+        n.setMaxLines(2);
+        n.setIncludeFontPadding(true);
         n.setGravity(Gravity.CENTER);
-        n.setPadding(0, dp(6), 0, 0);
+        n.setPadding(dp(4), dp(6), dp(4), dp(2));
+        TextView f = Ui.text(a, "", 12, Ui.MUTED);
+        f.setGravity(Gravity.CENTER);
+        f.setIncludeFontPadding(true);
         c.addView(logo);
-        c.addView(n);
-        if (home) { homeLogo = logo; homeName = n; } else { awayLogo = logo; awayName = n; }
+        c.addView(n, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        c.addView(f, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (home) { homeLogo = logo; homeName = n; homeForm = f; } else { awayLogo = logo; awayName = n; awayForm = f; }
         return c;
     }
 
     private void fill(Espn.Match m) {
         Img.load(homeLogo, m.home.logo, 220);
         Img.load(awayLogo, m.away.logo, 220);
-        homeName.setText(m.home.name.isEmpty() ? m.home.shortName : m.home.name);
-        awayName.setText(m.away.name.isEmpty() ? m.away.shortName : m.away.name);
+        setName(homeName, m.home.name.isEmpty() ? m.home.shortName : m.home.name);
+        setName(awayName, m.away.name.isEmpty() ? m.away.shortName : m.away.name);
         live = m.live();
         done = m.done();
         if (m.live() || m.done()) score.setText(m.home.score + " : " + m.away.score);
@@ -150,11 +157,44 @@ public class MatchScreen extends Screen {
             Net.MAIN.post(() -> {
                 if (fm != null) { fm.league = base.league; fm.leagueCode = base.leagueCode; fill(fm); }
                 renderVenue(fs);
+                renderExtras(fs);
                 renderEvents(fd, fs, fm != null ? fm : base);
                 renderStats(fs);
                 setUpdated(System.currentTimeMillis(), true);
             });
         });
+    }
+
+    private static void setName(TextView t, String name) {
+        t.setText(name);
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, name.length() > 24 ? 14 : name.length() > 16 ? 15 : 17);
+    }
+
+    /** Forma (ultime 5) e arbitro dal riepilogo ESPN, quando ci sono. */
+    private void renderExtras(JSONObject s) {
+        if (s == null) return;
+        JSONArray l5 = s.optJSONArray("lastFiveGames");
+        for (int i = 0; l5 != null && i < l5.length(); i++) {
+            JSONObject t = l5.optJSONObject(i);
+            String id = t.optJSONObject("team") != null ? t.optJSONObject("team").optString("id") : "";
+            JSONArray ev = t.optJSONArray("events");
+            android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder("Ultime 5: ");
+            for (int k = 0; ev != null && k < ev.length(); k++) {
+                String r = ev.optJSONObject(k).optString("gameResult");
+                String it = r.equals("W") ? "V" : r.equals("L") ? "P" : r.equals("D") ? "N" : r;
+                int st = sb.length();
+                sb.append(it).append(" ");
+                sb.setSpan(new android.text.style.ForegroundColorSpan(r.equals("W") ? Ui.GREEN : r.equals("L") ? Ui.RED : Ui.MUTED), st, st + it.length(), 0);
+            }
+            if (ev == null || ev.length() == 0) continue;
+            if (id.equals(base.home.id)) homeForm.setText(sb); else if (id.equals(base.away.id)) awayForm.setText(sb);
+        }
+        JSONObject gi = s.optJSONObject("gameInfo");
+        JSONArray off = gi != null ? gi.optJSONArray("officials") : null;
+        if (off != null && off.length() > 0) {
+            String ref = off.optJSONObject(0).optString("displayName", off.optJSONObject(0).optString("fullName"));
+            if (!ref.isEmpty() && !info.getText().toString().contains("Arbitro")) info.setText(info.getText() + "   ·   🧑‍⚖️ Arbitro " + ref);
+        }
     }
 
     private void renderVenue(JSONObject s) {
