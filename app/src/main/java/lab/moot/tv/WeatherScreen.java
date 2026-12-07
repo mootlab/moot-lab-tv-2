@@ -58,9 +58,16 @@ public class WeatherScreen extends Screen {
         ticker.setPadding(dp(12), dp(7), dp(12), dp(7));
         ticker.setBackground(Ui.round(Ui.SURFACE, dp(10)));
         ticker.setText("Carico gli avvisi di oggi e domani…");
+        // riga: nastro degli avvisi + icona per il meteo delle altre città (la pagina di Verona resta com'è)
+        LinearLayout tickRow = Ui.row(a);
+        tickRow.setGravity(Gravity.CENTER_VERTICAL);
+        tickRow.addView(ticker, Ui.weightW(1));
+        tickRow.addView(Ui.space(a, 8, 1));
+        TextView world = Ui.chip(a, "🌍 Altre città", v -> a.open(new WorldWeatherScreen(a)));
+        tickRow.addView(world);
         LinearLayout.LayoutParams tp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tp.setMargins(0, dp(8), 0, 0);
-        main.addView(ticker, tp);
+        main.addView(tickRow, tp);
 
         main.addView(SportViews.section(a, "Prossime 24 ore"));
         hourly = Ui.row(a);

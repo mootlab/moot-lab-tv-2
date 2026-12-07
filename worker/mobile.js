@@ -346,6 +346,23 @@ export async function newsAlerts(env, state) {
     if (await alert(env, key, `${i.icon} <b>${h(i.title)}</b>\n<i>${h(i.source)}</i>\n${h(i.link)}`, { title: `${i.icon} ${i.topic}`, body: i.title, url: i.link, tag: key })) sent++;
   }
   if (first) await env.KV.put("alerts_seeded", "1");
+  // Calendario: compleanni ed eventi, il giorno prima e il giorno stesso (dalle 8 di mattina)
+  const rome = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Rome" }));
+  if (rome.getHours() >= 8) {
+    const cal = (await env.KV.get("calendar", "json")) || {};
+    const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    for (const [off, word] of [[0, "Oggi"], [1, "Domani"]]) {
+      const d = new Date(rome); d.setDate(d.getDate() + off);
+      const k = ymd(d), md = k.slice(5);
+      for (const b of cal.birthdays || []) if (b.md === md) {
+        const age = b.year ? ` (${d.getFullYear() - b.year} anni)` : "";
+        await alert(env, "bd:" + k + ":" + b.name + ":" + off, `🎂 <b>${word}</b> è il compleanno di <b>${h(b.name)}</b>${age}`, { title: "🎂 Compleanno", body: `${word}: ${b.name}${age}`, tag: "bd" + k }, 48);
+      }
+      for (const e of cal.events || []) if (e.date === k) {
+        await alert(env, "ev:" + k + ":" + hash(e.title) + ":" + off, `📌 <b>${word}</b>${e.time ? " alle " + h(e.time) : ""}: ${h(e.title)}`, { title: "📌 Promemoria", body: `${word}${e.time ? " alle " + e.time : ""}: ${e.title}`, tag: "ev" + k }, 48);
+      }
+    }
+  }
   // The Singletracks: articolo che decolla e picco di visitatori
   const a = (state && state.analytics) || {};
   const day = new Date().toISOString().slice(0, 10);
