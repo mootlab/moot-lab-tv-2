@@ -22,15 +22,40 @@ public class LiveScreen extends Screen {
 
     /** Competizioni seguite (sport, codice ESPN, nome, bandiera). */
     private static final Espn.League[] ALL = {
+            // ⚽ calcio
             Espn.league("ita.2"), Espn.league("ita.1"), Espn.league("eng.1"), Espn.league("esp.1"),
             Espn.league("ger.1"), Espn.league("uefa.champions"),
             new Espn.League("soccer", "fra.1", "Ligue 1", "🇫🇷"),
             new Espn.League("soccer", "uefa.europa", "Europa League", "🇪🇺"),
+            new Espn.League("soccer", "uefa.europa.conf", "Conference League", "🇪🇺"),
             new Espn.League("soccer", "ita.coppa_italia", "Coppa Italia", "🇮🇹"),
+            new Espn.League("soccer", "ned.1", "Eredivisie", "🇳🇱"),
+            new Espn.League("soccer", "por.1", "Liga Portugal", "🇵🇹"),
+            new Espn.League("soccer", "usa.1", "MLS", "🇺🇸"),
+            new Espn.League("soccer", "fifa.world", "Mondiali", "🌍"),
+            // 🏀 basket
             Espn.league("nba"),
+            new Espn.League("basketball", "wnba", "WNBA", "🇺🇸"),
+            new Espn.League("basketball", "mens-college-basketball", "NCAA basket", "🇺🇸"),
+            // 🏈 football americano
             new Espn.League("football", "nfl", "NFL", "🇺🇸"),
+            new Espn.League("football", "college-football", "NCAA football", "🇺🇸"),
+            // ⚾ baseball
+            new Espn.League("baseball", "mlb", "MLB", "🇺🇸"),
+            // 🏒 hockey
+            new Espn.League("hockey", "nhl", "NHL", "🇺🇸"),
+            // 🏎 motori
             Espn.league("f1"),
+            new Espn.League("racing", "irl", "IndyCar", "🇺🇸"),
+            // 🥊 MMA
+            new Espn.League("mma", "ufc", "UFC", "🥊"),
     };
+
+    private static final String[][] SPORTS = {{"", "Tutti"}, {"soccer", "⚽ Calcio"}, {"basketball", "🏀 Basket"}, {"football", "🏈 Football"},
+            {"baseball", "⚾ Baseball"}, {"hockey", "🏒 Hockey"}, {"racing", "🏎 Motori"}, {"mma", "🥊 MMA"}};
+    private static final java.util.concurrent.ExecutorService FETCH = java.util.concurrent.Executors.newFixedThreadPool(6);
+    private String sport = "";
+    private final List<TextView> sportChips = new ArrayList<>();
 
     private LinearLayout c1, c2, c3;
     private TextView filter;
@@ -53,7 +78,23 @@ public class LiveScreen extends Screen {
         bar.addView(filter);
         bar.addView(Ui.space(a, 8, 1));
         bar.addView(Ui.chip(a, "Classifiche", v -> a.open(new SportScreen(a))));
-        main.addView(bar);
+        bar.addView(Ui.space(a, 16, 1));
+        // uno sport alla volta, per non mescolare tutto
+        for (String[] sp : SPORTS) {
+            TextView t = Ui.chip(a, sp[1], v -> { sport = sp[0]; paintSports(); loadedAt = 0; refresh(); });
+            t.setTag(sp[0]);
+            sportChips.add(t);
+            bar.addView(t);
+            bar.addView(Ui.space(a, 6, 1));
+        }
+        android.widget.HorizontalScrollView hb = new android.widget.HorizontalScrollView(a);
+        hb.setHorizontalScrollBarEnabled(false);
+        hb.setFocusable(false);
+        hb.setClipToPadding(false);
+        hb.setPadding(dp(4), dp(4), dp(4), dp(4));
+        hb.addView(bar);
+        main.addView(hb);
+        paintSports();
         main.addView(Ui.space(a, 1, 8));
         ScrollView sv = new ScrollView(a);
         sv.setFocusable(false);
@@ -85,8 +126,16 @@ public class LiveScreen extends Screen {
             String day = Espn.ymd(Calendar.getInstance());
             List<Block> blocks = new ArrayList<>();
             boolean any = false;
-            for (Espn.League l : ALL) {
-                List<Espn.Match> ms = Espn.parseScoreboard(Net.sync("sb-" + l.code + "-" + day, Espn.scoreboardUrl(l, day), null, 40_000), l.name);
+            // scarica tutte le competizioni dello sport scelto in parallelo
+            List<Espn.League> chosen = new ArrayList<>();
+            for (Espn.League l : ALL) if (sport.isEmpty() || l.sport.equals(sport)) chosen.add(l);
+            List<java.util.concurrent.Future<String>> fut = new ArrayList<>();
+            for (Espn.League l : chosen) fut.add(FETCH.submit(() -> Net.sync("sb-" + l.code + "-" + day, Espn.scoreboardUrl(l, day), null, 40_000)));
+            for (int li = 0; li < chosen.size(); li++) {
+                Espn.League l = chosen.get(li);
+                String body = null;
+                try { body = fut.get(li).get(20, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception ignored) { }
+                List<Espn.Match> ms = Espn.parseScoreboard(body, l.name);
                 List<Espn.Match> keep = new ArrayList<>();
                 int nLive = 0;
                 for (Espn.Match m : ms) {
@@ -115,6 +164,14 @@ public class LiveScreen extends Screen {
         });
     }
 
+    private void paintSports() {
+        for (TextView t : sportChips) {
+            boolean on = sport.equals(t.getTag());
+            t.setTextColor(on ? 0xFF000000 : Ui.TEXT);
+            Ui.focusable(t, 18, on ? Ui.RED : Ui.SURFACE_2);
+        }
+    }
+
     private static final class Block {
         final Espn.League l; final List<Espn.Match> ms; final int live;
         Block(Espn.League l, List<Espn.Match> ms, int live) { this.l = l; this.ms = ms; this.live = live; }
@@ -122,7 +179,7 @@ public class LiveScreen extends Screen {
 
     private void render(List<Block> blocks) {
         c1.removeAllViews(); c2.removeAllViews(); c3.removeAllViews();
-        if (blocks.isEmpty()) { c1.addView(empty(onlyLive ? "Nessuna partita in corso in questo momento" : "Oggi nessuna partita nelle competizioni seguite")); return; }
+        if (blocks.isEmpty()) { c1.addView(empty(onlyLive ? "Nessuna partita in corso in questo momento" : sport.isEmpty() ? "Oggi nessuna partita nelle competizioni seguite" : "Oggi nessun evento per questo sport (fuori stagione o giorno di pausa)")); return; }
         int[] h = new int[3];
         LinearLayout[] cols = {c1, c2, c3};
         String hl = HellasData.cached() != null && HellasData.cached().me != null ? HellasData.cached().me.teamId : null;

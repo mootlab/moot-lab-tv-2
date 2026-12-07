@@ -233,7 +233,7 @@ public class NewsScreen extends Screen {
             tabViews.get(i).setTextColor(i == topic ? TOPICS[topic].color : Ui.TEXT);
         }
         content.removeAllViews();
-        int per = 11;
+        int per = 9;
         if (page * per >= items.size()) page = 0;
         if (items.isEmpty()) { content.addView(empty("Caricamento notizie…"), Ui.weight(1)); return; }
         List<Rss.Item> slice = items.subList(page * per, Math.min(items.size(), page * per + per));
@@ -264,12 +264,12 @@ public class NewsScreen extends Screen {
         // due colonne di notizie compatte
         for (int c = 0; c < 2; c++) {
             LinearLayout col = Ui.col(a);
-            for (int r = 0; r < 5; r++) {
-                int idx = 1 + c * 5 + r;
+            for (int r = 0; r < 4; r++) {
+                int idx = 1 + c * 4 + r;
                 if (idx >= slice.size()) break;
                 Rss.Item it = slice.get(idx);
                 col.addView(small(it), Ui.weightV(1));
-                if (r < 4) col.addView(Ui.space(a, 1, 6));
+                if (r < 3) col.addView(Ui.space(a, 1, 6));
             }
             content.addView(col, Ui.weight(1));
             if (c == 0) content.addView(Ui.space(a, 10, 1));
@@ -280,7 +280,8 @@ public class NewsScreen extends Screen {
         LinearLayout row = Ui.row(a);
         row.setPadding(dp(8), dp(6), dp(10), dp(6));
         Ui.focusable(row, 10, Ui.SURFACE);
-        ImageView th = Ui.image(a, 74, 50);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView th = Ui.image(a, 112, 70);
         th.setBackground(Ui.round(Ui.SURFACE_2, dp(6)));
         th.setClipToOutline(true);
         row.addView(th);
@@ -288,9 +289,15 @@ public class NewsScreen extends Screen {
         row.addView(Ui.space(a, 10, 1));
         LinearLayout txt = Ui.col(a);
         txt.addView(Ui.oneLine(Ui.bold(a, Ui.or(it.source, "") + " · " + Rss.ago(it.time), 10, TOPICS[topic].color)));
-        TextView t = Ui.lines(Ui.text(a, it.title, 13, Ui.TEXT), 2);
-        t.setPadding(0, dp(3), 0, 0);
+        TextView t = Ui.lines(Ui.bold(a, it.title, 13, Ui.TEXT), 2);
+        t.setPadding(0, dp(2), 0, 0);
         txt.addView(t);
+        // anteprima: capisci la notizia senza aprirla
+        if (!it.summary.isEmpty() && !it.summary.startsWith(it.title)) {
+            TextView sm = Ui.lines(Ui.text(a, it.summary, 11, Ui.MUTED), 2);
+            sm.setPadding(0, dp(2), 0, 0);
+            txt.addView(sm);
+        }
         row.addView(txt, Ui.weightW(1));
         row.setOnClickListener(v -> a.open(new ArticleScreen(a, it)));
         return row;

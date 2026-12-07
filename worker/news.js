@@ -34,6 +34,8 @@ function parse(xml, feed) {
     if (gnews) { const k = title.lastIndexOf(" - "); if (k > 0) { if (!source) source = title.slice(k + 3); title = title.slice(0, k); } }
     if (feed === "bing") {
       source = source || strip(tag(x, "News:Source"));
+      const bi = tag(x, "News:Image");
+      if (bi) x = x.replace("</item>", `<enclosure url="${bi.replace(/&amp;/g, "&").replace(/"/g, "")}${bi.includes("?") ? "&" : "?"}w=480&h=270&c=7" /></item>`);
       const lk = tag(x, "link"); const u = (lk.match(/[?&]url=([^&]+)/) || [])[1];
       if (u) x = x.replace(/<link>[\s\S]*?<\/link>/, "<link>" + decodeURIComponent(u) + "</link>");
     }
@@ -41,7 +43,7 @@ function parse(xml, feed) {
     const desc = tag(x, "description") + " " + tag(x, "content:encoded");
     const img = (x.match(/<(?:enclosure|media:content|media:thumbnail)[^>]+url="([^"]+)"/i) || [])[1] || (desc.match(/<img[^>]+src="([^"]+)"/i) || [])[1] || "";
     const t = Date.parse(tag(x, "pubDate") || tag(x, "dc:date")) || 0;
-    out.push({ title, link: tag(x, "link") || ((x.match(/<link[^>]*href="([^"]+)"/) || [])[1] || ""), source, time: t, img: gnews ? "" : img, summary: gnews ? "" : strip(desc).slice(0, 220) });
+    out.push({ title, link: tag(x, "link") || ((x.match(/<link[^>]*href="([^"]+)"/) || [])[1] || ""), source, time: t, img: gnews ? "" : img.replace(/&amp;/g, "&"), summary: gnews ? "" : strip(desc).slice(0, 260) });
   }
   return out;
 }
@@ -57,11 +59,10 @@ async function topicItems(env, tp) {
     if (cached && Date.now() - cached.at < 15 * 60000) { diag.push("kv:" + cached.items.length); lists.push(cached.items); continue; }
     try {
       const UA = { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", accept: "application/rss+xml, application/xml, text/xml, */*" };
-      const r = await fetch(f, { headers: UA });
-      let items = r.ok ? parse(await r.text(), f) : [];
-      diag.push(r.status + ":" + items.length);
-      // Google News a volte rifiuta (503): stessa ricerca su Bing News
-      if (!items.length && f.includes("news.google.com/rss/search")) {
+      let items = [];
+      const isG = f.includes("news.google.com/rss/search");
+      if (isG) {
+        // prima Bing News: dà foto, anteprima del testo e link diretto all'articolo
         const q = new URL(f).searchParams.get("q") || "";
         const days = +(q.match(/when:(\d+)d/) || [])[1] || 3;
         const bq = q.replace(/\s*when:\d+[dh]/g, "").trim();
@@ -71,6 +72,12 @@ async function topicItems(env, tp) {
           items = b.ok ? parse(await b.text(), "bing").filter((i) => !i.time || i.time >= since) : [];
           diag.push("bing" + b.status + ":" + items.length);
         } catch (e) { diag.push("bing-err"); }
+      }
+      if (items.length < 3) {
+        const r = await fetch(f, { headers: UA });
+        const more = r.ok ? parse(await r.text(), f) : [];
+        diag.push(r.status + ":" + more.length);
+        items = items.concat(more);
       }
       if (items.length) { await env.KV.put(ck, JSON.stringify({ at: Date.now(), items: items.slice(0, 40) }), { expirationTtl: 3 * 86400 }); lists.push(items); }
       else lists.push(cached ? cached.items : []); // fonte giù: tengo le ultime notizie buone
@@ -176,7 +183,7 @@ function tabs(){document.getElementById("tabs").innerHTML=TABS.map(t=>'<button c
 function render(){const q=document.getElementById("q").value.trim().toLowerCase();const it=data.filter(i=>!q||(i.title+" "+i.source+" "+i.summary).toLowerCase().includes(q));
 document.getElementById("list").innerHTML=it.length?it.map((i,k)=>{const c=i.color||COL[i.topic]||"#ffd23f";const big=k==0&&i.img&&!q;
 const img=i.img?'<div class="img" style="background-image:url(\\''+esc(i.img)+'\\')"></div>':'<div class="img" style="background:'+c+'">'+esc((i.source||i.topic||"?").trim()[0]||"?")+'</div>';
-return '<a class="it'+(big?' hero':'')+'" href="'+esc(i.link)+'" target="_blank" rel="noopener">'+img+'<div class="tx"><div class="meta">'+(i.pinned?'<span class="pin">AOUI</span>':'')+(cur=="Per te"?'<span class="dot" style="background:'+c+'"></span>'+esc(i.topic)+' ·':'')+' '+esc(i.source)+' · '+ago(i.time)+'</div><div class="t">'+esc(i.title)+'</div>'+(i.summary&&(big||k<6)?'<div class="s">'+esc(i.summary)+'</div>':'')+'</div></a>'}).join(""):'<div class="empty">Nessuna notizia</div>'}
+return '<a class="it'+(big?' hero':'')+'" href="'+esc(i.link)+'" target="_blank" rel="noopener">'+img+'<div class="tx"><div class="meta">'+(i.pinned?'<span class="pin">AOUI</span>':'')+(cur=="Per te"?'<span class="dot" style="background:'+c+'"></span>'+esc(i.topic)+' ·':'')+' '+esc(i.source)+' · '+ago(i.time)+'</div><div class="t">'+esc(i.title)+'</div>'+(i.summary?'<div class="s">'+esc(i.summary)+'</div>':'')+'</div></a>'}).join(""):'<div class="empty">Nessuna notizia</div>'}
 async function load(force){if(busy)return;busy=true;const t=cur;const ck="c:"+t;const c=localStorage.getItem(ck);
 if(c&&!force){try{const o=JSON.parse(c);if(t==cur){data=o.items;render();when(o.at)}}catch(e){}}else if(!c)document.getElementById("list").innerHTML='<div class="sk"></div>'.repeat(6);
 try{const r=await fetch("/api/news?topic="+encodeURIComponent(t),{headers:{"X-App-Key":KEY}});const o=await r.json();if(t==cur&&o.items){data=o.items;render();when(o.at);try{localStorage.setItem(ck,JSON.stringify(o))}catch(e){}}}catch(e){}busy=false}
@@ -230,8 +237,8 @@ async function telegramChannel(name) {
   } catch (e) { return []; }
 }
 
-export async function trafficApi(env) {
-  const c = await env.KV.get("traffic", "json");
+export async function trafficApi(env, force) {
+  const c = force ? null : await env.KV.get("traffic", "json");
   if (c && Date.now() - c.at < 4 * 60000) return c;
   const tp = { name: "Verona Live", feeds: TRAFFIC_FEEDS };
   let items = await topicItems(env, tp);
@@ -242,7 +249,22 @@ export async function trafficApi(env) {
     const k = KIND.find(([, , re]) => re.test(t)) || ["notizia", "📰"];
     return { ...i, kind: k[0], icon: k[1], route: ROUTE.some((r) => t.includes(r)) };
   }).filter((i) => i.kind !== "notizia" || i.source.startsWith("Telegram")).sort((a, b) => b.time - a.time).slice(0, 40);
-  const res = { at: Date.now(), items, diag: topicItems.diag["Verona Live"] };
+  // terremoti entro 80 km da Verona negli ultimi 3 giorni (INGV)
+  let quakes = [];
+  try {
+    const st = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 19);
+    const r = await fetch(`https://webservices.ingv.it/fdsnws/event/1/query?lat=45.4384&lon=10.9916&maxradiuskm=80&starttime=${st}&minmag=1.0&format=geojson&orderby=time&limit=10`);
+    if (r.status === 200) {
+      const j = await r.json();
+      const rad = (d) => d * Math.PI / 180;
+      quakes = (j.features || []).map((f) => {
+        const [lo, la, dep] = f.geometry.coordinates;
+        const km = 2 * 6371 * Math.asin(Math.sqrt(Math.sin(rad(la - 45.4384) / 2) ** 2 + Math.cos(rad(45.4384)) * Math.cos(rad(la)) * Math.sin(rad(lo - 10.9916) / 2) ** 2));
+        return { mag: f.properties.mag, place: f.properties.place, time: Date.parse(f.properties.time + "Z"), km: Math.round(km), depth: Math.round(dep), id: f.properties.eventId };
+      });
+    }
+  } catch (e) {}
+  const res = { at: Date.now(), items, quakes, diag: topicItems.diag["Verona Live"] };
   if (items.length) await env.KV.put("traffic", JSON.stringify(res), { expirationTtl: 86400 });
   return res;
 }
@@ -256,8 +278,8 @@ const GAME_FEEDS = {
   "PC gaming": [g("(site:multiplayer.it OR site:everyeye.it OR site:spaziogames.it OR site:hwupgrade.it) (PC OR uscita OR recensione) when:2d"), g('("Steam" OR "Epic Games") (saldi OR gratis OR offerta) when:4d')],
 };
 
-export async function gamingApi(env) {
-  const c = await env.KV.get("gaming", "json");
+export async function gamingApi(env, force) {
+  const c = force ? null : await env.KV.get("gaming", "json");
   if (c && Date.now() - c.at < 15 * 60000) return c;
   const news = {};
   for (const [k, feeds] of Object.entries(GAME_FEEDS)) news[k] = (await topicItems(env, { name: "game:" + k, feeds })).slice(0, 8);
@@ -309,14 +331,14 @@ async function utmbJson(path) {
 const runner = (x, i) => ({ rank: i + 1, name: x.fullname, uri: x.uri, index: x.ip, nat: x.nationality, age: x.ageGroup, sex: x.sex });
 
 export async function utmbApi(env) {
-  const ranking = await kvCached(env, "utmb:ranking", 6 * 3600000, async () => {
+  const ranking = await kvCached(env, "utmb:ranking50", 6 * 3600000, async () => {
     const out = {};
     for (const cat of UTMB_CATS) for (const sex of ["H", "F"]) {
-      const j = await utmbJson(`/search/runners?category=${cat}&gender=${sex}&ageGroup=&nationality=&limit=20&offset=0`);
+      const j = await utmbJson(`/search/runners?category=${cat}&gender=${sex}&ageGroup=&nationality=&limit=50&offset=0`);
       out[cat + "_" + sex] = (j.runners || []).map(runner);
     }
     for (const sex of ["H", "F"]) {
-      try { const j = await utmbJson(`/search/runners?category=general&gender=${sex}&ageGroup=&nationality=IT&limit=20&offset=0`); out["it_" + sex] = (j.runners || []).filter((r) => !r.nationality || /^it/i.test(r.nationality)).map(runner); } catch (e) {}
+      try { const j = await utmbJson(`/search/runners?category=general&gender=${sex}&ageGroup=&nationality=IT&limit=50&offset=0`); out["it_" + sex] = (j.runners || []).filter((r) => !r.nationality || /^it/i.test(r.nationality)).map(runner); } catch (e) {}
     }
     return out;
   });

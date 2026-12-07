@@ -33,7 +33,7 @@ public final class Backend {
         if (!configured()) { cb.done(null, 0); return; }
         Map<String, String> h = new HashMap<>();
         h.put("X-App-Key", Config.WORKER_KEY);
-        Net.cached("worker-down", Config.WORKER_URL.replaceAll("/+$", "") + "/api/down", h, 170_000, (body, fresh, saved) -> {
+        Net.cached("worker-down", Config.WORKER_URL.replaceAll("/+$", "") + "/api/down", h, 55_000, (body, fresh, saved) -> {
             JSONObject o = null;
             try { if (body != null) o = new JSONObject(body); } catch (Exception ignored) { }
             cb.done(o, saved);

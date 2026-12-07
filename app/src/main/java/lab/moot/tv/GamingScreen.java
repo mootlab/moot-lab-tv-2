@@ -52,11 +52,17 @@ public class GamingScreen extends Screen {
     @Override public View firstFocus() { return first; }
     @Override public void tick() { super.tick(); refresh(); }
 
+    private LinearLayout serverBox;
+    private long serversAt;
+
     @Override
     public void refresh() {
-        if (System.currentTimeMillis() - loadedAt < 10 * 60_000) return;
+        // server dei giochi: ogni minuto
+        if (serverBox != null && System.currentTimeMillis() - serversAt > 60_000) { serversAt = System.currentTimeMillis(); fillServers(); }
+        if (System.currentTimeMillis() - loadedAt < 5 * 60_000) return;
         loadedAt = System.currentTimeMillis();
-        Backend.api("/api/gaming", 10 * 60_000, (o, saved) -> {
+        Backend.api("/api/gaming", 5 * 60_000, (o, saved) -> {
+            if (o == null && news.getChildCount() > 1) return; // tengo quello che c'è già
             setUpdated(o != null ? o.optLong("at", saved) : saved, o != null);
             renderNews(o != null ? o.optJSONObject("news") : null);
             right.removeAllViews();
@@ -76,7 +82,7 @@ public class GamingScreen extends Screen {
             JSONArray arr = n.optJSONArray(game);
             if (arr == null || arr.length() == 0) continue;
             news.addView(SportViews.section(a, icons[Math.min(k, 3)] + " " + game));
-            for (int i = 0; i < Math.min(4, arr.length()); i++) {
+            for (int i = 0; i < Math.min(3, arr.length()); i++) {
                 JSONObject x = arr.optJSONObject(i);
                 LinearLayout r = Ui.col(a);
                 r.setPadding(dp(10), dp(5), dp(10), dp(5));
@@ -96,20 +102,32 @@ public class GamingScreen extends Screen {
     }
 
     private void renderServers() {
-        right.addView(SportViews.section(a, "🎮 Server dei giochi"));
+        right.addView(SportViews.section(a, "🎮 Server dei giochi · ogni minuto"));
+        serverBox = Ui.col(a);
+        right.addView(serverBox);
+        serversAt = System.currentTimeMillis();
+        fillServers();
+    }
+
+    private void fillServers() {
+        final LinearLayout box = serverBox;
         Backend.down((o, saved) -> {
             JSONArray it = o != null ? o.optJSONArray("items") : null;
-            LinearLayout box = Ui.col(a);
-            for (int i = 0; it != null && i < it.length(); i++) {
+            if (it == null) { if (box.getChildCount() == 0) box.addView(Ui.text(a, "Stato server non disponibile", 11, Ui.FAINT)); return; }
+            box.removeAllViews();
+            LinearLayout row = null;
+            int n = 0;
+            for (int i = 0; i < it.length(); i++) {
                 JSONObject s = it.optJSONObject(i);
                 if (!"gaming".equals(s.optString("cat")) && !s.optString("name").matches("Epic Games|Twitch|Discord")) continue;
                 int lv = s.optInt("level");
-                TextView t = Ui.oneLine(Ui.bold(a, (lv >= 2 ? "🔴 " : lv == 1 ? "🟠 " : "🟢 ") + s.optString("name") + "  ·  " + s.optString("text"), 11, lv >= 1 ? Ui.ORANGE : Ui.TEXT));
+                if (n % 2 == 0) { row = Ui.row(a); box.addView(row); }
+                TextView t = Ui.oneLine(Ui.bold(a, (lv >= 2 ? "🔴 " : lv == 1 ? "🟠 " : "🟢 ") + s.optString("name"), 11, lv >= 1 ? Ui.ORANGE : Ui.TEXT));
                 t.setPadding(0, dp(2), 0, dp(2));
-                box.addView(t);
+                row.addView(t, Ui.weightW(1));
+                n++;
             }
-            if (box.getChildCount() == 0) box.addView(Ui.text(a, "Stato server non disponibile", 11, Ui.FAINT));
-            right.addView(box, 1);
+            if (row != null && n % 2 == 1) row.addView(new View(a), Ui.weightW(1));
         });
     }
 

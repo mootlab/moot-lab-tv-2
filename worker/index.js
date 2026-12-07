@@ -79,7 +79,7 @@ export default {
     if (url.pathname === "/api/down") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       const cached = await env.KV.get("down", "json");
-      if (cached && Date.now() - cached.at < 180000) return json(cached);
+      if (cached && Date.now() - cached.at < 60000) return json(cached);
       const fresh = await downCheck();
       await env.KV.put("down", JSON.stringify(fresh));
       return json(fresh);
@@ -105,7 +105,17 @@ export default {
 
     if (url.pathname === "/api/traffic" || url.pathname === "/api/gaming" || url.pathname === "/api/utmb") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
-      return json(url.pathname === "/api/traffic" ? await trafficApi(env) : url.pathname === "/api/gaming" ? await gamingApi(env) : await utmbApi(env));
+      // risposta immediata con l'ultima versione salvata, aggiornamento in sottofondo
+      const kind = url.pathname.slice(5);
+      const run = () => (kind === "traffic" ? trafficApi(env, true) : kind === "gaming" ? gamingApi(env, true) : utmbApi(env));
+      const saved = await env.KV.get("fast:" + kind, "json");
+      const maxAge = kind === "traffic" ? 3 * 60000 : kind === "gaming" ? 8 * 60000 : 20 * 60000;
+      const refreshSave = async () => { const v = await run(); await env.KV.put("fast:" + kind, JSON.stringify(v), { expirationTtl: 3 * 86400 }); return v; };
+      if (saved) {
+        if (Date.now() - (saved.at || 0) > maxAge) ctx.waitUntil(refreshSave().catch(() => {}));
+        return json(saved);
+      }
+      return json(await refreshSave());
     }
 
     // ---- Impostazioni dal telefono: VO2max a mano, foto per lo sfondo della TV
@@ -1034,11 +1044,20 @@ async function netatmo(env, state) {
 // ------------------------------------------------------------------ Borsa
 
 const MARKETS = [
+  // [simbolo Yahoo, nome, categoria, simbolo Stooq di riserva]
   ["BTC-EUR", "Bitcoin", "crypto", "btc.v"], ["ETH-EUR", "Ethereum", "crypto", "eth.v"], ["SOL-EUR", "Solana", "crypto", ""],
-  ["TSLA", "Tesla", "usa", "tsla.us"], ["NVDA", "NVIDIA", "usa", "nvda.us"], ["MSFT", "Microsoft", "usa", "msft.us"],
-  ["AAPL", "Apple", "usa", "aapl.us"], ["AMZN", "Amazon", "usa", "amzn.us"], ["GOOGL", "Alphabet (Google)", "usa", "googl.us"],
-  ["META", "Meta", "usa", "meta.us"], ["FTSEMIB.MI", "FTSE MIB", "indice", ""], ["^GSPC", "S&P 500", "indice", "^spx"],
-  ["^IXIC", "Nasdaq", "indice", "^ndq"], ["EURUSD=X", "Euro / Dollaro", "valuta", "eurusd"], ["GC=F", "Oro", "materia", "xauusd"],
+  // le mie azioni
+  ["MSFT", "Microsoft", "mie", "msft.us"], ["XPEV", "XPeng", "mie", "xpev.us"], ["NIO", "NIO", "mie", "nio.us"],
+  ["NVO", "Novo Nordisk", "mie", "nvo.us"], ["AI", "C3.ai", "mie", "ai.us"], ["KURA", "Kura Oncology", "mie", "kura.us"],
+  // big tech
+  ["NVDA", "NVIDIA", "usa", "nvda.us"], ["TSLA", "Tesla", "usa", "tsla.us"], ["AAPL", "Apple", "usa", "aapl.us"],
+  ["AMZN", "Amazon", "usa", "amzn.us"], ["GOOGL", "Alphabet (Google)", "usa", "googl.us"], ["META", "Meta", "usa", "meta.us"],
+  // indici e valute
+  ["FTSEMIB.MI", "FTSE MIB", "indice", ""], ["^GSPC", "S&P 500", "indice", "^spx"], ["^IXIC", "Nasdaq", "indice", "^ndq"],
+  ["EURUSD=X", "Euro / Dollaro", "valuta", "eurusd"],
+  // materie prime
+  ["GC=F", "Oro", "materia", "xauusd"], ["SI=F", "Argento", "materia", "xagusd"], ["HG=F", "Rame", "materia", ""],
+  ["PL=F", "Platino", "materia", ""], ["BZ=F", "Petrolio Brent", "materia", ""], ["NG=F", "Gas naturale", "materia", ""],
 ];
 
 async function markets() {
@@ -1067,7 +1086,19 @@ async function markets() {
     }
   };
   const items = await Promise.all(MARKETS.map(one));
-  return { at: Date.now(), items, source: [...new Set(items.map((i) => i.src).filter(Boolean))].join("+") || "nessuna" };
+  // IPO in arrivo (Nasdaq): nuove società che si quotano a breve
+  let ipos = [];
+  try {
+    const ym = new Date().toISOString().slice(0, 7);
+    const r = await fetch(`https://api.nasdaq.com/api/ipo/calendar?date=${ym}`, { headers: { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", accept: "application/json, text/plain, */*", origin: "https://www.nasdaq.com", referer: "https://www.nasdaq.com/" } });
+    const j = await r.json();
+    const up = j.data?.upcoming?.upcomingTable?.rows || [];
+    const fil = j.data?.filed?.rows || [];
+    ipos = up.map((x) => ({ name: x.companyName, ticker: x.proposedTickerSymbol, exchange: x.proposedExchange, price: x.proposedSharePrice, date: x.expectedPriceDate, size: x.dollarValueOfSharesOffered, status: "in arrivo" }))
+      .concat(fil.slice(0, 6).map((x) => ({ name: x.companyName, ticker: x.proposedTickerSymbol, exchange: "", price: "", date: x.filedDate, size: x.dollarValueOfSharesOffered, status: "domanda depositata" })))
+      .slice(0, 10);
+  } catch (e) {}
+  return { at: Date.now(), items, ipos, source: [...new Set(items.map((i) => i.src).filter(Boolean))].join("+") || "nessuna" };
 }
 
 

@@ -168,17 +168,21 @@ public class UtmbScreen extends Screen {
             catBar.addView(Ui.space(a, 5, 1));
         }
         center.addView(catBar);
+        // classifica scorrevole: si scende col telecomando fino al 50°
+        ScrollView ts = new ScrollView(a);
+        ts.setFocusable(false);
         table = Ui.col(a);
-        center.addView(table);
+        ts.addView(table);
+        center.addView(ts, Ui.weightV(1));
         JSONObject rk = data.optJSONObject("ranking");
         JSONArray list = rk != null ? rk.optJSONArray(cat + "_" + sex) : null;
         if (list == null || list.length() == 0) { table.addView(Ui.text(a, "Classifica non disponibile ora", 12, Ui.FAINT)); return; }
-        for (int i = 0; i < Math.min(15, list.length()); i++) {
+        for (int i = 0; i < list.length(); i++) {
             JSONObject r = list.optJSONObject(i);
             boolean it = r.optString("nat").toUpperCase(Locale.ROOT).startsWith("IT");
             LinearLayout row = Ui.row(a);
-            row.setPadding(dp(6), dp(2), dp(6), dp(2));
-            if (it) row.setBackground(Ui.round(0xFF1E2A22, dp(6)));
+            row.setPadding(dp(6), dp(3), dp(6), dp(3));
+            Ui.focusable(row, 6, it ? 0xFF1E2A22 : Ui.BG);
             row.addView(Ui.bold(a, String.valueOf(i + 1), 12, i < 3 ? ORANGE : Ui.MUTED), new LinearLayout.LayoutParams(dp(26), ViewGroup.LayoutParams.WRAP_CONTENT));
             row.addView(Ui.text(a, flag(r.optString("nat")), 12, Ui.TEXT), new LinearLayout.LayoutParams(dp(26), ViewGroup.LayoutParams.WRAP_CONTENT));
             row.addView(Ui.oneLine(Ui.bold(a, r.optString("name"), 12, it ? Ui.GREEN : Ui.TEXT)), Ui.weightW(1));
@@ -193,7 +197,7 @@ public class UtmbScreen extends Screen {
     private TextView chip(String label, boolean on, Runnable r) {
         TextView t = Ui.chip(a, label, v -> { refocus = label; r.run(); });
         if (label.equals(refocus)) { refocus = null; t.post(t::requestFocus); }
-        if (on) { t.setTextColor(0xFF000000); t.setBackground(Ui.round(ORANGE, dp(14))); }
+        if (on) { t.setTextColor(0xFF000000); Ui.focusable(t, 18, ORANGE); }
         return t;
     }
 

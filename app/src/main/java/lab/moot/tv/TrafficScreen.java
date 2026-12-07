@@ -15,6 +15,7 @@ import org.json.JSONObject;
 public class TrafficScreen extends Screen {
 
     private LinearLayout list, side;
+    private JSONArray quakes;
     private long loadedAt;
     private View first;
 
@@ -51,6 +52,7 @@ public class TrafficScreen extends Screen {
         loadedAt = System.currentTimeMillis();
         Backend.api("/api/traffic", 3 * 60_000, (o, saved) -> {
             setUpdated(o != null ? o.optLong("at", saved) : saved, o != null);
+            quakes = o != null ? o.optJSONArray("quakes") : null;
             render(o != null ? o.optJSONArray("items") : null);
         });
     }
@@ -97,6 +99,44 @@ public class TrafficScreen extends Screen {
     }
 
     private void renderSide(JSONArray items) {
+        // meteo di Verona (CAP 37132) + allerte
+        LinearLayout wbox = Ui.col(a);
+        side.addView(wbox);
+        Net.cached("weather", Weather.url(), null, 10 * 60_000, (body, fresh, saved) -> {
+            Weather w = Weather.parse(body);
+            if (w == null) return;
+            wbox.removeAllViews();
+            LinearLayout r = Ui.row(a);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.addView(Ui.light(a, Weather.icon(w.curCode, w.isDay) + " " + Weather.fmt(w.curTemp) + "°", 24, Ui.TEXT));
+            LinearLayout t = Ui.col(a);
+            t.setPadding(dp(10), 0, 0, 0);
+            t.addView(Ui.oneLine(Ui.bold(a, "Verona · " + Weather.desc(w.curCode), 11, Ui.TEXT)));
+            String mm = "";
+            if (!w.days.isEmpty()) { Weather.Day d = w.days.size() > 1 ? w.days.get(1) : w.days.get(0); mm = Weather.fmt(d.min) + "° / " + Weather.fmt(d.max) + "° · "; }
+            t.addView(Ui.oneLine(Ui.text(a, mm + "vento " + Math.round(w.curWind) + " km/h", 10, Ui.MUTED)));
+            r.addView(t, Ui.weightW(1));
+            wbox.addView(r);
+        });
+        Backend.state((o, saved) -> {
+            JSONObject al = o != null ? o.optJSONObject("alerts") : null;
+            JSONArray list = al != null ? al.optJSONArray("items") : null;
+            if (list != null && list.length() > 0) {
+                TextView at = Ui.lines(Ui.bold(a, "⚠ " + al.optString("headline"), 10, Ui.ORANGE), 2);
+                at.setPadding(0, dp(4), 0, 0);
+                wbox.addView(at);
+            }
+        });
+        // terremoti vicino a Verona
+        side.addView(SportViews.section(a, "🌍 Terremoti entro 80 km · 3 giorni"));
+        if (quakes == null || quakes.length() == 0) side.addView(Ui.bold(a, "✓ Nessuna scossa", 12, Ui.GREEN));
+        for (int i = 0; quakes != null && i < Math.min(3, quakes.length()); i++) {
+            JSONObject q = quakes.optJSONObject(i);
+            double m = q.optDouble("mag");
+            TextView t = Ui.oneLine(Ui.bold(a, String.format(java.util.Locale.ITALY, "M %.1f", m) + " · " + q.optInt("km") + " km · " + Rss.ago(q.optLong("time")), 11, m >= 3 ? Ui.RED : m >= 2 ? Ui.ORANGE : Ui.MUTED));
+            side.addView(t);
+            side.addView(Ui.oneLine(Ui.text(a, q.optString("place"), 9, Ui.FAINT)));
+        }
         side.addView(SportViews.section(a, "Ultime 24 ore"));
         String[][] kinds = {{"incidente", "🚨 Incidenti"}, {"chiusura", "🚫 Chiusure"}, {"coda", "🐢 Code"}, {"cantiere", "🚧 Cantieri"}, {"trasporti", "🚌 Bus e treni"}, {"evento", "🎪 Eventi"}};
         long day = System.currentTimeMillis() - 86_400_000L;

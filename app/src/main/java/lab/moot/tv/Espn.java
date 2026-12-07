@@ -20,9 +20,12 @@ public final class Espn {
 
     public static final class League {
         public final String sport, code, name, flag;
-        League(String sport, String code, String name, String flag) { this.sport = sport; this.code = code; this.name = name; this.flag = flag; }
+        League(String sport, String code, String name, String flag) { this.sport = sport; this.code = code; this.name = name; this.flag = flag; SPORT_OF.put(code, sport); }
         public boolean soccer() { return sport.equals("soccer"); }
     }
+
+    /** codice competizione → sport ESPN (per aprire la diretta della partita giusta). */
+    static final java.util.Map<String, String> SPORT_OF = new java.util.HashMap<>();
 
     public static final League[] LEAGUES = {
             new League("soccer", "ita.2", "Serie B", "🇮🇹"),
@@ -92,7 +95,8 @@ public final class Espn {
     }
 
     public static String summaryUrl(String leagueCode, String eventId) {
-        return "https://site.api.espn.com/apis/site/v2/sports/soccer/" + leagueCode + "/summary?event=" + eventId + "&lang=it&region=it";
+        String sp = SPORT_OF.containsKey(leagueCode) ? SPORT_OF.get(leagueCode) : "soccer";
+        return "https://site.api.espn.com/apis/site/v2/sports/" + sp + "/" + leagueCode + "/summary?event=" + eventId + "&lang=it&region=it";
     }
 
     public static Match parseEvent(JSONObject e) {
