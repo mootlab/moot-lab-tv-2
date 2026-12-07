@@ -1,5 +1,5 @@
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
-import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive } from "./mobile.js";
+import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo } from "./mobile.js";
 /**
  * MOOT LAB TV — Worker Cloudflare (piano gratuito)
  *
@@ -132,7 +132,7 @@ export default {
           if (!/^https?:\/\//.test(u)) return json({ error: "url non valido" }, 400);
           return json(await readArticle(env, u));
         }
-        if (url.pathname === "/api/push/key") return json({ key: await pushPublicKey(env) });
+        if (url.pathname === "/api/push/key") return json({ key: await pushPublicKey(env), telegram: await tgInfo(env).catch(() => ({ configured: false })) });
         if (url.pathname === "/api/push/subscribe" && req.method === "POST") return json({ ok: true, n: await pushSubscribe(env, await req.json()) });
         if (url.pathname === "/api/push/test" && req.method === "POST") return json({ ok: true, sent: await pushTest(env) });
       } catch (e) { return json({ error: String(e.message || e) }, 502); }
@@ -505,10 +505,11 @@ async function siteCheck(env, prev) {
 }
 
 async function notify(env, text) {
-  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
+  const chat = await tgChat(env);
+  if (!env.TELEGRAM_BOT_TOKEN || !chat) return;
   await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text }),
+    body: JSON.stringify({ chat_id: chat, text }),
   }).catch(() => {});
 }
 
@@ -1200,7 +1201,7 @@ function enrichDeadlines(list) {
 }
 
 async function deadlineReminders(env) {
-  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
+  if (!env.TELEGRAM_BOT_TOKEN || !(await tgChat(env))) return;
   const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Rome" }));
   if (now.getHours() < 8) return;
   const day = now.toISOString().slice(0, 10);

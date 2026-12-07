@@ -162,7 +162,11 @@ async function sheet(on){$("st").classList.toggle("on",!!on);if(!on)return;
  else if(!can)state='<div class="note">Questo telefono non supporta le notifiche delle app web (serve iOS 16.4 o più recente).</div>';
  else if(Notification.permission=="granted")state='<div class="note">🔔 Notifiche attive su questo telefono.</div><button class="btn sec2" onclick="testP()">Manda una notifica di prova</button>';
  else state='<button class="btn" onclick="enableP()">🔔 Attiva le notifiche</button>';
- $("sheet").innerHTML='<h3>Impostazioni</h3>'+state+'<div class="note" style="margin-top:14px">💬 <b>Telegram</b>: il bot ti avvisa di notizie importanti, gol e risultati dell\'Hellas, The Singletracks (sito giù, articolo che decolla, commenti). Comandi: /notizie, /hellas, /sito, /meteo.</div><button class="btn sec2" onclick="localStorage.clear();location.reload()">Ricarica tutto</button>'}
+ let t={};try{t=(await api("/api/push/key")).telegram||{}}catch(e){}
+ const tgH=!t.configured?'<div class="note" style="margin-top:14px">💬 <b>Telegram</b>: il bot non è ancora configurato. Crea il bot con @BotFather e metti il token su GitHub (secret TELEGRAM_BOT_TOKEN): poi qui compare il tasto per collegarlo.</div>'
+  :t.linked?'<div class="note" style="margin-top:14px">💬 <b>Telegram collegato</b>'+(t.bot?' (@'+esc(t.bot)+')':'')+': avvisi su notizie importanti, gol e risultati dell\'Hellas, The Singletracks. Comandi: /notizie, /hellas, /sito, /meteo.</div>'
+  :'<a class="btn" style="margin-top:14px" href="'+esc(t.link)+'">💬 Collega Telegram</a><div class="note">Si apre Telegram: premi <b>Avvia</b> e il bot è collegato.</div>';
+ $("sheet").innerHTML='<h3>Impostazioni</h3>'+state+tgH+'<button class="btn sec2" onclick="localStorage.clear();location.reload()">Ricarica tutto</button>'}
 async function swReg(){return navigator.serviceWorker.register("/app-sw.js?k="+encodeURIComponent(KEY),{scope:"/"})}
 async function enableP(){try{const p=await Notification.requestPermission();if(p!="granted"){alert("Permesso negato: puoi riattivarlo da Impostazioni iPhone → Notifiche → MOOT News");return}
  const reg=await swReg();await navigator.serviceWorker.ready;const k=(await api("/api/push/key")).key;

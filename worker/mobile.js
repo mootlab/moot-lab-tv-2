@@ -212,7 +212,26 @@ export async function pushTest(env) { return pushAll(env, { title: "🔔 MOOT Ne
 
 // ------------------------------------------------------------------ Telegram
 
-async function tg(env, text, preview = false, chat = env.TELEGRAM_CHAT_ID) {
+/** Chat di Cri: dal secret TELEGRAM_CHAT_ID oppure collegata dall'app con /start <codice>. */
+export async function tgChat(env) { return env.TELEGRAM_CHAT_ID || (await env.KV.get("tg_chat")) || ""; }
+async function pairCode(env) {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", te.encode(String(env.APP_KEY || "").trim() + ":tgpair")));
+  return String(((d[0] << 16) | (d[1] << 8) | d[2]) % 1000000).padStart(6, "0");
+}
+/** Per l'app: il bot è configurato? è collegato? link per collegarlo con un tocco. */
+export async function tgInfo(env) {
+  if (!env.TELEGRAM_BOT_TOKEN) return { configured: false };
+  let user = await env.KV.get("tg_user");
+  if (!user) {
+    const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getMe`).then((x) => x.json()).catch(() => ({}));
+    user = r.result && r.result.username;
+    if (user) await env.KV.put("tg_user", user);
+  }
+  return { configured: true, linked: !!(await tgChat(env)), bot: user || "", link: user ? `https://t.me/${user}?start=${await pairCode(env)}` : "" };
+}
+
+async function tg(env, text, preview = false, chat) {
+  chat = chat || await tgChat(env);
   if (!env.TELEGRAM_BOT_TOKEN || !chat) return;
   await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: "POST", headers: { "content-type": "application/json" },
@@ -261,7 +280,15 @@ export async function isHook(env, pathname) { return pathname.startsWith("/tg/")
 
 export async function telegramUpdate(env, upd) {
   const m = upd && upd.message;
-  if (!m || !m.chat || String(m.chat.id) !== String(env.TELEGRAM_CHAT_ID)) return; // risponde solo a Cri
+  if (!m || !m.chat) return;
+  // collegamento dall'app: /start <codice> (il codice lo conosce solo chi ha la chiave dell'app)
+  const txt = String(m.text || "").trim();
+  if (/^\/start\s+\d{6}$/.test(txt) && txt.split(/\s+/)[1] === await pairCode(env) && !env.TELEGRAM_CHAT_ID) {
+    await env.KV.put("tg_chat", String(m.chat.id));
+    await tg(env, "✅ Collegato! Da adesso ti avviso qui di notizie importanti, Hellas e The Singletracks.\nComandi: /notizie /hellas /sito /meteo", false, String(m.chat.id));
+    return;
+  }
+  if (String(m.chat.id) !== String(await tgChat(env))) return; // risponde solo a Cri
   const cmd = String(m.text || "").trim().split(/\s+/)[0].replace(/@.*$/, "").toLowerCase();
   const arg = String(m.text || "").trim().split(/\s+/).slice(1).join(" ").toLowerCase();
   if (cmd === "/notizie") {
