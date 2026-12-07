@@ -47,6 +47,6 @@ public final class Config {
 
     // ---- App preferite: parole chiave cercate nel nome delle app installate (in quest'ordine) ----
     public static final String[] FAVORITE_KEYWORDS = {
-            "netflix", "prime video", "youtube", "disney", "dazn", "migliorplus|miglior", "spotify"
+            "netflix", "prime video", "youtube", "disney", "dazn", "tivimate", "spotify"
     };
 }

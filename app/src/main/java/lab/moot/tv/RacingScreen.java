@@ -34,9 +34,12 @@ public class RacingScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Motori e tennis", "Classifiche generali · prossime gare e tornei, dove e quando", Ui.RED));
+        boolean tennis = tab.equals("atp") || tab.equals("wta");
+        main.addView(header(tennis ? "🎾 Tennis" : "🏎 F1 e MotoGP", tennis ? "Classifiche ATP e WTA · tornei in corso e prossimi, dove vederli" : "Classifiche piloti e squadre · prossime gare, dove e quando", Ui.RED));
         LinearLayout bar = Ui.row(a);
         for (String[] t : TABS) {
+            boolean isT = t[0].equals("atp") || t[0].equals("wta");
+            if (isT != tennis) continue; // il tennis ha la sua pagina
             TextView c = Ui.chip(a, t[1], v -> { tab = t[0]; paint(); render(); });
             c.setTag(t[0]);
             chips.add(c);

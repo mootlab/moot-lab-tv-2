@@ -10,6 +10,9 @@ crons = ["*/5 * * * *", "* * * * *"]
 [vars]
 GA_PROPERTY_ID = "538056756"
 
+[ai]
+binding = "AI"
+
 [[kv_namespaces]]
 binding = "KV"
 id = "f517dc9b19c04c59ae0622f534029ba1"

@@ -30,7 +30,13 @@ public class GamingScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Gaming", "GTA · Battlefield · Call of Duty · PC — notizie, server e offerte", 0xFF8E7CFF));
+        main.addView(header("Gaming", "GTA · Battlefield · CoD · Counter-Strike · ESL · World of Warcraft — notizie in italiano, server e offerte", 0xFF8E7CFF));
+        LinearLayout gbar = Ui.row(a);
+        gbar.addView(Ui.chip(a, "🔫 Counter-Strike: giocatori e aggiornamenti", v -> a.open(new NerdExtraScreen(a, NerdExtraScreen.CS))));
+        gbar.addView(Ui.space(a, 8, 1));
+        gbar.addView(Ui.chip(a, "🏆 ESL: partite e dove vederle", v -> a.open(new NerdExtraScreen(a, NerdExtraScreen.ESL))));
+        main.addView(gbar);
+        main.addView(Ui.space(a, 1, 8));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         ScrollView sv = new ScrollView(a);
@@ -75,24 +81,27 @@ public class GamingScreen extends Screen {
         news.removeAllViews();
         first = null;
         if (n == null) { news.addView(empty("Notizie non disponibili ora")); return; }
-        String[] icons = {"🌴", "💥", "🎖", "🖥"};
+        java.util.Map<String, String> icons = new java.util.HashMap<>();
+        icons.put("GTA", "🌴"); icons.put("Battlefield", "💥"); icons.put("Call of Duty", "🎖"); icons.put("Counter-Strike", "🔫");
+        icons.put("ESL e tornei", "🏆"); icons.put("World of Warcraft", "🐉"); icons.put("PC gaming", "🖥");
         int k = 0;
         for (Iterator<String> it = n.keys(); it.hasNext(); k++) {
             String game = it.next();
             JSONArray arr = n.optJSONArray(game);
             if (arr == null || arr.length() == 0) continue;
-            news.addView(SportViews.section(a, icons[Math.min(k, 3)] + " " + game));
+            news.addView(SportViews.section(a, (icons.containsKey(game) ? icons.get(game) : "🎮") + " " + game));
             for (int i = 0; i < Math.min(3, arr.length()); i++) {
                 JSONObject x = arr.optJSONObject(i);
                 LinearLayout r = Ui.col(a);
                 r.setPadding(dp(10), dp(5), dp(10), dp(5));
                 Ui.focusable(r, 10, Ui.SURFACE);
                 if (first == null) first = r;
-                r.addView(Ui.oneLine(Ui.bold(a, x.optString("title"), 12, Ui.TEXT)));
+                r.addView(Ui.lines(Ui.bold(a, x.optString("title"), 12, Ui.TEXT), 2));
+                if (!x.optString("summary").isEmpty()) r.addView(Ui.lines(Ui.text(a, x.optString("summary"), 10, Ui.MUTED), 2));
                 r.addView(Ui.oneLine(Ui.text(a, x.optString("source") + " · " + Rss.ago(x.optLong("time")), 10, Ui.FAINT)));
                 r.setOnClickListener(v -> {
                     Rss.Item ri = new Rss.Item();
-                    ri.title = x.optString("title"); ri.link = x.optString("link"); ri.source = x.optString("source"); ri.time = x.optLong("time");
+                    ri.title = x.optString("title"); ri.summary = x.optString("summary"); ri.link = x.optString("link"); ri.source = x.optString("source"); ri.time = x.optLong("time");
                     a.open(new ArticleScreen(a, ri));
                 });
                 news.addView(r);

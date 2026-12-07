@@ -7,12 +7,17 @@ export const TOPICS = [
   { name: "Hellas", color: "#4f8bff", feeds: ["https://www.hellas1903.it/feed/", "https://www.calciohellas.it/feed/", g("Hellas Verona when:7d"), g("Verona (site:hellaslive.it OR site:hellasverona.it OR site:sport.sky.it) when:14d")] },
   { name: "Sport", color: "#fc4c02", feeds: [b("Hellas Verona"), b("Serie A"), b("calcio mercato"), b("Formula 1"), b("MotoGP"), b("Sinner tennis"), b("ciclismo"), b("Nazionale italiana"), b("basket Serie A"), b("volley")] },
   { name: "Cucina", color: "#e67e22", feeds: [b("ricette"), b("ricetta facile"), b("ricette di stagione"), b("cucina italiana"), b("piatti tipici veronesi"), b("dolci ricetta"), b("ristoranti Verona"), b("chef stellati")] },
-  { name: "Lavoro AOUI", color: "#4fd1c5", pin: 3, feeds: [b("AOUI Verona"), b("ospedale Borgo Trento Verona"), b("Azienda ospedaliera universitaria Verona"), b("contratto sanità rinnovo"), b("CCNL comparto sanità"), b("sciopero sanità"), b("Ulss 9 Scaligera"), g('("AOUI Verona" OR "Azienda ospedaliera universitaria integrata" OR "ospedale Borgo Trento" OR "Polo Confortini") when:21d'), g('("comparto sanità" OR "CCNL sanità" OR "contratto sanità") (rinnovo OR firma OR aumenti OR arretrati OR Aran OR trattativa) when:30d'), g('("operatore tecnico" OR "operatori tecnici" OR magazziniere OR "personale tecnico") (sanità OR ospedale OR Ulss OR AOUI) when:60d')] },
+  { name: "Lavoro AOUI", color: "#4fd1c5", pin: 3, need: "work", noCrime: true, feeds: [b("AOUI Verona"), b("ospedale Borgo Trento Verona"), b("Azienda ospedaliera universitaria Verona"), b("contratto sanità rinnovo"), b("CCNL comparto sanità"), b("sciopero sanità"), b("Ulss 9 Scaligera"), g('("AOUI Verona" OR "Azienda ospedaliera universitaria integrata" OR "ospedale Borgo Trento" OR "Polo Confortini") when:21d'), g('("comparto sanità" OR "CCNL sanità" OR "contratto sanità") (rinnovo OR firma OR aumenti OR arretrati OR Aran OR trattativa) when:30d'), g('("operatore tecnico" OR "operatori tecnici" OR magazziniere OR "personale tecnico") (sanità OR ospedale OR Ulss OR AOUI) when:60d')] },
   { name: "Trail & run", color: "#fc4c02", feeds: ["https://thesingletracks.com/feed/", b("trail running"), b("ultra trail"), b("UTMB"), b("skyrunning"), b("corsa in montagna"), b("maratona Verona"), b("trail Lessinia"), b("mezza maratona"), g('(UTMB OR "UTMB World Series" OR ITRA OR "Western States" OR Lavaredo OR "Tor des Geants") when:7d')] },
   { name: "Tech", color: "#22d3ee", it: true, feeds: [b("NVIDIA"), b("schede video"), b("processori AMD Intel"), b("schede madri"), b("PC gaming"), b("cybersecurity"), b("attacco informatico"), b("antivirus"), b("ransomware"), b("Windows aggiornamento"), b("iPhone"), b("DJI drone"), b("nuova scheda video"), b("nuovo processore"), b("RTX GeForce"), b("Radeon"), b("vulnerabilità sicurezza"), "https://www.hwupgrade.it/rss_hwup.xml", "https://www.tomshw.it/feed/", "https://www.ansa.it/sito/notizie/tecnologia/tecnologia_rss.xml"] },
   { name: "Libri", color: "#c084fc", it: true, need: "books", feeds: ["https://www.illibraio.it/feed/", b("libri in uscita"), b("classifica libri più venduti"), b("romanzo in libreria"), b("nuovo libro"), b("Premio Strega"), b("libreria Verona"), b("presentazione libro Verona"), b("libro montagna"), b("libro corsa running"), g("(libro OR romanzo OR libreria OR scrittore OR scrittrice) Verona when:21d"), g("(\"libri più venduti\" OR \"classifica dei libri\" OR \"in libreria\") when:7d")] },
   { name: "Fake news", color: "#f43f5e", feeds: ["https://www.bufale.net/feed/", "https://www.butac.it/feed/", "https://facta.news/feed/", b("bufala smentita"), b("fake news fact checking"), b("notizia falsa"), g("(bufala OR \"fact checking\" OR \"notizia falsa\") when:7d")] },
-  { name: "Cinema & serie", color: "#e50914", it: true, feeds: [b("film al cinema questa settimana"), b("box office Italia"), b("uscite cinema"), b("Netflix uscite"), b("Prime Video novità"), b("Disney+ novità"), b("Apple TV+ novità"), b("NOW Sky serie"), b("serie tv più viste"), g("(Netflix OR \"Prime Video\" OR \"Disney+\" OR NOW OR \"Apple TV\") (uscite OR novità OR arriva OR debutta) when:7d"), g("(\"al cinema\" OR \"box office\") when:7d")] },
+  { name: "Cinema & serie", color: "#e50914", rw: true, feeds: [b("film al cinema questa settimana"), b("box office Italia"), b("uscite cinema"), b("Netflix uscite"), b("Prime Video novità"), b("Disney+ novità"), b("Apple TV+ novità"), b("NOW Sky serie"), b("serie tv più viste"), g("(Netflix OR \"Prime Video\" OR \"Disney+\" OR NOW OR \"Apple TV\") (uscite OR novità OR arriva OR debutta) when:7d"), g("(\"al cinema\" OR \"box office\") when:7d")] },
+  { name: "Foto: corpi macchina", color: "#38bdf8", tr: true, hidden: true, feeds: [b("Sony Alpha nuova fotocamera"), b("Sony A7 V"), b("nuova mirrorless"), b("Canon EOS R nuova"), b("Nikon Z nuova"), b("Fujifilm X nuova"), "https://www.sonyalpharumors.com/feed/", g("(\"new camera\" OR mirrorless) (Sony OR Canon OR Nikon OR Fujifilm OR Panasonic OR Leica) announced when:14d")] },
+  { name: "Foto: obiettivi", color: "#38bdf8", tr: true, hidden: true, feeds: [b("nuovo obiettivo Sony FE"), b("obiettivo mirrorless"), b("Sigma obiettivo"), b("Tamron obiettivo"), b("Viltrox obiettivo"), g("(lens OR obiettivo) (\"Sony FE\" OR \"E-mount\" OR Sigma OR Tamron OR Viltrox) when:14d")] },
+  { name: "Foto: rumors", color: "#38bdf8", tr: true, hidden: true, feeds: ["https://www.sonyalpharumors.com/feed/", "https://www.canonrumors.com/feed/", "https://nikonrumors.com/feed/", "https://www.fujirumors.com/feed/", "https://www.43rumors.com/feed/"] },
+  { name: "Foto: news", color: "#38bdf8", tr: true, hidden: true, feeds: [g("site:juzaphoto.com when:30d"), b("fotografia novità"), b("aggiornamento firmware fotocamera"), b("prova fotocamera"), "https://petapixel.com/feed/", "https://www.dpreview.com/feeds/news.xml"] },
+  { name: "Foto: eventi", color: "#38bdf8", tr: true, hidden: true, need: "photoEvents", feeds: [b("mostra fotografica Verona"), b("concorso fotografico"), b("festival fotografia"), b("mostra fotografia"), b("Photo Show Milano"), g("(\"mostra fotografica\" OR \"festival della fotografia\" OR \"concorso fotografico\") when:30d")] },
   { name: "Fotografia", color: "#38bdf8", it: true, feeds: [b("Sony Alpha fotocamera"), b("Sony A7"), b("fotocamera mirrorless"), b("nuovo obiettivo mirrorless"), b("Canon EOS R"), b("Nikon Z"), b("Fujifilm X"), b("Panasonic Lumix"), b("fotografia novità"), b("DJI fotocamera"), g("site:juzaphoto.com when:30d"), g("(mirrorless OR fotocamera OR obiettivo) (Sony OR Canon OR Nikon OR Fujifilm OR Panasonic OR Leica) when:7d")] },
   { name: "Vino", color: "#c0392b", it: true, feeds: ["https://www.gamberorosso.it/notizie/vino/feed/", b("vino annata"), b("vendemmia"), b("Brunello di Montalcino"), b("Amarone Valpolicella"), b("Ripasso Valpolicella"), b("Sassicaia"), b("Barolo"), b("vini aste"), b("Vinitaly"), g("(vino OR vini) (annata OR vendemmia OR aste OR investimento) when:7d")] },
   { name: "Crypto & borsa", color: "#2ecc71", it: true, feeds: [b("bitcoin prezzo oggi"), b("criptovalute notizie"), b("ethereum oggi"), b("Borsa Milano oggi"), b("Piazza Affari chiusura"), b("Wall Street oggi"), b("spread BTP"), b("mercati finanziari oggi"), g("(bitcoin OR criptovalute OR \"Piazza Affari\" OR \"Borsa di Milano\" OR \"Wall Street\") when:2d")] },
@@ -41,6 +46,8 @@ function isItalian(t) {
 }
 const NEED = {
   books: /libr|romanz|autor|scrittor|editor|lettur|lettor|bestseller|best seller|classifica|saggio|premio strega|kindle|ebook|e-book|presentazion|poesi|fumett|narrativa|giallo|thriller|pagine/,
+  photoEvents: /mostr|festival|concors|fiera|esposizion|workshop|photo show|fotografi/,
+  work: /contratt|ccnl|sanit|aoui|ospedal|azienda ospedaliera|infermier|oss\b|personale|stipend|aument|arretrat|sciopero|sindacat|nursind|fials|fp cgil|cisl|uil|assunzion|concors|mobilit|trasferiment|investiment|diritt|ferie|turni|straordinar|indennit|welfare|buoni pasto|rinnovo|tredicesima|busta paga/,
   events: /event|festa|feste|sagra|sagre|mercatin|spettacol|bambin|famigli|laborator|mostra|concert|parco|gardaland|natura viva|flover|presep|luci|pattin|teatro|museo|weekend|apre|inaugur|sport|corso|camp|gioc|animazion|babbo natale|carnevale|befana|fiera|visit|gita|escursion/,
 };
 
@@ -130,10 +137,54 @@ async function topicItems(env, tp) {
     return PLACES.some((p) => t.includes(p));
   });
   if (tp.it) all = all.filter((i) => isItalian(i.title + " " + i.summary));
+  if (tp.noCrime) all = all.filter((i) => !CRONACA.filter((c) => !["hellas", "serie a", "serie b"].includes(c)).some((c) => (i.title + " " + i.summary).toLowerCase().includes(c)));
   if (tp.need) all = all.filter((i) => NEED[tp.need].test((i.title + " " + i.summary).toLowerCase()));
   const res = [...pinned, ...all].slice(0, 60);
+  if (tp.tr || tp.rw) await italianize(env, res, !!tp.rw);
   await addImages(env, res);
   return res;
+}
+
+/**
+ * Titoli chiari in italiano con l'AI di Cloudflare (gratuita): traduce le notizie in inglese e, dove serve,
+ * riscrive i titoli "acchiappa-click" spiegando cosa succede davvero. Risultati in cache, così ogni notizia si traduce una volta.
+ */
+async function italianize(env, items, rewrite) {
+  if (!env.AI || !items.length) return items;
+  const todo = [];
+  for (const it of items.slice(0, 30)) {
+    const need = rewrite || !isItalian(it.title + " " + it.summary);
+    if (!need) continue;
+    const k = "tr:" + hash((rewrite ? "rw:" : "") + it.title);
+    const c = await env.KV.get(k, "json");
+    if (c) { it.title = c.t || it.title; if (c.s) it.summary = c.s; it.translated = true; continue; }
+    todo.push({ it, k });
+  }
+  for (let i = 0; i < todo.length; i += 10) {
+    const chunk = todo.slice(i, i + 10);
+    const list = chunk.map((x, n) => `${n + 1}) TITOLO: ${x.it.title}\n   TESTO: ${(x.it.summary || "").slice(0, 300)}`).join("\n");
+    const sys = rewrite
+      ? "Sei un redattore italiano. Per ogni notizia scrivi un titolo chiaro e concreto in italiano (max 14 parole) che dica esattamente cosa succede o cosa esce, senza frasi acchiappa-click, e una frase di riassunto (max 25 parole). Non inventare nulla che non sia nel testo."
+      : "Sei un traduttore. Traduci in italiano corretto e naturale il titolo (max 16 parole) e il testo in una frase di riassunto (max 25 parole). Non inventare nulla.";
+    try {
+      const out = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
+        messages: [{ role: "system", content: sys + " Rispondi SOLO con righe nel formato: numero|titolo|riassunto" }, { role: "user", content: list }],
+        max_tokens: 900,
+      });
+      const txt = String(out?.response || "");
+      for (const line of txt.split("\n")) {
+        const m = line.match(/^\s*(\d+)[).]?\s*\|\s*([^|]+)\|\s*(.*)$/);
+        if (!m) continue;
+        const x = chunk[+m[1] - 1];
+        if (!x) continue;
+        const t = m[2].trim().replace(/^["«]|["»]$/g, ""), sm = m[3].trim();
+        if (t.length < 8) continue;
+        x.it.title = t; if (sm) x.it.summary = sm; x.it.translated = true;
+        await env.KV.put(x.k, JSON.stringify({ t, s: sm }), { expirationTtl: 30 * 86400 });
+      }
+    } catch (e) { topicItems.diag.ai = String(e).slice(0, 120); break; }
+  }
+  return items;
 }
 
 /** Foto mancanti: leggo l'og:image dall'articolo (link diretti, non Google News), con cache 7 giorni. */
@@ -212,7 +263,7 @@ export function manifest(key) {
 }
 
 export function appHtml(key) {
-  const tabs = ["Per te", ...TOPICS.map((t) => t.name)];
+  const tabs = ["Per te", ...TOPICS.filter((t) => !t.hidden).map((t) => t.name)];
   const colors = Object.fromEntries(TOPICS.map((t) => [t.name, t.color]));
   return `<!doctype html><html lang="it"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -379,6 +430,9 @@ const GAME_FEEDS = {
   "GTA": [g('("GTA 6" OR "GTA VI" OR "GTA Online" OR Rockstar) when:3d')],
   "Battlefield": [g('(Battlefield) (update OR aggiornamento OR stagione OR season OR patch OR EA) when:4d')],
   "Call of Duty": [g('("Call of Duty" OR Warzone OR "Black Ops") when:3d')],
+  "Counter-Strike": ["https://store.steampowered.com/feeds/news/app/730/?l=italian", g('("Counter-Strike" OR CS2 OR "CS:Source" OR "Counter-Strike: Source") when:7d')],
+  "ESL e tornei": [g('(ESL OR IEM OR "Pro League" OR BLAST OR "Major") ("Counter-Strike" OR CS2) when:7d')],
+  "World of Warcraft": [g('("World of Warcraft" OR WoW OR Blizzard) (patch OR espansione OR expansion OR update OR aggiornamento) when:7d'), "https://www.wowhead.com/news/rss/all"],
   "PC gaming": [g("(site:multiplayer.it OR site:everyeye.it OR site:spaziogames.it OR site:hwupgrade.it) (PC OR uscita OR recensione) when:2d"), g('("Steam" OR "Epic Games") (saldi OR gratis OR offerta) when:4d')],
 };
 
@@ -386,7 +440,7 @@ export async function gamingApi(env, force) {
   const c = force ? null : await env.KV.get("gaming", "json");
   if (c && Date.now() - c.at < 15 * 60000) return c;
   const news = {};
-  for (const [k, feeds] of Object.entries(GAME_FEEDS)) news[k] = (await topicItems(env, { name: "game:" + k, feeds })).slice(0, 8);
+  for (const [k, feeds] of Object.entries(GAME_FEEDS)) news[k] = (await topicItems(env, { name: "game:" + k, feeds, tr: true })).slice(0, 8);
   let deals = [];
   try {
     // offerte Steam in euro (prezzi italiani)

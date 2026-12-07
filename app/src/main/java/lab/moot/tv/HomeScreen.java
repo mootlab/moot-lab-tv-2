@@ -197,38 +197,41 @@ public class HomeScreen extends Screen {
         // ---------- scorciatoie
         LinearLayout sc = Ui.row(a);
         sc.setGravity(Gravity.CENTER);
+        // in ordine: sport · Verona e info · svago · casa e vita
         addChip(sc, "● Live", () -> a.open(new LiveScreen(a)));
-        addChip(sc, "Verona Live", () -> a.open(new TrafficScreen(a)));
         addChip(sc, "Hellas", () -> a.open(new HellasScreen(a)));
         addChip(sc, "Sport", () -> a.open(new SportScreen(a)));
+        if (Config.GENITORI) addChip(sc, "Il mio sport", () -> a.open(new FamilySportScreen(a)));
+        else {
+            addChip(sc, "Corsa", () -> a.open(new RunScreen(a)));
+            addChip(sc, "Bici", () -> a.open(new BikeScreen(a)));
+            addChip(sc, "UTMB", () -> a.open(new UtmbScreen(a)));
+        }
         addChip(sc, "Notizie", () -> a.open(new NewsScreen(a)));
+        addChip(sc, "Verona Live", () -> a.open(new TrafficScreen(a)));
         addChip(sc, "Meteo", () -> a.open(new WeatherScreen(a)));
-        addChip(sc, "Voli", () -> a.open(new FlightsScreen(a)));
-        addChip(sc, "Guida TV", () -> a.open(new TvGuideScreen(a)));
-        addChip(sc, "Cucina", () -> a.open(new KitchenScreen(a)));
-        addChip(sc, "Film e musica", () -> a.open(new FunScreen(a)));
-        addChip(sc, Config.GENITORI ? "Calendario e turni" : "Calendario", () -> a.open(new CalendarScreen(a)));
+        addChip(sc, "Voli e treni", () -> a.open(new FlightsScreen(a)));
         addChip(sc, "Webcam", () -> a.open(new WebcamScreen(a)));
-        addChip(sc, "Sito", () -> a.open(new SiteScreen(a)));
-        if (Config.GENITORI) {
-            // versione mamma e papà: niente pagine con i nostri dati personali
-            addChip(sc, "Il mio sport", () -> a.open(new FamilySportScreen(a)));
-            addChip(sc, "Terremoti", () -> a.open(new QuakeScreen(a)));
-            addChip(sc, "Down?", () -> a.open(new DownScreen(a)));
-            addChip(sc, "Borsa", () -> a.open(new MarketsScreen(a)));
-        } else {
+        addChip(sc, "Terremoti", () -> a.open(new QuakeScreen(a)));
+        addChip(sc, "Guida TV", () -> a.open(new TvGuideScreen(a)));
+        addChip(sc, "Film e musica", () -> a.open(new FunScreen(a)));
+        addChip(sc, "Cucina", () -> a.open(new KitchenScreen(a)));
+        if (!Config.GENITORI) {
+            addChip(sc, "Fotografia", () -> a.open(new PhotoScreen(a)));
             addChip(sc, "Gaming", () -> a.open(new GamingScreen(a)));
             addChip(sc, "Nerd", () -> a.open(new NerdScreen(a)));
-            addChip(sc, "Corsa", () -> a.open(new RunScreen(a)));
-            addChip(sc, "UTMB", () -> a.open(new UtmbScreen(a)));
-            addChip(sc, "Bici", () -> a.open(new BikeScreen(a)));
-            addChip(sc, "Cam", () -> a.open(new CamerasScreen(a)));
-            addChip(sc, "Terremoti", () -> a.open(new QuakeScreen(a)));
-            addChip(sc, "Down?", () -> a.open(new DownScreen(a)));
-            addChip(sc, "Scadenze", () -> a.open(new DeadlinesScreen(a)));
-            addChip(sc, "Borsa", () -> a.open(new MarketsScreen(a)));
-            addChip(sc, "Casa", () -> a.open(new HouseScreen(a)));
         }
+        addChip(sc, Config.GENITORI ? "Calendario e turni" : "Calendario", () -> a.open(new CalendarScreen(a)));
+        if (!Config.GENITORI) {
+            addChip(sc, "Scadenze", () -> a.open(new DeadlinesScreen(a)));
+            addChip(sc, "Casa", () -> a.open(new HouseScreen(a)));
+            addChip(sc, "Cam", () -> a.open(new CamerasScreen(a)));
+        }
+        addChip(sc, "Prezzi e bollette", () -> a.open(new PricesScreen(a)));
+        addChip(sc, "Borsa", () -> a.open(new MarketsScreen(a)));
+        addChip(sc, "Sito", () -> a.open(new SiteScreen(a)));
+        addChip(sc, "Down?", () -> a.open(new DownScreen(a)));
+        addChip(sc, "🧹", () -> Cleaner.run(a));
         addChip(sc, "⚙️", () -> a.open(new SettingsScreen(a)));
         android.widget.HorizontalScrollView hsc = new android.widget.HorizontalScrollView(a);
         hsc.setHorizontalScrollBarEnabled(false);
@@ -483,7 +486,7 @@ public class HomeScreen extends Screen {
     }
 
     private void loadCrypto() {
-        String url = "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=eur&include_24hr_change=true";
+        String url = "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=eur&include_24hr_change=true";
         java.util.Map<String, String> h = null;
         if (!Config.COINGECKO_DEMO_KEY.isEmpty()) { h = new java.util.HashMap<>(); h.put("x-cg-demo-api-key", Config.COINGECKO_DEMO_KEY); }
         Net.cached("crypto", url, h, 5 * 60_000, (body, fresh, saved) -> {
@@ -491,8 +494,7 @@ public class HomeScreen extends Screen {
                 JSONObject o = new JSONObject(body);
                 cryptoTitle.setText(coin("₿", o.getJSONObject("bitcoin")));
                 String eth = coin("Ξ", o.getJSONObject("ethereum"));
-                JSONObject sol = o.optJSONObject("solana");
-                cryptoSub.setText(sol != null ? eth + "   ◎ " + String.format(Locale.ITALY, "%,.0f €", sol.optDouble("eur")) : eth);
+                cryptoSub.setText(eth);
             } catch (Exception ignored) { }
         });
     }

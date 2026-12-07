@@ -65,6 +65,20 @@ public final class Apps {
             Prefs.setFavorites(pkgs);
             saved = pkgs;
         }
+        // una volta sola: Miglior Plus esce dai preferiti, entra TiviMate al suo posto
+        if (!"1".equals(Prefs.str("favTivimate", ""))) {
+            List<String> l = new ArrayList<>(saved);
+            int pos = -1;
+            for (int i = l.size() - 1; i >= 0; i--) {
+                String lab = "";
+                for (App a : all) if (a.pkg.equals(l.get(i))) lab = a.label.toLowerCase(Locale.ROOT);
+                if (lab.contains("miglior") || l.get(i).toLowerCase(Locale.ROOT).contains("miglior")) { l.remove(i); pos = i; }
+            }
+            for (App a : all) if (a.label.toLowerCase(Locale.ROOT).contains("tivimate") && !l.contains(a.pkg)) { l.add(pos >= 0 ? Math.min(pos, l.size()) : l.size(), a.pkg); break; }
+            Prefs.setFavorites(l);
+            Prefs.put("favTivimate", "1");
+            saved = l;
+        }
         for (String p : saved) for (App a : all) if (a.pkg.equals(p)) { out.add(a); break; }
         return out;
     }
