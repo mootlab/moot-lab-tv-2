@@ -126,16 +126,16 @@ def motogp_standings_wiki():
             html = urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "ignore")
         except Exception:
             continue
-        i = html.find("Riders'_standings")
-        if i < 0:
-            i = html.find("Riders' standings")
-        if i < 0:
-            continue
-        t = re.search(r"<table.*?</table>", html[i:], re.S)
+        t = None
+        for tb in re.findall(r"<table.*?</table>", html, re.S):
+            head = re.sub(r"<[^>]+>", " ", tb[:3000])
+            if re.search(r"\bRider\b", head) and re.search(r"\bPts\b|\bPoints\b", head) and "Bike" not in head and len(tb) > 20000:
+                t = tb
+                break
         if not t:
             continue
         out = []
-        for row in re.findall(r"<tr.*?</tr>", t.group(0), re.S):
+        for row in re.findall(r"<tr.*?</tr>", t, re.S):
             cells = re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S)
             if len(cells) < 4:
                 continue
