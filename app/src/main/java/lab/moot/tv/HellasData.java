@@ -17,6 +17,7 @@ public final class HellasData {
         public List<Espn.Match> next = new ArrayList<>();
         public List<Espn.Match> last = new ArrayList<>();
         public Espn.Match live;
+        public boolean liveTable;
         public long at;
     }
 
@@ -45,7 +46,7 @@ public final class HellasData {
         String teamId = null;
         for (String code : Config.TEAM_LEAGUES) {
             Espn.League l = league(code);
-            List<Espn.Row> rows = Espn.parseStandings(Net.sync("st-" + code, Espn.standingsUrl(l), null, 20 * 60_000));
+            List<Espn.Row> rows = Espn.parseStandings(Net.sync("st-" + code, Espn.standingsUrl(l), null, 5 * 60_000));
             for (Espn.Row r : rows) {
                 String n = r.name.toLowerCase(Locale.ROOT);
                 if (n.contains(Config.TEAM_MATCH) && !n.contains("virtus")) { d.me = r; teamId = r.teamId; break; }
@@ -87,13 +88,37 @@ public final class HellasData {
                 Calendar c = Calendar.getInstance();
                 c.setTimeInMillis(m.time);
                 String day = Espn.ymd(c);
-                String body = Net.sync("sb-live-" + d.league.code + "-" + day, Espn.scoreboardUrl(d.league, day), null, 60_000);
+                String body = Net.sync("sb-live-" + d.league.code + "-" + day, Espn.scoreboardUrl(d.league, day), null, 20_000);
                 for (Espn.Match x : Espn.parseScoreboard(body, d.league.name)) {
                     if (x.id.equals(m.id)) {
                         d.next.remove(m);
                         if (x.done()) d.last.add(x); else { d.next.add(x); if (x.live()) d.live = x; }
                     }
                 }
+            }
+        }
+        // Classifica "in diretta": durante le partite di oggi applico i punteggi attuali alla classifica
+        if (d.live != null && d.table != null) {
+            String body = Net.sync("sb-live-" + d.league.code + "-" + Espn.ymd(Calendar.getInstance()), Espn.scoreboardUrl(d.league, Espn.ymd(Calendar.getInstance())), null, 20_000);
+            boolean changed = false;
+            for (Espn.Match x : Espn.parseScoreboard(body, d.league.name)) {
+                if (!x.live()) continue;
+                int hs = num(x.home.score), as = num(x.away.score);
+                for (Espn.Row r : d.table) {
+                    boolean isH = r.teamId.equals(x.home.id), isA = r.teamId.equals(x.away.id);
+                    if (!isH && !isA) continue;
+                    int mine = isH ? hs : as, other = isH ? as : hs;
+                    r.played++; r.gd += mine - other;
+                    r.points += mine > other ? 3 : mine == other ? 1 : 0;
+                    if (mine > other) r.won++; else if (mine == other) r.drawn++; else r.lost++;
+                    changed = true;
+                }
+            }
+            if (changed) {
+                Collections.sort(d.table, (p, q) -> p.points != q.points ? q.points - p.points : q.gd - p.gd);
+                for (int i = 0; i < d.table.size(); i++) d.table.get(i).rank = i + 1;
+                d.liveTable = true;
+                for (Espn.Row r : d.table) if (r.teamId.equals(teamId)) d.me = r;
             }
         }
         Collections.sort(d.next, (x, y) -> Long.compare(x.time, y.time));
@@ -103,6 +128,8 @@ public final class HellasData {
         d.at = now;
         return d;
     }
+
+    private static int num(String s) { try { return Integer.parseInt(s.trim()); } catch (Exception e) { return 0; } }
 
     /** "V", "P", "S" dal punto di vista dell'Hellas. */
     public static String outcome(Espn.Match m, String teamId) {

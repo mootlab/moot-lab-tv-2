@@ -28,8 +28,8 @@ public final class Espn {
     static final java.util.Map<String, String> SPORT_OF = new java.util.HashMap<>();
 
     public static final League[] LEAGUES = {
-            new League("soccer", "ita.2", "Serie B", "🇮🇹"),
             new League("soccer", "ita.1", "Serie A", "🇮🇹"),
+            new League("soccer", "ita.2", "Serie B", "🇮🇹"),
             new League("soccer", "eng.1", "Premier", "🇬🇧"),
             new League("soccer", "esp.1", "LaLiga", "🇪🇸"),
             new League("soccer", "uefa.champions", "Champions", "🇪🇺"),

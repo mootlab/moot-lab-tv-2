@@ -1,4 +1,4 @@
-import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi } from "./news.js";
+import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 /**
  * MOOT LAB TV — Worker Cloudflare (piano gratuito)
  *
@@ -19,7 +19,7 @@ const ALERT_AREA = "Veneto";
 const METEOALARM = "https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-italy";
 // host consentiti dal proxy → secondi di cache su Cloudflare
 const PROXY_HOSTS = {
-  "site.api.espn.com": 45, "site.web.api.espn.com": 300, "a.espncdn.com": 86400,
+  "site.api.espn.com": 15, "site.web.api.espn.com": 120, "a.espncdn.com": 86400,
   "api.coingecko.com": 120, "api.open-meteo.com": 300,
   "news.google.com": 240, "www.ansa.it": 240, "www.hellaslive.it": 240, "www.hellas1903.it": 240, "thesingletracks.com": 60,
   "air-quality-api.open-meteo.com": 900, "store-site-backend-static.epicgames.com": 1800, "ll.thespacedevs.com": 3600,
@@ -103,13 +103,13 @@ export default {
       return json(await newsApi(env, topic));
     }
 
-    if (url.pathname === "/api/traffic" || url.pathname === "/api/gaming" || url.pathname === "/api/utmb") {
+    if (url.pathname === "/api/traffic" || url.pathname === "/api/gaming" || url.pathname === "/api/utmb" || url.pathname === "/api/sports") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       // risposta immediata con l'ultima versione salvata, aggiornamento in sottofondo
       const kind = url.pathname.slice(5);
-      const run = () => (kind === "traffic" ? trafficApi(env, true) : kind === "gaming" ? gamingApi(env, true) : utmbApi(env));
+      const run = () => (kind === "traffic" ? trafficApi(env, true) : kind === "gaming" ? gamingApi(env, true) : kind === "sports" ? sportsApi(env) : utmbApi(env));
       const saved = await env.KV.get("fast:" + kind, "json");
-      const maxAge = kind === "traffic" ? 3 * 60000 : kind === "gaming" ? 8 * 60000 : 20 * 60000;
+      const maxAge = kind === "traffic" ? 3 * 60000 : kind === "gaming" ? 8 * 60000 : kind === "sports" ? 60 * 60000 : 20 * 60000;
       const refreshSave = async () => { const v = await run(); await env.KV.put("fast:" + kind, JSON.stringify(v), { expirationTtl: 3 * 86400 }); return v; };
       if (saved) {
         if (Date.now() - (saved.at || 0) > maxAge) ctx.waitUntil(refreshSave().catch(() => {}));

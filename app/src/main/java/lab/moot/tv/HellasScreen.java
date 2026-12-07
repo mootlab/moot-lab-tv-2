@@ -52,7 +52,7 @@ public class HellasScreen extends Screen {
         HellasData.Data c = HellasData.cached();
         if (c != null && loadedAt == 0) render(c);
         boolean live = c != null && c.live != null;
-        if (System.currentTimeMillis() - loadedAt > (live ? 60_000 : 10 * 60_000)) {
+        if (System.currentTimeMillis() - loadedAt > (live ? 30_000 : 5 * 60_000)) {
             loadedAt = System.currentTimeMillis();
             HellasData.load(d -> { if (d != null) { render(d); setUpdated(d.at, true); } else setUpdated(0, false); });
         }
@@ -65,7 +65,7 @@ public class HellasScreen extends Screen {
         String id = d.me != null ? d.me.teamId : "";
         // ---- classifica
         tableCol.removeAllViews();
-        tableCol.addView(SportViews.section(a, "Classifica " + d.league.name));
+        tableCol.addView(SportViews.section(a, (d.liveTable ? "🔴 Classifica in diretta · " : "Classifica ") + d.league.name));
         tableCol.addView(SportViews.table(a, d.table, id, 20, 16));
 
         // ---- colonna centrale
@@ -149,7 +149,7 @@ public class HellasScreen extends Screen {
         c.addView(when);
         String tv = Espn.whereToWatch(l.code);
         boolean home = id.equals(m.home.id);
-        if (!tv.isEmpty()) c.addView(Ui.oneLine(Ui.text(a, (home ? "🏟  In casa: c'è il tuo abbonamento   ·   " : "✈  Trasferta   ·   ") + "📺 " + tv, 11, home ? Ui.ACCENT : Ui.MUTED)));
+        if (!tv.isEmpty()) c.addView(Ui.oneLine(Ui.text(a, (home ? "🏟  Bentegodi   ·   " : "✈  Trasferta   ·   ") + "📺 " + tv, 11, home ? Ui.ACCENT : Ui.MUTED)));
         c.setOnClickListener(v -> a.open(new MatchScreen(a, m)));
         return c;
     }

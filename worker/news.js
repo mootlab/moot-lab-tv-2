@@ -379,3 +379,86 @@ export async function utmbApi(env) {
     .filter((i) => i.source !== "The Singletracks" || /utmb|itra|ultra|trail/i.test(i.title)).slice(0, 25);
   return { at: Date.now(), ranking: ranking || {}, me: me || {}, races: races || [], news, live: "https://live.utmb.world", play: "https://utmb.world/utmb-play" };
 }
+
+
+// ------------------------------------------------------------------ F1, MotoGP, tennis: classifiche e calendari
+
+async function j(url) {
+  const r = await fetch(url, { headers: { accept: "application/json", "user-agent": "Mozilla/5.0" } });
+  if (!r.ok) throw new Error(url + " " + r.status);
+  return r.json();
+}
+
+const statOf = (e, n) => { const s = (e.stats || []).find((x) => x.name === n || x.type === n || x.abbreviation === n); return s ? (s.value ?? s.displayValue) : null; };
+
+async function f1() {
+  const out = { drivers: [], teams: [], races: [] };
+  try {
+    const st = await j("https://site.web.api.espn.com/apis/v2/sports/racing/f1/standings");
+    const ch = st.children || [];
+    const drv = ch.find((c) => /driver/i.test(c.name)) || ch[0];
+    const tm = ch.find((c) => /construct|team/i.test(c.name)) || ch[1];
+    out.season = drv?.standings?.season || "";
+    out.drivers = (drv?.standings?.entries || []).map((e, i) => ({ pos: +statOf(e, "rank") || i + 1, name: e.athlete?.displayName || e.athlete?.name || "", flag: e.athlete?.flag?.alt || "", team: e.athlete?.team?.name || "", pts: +statOf(e, "championshipPts") || +statOf(e, "points") || 0 })).sort((a, b) => a.pos - b.pos).slice(0, 22);
+    out.teams = (tm?.standings?.entries || []).map((e, i) => ({ pos: +statOf(e, "rank") || i + 1, name: e.team?.displayName || e.team?.name || "", pts: +statOf(e, "points") || +statOf(e, "championshipPts") || 0 })).sort((a, b) => a.pos - b.pos).slice(0, 12);
+  } catch (e) { out.error = String(e.message); }
+  try {
+    const sb = await j("https://site.api.espn.com/apis/site/v2/sports/racing/f1/scoreboard");
+    const cal = sb.leagues?.[0]?.calendar || [];
+    out.races = cal.map((c) => (typeof c === "string" ? { name: "", date: c } : { name: c.label || c.value || "", date: c.startDate || c.endDate || "" }))
+      .filter((c) => c.date && Date.parse(c.date) > Date.now() - 2 * 86400000).slice(0, 8);
+  } catch (e) {}
+  return out;
+}
+
+async function motogp() {
+  const B = "https://api.motogp.pulselive.com/motogp/v1";
+  const out = { riders: [], races: [] };
+  try {
+    const seasons = await j(B + "/results/seasons");
+    const now = new Date().getFullYear();
+    // classifica: stagione in corso se ha già punti, altrimenti l'ultima conclusa
+    const cand = seasons.filter((x) => x.year <= now).sort((a, b) => b.year - a.year).slice(0, 2);
+    for (const se of cand) {
+      const cats = await j(`${B}/results/categories?seasonUuid=${se.id}`);
+      const cat = cats.find((c) => /^motogp/i.test(c.name || "")) || cats[0];
+      if (!cat) continue;
+      const stn = await j(`${B}/results/standings?seasonUuid=${se.id}&categoryUuid=${cat.id}`);
+      const cl = stn.classification || stn.standings || [];
+      if (cl.length) {
+        out.season = se.year;
+        out.riders = cl.slice(0, 22).map((x, i) => ({ pos: x.position || i + 1, name: x.rider?.full_name || x.rider?.name || "", flag: x.rider?.country?.iso || "", team: x.team?.name || x.constructor?.name || "", pts: x.points || 0 }));
+        break;
+      }
+    }
+    for (const y of [now, now + 1]) {
+      const ev = await j(`${B}/events?seasonYear=${y}`);
+      out.races = out.races.concat((ev || []).filter((e) => !e.test && (e.type || "").toUpperCase() !== "TEST").map((e) => ({ name: e.name || e.sponsored_name || e.additional_name || "", place: e.circuit?.name || "", country: e.country || e.circuit?.country || "", date: e.date_start || e.dateStart || "", end: e.date_end || "" })));
+    }
+    out.races = out.races.filter((r) => r.date && Date.parse(r.date) > Date.now() - 3 * 86400000).sort((a, b) => Date.parse(a.date) - Date.parse(b.date)).slice(0, 8);
+  } catch (e) { out.error = String(e.message); }
+  return out;
+}
+
+async function tennis() {
+  const out = {};
+  for (const tour of ["atp", "wta"]) {
+    const t = { ranks: [], events: [] };
+    try {
+      const rk = await j(`https://site.api.espn.com/apis/site/v2/sports/tennis/${tour}/rankings`);
+      t.ranks = (rk.rankings?.[0]?.ranks || []).slice(0, 25).map((r) => ({ pos: r.current, prev: r.previous, pts: Math.round(r.points || 0), trend: r.trend || "", name: r.athlete?.displayName || r.athlete?.name || "", flag: r.athlete?.flag?.alt || r.athlete?.citizenshipCountry?.abbreviation || "" }));
+      t.update = rk.rankings?.[0]?.update || "";
+    } catch (e) { t.error = String(e.message); }
+    try {
+      const sb = await j(`https://site.api.espn.com/apis/site/v2/sports/tennis/${tour}/scoreboard`);
+      t.events = (sb.events || []).map((e) => ({ name: e.name || e.shortName, date: e.date, end: e.endDate, major: !!e.major, place: e.venue?.fullName || e.venue?.address?.city || "" })).slice(0, 6);
+    } catch (e) {}
+    out[tour] = t;
+  }
+  return out;
+}
+
+export async function sportsApi(env) {
+  const [a, b, c] = await Promise.all([f1(), motogp(), tennis()]);
+  return { at: Date.now(), f1: a, motogp: b, tennis: c };
+}

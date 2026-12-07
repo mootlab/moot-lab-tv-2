@@ -120,10 +120,14 @@ public class WeatherScreen extends Screen {
             c.addView(Ui.bold(a, Weather.dayName(d.date), 12, i == 1 ? Ui.ACCENT : Ui.TEXT));
             c.addView(Ui.text(a, Weather.icon(d.code, true), 20, Ui.TEXT));
             c.addView(Ui.oneLine(Ui.text(a, Weather.desc(d.code), 9, Ui.MUTED)));
-            c.addView(Ui.bold(a, Weather.fmt(d.max) + "°", 15, Ui.TEXT));
-            c.addView(Ui.text(a, Weather.fmt(d.min) + "°", 13, d.min <= 0 ? 0xFF7FD3FF : Ui.MUTED));
-            c.addView(Ui.text(a, "☔ " + Math.round(d.prob) + "%", 10, d.prob >= 50 ? 0xFF4FA3FF : Ui.FAINT));
-            c.addView(Ui.text(a, "💨 " + Math.round(d.gust), 10, d.gust >= 40 ? Ui.ORANGE : Ui.FAINT));
+            // minima e massima sulla stessa riga
+            LinearLayout mm = Ui.row(a);
+            mm.setGravity(Gravity.CENTER);
+            mm.addView(Ui.text(a, Weather.fmt(d.min) + "°", 13, d.min <= 0 ? 0xFF7FD3FF : Ui.MUTED));
+            mm.addView(Ui.text(a, "  /  ", 11, Ui.FAINT));
+            mm.addView(Ui.bold(a, Weather.fmt(d.max) + "°", 15, Ui.TEXT));
+            c.addView(mm);
+            c.addView(Ui.oneLine(Ui.text(a, "☔ " + Math.round(d.prob) + "%  💨 " + Math.round(d.gust), 10, d.prob >= 50 ? 0xFF4FA3FF : d.gust >= 40 ? Ui.ORANGE : Ui.FAINT)));
             if (d.snow > 0) c.addView(Ui.text(a, "❄ " + Weather.fmt(d.snow) + " cm", 10, 0xFF7FD3FF));
             LinearLayout.LayoutParams p = Ui.weight(1);
             p.setMargins(dp(2), 0, dp(2), 0);

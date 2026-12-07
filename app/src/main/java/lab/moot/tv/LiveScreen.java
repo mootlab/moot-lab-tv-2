@@ -23,7 +23,7 @@ public class LiveScreen extends Screen {
     /** Competizioni seguite (sport, codice ESPN, nome, bandiera). */
     private static final Espn.League[] ALL = {
             // ⚽ calcio
-            Espn.league("ita.2"), Espn.league("ita.1"), Espn.league("eng.1"), Espn.league("esp.1"),
+            Espn.league("ita.1"), Espn.league("ita.2"), Espn.league("eng.1"), Espn.league("esp.1"),
             Espn.league("ger.1"), Espn.league("uefa.champions"),
             new Espn.League("soccer", "fra.1", "Ligue 1", "🇫🇷"),
             new Espn.League("soccer", "uefa.europa", "Europa League", "🇪🇺"),
@@ -118,7 +118,7 @@ public class LiveScreen extends Screen {
     @Override
     public void refresh() {
         long age = System.currentTimeMillis() - loadedAt;
-        if (loadedAt != 0 && age < (anyLive ? 45_000 : 5 * 60_000)) return;
+        if (loadedAt != 0 && age < (anyLive ? 20_000 : 3 * 60_000)) return;
         loadedAt = System.currentTimeMillis();
         final int my = ++token;
         final boolean live = onlyLive;
@@ -130,7 +130,7 @@ public class LiveScreen extends Screen {
             List<Espn.League> chosen = new ArrayList<>();
             for (Espn.League l : ALL) if (sport.isEmpty() || l.sport.equals(sport)) chosen.add(l);
             List<java.util.concurrent.Future<String>> fut = new ArrayList<>();
-            for (Espn.League l : chosen) fut.add(FETCH.submit(() -> Net.sync("sb-" + l.code + "-" + day, Espn.scoreboardUrl(l, day), null, 40_000)));
+            for (Espn.League l : chosen) fut.add(FETCH.submit(() -> Net.sync("sb-" + l.code + "-" + day, Espn.scoreboardUrl(l, day), null, 15_000)));
             for (int li = 0; li < chosen.size(); li++) {
                 Espn.League l = chosen.get(li);
                 String body = null;
@@ -217,32 +217,64 @@ public class LiveScreen extends Screen {
         return p;
     }
 
-    private View row(Espn.Match m, String hl) {
-        LinearLayout r = Ui.row(a);
-        r.setPadding(dp(4), dp(3), dp(4), dp(3));
-        Ui.focusable(r, 6, m.live() ? 0xFF2A1A1C : Ui.SURFACE);
-        String st = m.live() ? SportViews.shortStatus(m.detail) : m.done() ? "FIN" : m.stale() ? Espn.hour(m.time) + "\n" + m.staleLabel() : Espn.hour(m.time);
-        TextView s = Ui.lines(Ui.bold(a, st, m.stale() ? 9 : 10, m.live() ? Ui.RED : m.stale() ? Ui.ORANGE : Ui.FAINT), 2);
-        r.addView(s, new LinearLayout.LayoutParams(dp(44), ViewGroup.LayoutParams.WRAP_CONTENT));
-        LinearLayout teams = Ui.col(a);
-        teams.addView(teamLine(m.home, hl, m));
-        teams.addView(teamLine(m.away, hl, m));
-        r.addView(teams, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        if (!m.leagueCode.isEmpty() && "soccer".equals(Espn.league(m.leagueCode).sport)) r.setOnClickListener(v -> a.open(new MatchScreen(a, m)));
-        return r;
+    /** Ultimo punteggio visto per ogni partita: se cambia è un gol/punto → riga evidenziata e avviso. */
+    private static final java.util.Map<String, String> LAST = new java.util.HashMap<>();
+    private static final java.util.Map<String, Long> FLASH = new java.util.HashMap<>();
+
+    private boolean scored(Espn.Match m) {
+        if (!m.live() && !m.done()) return false;
+        String now = m.home.score + "-" + m.away.score;
+        String prev = LAST.put(m.id, now);
+        String sp = Espn.SPORT_OF.containsKey(m.leagueCode) ? Espn.SPORT_OF.get(m.leagueCode) : "soccer";
+        if (prev != null && !prev.equals(now) && (sp.equals("soccer") || sp.equals("hockey"))) {
+            FLASH.put(m.id, System.currentTimeMillis());
+            a.toast((sp.equals("soccer") ? "⚽ GOL!  " : "🏒 GOL!  ") + m.home.shortName + " " + m.home.score + " - " + m.away.score + " " + m.away.shortName);
+        }
+        Long f = FLASH.get(m.id);
+        return f != null && System.currentTimeMillis() - f < 90_000;
     }
 
-    private View teamLine(Espn.Team t, String hl, Espn.Match m) {
+    /** Riga "tabellone": stato | casa | punteggio | ospite, tutto su una riga. */
+    private View row(Espn.Match m, String hl) {
+        boolean flash = scored(m);
+        LinearLayout r = Ui.row(a);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(dp(4), dp(4), dp(4), dp(4));
+        Ui.focusable(r, 6, flash ? 0xFF4A3A10 : m.live() ? 0xFF2A1A1C : Ui.SURFACE);
+        String st = m.live() ? SportViews.shortStatus(m.detail) : m.done() ? "FIN" : m.stale() ? m.staleLabel() : Espn.hour(m.time);
+        TextView s = Ui.lines(Ui.bold(a, st, m.stale() ? 8 : 10, m.live() ? Ui.RED : m.stale() ? Ui.ORANGE : Ui.FAINT), 2);
+        s.setGravity(Gravity.CENTER);
+        r.addView(s, new LinearLayout.LayoutParams(dp(40), ViewGroup.LayoutParams.WRAP_CONTENT));
+        r.addView(side(m.home, hl, m, true), Ui.weightW(1));
+        String score = (m.live() || m.done()) ? m.home.score + " - " + m.away.score : "–";
+        TextView sc = Ui.bold(a, score, 13, flash ? 0xFF000000 : m.live() ? 0xFFFFFFFF : Ui.TEXT);
+        sc.setGravity(Gravity.CENTER);
+        sc.setPadding(dp(6), dp(2), dp(6), dp(2));
+        sc.setBackground(Ui.round(flash ? Ui.ACCENT : m.live() ? Ui.RED : Ui.SURFACE_2, dp(6)));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sp.setMargins(dp(5), 0, dp(5), 0);
+        sc.setMinWidth(dp(46));
+        r.addView(sc, sp);
+        r.addView(side(m.away, hl, m, false), Ui.weightW(1));
+        if (!m.leagueCode.isEmpty() && "soccer".equals(Espn.league(m.leagueCode).sport)) r.setOnClickListener(v -> a.open(new MatchScreen(a, m)));
+        LinearLayout w = Ui.col(a);
+        w.addView(r);
+        w.addView(Ui.space(a, 1, 3));
+        return w;
+    }
+
+    private View side(Espn.Team t, String hl, Espn.Match m, boolean home) {
         LinearLayout l = Ui.row(a);
-        ImageView logo = Ui.image(a, 14, 14);
+        l.setGravity(Gravity.CENTER_VERTICAL | (home ? Gravity.END : Gravity.START));
+        ImageView logo = Ui.image(a, 16, 16);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         Img.load(logo, t.logo, 48);
-        l.addView(logo);
-        l.addView(Ui.space(a, 5, 1));
         boolean me = hl != null && hl.equals(t.id);
-        TextView n = Ui.oneLine(me ? Ui.bold(a, t.shortName, 12, Ui.ACCENT) : Ui.text(a, t.shortName, 12, m.done() && !t.winner ? Ui.MUTED : Ui.TEXT));
-        l.addView(n, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        if (m.live() || m.done()) l.addView(Ui.bold(a, t.score, 12, m.live() ? Ui.RED : Ui.TEXT));
+        TextView n = Ui.oneLine(me ? Ui.bold(a, t.shortName, 12, Ui.ACCENT)
+                : t.winner && m.done() ? Ui.bold(a, t.shortName, 12, Ui.TEXT) : Ui.text(a, t.shortName, 12, m.done() && !t.winner ? Ui.MUTED : Ui.TEXT));
+        n.setGravity(home ? Gravity.END : Gravity.START);
+        if (home) { l.addView(n, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1)); l.addView(Ui.space(a, 4, 1)); l.addView(logo); }
+        else { l.addView(logo); l.addView(Ui.space(a, 4, 1)); l.addView(n, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1)); }
         return l;
     }
 }
