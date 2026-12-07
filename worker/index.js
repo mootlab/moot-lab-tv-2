@@ -1,4 +1,5 @@
 import { kitchenApi, wineApi } from "./life.js";
+import { airWatch, airLog } from "./air.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo } from "./mobile.js";
 /**
@@ -68,7 +69,7 @@ export default {
       if (reqKey && reqKey !== env.APP_KEY && !family && !url.pathname.startsWith("/tg/")) await env.KV.put(badKey, String(n + 1), { expirationTtl: 3700 });
     }
     if (family) {
-      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/data", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
+      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/data", "/api/air", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
       if (!ok) return new Response("Non disponibile in questa versione", { status: 404 });
       env = new Proxy(env, { get: (t, p) => (p === "APP_KEY" ? famKey : p === "FAMILY" ? true : p === "__realKey" ? t.APP_KEY : t[p]) });
     }
@@ -151,6 +152,11 @@ export default {
       const name = url.searchParams.get("name") || "";
       if (!["topsites", "prices", "fun", "esports"].includes(name)) return json({ error: "nome non valido" }, 400);
       return json((await env.KV.get(name + "_ext", "json")) || {});
+    }
+
+    if (url.pathname === "/api/air") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      return json(await airLog(env));
     }
 
     // bollette di casa (solo mia): tariffe bloccate e confronto col mercato
@@ -422,7 +428,7 @@ const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));const r=await fetch(
     env = withStore(env);
     if (event.cron === "* * * * *") {
       // ogni minuto: partita del Verona (gol in tempo reale) e notizie sempre fresche
-      ctx.waitUntil(Promise.all([hellasLive(env).catch((e) => console.log("hellas", e)), warmNews(env).catch((e) => console.log("news", e))]));
+      ctx.waitUntil(Promise.all([hellasLive(env).catch((e) => console.log("hellas", e)), warmNews(env).catch((e) => console.log("news", e)), airWatch(env).catch((e) => console.log("air", e))]));
       return;
     }
     ctx.waitUntil(run(env, false));

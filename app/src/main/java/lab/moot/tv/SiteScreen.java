@@ -35,6 +35,11 @@ public class SiteScreen extends Screen {
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header(Config.SITE_NAME + "  ·  thesingletracks.com", "Control Center", Ui.GREEN));
+        LinearLayout sbar = Ui.row(a);
+        rivalChip = Ui.chip(a, "🚀 Noi e la concorrenza: siti di trail e corsa più visitati", v -> a.open(new RivalsScreen(a)));
+        sbar.addView(rivalChip);
+        main.addView(sbar);
+        main.addView(Ui.space(a, 1, 6));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         left = Ui.col(a);
@@ -50,7 +55,8 @@ public class SiteScreen extends Screen {
         return root;
     }
 
-    @Override public View firstFocus() { return first; }
+    private View rivalChip;
+    @Override public View firstFocus() { return first != null ? first : rivalChip; }
     @Override public void tick() { super.tick(); refresh(); }
 
     @Override

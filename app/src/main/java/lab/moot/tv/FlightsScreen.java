@@ -30,11 +30,44 @@ public class FlightsScreen extends Screen {
 
     private static final double VRN_LAT = 45.3957, VRN_LON = 10.8885; // aeroporto Valerio Catullo
     private static final String[] HEMS_TYPES = {"EC35", "H135", "EC45", "H145", "B429", "A109", "A169", "A139", "AW139", "AW169", "EC30", "AS65"};
+    private static final java.util.Map<String, String> TYPES = new java.util.HashMap<>(), AIRLINES = new java.util.HashMap<>();
+    static {
+        String[] t = {"B738", "Boeing 737-800", "B38M", "Boeing 737 MAX 8", "B737", "Boeing 737-700", "B739", "Boeing 737-900", "B39M", "Boeing 737 MAX 9",
+                "A320", "Airbus A320", "A20N", "Airbus A320neo", "A321", "Airbus A321", "A21N", "Airbus A321neo", "A319", "Airbus A319", "A19N", "Airbus A319neo", "A318", "Airbus A318",
+                "BCS1", "Airbus A220-100", "BCS3", "Airbus A220-300", "A332", "Airbus A330-200", "A333", "Airbus A330-300", "A339", "Airbus A330neo", "A359", "Airbus A350-900", "A35K", "Airbus A350-1000",
+                "A388", "Airbus A380", "B752", "Boeing 757", "B763", "Boeing 767", "B77W", "Boeing 777-300ER", "B772", "Boeing 777-200", "B788", "Boeing 787-8", "B789", "Boeing 787-9", "B78X", "Boeing 787-10",
+                "B744", "Boeing 747-400", "B748", "Boeing 747-8", "E190", "Embraer 190", "E195", "Embraer 195", "E290", "Embraer E2-190", "E295", "Embraer E2-195", "E75L", "Embraer 175", "E145", "Embraer 145",
+                "AT72", "ATR 72", "AT76", "ATR 72-600", "AT75", "ATR 72-500", "AT45", "ATR 42", "DH8D", "Dash 8-400", "CRJ9", "Bombardier CRJ900", "CRJ7", "Bombardier CRJ700", "SB20", "Saab 2000",
+                "C25A", "Cessna Citation (jet privato)", "C56X", "Cessna Citation Excel (jet privato)", "C68A", "Citation Latitude (jet privato)", "PC12", "Pilatus PC-12", "PC24", "Pilatus PC-24 (jet privato)",
+                "GLF6", "Gulfstream G650 (jet privato)", "GLEX", "Bombardier Global (jet privato)", "C172", "Cessna 172 (turismo)", "P28A", "Piper (turismo)", "DA40", "Diamond DA40 (turismo)",
+                "EC35", "Airbus H135 (elicottero)", "H135", "Airbus H135 (elicottero)", "EC45", "Airbus H145 (elicottero)", "H145", "Airbus H145 (elicottero)", "A139", "Leonardo AW139 (elicottero)",
+                "A169", "Leonardo AW169 (elicottero)", "A109", "Leonardo AW109 (elicottero)", "B429", "Bell 429 (elicottero)", "R44", "Robinson R44 (elicottero)", "C130", "Lockheed C-130 (militare)",
+                "C27J", "Alenia C-27J (militare)", "EUFI", "Eurofighter (militare)", "F35", "F-35 (militare)", "K35R", "Boeing KC-135 (rifornimento)", "A400", "Airbus A400M (militare)"};
+        for (int i = 0; i < t.length; i += 2) TYPES.put(t[i], t[i + 1]);
+        String[] l = {"RYR", "Ryanair", "RUK", "Ryanair UK", "VOE", "Volotea", "EZY", "easyJet", "EJU", "easyJet Europe", "EZS", "easyJet Svizzera", "ITY", "ITA Airways", "DLH", "Lufthansa", "CLH", "Lufthansa CityLine",
+                "BAW", "British Airways", "AFR", "Air France", "KLM", "KLM", "WZZ", "Wizz Air", "WMT", "Wizz Air Malta", "NOS", "Neos", "TVF", "Transavia France", "TRA", "Transavia", "EXS", "Jet2", "SWR", "Swiss",
+                "AUA", "Austrian", "BEL", "Brussels Airlines", "SAS", "SAS", "TOM", "TUI", "TUI", "TUIfly", "NAX", "Norwegian", "NSZ", "Norwegian", "VLG", "Vueling", "IBE", "Iberia", "AEE", "Aegean",
+                "THY", "Turkish Airlines", "PGT", "Pegasus", "UAE", "Emirates", "QTR", "Qatar Airways", "ETD", "Etihad", "DAL", "Delta", "UAL", "United", "AAL", "American Airlines", "CFG", "Condor",
+                "EWG", "Eurowings", "SXS", "SunExpress", "LOT", "LOT Polish", "CSA", "Czech Airlines", "ROT", "Tarom", "ELY", "El Al", "ISR", "Israir", "TAP", "TAP Portugal", "FIN", "Finnair",
+                "IAM", "Aeronautica Militare", "AMI", "Aeronautica Militare", "LBT", "Nouvelair", "TAR", "Tunisair", "RAM", "Royal Air Maroc", "MSR", "EgyptAir", "SEU", "Sky Express", "AEA", "Air Europa",
+                "BCS", "European Air Transport (DHL)", "DHK", "DHL", "FDX", "FedEx", "UPS", "UPS", "CLX", "Cargolux", "GEC", "Lufthansa Cargo", "MXY", "Moxy", "SVA", "Saudia", "OAW", "Helvetic", "LZB", "Bulgaria Air"};
+        for (int i = 0; i < l.length; i += 2) AIRLINES.put(l[i], l[i + 1]);
+    }
+
+    static String typeName(String t) { String n = TYPES.get(t == null ? "" : t.toUpperCase(Locale.ROOT)); return n != null ? n : t; }
+
+    static String airline(String cs) {
+        if (cs == null || cs.length() < 4) return "";
+        String n = AIRLINES.get(cs.substring(0, 3).toUpperCase(Locale.ROOT));
+        return n != null ? n : cs.matches("^I-?[A-Z]{4}$") ? "privato (Italia)" : "";
+    }
+
     private Radar radar;
     private LinearLayout list, side;
     private View first;
     private long loadedAt;
     private final Map<String, String> routes = new HashMap<>();
+    private JSONObject board;
 
     public FlightsScreen(MainActivity a) { super(a); }
 
@@ -46,11 +79,13 @@ public class FlightsScreen extends Screen {
         root.addView(main);
         main.addView(header("✈️ Voli su Verona", "Aerei ed elicotteri in diretta entro 60 km dal Catullo · emergenze nel mondo · si aggiorna ogni 20 secondi", 0xFF4FA3FF));
         LinearLayout bar = Ui.row(a);
-        TextView dep = Ui.chip(a, "🛫 Partenze e 🛬 arrivi (sito aeroporto)", v -> a.open(new WebScreen(a, "Aeroporto di Verona", "https://www.aeroportoverona.it/it_it/voli/partenze")));
+        TextView dep = Ui.chip(a, "🗓 Orari ufficiali (sito aeroporto)", v -> a.open(new WebScreen(a, "Aeroporto di Verona", "https://www.aeroportoverona.it/it_it/voli/partenze")));
         first = dep;
         bar.addView(dep);
         bar.addView(Ui.space(a, 8, 1));
         bar.addView(Ui.chip(a, "🌍 Mappa completa", v -> a.open(new WebScreen(a, "Mappa voli", "https://adsb.lol/?lat=45.40&lon=10.89&zoom=9"))));
+        bar.addView(Ui.space(a, 8, 1));
+        bar.addView(Ui.chip(a, "🚆 Treni: partenze e arrivi", v -> a.open(new TrainsScreen(a))));
         main.addView(bar);
         main.addView(Ui.space(a, 1, 8));
         LinearLayout cols = Ui.row(a);
@@ -132,7 +167,7 @@ public class FlightsScreen extends Screen {
                 }
             } catch (Exception ignored) { }
             final String emj = em.toString();
-            Net.MAIN.post(() -> render(near, emj));
+            Net.MAIN.post(() -> Backend.api("/api/air", 50_000, (o, sv) -> { if (o != null) board = o; render(near, emj); }));
         });
     }
 
@@ -147,6 +182,33 @@ public class FlightsScreen extends Screen {
         // elicotteri prima
         List<JSONObject> hs = new ArrayList<>(), pl = new ArrayList<>();
         for (JSONObject x : ac) (heli(x) ? hs : pl).add(x);
+        // tabellone di oggi: decolli e atterraggi registrati dal server minuto per minuto
+        JSONArray fl = board != null ? board.optJSONArray("flights") : null;
+        JSONArray he = board != null ? board.optJSONArray("heli") : null;
+        int dep = 0, arr = 0;
+        for (int i = 0; fl != null && i < fl.length(); i++) if ("partenza".equals(fl.optJSONObject(i).optString("kind"))) dep++; else arr++;
+        list.addView(SportViews.section(a, "🛫 Oggi al Catullo: " + dep + " partenze · 🛬 " + arr + " arrivi"));
+        java.text.SimpleDateFormat hm = new java.text.SimpleDateFormat("HH:mm", Locale.ITALY);
+        if (fl == null || fl.length() == 0) list.addView(Ui.text(a, "Il tabellone si riempie man mano: registro ogni decollo e atterraggio da stamattina.", 11, Ui.FAINT));
+        for (int i = fl == null ? -1 : fl.length() - 1, n = 0; i >= 0 && n < 10; i--, n++) {
+            JSONObject f = fl.optJSONObject(i);
+            boolean d = "partenza".equals(f.optString("kind"));
+            LinearLayout rw = Ui.row(a);
+            rw.setPadding(dp(8), dp(4), dp(8), dp(4));
+            Ui.focusable(rw, 8, Ui.SURFACE);
+            rw.addView(Ui.bold(a, (d ? "🛫 " : "🛬 ") + hm.format(new java.util.Date(f.optLong("t"))), 12, d ? Ui.ACCENT : Ui.GREEN), new LinearLayout.LayoutParams(dp(78), ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout c = Ui.col(a);
+            String al = airline(f.optString("cs"));
+            c.addView(Ui.oneLine(Ui.bold(a, f.optString("cs") + (al.isEmpty() ? "" : " · " + al) + (f.optString("route").isEmpty() ? "" : " · " + f.optString("route")), 12, Ui.TEXT)));
+            c.addView(Ui.oneLine(Ui.text(a, typeName(f.optString("type")), 10, Ui.MUTED)));
+            rw.addView(c, Ui.weightW(1));
+            list.addView(rw);
+            list.addView(Ui.space(a, 1, 3));
+        }
+        int up = 0, down = 0;
+        for (int i = 0; he != null && i < he.length(); i++) { String k = he.optJSONObject(i).optString("kind"); if (k.equals("decollo")) up++; else if (k.equals("atterraggio")) down++; }
+        list.addView(SportViews.section(a, "🚑 Elisoccorso Borgo Trento oggi: " + up + " decolli · " + down + " rientri"));
+        list.addView(Ui.text(a, "Conto stimato dai passaggi ADS-B vicino all'ospedale (se il transponder è acceso).", 10, Ui.FAINT));
         list.addView(SportViews.section(a, "🚁 Elicotteri in zona (" + hs.size() + ")"));
         if (hs.isEmpty()) list.addView(Ui.text(a, "Nessun elicottero in volo vicino a Verona adesso. L'elisoccorso compare qui quando decolla (se ha il transponder ADS-B acceso).", 11, Ui.FAINT));
         for (JSONObject x : hs) list.addView(row(x, true));
@@ -154,17 +216,27 @@ public class FlightsScreen extends Screen {
         if (pl.isEmpty()) list.addView(Ui.text(a, "Nessun aereo nel raggio di 60 km in questo momento.", 11, Ui.FAINT));
         for (JSONObject x : pl) list.addView(row(x, false));
         // emergenze nel mondo
-        side.addView(SportViews.section(a, "🚨 Emergenze in volo nel mondo"));
+        side.addView(SportViews.section(a, "🚨 Emergenze in volo"));
         int n = 0;
         try {
             JSONArray em = new JSONArray(emj);
+            List<JSONObject> vr = new ArrayList<>(), it = new ArrayList<>(), wo = new ArrayList<>();
             for (int i = 0; i < em.length(); i++) {
                 JSONObject x = em.optJSONObject(i);
+                double la = x.optDouble("lat"), lo = x.optDouble("lon");
+                if (dist(x) <= 100) vr.add(x); else if (la > 36 && la < 47.2 && lo > 6.5 && lo < 18.6) it.add(x); else wo.add(x);
+            }
+            List<JSONObject> ord = new ArrayList<>();
+            ord.addAll(vr); ord.addAll(it); ord.addAll(wo);
+            for (int i = 0; i < ord.size(); i++) {
+                JSONObject x = ord.get(i);
+                if (i == 0 || (i == vr.size() && !it.isEmpty()) || (i == vr.size() + it.size() && !wo.isEmpty()))
+                    side.addView(Ui.bold(a, i < vr.size() ? "📍 Sopra Verona" : i < vr.size() + it.size() ? "🇮🇹 In Italia" : "🌍 Nel resto del mondo", 12, Ui.MUTED));
                 LinearLayout c = Ui.col(a);
                 c.setPadding(dp(10), dp(6), dp(10), dp(6));
                 Ui.focusable(c, 8, 0xFF3A1414);
                 c.addView(Ui.bold(a, squawkText(x.optString("squawk")), 13, Ui.RED));
-                c.addView(Ui.oneLine(Ui.bold(a, Ui.or(x.optString("flight").trim(), x.optString("r")) + " · " + x.optString("t"), 12, Ui.TEXT)));
+                c.addView(Ui.oneLine(Ui.bold(a, Ui.or(x.optString("flight").trim(), x.optString("r")) + " · " + typeName(x.optString("t")) + (airline(x.optString("flight").trim()).isEmpty() ? "" : " · " + airline(x.optString("flight").trim())), 12, Ui.TEXT)));
                 c.addView(Ui.oneLine(Ui.text(a, String.format(Locale.ITALY, "%.2f, %.2f · %s piedi", x.optDouble("lat"), x.optDouble("lon"), x.optString("alt_baro")), 11, Ui.MUTED)));
                 side.addView(c);
                 side.addView(Ui.space(a, 1, 5));
@@ -199,7 +271,9 @@ public class FlightsScreen extends Screen {
         String route = routes.get(cs);
         String alt = "ground".equals(x.optString("alt_baro")) ? "a terra" : x.optInt("alt_baro") > 0 ? String.format(Locale.ITALY, "%,d m", Math.round(x.optInt("alt_baro") * 0.3048)) : "";
         String vs = x.optInt("baro_rate") > 500 ? " ↗ sale" : x.optInt("baro_rate") < -500 ? " ↘ scende" : "";
-        r.addView(Ui.oneLine(Ui.text(a, (route != null && !route.isEmpty() ? route + " · " : "") + x.optString("t") + " · " + alt + vs
+        String al = airline(cs);
+        r.addView(Ui.oneLine(Ui.bold(a, typeName(x.optString("t")) + (al.isEmpty() ? "" : " · " + al), 11, Ui.ACCENT)));
+        r.addView(Ui.oneLine(Ui.text(a, (route != null && !route.isEmpty() ? route + " · " : "") + alt + vs
                 + (x.has("gs") ? String.format(Locale.ITALY, " · %.0f km/h", x.optDouble("gs") * 1.852) : "") + (sq.isEmpty() ? "" : " · " + squawkText(sq)), 11, emerg ? Ui.RED : Ui.MUTED)));
         LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, 0, 0, dp(4));
