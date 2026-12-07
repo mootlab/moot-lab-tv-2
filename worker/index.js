@@ -132,6 +132,17 @@ export default {
     if (url.pathname === "/app/icon.png") {
       return new Response(Uint8Array.from(atob(ICON_PNG), (c) => c.charCodeAt(0)), { headers: { "content-type": "image/png", "cache-control": "public, max-age=604800" } });
     }
+    // ---- dati calcolati da GitHub (classifiche F1/MotoGP, velocità del sito): li salva il backend su D1
+    if (url.pathname === "/api/ext" && req.method === "POST") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      const name = url.searchParams.get("name") || "";
+      if (!["sports_ext", "speed_ext"].includes(name)) return json({ error: "nome non valido" }, 400);
+      const body = await req.text();
+      try { JSON.parse(body); } catch (e) { return json({ error: "JSON non valido" }, 400); }
+      await env.KV.put(name, body);
+      return json({ ok: true, bytes: body.length });
+    }
+
     // ---- app iPhone (MOOT News): service worker, lettore, notifiche, bot Telegram
     if (url.pathname === "/app-sw.js") return new Response(swScript(), { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache", "service-worker-allowed": "/" } });
     if (url.pathname.startsWith("/tg/") && req.method === "POST") {
