@@ -151,7 +151,7 @@ public class BikeScreen extends Screen {
         TextView gar = Ui.oneLine(Ui.bold(a, "🚲 Apri il mio garage: bici, km e lavori ›", 12, Ui.ACCENT));
         gar.setPadding(dp(8), dp(6), dp(8), dp(6));
         Ui.focusable(gar, 8, Ui.SURFACE_2);
-        gar.setOnClickListener(v -> a.open(new GarageScreen(a)));
+        gar.setOnClickListener(gv -> a.open(new GarageScreen(a)));
         right.addView(gar);
         if (first == null) first = gar;
         JSONArray bikes = b.optJSONArray("bikes");
