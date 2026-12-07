@@ -265,6 +265,13 @@ jobs:
             k=$APP_KEY; [ $who = genitori ] && k=$FAM
             curl -s --max-time 120 "$WORKER_URL/tv/$k.apk" -o dl.apk || true
             echo "::notice title=Download $who::$( [ "$(head -c 2 dl.apk)" = "PK" ] && echo 'APK valido' || echo 'NON valido') $(stat -c %s dl.apk 2>/dev/null) byte"
+            # controllo da installatore Android: firma, pacchetto, versione, SDK minimo; e che sia identico a quello compilato
+            BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+            SRC=MOOT-LAB-TV.apk; [ $who = genitori ] && SRC=MOOT-LAB-TV-genitori.apk
+            SIG=$($BT/apksigner verify --verbose --print-certs dl.apk 2>&1 | grep -E "Verified using|DOES NOT VERIFY|ERROR|certificate SHA-256" | tr '\n' ' ' | cut -c1-400)
+            BADGE=$($BT/aapt dump badging dl.apk 2>&1 | grep -E "^package:|sdkVersion|targetSdkVersion|native-code" | tr '\n' ' ' | cut -c1-300)
+            SAME=$([ "$(sha256sum < dl.apk)" = "$(sha256sum < $SRC)" ] && echo "identico al compilato" || echo "DIVERSO dal compilato")
+            echo "::notice title=Installabilità $who::$SAME · $SIG · $BADGE"
           done
       # Senza backend (APK senza chiavi): release pubblica con link fisso.
       - name: Pubblica come release "latest"
