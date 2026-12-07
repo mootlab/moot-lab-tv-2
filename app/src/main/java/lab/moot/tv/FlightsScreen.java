@@ -240,8 +240,8 @@ public class FlightsScreen extends Screen {
                 if (Math.hypot(px - cx, py - cy) > R) continue;
                 String sq = x.optString("squawk");
                 boolean em = sq.equals("7700") || sq.equals("7600") || sq.equals("7500");
-                boolean h = heli(x);
-                p.setColor(em ? 0xFFE74C3C : h ? 0xFFFFD23F : 0xFFE6EEF8);
+                boolean hel = heli(x);
+                p.setColor(em ? 0xFFE74C3C : hel ? 0xFFFFD23F : 0xFFE6EEF8);
                 float s = Math.max(9, w / 70);
                 c.save();
                 c.translate(px, py);
