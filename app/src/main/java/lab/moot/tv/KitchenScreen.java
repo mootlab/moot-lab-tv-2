@@ -28,6 +28,7 @@ public class KitchenScreen extends Screen {
     private long loadedAt;
     private JSONObject data;
     private boolean showMine;
+    private String listKey = "daily";
 
     public KitchenScreen(MainActivity a) { super(a); }
 
@@ -44,10 +45,12 @@ public class KitchenScreen extends Screen {
         Calendar now = Calendar.getInstance();
         TextView season = Ui.chip(a, "🧺 Di stagione · " + now.get(Calendar.DAY_OF_MONTH) + " " + SeasonScreen.MONTHS[now.get(Calendar.MONTH)].toLowerCase(Locale.ITALY), v -> a.open(new SeasonScreen(a)));
         first = season;
-        bar.addView(Ui.chip(a, "🍽 Ricette del giorno", v -> { showMine = false; render(); }));
+        bar.addView(Ui.chip(a, "🍽 Ricette del giorno", v -> { showMine = false; listKey = "daily"; render(); }));
         bar.addView(Ui.space(a, 8, 1));
         if (!Config.GENITORI) {
-            mineChip = Ui.chip(a, "📖 Le mie ricette", v -> { showMine = true; render(); });
+            bar.addView(Ui.chip(a, "✅ Per me: senza uova e lattosio", v -> { showMine = false; listKey = "safe"; render(); }));
+            bar.addView(Ui.space(a, 8, 1));
+            mineChip = Ui.chip(a, "📖 Le mie ricette", v -> { showMine = true; listKey = "mine"; render(); });
             bar.addView(mineChip);
             bar.addView(Ui.space(a, 8, 1));
         }
@@ -87,13 +90,17 @@ public class KitchenScreen extends Screen {
 
     private void render() {
         grid.removeAllViews();
-        JSONArray arr = data == null ? null : data.optJSONArray(showMine ? "mine" : "daily");
+        JSONArray arr = data == null ? null : data.optJSONArray(listKey);
         if (arr == null || arr.length() == 0) {
             grid.addView(empty(showMine ? "Nessuna ricetta ancora. Scrivimela in chat (anche a parole tue): la sistemo passo per passo, spiegata da principiante, e compare qui senza aggiornare l'app."
                     : "Ricette non disponibili in questo momento."));
             return;
         }
-        if (!Config.GENITORI && !showMine) {
+        if (listKey.equals("safe")) {
+            TextView t = Ui.bold(a, "Ricette pensate per te: niente uova e niente latte. Ogni ricetta ha la lista della spesa e i passaggi spiegati uno alla volta, con i trucchi per non sbagliare.", 12, Ui.GREEN);
+            t.setPadding(dp(4), 0, 0, dp(8));
+            grid.addView(t);
+        } else if (!Config.GENITORI && !showMine) {
             TextView warn = Ui.text(a, "Uovo e lattosio li cerco negli ingredienti della ricetta: è un aiuto, non una garanzia. Controlla sempre le etichette dei prodotti.", 11, Ui.FAINT);
             warn.setPadding(dp(4), 0, 0, dp(8));
             grid.addView(warn);
@@ -127,7 +134,7 @@ public class KitchenScreen extends Screen {
             c.addView(Ui.space(a, 1, 6));
         }
         c.addView(Ui.lines(Ui.bold(a, r.optString("title"), 14, Ui.TEXT), 2));
-        String meta = Ui.or(r.optString("source"), "Le mie ricette") + (r.optInt("time") > 0 ? " · " + r.optInt("time") + " min" : "") + (r.optString("difficulty").isEmpty() ? "" : " · " + r.optString("difficulty"));
+        String meta = (r.optString("category").isEmpty() ? "" : r.optString("category") + " · ") + Ui.or(r.optString("source"), "Le mie ricette") + (r.optInt("time") > 0 ? " · " + r.optInt("time") + " min" : "") + (r.optString("difficulty").isEmpty() ? "" : " · " + r.optString("difficulty"));
         c.addView(Ui.oneLine(Ui.text(a, meta, 11, Ui.MUTED)));
         if (!Config.GENITORI) c.addView(allergyLine(a, r, 12));
         c.setOnClickListener(v -> a.open(new RecipeScreen(a, r)));

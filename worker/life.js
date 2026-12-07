@@ -1,3 +1,4 @@
+import { SAFE_RECIPES } from "./recipes_safe.js";
 // Cucina e vino: ricette del giorno (GialloZafferano, Gambero Rosso) con ingredienti letti dalla pagina
 // e controllo uovo/lattosio, le mie ricette (scritte in chat, in D1), la cantina e la guida ai vini.
 
@@ -24,7 +25,11 @@ const MILK = [/\blatte\b(?!\s+(di|d')\s*(cocco|mandorl|soia|riso|avena|nocciol))
 const MILK_MAYBE = [/cioccolat/, /\bbrioche/, /\bpanettone/, /\bpandoro/, /biscott/, /sfoglia/, /\bpane al latte/, /\bpesto\b/, /\bcrema\b/];
 
 export function allergens(text) {
-  const t = String(text || "").toLowerCase();
+  // "senza latte", "senza uova", "vegano": non sono ingredienti, li tolgo prima di cercare
+  const t = String(text || "").toLowerCase()
+    .replace(/senza (latte|lattosio|uova|uovo|burro|formaggio)(,? (e|né|o) (latte|lattosio|uova|uovo|burro|formaggio))*/g, " ")
+    .replace(/formaggios[oa]/g, " ")
+    .replace(/(biscott\w*|frollin\w*|panna|crema|cioccolat\w*) (vegan\w*|vegetal\w*)/g, " ");
   if (/senza lattosio|delattosat|lactose.free/.test(t)) return { egg: EGG.some((r) => r.test(t)) ? "si" : EGG_MAYBE.some((r) => r.test(t)) ? "forse" : "", milk: "" };
   return {
     egg: EGG.some((r) => r.test(t)) ? "si" : EGG_MAYBE.some((r) => r.test(t)) ? "forse" : "",
@@ -124,7 +129,7 @@ async function dailyRecipes() {
 export async function kitchenApi(env, force) {
   const daily = (await cached(env, "kitchen_daily", force ? 0 : 3 * 3600000, dailyRecipes)) || [];
   const mine = (await env.KV.get("recipes", "json")) || [];
-  return { at: Date.now(), daily, mine: mine.map((r) => ({ ...r, ...markIngredients(r.ingredients || []) })) };
+  return { at: Date.now(), daily, mine: mine.map((r) => ({ ...r, ...markIngredients(r.ingredients || []) })), safe: SAFE_RECIPES.map((r) => ({ ...r, ...markIngredients(r.ingredients || []) })) };
 }
 
 // ------------------------------------------------------------------ vino: guida (dati pubblici, aggiornati da Claude) + cantina (in D1)

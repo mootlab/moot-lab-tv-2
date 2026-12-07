@@ -158,7 +158,7 @@ export default {
       if (url.pathname === "/api/wine") return json(await wineApi(env)); // solo mia (la famiglia non arriva qui)
       const k = await kitchenApi(env, url.searchParams.get("fresh") === "1");
       // genitori: niente segni sugli allergeni (sono miei) e niente le mie ricette
-      if (env.FAMILY) return json({ at: k.at, daily: k.daily.map(({ egg, milk, ...r }) => ({ ...r, ingredients: (r.ingredients || []).map((i) => ({ t: i.t })) })), mine: [] });
+      if (env.FAMILY) return json({ at: k.at, daily: k.daily.map(({ egg, milk, ...r }) => ({ ...r, ingredients: (r.ingredients || []).map((i) => ({ t: i.t })) })), mine: [], safe: [] });
       return json(k);
     }
 

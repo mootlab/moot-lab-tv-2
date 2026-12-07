@@ -47,7 +47,7 @@ public class RecipeScreen extends Screen {
         cols.setGravity(Gravity.TOP);
         // ingredienti
         LinearLayout ing = Ui.panel(a);
-        ing.addView(Ui.bold(a, "🧺 Ingredienti", 16, Ui.TEXT));
+        ing.addView(Ui.bold(a, r.optBoolean("safe") ? "🛒 Lista della spesa" : "🧺 Ingredienti", 16, Ui.TEXT));
         ing.addView(Ui.space(a, 1, 6));
         JSONArray list = r.optJSONArray("ingredients");
         if (list == null || list.length() == 0) ing.addView(Ui.text(a, "Ingredienti non letti dalla pagina: aprila qui sotto e controlla tu uovo e lattosio.", 13, Ui.MUTED));
@@ -64,6 +64,11 @@ public class RecipeScreen extends Screen {
             TextView tv = hit || maybe ? Ui.bold(a, "• " + t + tagTxt, 15, KitchenScreen.ALLERGY) : Ui.text(a, "• " + t, 15, Ui.TEXT);
             tv.setPadding(0, dp(3), 0, dp(3));
             ing.addView(tv);
+        }
+        if (!r.optString("note").isEmpty()) {
+            TextView nt = Ui.text(a, "⚠️ " + r.optString("note"), 12, Ui.ACCENT);
+            nt.setPadding(0, dp(10), 0, 0);
+            ing.addView(nt);
         }
         ScrollView is = new ScrollView(a);
         is.setVerticalScrollBarEnabled(false);
