@@ -36,7 +36,9 @@ export default {
     // link di installazione temporaneo (48 ore, senza chiave): /t/<codice> → APK casa o genitori
     if (url.pathname.startsWith("/t/")) {
       const pin = url.pathname.slice(3).replace(/\.apk$/, "");
-      const c = await env.KV.get("tmpdl", "json");
+      // più link temporanei insieme (uno per chiave "tmpdl:<codice>"); "tmpdl" è il formato del primo link creato
+      let c = pin ? await env.KV.get("tmpdl:" + pin, "json") : null;
+      if (!c) { const old = await env.KV.get("tmpdl", "json"); if (old && old.pin === pin) c = old; }
       if (!c || !pin || c.pin !== pin || Date.now() > c.exp) return new Response("Codice scaduto o non valido", { status: 404 });
       const apk = await apkFromGitHub(env, c.name).catch(() => null);
       if (!apk) return new Response("APK non disponibile", { status: 503 });
@@ -199,7 +201,7 @@ export default {
         const b = await req.json().catch(() => ({}));
         const pin = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
         const c = { pin, name: b.per === "casa" ? "apk" : "apk_genitori", exp: Date.now() + 48 * 3600000 };
-        await env.KV.put("tmpdl", JSON.stringify(c), { expirationTtl: 48 * 3600 });
+        await env.KV.put("tmpdl:" + pin, JSON.stringify(c), { expirationTtl: 48 * 3600 });
         return json({ ok: true, url: `${url.origin}/t/${pin}`, exp: c.exp, per: b.per === "casa" ? "casa" : "genitori" });
       }
       if (url.pathname === "/impostazioni/api" && req.method === "POST") {
