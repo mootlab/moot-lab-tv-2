@@ -33,6 +33,13 @@ def fuel():
         if p <= 0.3 or p > 4: continue
         self_ = (d.get("isSelf") or "0").strip() == "1"
         by.setdefault((kind, self_), []).append((p, sid))
+    import math
+    HOME = (45.429, 11.043)  # centro del CAP 37132 (Verona est)
+    def km(sid):
+        a, b = st[sid]["lat"], st[sid]["lon"]
+        if not a or not b: return 999
+        dx = (b - HOME[1]) * 111.32 * math.cos(math.radians(HOME[0])); dy = (a - HOME[0]) * 110.57
+        return math.hypot(dx, dy)
     out = {}
     for kind in ("benzina", "diesel", "gpl", "metano"):
         s = by.get((kind, True)) or []
@@ -42,7 +49,9 @@ def fuel():
         cheap = sorted(allp)[:5]
         out[kind] = {"self": round(statistics.median([p for p, _ in s]), 3) if s else None, "servito": round(statistics.median([p for p, _ in sv]), 3) if sv else None,
                      "min": round(cheap[0][0], 3), "n": len(allp),
-                     "cheapest": [{"price": p, **{k: st[sid][k] for k in ("name", "addr", "city")}} for p, sid in cheap]}
+                     "cheapest": [{"price": p, **{k: st[sid][k] for k in ("name", "addr", "city")}} for p, sid in cheap],
+                     # vicino a casa: entro 7 km, i più economici, con la distanza
+                     "near": [{"price": p, "km": round(km(sid), 1), **{k: st[sid][k] for k in ("name", "addr", "city")}} for p, sid in sorted([x for x in allp if km(x[1]) <= 7])[:6]]}
     return out
 
 def ecb(series):
@@ -81,6 +90,16 @@ res = {"at": int(datetime.datetime.now().timestamp() * 1000)}
 try: res["fuel"] = fuel()
 except Exception as e: print("::warning title=Carburanti::", e); res["fuel"] = {}
 res["costs"] = costs()
+# luce: prezzo all'ingrosso orario della zona Nord (Energy-Charts), media di oggi e degli ultimi 30 giorni
+try:
+    import time as _t
+    end = int(_t.time()); start = end - 30 * 86400
+    j = json.loads(get(f"https://api.energy-charts.info/price?bzn=IT-North&start={start}&end={end}", 60))
+    pts = [(t, p) for t, p in zip(j.get("unix_seconds", []), j.get("price", [])) if p is not None]
+    pr = [p for _, p in pts]; day = [p for t, p in pts if t >= end - 86400]
+    res["power"] = {"avg30": round(sum(pr) / len(pr), 1) if pr else None, "last24": round(sum(day) / len(day), 1) if day else None, "unit": "€/MWh", "zone": "Nord Italia"}
+except Exception as e:
+    print("::warning title=Prezzo luce::", str(e)[:200])
 json.dump(res, open(sys.argv[1], "w"), ensure_ascii=False)
 f = res["fuel"]
 print(f"::notice title=Carburanti Verona::benzina {f.get('benzina', {}).get('self')} diesel {f.get('diesel', {}).get('self')} impianti {f.get('benzina', {}).get('n')} · costi {len(res['costs'])}")

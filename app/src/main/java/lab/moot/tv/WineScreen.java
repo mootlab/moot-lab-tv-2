@@ -164,6 +164,8 @@ public class WineScreen extends Screen {
         TextView d = Ui.lines(Ui.text(a, w.optString("desc"), 12, Ui.MUTED), 4);
         d.setPadding(0, dp(6), 0, 0);
         c.addView(d);
+        c.addView(Ui.text(a, "OK per storia, gusto, abbinamenti e punteggi ›", 10, Ui.FAINT));
+        c.setOnClickListener(v -> a.open(new WineDetailScreen(a, w)));
         return c;
     }
 

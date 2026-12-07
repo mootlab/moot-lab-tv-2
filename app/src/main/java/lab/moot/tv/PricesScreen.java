@@ -33,6 +33,10 @@ public class PricesScreen extends Screen {
         TextView b = Ui.chip(a, "📈 Borsa e crypto", v -> a.open(new MarketsScreen(a)));
         first = b;
         bar.addView(b);
+        if (!Config.GENITORI) {
+            bar.addView(Ui.space(a, 8, 1));
+            bar.addView(Ui.chip(a, "💡 Luce, gas e acqua di casa", v -> a.open(new EnergyScreen(a))));
+        }
         main.addView(bar);
         main.addView(Ui.space(a, 1, 8));
         LinearLayout cols = Ui.row(a);
@@ -88,14 +92,17 @@ public class PricesScreen extends Screen {
         fuel.addView(tiles);
         for (String k : new String[]{"benzina", "diesel"}) {
             JSONObject x = f.optJSONObject(k);
-            JSONArray ch = x != null ? x.optJSONArray("cheapest") : null;
+            JSONArray ch = x != null ? x.optJSONArray("near") : null;
+            boolean near = ch != null && ch.length() > 0;
+            if (!near) ch = x != null ? x.optJSONArray("cheapest") : null;
             if (ch == null) continue;
             fuel.addView(Ui.space(a, 1, 8));
-            fuel.addView(Ui.bold(a, "Dove costa meno: " + k, 13, Ui.ACCENT));
+            fuel.addView(Ui.bold(a, (near ? "Più economici vicino a casa (37132, entro 7 km): " : "Dove costa meno in provincia: ") + k, 13, Ui.ACCENT));
             for (int i = 0; i < ch.length(); i++) {
                 JSONObject s = ch.optJSONObject(i);
                 LinearLayout r = Ui.row(a);
                 r.addView(Ui.bold(a, eur(s.optDouble("price")), 12, Ui.GREEN), new LinearLayout.LayoutParams(dp(80), ViewGroup.LayoutParams.WRAP_CONTENT));
+                if (s.has("km")) r.addView(Ui.text(a, String.format(Locale.ITALY, "%.1f km", s.optDouble("km")), 11, Ui.MUTED), new LinearLayout.LayoutParams(dp(56), ViewGroup.LayoutParams.WRAP_CONTENT));
                 r.addView(Ui.oneLine(Ui.text(a, s.optString("name").trim() + " · " + s.optString("addr") + ", " + s.optString("city"), 12, Ui.TEXT)), Ui.weightW(1));
                 fuel.addView(r);
             }

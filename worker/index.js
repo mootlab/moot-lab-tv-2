@@ -153,6 +153,15 @@ export default {
       return json((await env.KV.get(name + "_ext", "json")) || {});
     }
 
+    // bollette di casa (solo mia): tariffe bloccate e confronto col mercato
+    if (url.pathname === "/api/energy") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      const mine = (await env.KV.get("energy", "json")) || {};
+      const p = (await env.KV.get("prices_ext", "json")) || {};
+      const ttf = (p.costs || []).find((c) => c.name.startsWith("Gas TTF"));
+      return json({ at: Date.now(), mine, power: p.power || null, ttf: ttf || null, costs: p.costs || [] });
+    }
+
     if (url.pathname === "/api/kitchen" || url.pathname === "/api/wine") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       if (url.pathname === "/api/wine") return json(await wineApi(env)); // solo mia (la famiglia non arriva qui)
