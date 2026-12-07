@@ -107,6 +107,22 @@ jobs:
           rm -f state.json
 
       # ---------- 2. App Android
+      - name: Sonda sport (MotoGP, tennis, F1)
+        continue-on-error: true
+        run: |
+          for u in "https://api.motogp.pulselive.com/motogp/v1/results/seasons" "https://api.motogp.pulselive.com/motogp/v1/events?seasonYear=2027" "https://site.web.api.espn.com/apis/v2/sports/racing/f1/standings" "https://site.api.espn.com/apis/site/v2/sports/tennis/atp/scoreboard" "https://sports.core.api.espn.com/v2/sports/tennis/leagues/atp/rankings" "https://site.api.espn.com/apis/site/v2/sports/tennis/atp/rankings" "https://site.web.api.espn.com/apis/v2/sports/tennis/atp/rankings" "https://www.thesportsdb.com/api/v1/json/3/eventsnextleague.php?id=4407"; do
+            code=$(curl -s -o p.json -w "%{http_code}" --max-time 20 -A "Mozilla/5.0" "$u" || echo 000)
+            python3 - "$u" "$code" <<'PY' || echo "::notice title=Sport probe $code::non JSON ${u:8:70}"
+          import json,sys
+          u,c=sys.argv[1],sys.argv[2]
+          d=json.load(open('p.json'))
+          def shape(x,depth=0):
+              if isinstance(x,dict): return {k:(shape(v,depth+1) if depth<3 else type(v).__name__) for k,v in list(x.items())[:14]}
+              if isinstance(x,list): return [shape(x[0],depth+1)] if x else []
+              return type(x).__name__
+          print("::notice title=Sport probe "+c+"::"+u[8:80]+" "+json.dumps(shape(d))[:900])
+          PY
+          done
       - name: Verifica contenuti (notizie, traffico, gaming, calcio)
         if: env.CF_TOKEN != '' && env.APP_KEY != '' && env.WORKER_URL != ''
         continue-on-error: true
