@@ -374,7 +374,7 @@ export async function utmbApi(env) {
     // 1) la lista completa filtrata sul campo "sesso" di ogni atleta (il più affidabile)
     try {
       let all = [];
-      for (let off = 0; off < 600 && all.filter(isF).length < 50; off += 200) {
+      for (let off = 0; off < 1400 && all.filter(isF).length < 50; off += 200) {
         const j = await utmbJson(q.replace("&gender={g}", "").replace("limit=50&offset=0", "limit=200&offset=" + off));
         const page = j.runners || [];
         all = all.concat(page.map(runner));
@@ -392,7 +392,7 @@ export async function utmbApi(env) {
     }
     return [];
   };
-  const ranking = await kvCached(env, "utmb:ranking50b", 6 * 3600000, async () => {
+  const ranking = await kvCached(env, "utmb:ranking50c", 6 * 3600000, async () => {
     const out = {};
     for (const cat of UTMB_CATS) {
       const q = `/search/runners?category=${cat}&gender={g}&ageGroup=&nationality=&limit=50&offset=0`;
