@@ -33,6 +33,15 @@ export default {
   async fetch(req, env, ctx) {
     env = withStore(env);
     const url = new URL(req.url);
+    // link di installazione temporaneo (48 ore, senza chiave): /t/<codice> → APK casa o genitori
+    if (url.pathname.startsWith("/t/")) {
+      const pin = url.pathname.slice(3).replace(/\.apk$/, "");
+      const c = await env.KV.get("tmpdl", "json");
+      if (!c || !pin || c.pin !== pin || Date.now() > c.exp) return new Response("Codice scaduto o non valido", { status: 404 });
+      const apk = await apkFromGitHub(env, c.name).catch(() => null);
+      if (!apk) return new Response("APK non disponibile", { status: 503 });
+      return new Response(apk, { headers: { "content-type": "application/vnd.android.package-archive", "content-disposition": `attachment; filename="MOOT-LAB-TV${c.name === "apk_genitori" ? "-genitori" : ""}.apk"`, "cache-control": "no-store" } });
+    }
     // versione dei genitori: chiave propria (derivata da APP_KEY), solo le pagine consentite, nessun dato personale
     const famKey = await familyKey(env);
     const reqKey = req.headers.get("X-App-Key") || url.searchParams.get("key") || url.searchParams.get("state") || decodeURIComponent((url.pathname.match(/^\/tv\/(.+)\.apk$/) || [])[1] || "");
@@ -186,6 +195,13 @@ export default {
         await env.KV.put("manual", JSON.stringify(manual));
         return json({ ok: true });
       }
+      if (url.pathname === "/impostazioni/codice" && req.method === "POST") {
+        const b = await req.json().catch(() => ({}));
+        const pin = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+        const c = { pin, name: b.per === "casa" ? "apk" : "apk_genitori", exp: Date.now() + 48 * 3600000 };
+        await env.KV.put("tmpdl", JSON.stringify(c), { expirationTtl: 48 * 3600 });
+        return json({ ok: true, url: `${url.origin}/t/${pin}`, exp: c.exp, per: b.per === "casa" ? "casa" : "genitori" });
+      }
       if (url.pathname === "/impostazioni/api" && req.method === "POST") {
         const b = await req.json().catch(() => ({}));
         const v = parseFloat(String(b.vo2max || "").replace(",", "."));
@@ -203,6 +219,10 @@ export default {
 input{background:#0f1115;color:#fff;border:1px solid #333;border-radius:8px;padding:10px;font-size:16px;width:100%;box-sizing:border-box}
 button{background:#ffd23f;color:#000;border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:700;margin-top:8px}#m{color:#2ecc71}</style></head><body>
 <h1>⚙️ Impostazioni MOOT LAB</h1><div id="m"></div>
+<div class="c"><h2>📲 Codice per installare l'app</h2><p>Crea un link valido <b>48 ore</b> (senza la tua chiave). Poi incollalo su <a style="color:#ffd23f" href="https://go.aftvnews.com/" target="_blank">go.aftvnews.com</a>: ti dà un codice di poche cifre da scrivere in Downloader.</p>
+<button onclick="cod('genitori')">Versione genitori</button> <button onclick="cod('casa')" style="background:#2a2f38;color:#eef">Versione nostra</button><p id="cd" style="word-break:break-all;color:#eef"></p></div>
+<script>let LU="";async function cod(p){const r=await fetch("/impostazioni/codice?key="+encodeURIComponent(${JSON.stringify(key)}),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({per:p})});const j=await r.json();LU=j.url;document.getElementById("cd").innerHTML="Link ("+j.per+", valido fino a "+new Date(j.exp).toLocaleString("it-IT")+"):<br><b>"+j.url+"</b>";document.getElementById("cp").style.display="inline-block"}
+function cpy(b){navigator.clipboard.writeText(LU);b.textContent="✓ Copiato"}</script><button id="cp" style="display:none" onclick="cpy(this)">Copia link</button>
 <div class="c"><h2>🚲 Il mio garage</h2><p>Bici, km e manutenzione (catena, freni, copertoni, tagliando).</p><a href="/impostazioni/garage?key=${encodeURIComponent(key)}"><button>Apri il garage</button></a></div>
 <div class="c"><h2>🫁 VO₂max</h2><p>${gv ? "Da Garmin (automatico): <b>" + esc(gv) + "</b>. Il valore a mano serve solo se Garmin non lo manda." : "Garmin non lo sta mandando in automatico: inserisci qui quello che vedi in Garmin Connect → Report → VO₂ Max."}</p>
 <input id="v" inputmode="decimal" value="${esc(manual.vo2max ?? "")}" placeholder="es. 51"><p>Ultimo inserito: ${esc(manual.vo2maxDate || "-")}</p><button onclick="sv()">Salva VO₂max</button></div>
