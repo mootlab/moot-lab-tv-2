@@ -112,11 +112,11 @@ export default {
       const saved = await env.KV.get("fast:" + kind, "json");
       const maxAge = { traffic: 3, gaming: 8, sports: 60, sitehealth: 360, editorial: 10 }[kind] * 60000 || 20 * 60000;
       const refreshSave = async () => { const v = await run(); await env.KV.put("fast:" + kind, JSON.stringify(v), { expirationTtl: 3 * 86400 }); return v; };
-      if (saved) {
-        if (Date.now() - (saved.at || 0) > maxAge) ctx.waitUntil(refreshSave().catch(() => {}));
+      if (saved && !url.searchParams.get("fresh")) {
+        if (Date.now() - (saved.at || 0) > maxAge) ctx.waitUntil(refreshSave().catch((e) => console.log("refresh " + kind, e)));
         return json(saved);
       }
-      return json(await refreshSave());
+      try { return json(await refreshSave()); } catch (e) { return saved ? json(saved) : json({ error: String(e.message || e) }, 500); }
     }
 
     // ---- Impostazioni dal telefono: VO2max a mano, foto per lo sfondo della TV

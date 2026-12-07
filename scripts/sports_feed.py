@@ -10,8 +10,11 @@ UA = {"user-agent": "Mozilla/5.0", "accept": "application/json"}
 
 def get(url):
     req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=25) as r:
-        return json.load(r)
+    try:
+        with urllib.request.urlopen(req, timeout=25) as r:
+            return json.load(r)
+    except Exception as ex:
+        raise RuntimeError(f"{ex} @ {url.split('/v1')[-1][:60]}")
 
 
 def stat(e, *names):

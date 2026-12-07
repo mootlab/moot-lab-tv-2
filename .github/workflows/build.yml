@@ -124,7 +124,7 @@ jobs:
           curl -s --max-time 90 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/news?topic=Per%20te" -o nw.json || true
           python3 -c "import json,collections;d=json.load(open('nw.json'));it=d.get('items',[]);print('::notice title=News iPhone::Per te',len(it),dict(collections.Counter(i['topic'] for i in it)),'con immagine',sum(1 for i in it if i.get('img')))" || echo "::notice title=News iPhone::errore"
           curl -s -o /dev/null -w "::notice title=App iPhone::HTTP %{http_code}\n" "$WORKER_URL/app?key=$APP_KEY" || true
-          curl -s --max-time 90 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/traffic" -o tr.json || true
+          curl -s --max-time 90 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/traffic?fresh=1" -o tr.json || true
           python3 -c "import json,collections;d=json.load(open('tr.json'));it=d.get('items',[]);print('::notice title=Verona Live::',len(it),'eventi',dict(collections.Counter(i['kind'] for i in it)),'tragitto',sum(1 for i in it if i.get('route')),'terremoti',len(d.get('quakes') or []),'campo terremoti',('quakes' in d),'diag',d.get('diag'))" || echo "::notice title=Verona Live::errore"
           curl -s --max-time 120 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/utmb" -o ut.json || true
           python3 -c "import json;d=json.load(open('ut.json'));r=d.get('ranking',{});m=d.get('me',{});print('::notice title=UTMB::classifiche',{k:len(v) for k,v in r.items()},'mio index categorie',sorted(k for k,v in (m.get('index') or {}).items() if v),'risultati',len(m.get('results') or []),'gare',len(d.get('races',[])),'prima gara campi',sorted((d.get('races') or [{}])[0].keys()),'notizie',len(d.get('news',[])))" || echo "::notice title=UTMB::errore"
