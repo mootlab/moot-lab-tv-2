@@ -221,11 +221,21 @@ jobs:
         if: env.CF_TOKEN != '' && env.APP_KEY != '' && env.WORKER_URL != ''
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          cd worker
-          # KV gratuito: 1.000 scritture al giorno. Se il limite è finito non blocco la build (si riprova con una nuova build).
-          npx -y wrangler@4 kv key put apk --path=../MOOT-LAB-TV.apk --namespace-id=f517dc9b19c04c59ae0622f534029ba1 --remote && echo "::notice title=APK caricato::casa" || echo "::warning title=APK non caricato::limite giornaliero KV"
-          if [ -f ../MOOT-LAB-TV-genitori.apk ]; then npx -y wrangler@4 kv key put apk_genitori --path=../MOOT-LAB-TV-genitori.apk --namespace-id=f517dc9b19c04c59ae0622f534029ba1 --remote && echo "::notice title=APK caricato::genitori" || echo "::warning title=APK genitori non caricato::limite giornaliero KV"; fi
+          # APK cifrati su GitHub (release "apk-store"): nessun limite di scritture, il Worker li decifra al download
+          pip install -q cryptography >/dev/null 2>&1 || true
+          python3 - <<'PY'
+          import hashlib, os
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          key = hashlib.sha256((os.environ["APP_KEY"].strip() + ":apk").encode()).digest()
+          for src, dst in (("MOOT-LAB-TV.apk", "apk.bin"), ("MOOT-LAB-TV-genitori.apk", "apk_genitori.bin")):
+              if os.path.exists(src):
+                  iv = os.urandom(12)
+                  open(dst, "wb").write(iv + AESGCM(key).encrypt(iv, open(src, "rb").read(), None))
+          PY
+          gh release view apk-store >/dev/null 2>&1 || gh release create apk-store --title "APK cifrati (solo per il backend)" --notes "File cifrati: si scaricano solo dal link privato del backend." --prerelease
+          gh release upload apk-store apk.bin $( [ -f apk_genitori.bin ] && echo apk_genitori.bin ) --clobber && echo "::notice title=APK pubblicati::cifrati su GitHub" || echo "::warning title=APK su GitHub::caricamento non riuscito"
           echo "Scarica sulla TV: $WORKER_URL/tv/<APP_KEY>.apk"
       # Senza backend (APK senza chiavi): release pubblica con link fisso.
       - name: Pubblica come release "latest"

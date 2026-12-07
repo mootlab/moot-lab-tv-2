@@ -40,7 +40,7 @@ export default {
     if (family) {
       const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
       if (!ok) return new Response("Non disponibile in questa versione", { status: 404 });
-      env = new Proxy(env, { get: (t, p) => (p === "APP_KEY" ? famKey : p === "FAMILY" ? true : t[p]) });
+      env = new Proxy(env, { get: (t, p) => (p === "APP_KEY" ? famKey : p === "FAMILY" ? true : p === "__realKey" ? t.APP_KEY : t[p]) });
     }
     const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
@@ -269,7 +269,9 @@ const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));const r=await fetch(
     if (url.pathname.startsWith("/tv/") && url.pathname.endsWith(".apk")) {
       const k = decodeURIComponent(url.pathname.slice(4, -4));
       if (!env.APP_KEY || k !== env.APP_KEY) return new Response("Non trovato", { status: 404 });
-      const apk = await env.KV.get(env.FAMILY ? "apk_genitori" : "apk", "arrayBuffer");
+      // prima la copia cifrata su GitHub (nessun limite di scritture), poi quella vecchia su KV
+      let apk = await apkFromGitHub(env, env.FAMILY ? "apk_genitori" : "apk").catch(() => null);
+      if (!apk) apk = await env.KV.get(env.FAMILY ? "apk_genitori" : "apk", "arrayBuffer");
       if (!apk) return new Response("APK non ancora caricato", { status: 404 });
       return new Response(apk, { headers: { "content-type": "application/vnd.android.package-archive", "content-disposition": 'attachment; filename="MOOT-LAB-TV' + (env.FAMILY ? "-genitori" : "") + '.apk"', "cache-control": "no-store" } });
     }
@@ -350,7 +352,21 @@ function withStore(env) {
     getWithMetadata: (k, t) => kv.getWithMetadata(k, t),
     list: (o) => kv.list(o),
   };
-  return new Proxy(env, { get: (t, p) => (p === "KV" ? store : p === "__store" ? true : t[p]) });
+  return new Proxy(env, { get: (t, p) => (p === "KV" ? store : p === "__store" ? true : p === "__realKey" ? t.APP_KEY : t[p]) });
+}
+
+/**
+ * APK cifrati (AES-256-GCM) pubblicati come file della release "apk-store" su GitHub: il file pubblico è illeggibile,
+ * il Worker lo decifra con una chiave derivata da APP_KEY. Formato: 12 byte IV + testo cifrato con tag.
+ */
+async function apkFromGitHub(env, name) {
+  const r = await fetch(`https://github.com/mootlab/moot-lab-tv-2/releases/download/apk-store/${name}.bin?t=${Math.floor(Date.now() / 60000)}`, { headers: { "user-agent": "MootLabTV" } });
+  if (!r.ok) return null;
+  const buf = new Uint8Array(await r.arrayBuffer());
+  if (buf.length < 1000) return null;
+  const raw = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(env.__realKey || "").trim() + ":apk"));
+  const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+  return crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, key, buf.slice(12));
 }
 
 /** Chiave della versione genitori: derivata da APP_KEY (stessa formula in GitHub Actions), così non serve un altro secret. */
