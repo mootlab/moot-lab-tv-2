@@ -179,6 +179,7 @@ public final class Weather {
 
     public static final class Hazard {
         public final int level; public final String icon, text;
+        public String day = ""; // es. "Oggi · lun 7 dic"
         Hazard(int level, String icon, String text) { this.level = level; this.icon = icon; this.text = text; }
     }
 
@@ -215,6 +216,7 @@ public final class Weather {
         for (int d = 0; d < nDays; d++) {
             String date = String.format(Locale.ROOT, "%04d-%02d-%02d", day.get(Calendar.YEAR), day.get(Calendar.MONTH) + 1, day.get(Calendar.DAY_OF_MONTH));
             String name = dayName(day, true);
+            int startIdx = out.size();
             double minT = 99, maxGust = 0, rain = 0, snow = 0;
             boolean ice = false, frost = false, storm = false, fog = false;
             for (int i = 0; i < hours.size(); i++) {
@@ -247,6 +249,8 @@ public final class Weather {
             if (rain >= 20) out.add(new Hazard(RED, "🌧️", "Pioggia forte " + name + " (" + Math.round(rain) + " mm)"));
             else if (rain >= 5) out.add(new Hazard(YELLOW, "🌧️", "Pioggia " + name + " (" + Math.round(rain) + " mm)"));
             if (fog) out.add(new Hazard(YELLOW, "🌫️", "Nebbia " + name + " mattina"));
+            String lbl = (d == 0 ? "Oggi" : d == 1 ? "Domani" : "Dopodomani") + " · " + new java.text.SimpleDateFormat("EEE d MMM", Locale.ITALY).format(day.getTime());
+            for (int k = startIdx; k < out.size(); k++) out.get(k).day = lbl;
             day.add(Calendar.DAY_OF_MONTH, 1);
         }
         if (out.isEmpty()) out.add(new Hazard(GREEN, "✅", nDays == 2 ? "Nessun evento estremo oggi e domani" : "Nessun pericolo nei prossimi 3 giorni"));

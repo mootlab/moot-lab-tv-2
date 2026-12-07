@@ -205,8 +205,8 @@ public class WeatherScreen extends Screen {
                 if (it == null) continue;
                 String lv = it.optString("level", "yellow");
                 int col = lv.equals("red") ? Ui.RED : lv.equals("orange") ? Ui.ORANGE : Ui.YELLOW;
-                alerts.addView(Ui.oneLine(Ui.bold(a, "⚠ " + it.optString("event"), 12, col)));
-                alerts.addView(Ui.oneLine(Ui.text(a, it.optString("when"), 10, Ui.MUTED)));
+                alerts.addView(Ui.lines(Ui.bold(a, "⚠ " + it.optString("event"), 12, col), 2));
+                alerts.addView(Ui.lines(Ui.text(a, it.optString("when").isEmpty() ? "periodo non indicato" : "📅 " + it.optString("when"), 11, Ui.TEXT), 2));
             }
         } else if (al != null) {
             alerts.addView(Ui.oneLine(Ui.bold(a, "●  Allerta ufficiale: nessuna", 12, Ui.GREEN)));
@@ -218,8 +218,13 @@ public class WeatherScreen extends Screen {
             List<Weather.Hazard> hz = lastW.hazards();
             for (int i = 0; i < Math.min(items != null && items.length() > 0 ? 3 : 4, hz.size()); i++) {
                 Weather.Hazard h = hz.get(i);
-                TextView t = Ui.oneLine(Ui.text(a, h.icon + "  " + h.text, 11, Weather.color(h.level)));
-                t.setPadding(0, dp(2), 0, dp(2));
+                if (!h.day.isEmpty()) {
+                    TextView d = Ui.bold(a, "📅 " + h.day, 10, Ui.MUTED);
+                    d.setPadding(0, dp(4), 0, 0);
+                    alerts.addView(d);
+                }
+                TextView t = Ui.lines(Ui.text(a, h.icon + "  " + h.text, 11, Weather.color(h.level)), 2);
+                t.setPadding(0, dp(1), 0, dp(2));
                 alerts.addView(t);
             }
         }

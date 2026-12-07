@@ -102,6 +102,11 @@ public class HellasScreen extends Screen {
         if (form.getChildCount() > 0) { form.addView(Ui.text(a, "  ultime partite", 11, Ui.FAINT)); t.addView(form); }
         top.addView(t, Ui.weightW(1));
         card.addView(top);
+        TextView more = Ui.text(a, "OK per stadio, abbonati, scudetto e curiosità ›", 10, Ui.FAINT);
+        more.setPadding(0, dp(6), 0, 0);
+        card.addView(more);
+        Ui.focusable(card, 14, Ui.SURFACE);
+        card.setOnClickListener(v -> a.open(new HellasClubScreen(a)));
         midCol.addView(card);
         midCol.addView(Ui.space(a, 1, 10));
 
@@ -125,7 +130,7 @@ public class HellasScreen extends Screen {
         if (n == 0) midCol.addView(empty("Calendario non ancora disponibile"));
 
         midCol.addView(SportViews.section(a, "Ultimi risultati"));
-        for (int i = 0; i < Math.min(3, d.last.size()); i++) {
+        for (int i = 0; i < Math.min(5, d.last.size()); i++) {
             midCol.addView(SportViews.matchRow(a, d.last.get(i), id));
             midCol.addView(Ui.space(a, 1, 4));
         }

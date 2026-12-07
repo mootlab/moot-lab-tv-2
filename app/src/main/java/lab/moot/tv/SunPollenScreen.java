@@ -189,11 +189,69 @@ public class SunPollenScreen extends Screen {
                 + (mo >= 4 && mo <= 7 ? "Siamo in piena stagione." : "Adesso è fuori stagione: valori bassi o assenti sono normali."), 12, Ui.MUTED);
         cal.setPadding(0, dp(10), 0, dp(8));
         pollenBox.addView(cal);
+        seasonBox = Ui.col(a);
+        pollenBox.addView(seasonBox);
+        season();
         LinearLayout links = Ui.row(a);
         links.addView(Ui.chip(a, "Bollettino pollini Verona", v -> a.open(new WebScreen(a, "Pollini Verona", "https://www.3bmeteo.com/meteo/verona/pollini"))));
         links.addView(Ui.space(a, 8, 1));
         links.addView(Ui.chip(a, "ARPAV Veneto", v -> a.open(new WebScreen(a, "ARPAV", "https://www.arpa.veneto.it/temi-ambientali/pollini"))));
         pollenBox.addView(links);
+    }
+
+    private LinearLayout seasonBox;
+
+    /**
+     * Stima della prossima stagione: date tipiche a Verona (graminacee dal 20 aprile, picco 10 maggio–10 giugno, fine metà luglio;
+     * olivo in fiore 10 maggio–5 giugno), anticipate o ritardate di ~4 giorni per ogni grado in più o in meno
+     * della previsione stagionale di febbraio–aprile rispetto alla media.
+     */
+    private void season() {
+        Calendar now = Calendar.getInstance();
+        final int y = now.get(Calendar.MONTH) >= 7 ? now.get(Calendar.YEAR) + 1 : now.get(Calendar.YEAR);
+        final String url = "https://seasonal-api.open-meteo.com/v1/seasonal?latitude=" + Config.LAT + "&longitude=" + Config.LON + "&daily=temperature_2m_max,temperature_2m_min&timezone=Europe%2FRome";
+        Net.POOL.execute(() -> {
+            String body = Net.sync("seasonal", url, null, 24 * 3600_000L);
+            double anom = Double.NaN;
+            try {
+                JSONObject d = new JSONObject(body).getJSONObject("daily");
+                JSONArray t = d.getJSONArray("time"), mx = d.getJSONArray("temperature_2m_max"), mn = d.getJSONArray("temperature_2m_min");
+                double[] normal = {0, 3.0, 6.5, 10.5, 14.0}; // media Verona gen..apr (°C), indice = mese
+                double sum = 0; int n = 0;
+                for (int i = 0; i < t.length(); i++) {
+                    String day = t.optString(i);
+                    if (!day.startsWith(String.valueOf(y))) continue;
+                    int m = Integer.parseInt(day.substring(5, 7));
+                    if (m < 2 || m > 4 || mx.isNull(i) || mn.isNull(i)) continue;
+                    sum += (mx.optDouble(i) + mn.optDouble(i)) / 2 - normal[m]; n++;
+                }
+                if (n > 20) anom = sum / n;
+            } catch (Exception ignored) { }
+            final double an = anom;
+            Net.MAIN.post(() -> renderSeason(y, an));
+        });
+    }
+
+    private void renderSeason(int y, double anom) {
+        seasonBox.removeAllViews();
+        int shift = Double.isNaN(anom) ? 0 : (int) Math.round(-anom * 4);
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("d MMMM", Locale.ITALY);
+        Shift d = new Shift(y, shift, f);
+        TextView h = Ui.bold(a, "🔮 Stima stagione " + y, 14, Ui.ACCENT);
+        h.setPadding(0, dp(10), 0, dp(2));
+        seasonBox.addView(h);
+        String why = Double.isNaN(anom) ? "date tipiche di Verona (previsione stagionale non ancora disponibile)"
+                : String.format(Locale.ITALY, "fine inverno-primavera prevista %s di %.1f° rispetto alla media → fioriture %s", anom >= 0 ? "più calda" : "più fresca", Math.abs(anom), shift < 0 ? (-shift) + " giorni in anticipo" : shift > 0 ? shift + " giorni in ritardo" : "nei tempi normali");
+        seasonBox.addView(Ui.text(a, why, 11, Ui.MUTED));
+        seasonBox.addView(Ui.bold(a, "🌾 Graminacee: dal " + d.apply(4, 20) + " · picco " + d.apply(5, 10) + " – " + d.apply(6, 10) + " · fine verso " + d.apply(7, 15), 12, Ui.TEXT));
+        seasonBox.addView(Ui.bold(a, "🫒 Olivo in fiore: " + d.apply(5, 10) + " – " + d.apply(6, 5), 12, Ui.TEXT));
+        seasonBox.addView(Ui.text(a, "Consiglio: parla col medico 2 settimane prima dell'inizio stimato per iniziare la terapia in tempo. È una stima: la aggiorno ogni giorno con le nuove previsioni.", 11, Ui.FAINT));
+    }
+
+    private static final class Shift {
+        final int y, shift; final java.text.SimpleDateFormat f;
+        Shift(int y, int shift, java.text.SimpleDateFormat f) { this.y = y; this.shift = shift; this.f = f; }
+        String apply(int m, int day) { Calendar c = Calendar.getInstance(); c.set(y, m - 1, day); c.add(Calendar.DAY_OF_MONTH, shift); return f.format(c.getTime()); }
     }
 
     private static Calendar parse(String d) {
