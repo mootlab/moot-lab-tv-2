@@ -133,11 +133,13 @@ def motogp_standings_wiki():
         WIKI_DIAG.append(f"{year}:len{len(html)}:tab{html.count('<table')}")
         t = None
         for tb in re.findall(r"<table.*?</table>", html, re.S):
-            head = re.sub(r"<[^>]+>", " ", tb[:3000])
+            first = re.findall(r"<tr.*?</tr>", tb[:60000], re.S)[:2]
+            head = re.sub(r"<[^>]+>", " ", " ".join(first))
             if re.search(r"\bRider\b", head) and re.search(r"\bPts\b|\bPoints\b", head) and len(tb) > 20000:
                 t = tb
                 break
         if not t:
+            WIKI_DIAG.append("notab")
             continue
         out = []
         for row in re.findall(r"<tr.*?</tr>", t, re.S):
@@ -152,6 +154,7 @@ def motogp_standings_wiki():
             pts = re.sub(r"<[^>]+>|\s", "", cells[-1])
             if name and pts.lstrip("-").isdigit():
                 out.append({"pos": int(pos), "name": re.sub(r"\s*\(.*\)$", "", name), "flag": "", "team": "", "pts": int(pts)})
+        WIKI_DIAG.append(f"rows{len(out)}")
         if out:
             return out[:22], year
     return [], None
