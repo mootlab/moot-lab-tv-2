@@ -215,11 +215,11 @@ export async function warmNews(env) {
 
 export const TG_CHANNELS = []; // canali Telegram pubblici (nome dopo t.me/), letti da t.me/s/<nome>
 const TRAFFIC_FEEDS = [
-  g("Verona (incidente OR incidenti OR coda OR code OR traffico OR chiusa OR chiuso OR bloccata OR deviazione OR cantiere OR viabilità OR rallentamenti) when:1d"),
-  g('(site:larena.it OR site:veronasera.it OR site:daily.verona.network OR site:telenuovo.it) (incidente OR traffico OR viabilità OR "strada chiusa" OR cantiere OR code) when:2d'),
-  g('(A4 OR A22 OR tangenziale OR Transpolesana OR "statale 12" OR "statale 11") Verona (incidente OR coda OR chiusa OR rallentamenti OR chiusura) when:2d'),
-  g("site:stradeanas.it Verona when:7d"),
-  g("(ATV OR AMT3 OR filobus OR autobus) Verona (sciopero OR deviazione OR modifiche OR cantiere) when:3d"),
+  // ricerche semplici (Bing le gestisce bene): più fonti locali, foto e anteprima
+  g("Verona incidente when:1d"), g("Verona traffico when:1d"), g("Verona strada chiusa when:2d"),
+  g("tangenziale Verona when:2d"), g("A4 Verona coda when:1d"), g("A22 Verona when:2d"),
+  g("Verona cantiere viabilità when:3d"), g("ATV Verona autobus when:3d"),
+  g("site:larena.it incidente when:2d"), g("site:veronasera.it incidente when:2d"),
 ];
 const ROUTE = ["san michele", "porto san pancrazio", "corso venezia", "porta vescovo", "unità d'italia", "via unità", "borgo trento", "valdonega", "ospedale maggiore", "ospedale di borgo trento", "lungadige", "ponte garibaldi", "ponte pietra", "ponte nuovo", "veronetta", "tangenziale est", "san martino buon albergo", "borgo venezia", "piazzale stefani", "via mameli"];
 const KIND = [
@@ -460,5 +460,10 @@ async function tennis() {
 
 export async function sportsApi(env) {
   const [a, b, c] = await Promise.all([f1(), motogp(), tennis()]);
-  return { at: Date.now(), f1: a, motogp: b, tennis: c };
+  // F1 e MotoGP bloccano i server Cloudflare: le classifiche arrivano da GitHub ogni 3 ore (chiave "sports_ext")
+  const ext = (await env.KV.get("sports_ext", "json")) || {};
+  const f = a.drivers.length ? a : { ...a, ...(ext.f1 || {}) };
+  if (!f.races?.length && ext.f1?.races?.length) f.races = ext.f1.races;
+  const m = b.riders.length ? b : { ...b, ...(ext.motogp || {}) };
+  return { at: Date.now(), f1: f, motogp: m, tennis: c };
 }

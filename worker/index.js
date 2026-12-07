@@ -103,13 +103,14 @@ export default {
       return json(await newsApi(env, topic));
     }
 
-    if (url.pathname === "/api/traffic" || url.pathname === "/api/gaming" || url.pathname === "/api/utmb" || url.pathname === "/api/sports") {
+    if (url.pathname === "/api/traffic" || url.pathname === "/api/gaming" || url.pathname === "/api/utmb" || url.pathname === "/api/sports" || url.pathname === "/api/sitehealth" || url.pathname === "/api/editorial") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       // risposta immediata con l'ultima versione salvata, aggiornamento in sottofondo
       const kind = url.pathname.slice(5);
-      const run = () => (kind === "traffic" ? trafficApi(env, true) : kind === "gaming" ? gamingApi(env, true) : kind === "sports" ? sportsApi(env) : utmbApi(env));
+      const run = () => (kind === "traffic" ? trafficApi(env, true) : kind === "gaming" ? gamingApi(env, true) : kind === "sports" ? sportsApi(env)
+        : kind === "sitehealth" ? siteHealth(env) : kind === "editorial" ? editorial(env) : utmbApi(env));
       const saved = await env.KV.get("fast:" + kind, "json");
-      const maxAge = kind === "traffic" ? 3 * 60000 : kind === "gaming" ? 8 * 60000 : kind === "sports" ? 60 * 60000 : 20 * 60000;
+      const maxAge = { traffic: 3, gaming: 8, sports: 60, sitehealth: 360, editorial: 10 }[kind] * 60000 || 20 * 60000;
       const refreshSave = async () => { const v = await run(); await env.KV.put("fast:" + kind, JSON.stringify(v), { expirationTtl: 3 * 86400 }); return v; };
       if (saved) {
         if (Date.now() - (saved.at || 0) > maxAge) ctx.waitUntil(refreshSave().catch(() => {}));
@@ -435,6 +436,26 @@ async function gaReports(env, state) {
     const cn = { Italy: "Italia", Switzerland: "Svizzera", Germany: "Germania", France: "Francia", Spain: "Spagna", "United States": "USA", "United Kingdom": "Regno Unito", Austria: "Austria" };
     out.countries = (R2[4]?.rows || []).map((r) => ({ name: cn[r.dimensionValues[0].value] || r.dimensionValues[0].value, users: val(r, 0) }));
   } catch (e) { out.daysError = String(e.message || e); }
+  try {
+    // provenienza (Google, Facebook, Instagram…), più letti oggi, anno in corso contro anno scorso
+    const y = new Date().getFullYear();
+    const j3 = await ga(env, state, "batchRunReports", {
+      requests: [
+        { dateRanges: [{ startDate: "30daysAgo", endDate: "yesterday" }], dimensions: [m("sessionSource")], metrics: [m("sessions")], orderBys: [{ metric: { metricName: "sessions" }, desc: true }], limit: 8 },
+        { dateRanges: [{ startDate: "today", endDate: "today" }], dimensions: [m("pageTitle"), m("pagePath")], metrics: [m("screenPageViews")], orderBys: [{ metric: { metricName: "screenPageViews" }, desc: true }], limit: 5 },
+        { dateRanges: [{ startDate: `${y}-01-01`, endDate: "today" }, { startDate: `${y - 1}-01-01`, endDate: `${y - 1}-12-31` }], metrics: [m("activeUsers"), m("screenPageViews")] },
+      ],
+    });
+    const R3 = j3.reports || [];
+    const srcName = (v) => { const k = v.toLowerCase(); return k.includes("google") ? "Google" : k === "(direct)" ? "Accesso diretto" : /facebook|fb\./.test(k) ? "Facebook" : /instagram/.test(k) ? "Instagram" : /bing/.test(k) ? "Bing" : /chatgpt|openai|perplexity|claude|gemini/.test(k) ? "Assistenti AI" : /t\.co|twitter|x\.com/.test(k) ? "X" : v; };
+    const agg = {};
+    for (const r of R3[0]?.rows || []) { const n = srcName(r.dimensionValues[0].value); agg[n] = (agg[n] || 0) + val(r, 0); }
+    out.sources = Object.entries(agg).map(([name, sessions]) => ({ name, sessions })).sort((a, b) => b.sessions - a.sessions).slice(0, 6);
+    out.topToday = (R3[1]?.rows || []).map((r) => ({ title: r.dimensionValues[0].value, path: r.dimensionValues[1].value, views: val(r, 0) }));
+    const yr = R3[2]?.rows || [];
+    // con due periodi GA restituisce una riga per periodo (dimensione dateRange implicita)
+    out.year = { users: val(yr[0], 0), views: val(yr[0], 1), prevUsers: val(yr[1], 0), prevViews: val(yr[1], 1), year: y };
+  } catch (e) { out.sourcesError = String(e.message || e); }
   out.seo = await searchConsole(env, state).catch((e) => ({ error: String(e.message || e) }));
   return out;
 }
@@ -514,6 +535,21 @@ async function strava(env) {
 function buildRunProfile(me, stats, list, now) {
   const isRun = (a) => /Run/.test(a.sport_type || a.type || "");
   const runs = list.filter(isRun).sort((a, b) => a.start_date.localeCompare(b.start_date));
+  // classificazione delle corse: scarico, lento/base, qualità, lungo, gara
+  const recentRuns = runs.filter((a) => (Date.now() - new Date(a.start_date)) / 86400000 <= 90 && a.distance > 2000 && a.moving_time > 0);
+  const paces = recentRuns.map((a) => a.moving_time / (a.distance / 1000)).sort((x, y) => x - y);
+  const medPace = paces.length ? paces[Math.floor(paces.length / 2)] : 0;
+  const maxHr = Math.max(185, ...runs.map((a) => a.max_heartrate || 0));
+  const avgDist = recentRuns.length ? recentRuns.reduce((t, a) => t + a.distance, 0) / recentRuns.length : 8000;
+  const runKind = (a) => {
+    if (a.workout_type === 1) return "Gara";
+    const pace = a.distance > 0 ? a.moving_time / (a.distance / 1000) : 0;
+    const hrPct = a.average_heartrate ? a.average_heartrate / maxHr : 0;
+    if (a.workout_type === 2 || (a.distance >= 1.5 * avgDist && a.distance >= 14000)) return "Lungo";
+    if (a.workout_type === 3 || (medPace && pace < medPace * 0.93) || hrPct >= 0.85) return "Qualità";
+    if ((hrPct && hrPct < 0.72) || (medPace && pace > medPace * 1.1 && a.distance < avgDist)) return "Scarico";
+    return "Lento";
+  };
   // bici: gravel, strada, MTB, rulli (VirtualRide)
   const isBike = (a) => /Ride/.test(a.sport_type || a.type || "");
   const bikeList = list.filter(isBike).sort((a, b) => a.start_date.localeCompare(b.start_date));
@@ -538,7 +574,19 @@ function buildRunProfile(me, stats, list, now) {
   const bike = bikeList.length || bikes.length ? {
     total: bsum(bikeList), last30: bsum(last30), prev30: bsum(prev30), week: bsum(bikeList.filter((a) => bAge(a) <= 7)),
     indoor30: bsum(last30.filter(indoor)), outdoor30: bsum(last30.filter((a) => !indoor(a))), speed30: spd(last30), speedPrev: spd(prev30),
-    weeks: bWeeks, bikes, last: bikeList.slice(-5).reverse().map((a) => {
+    weeks: bWeeks, bikes,
+    types: (() => {
+      const t = {};
+      last30.forEach((a) => {
+        const st = a.sport_type || a.type || "";
+        const k = /Virtual/.test(st) || a.trainer ? (/zwift/i.test(a.name || "") || /zwift/i.test(a.device_name || "") ? "Zwift" : "Rulli") : /Gravel/.test(st) ? "Gravel" : /Mountain/.test(st) ? "MTB" : /EBike/.test(st) ? "E-bike" : "Strada";
+        t[k] = t[k] || { km: 0, min: 0, n: 0 };
+        t[k].km += (a.distance || 0) / 1000; t[k].min += (a.moving_time || 0) / 60; t[k].n++;
+      });
+      for (const k in t) { t[k].km = Math.round(t[k].km); t[k].min = Math.round(t[k].min); }
+      return t;
+    })(),
+    last: bikeList.slice(-5).reverse().map((a) => {
       const h = (a.moving_time || 0) / 3600, kg = me.weight || 75, ind = !!indoor(a);
       // kcal: dai kJ del misuratore di potenza (1 kJ ≈ 1 kcal in bici), altrimenti stima da durata e peso
       const kcal = a.kilojoules ? Math.round(a.kilojoules) : Math.round((ind ? 7 : 8) * kg * h);
@@ -703,7 +751,14 @@ function buildRunProfile(me, stats, list, now) {
     activities: list.slice().sort((a, b) => b.start_date.localeCompare(a.start_date)).slice(0, 8).map((a) => ({
       name: a.name, type: typeIt[a.sport_type] || a.sport_type, date: Date.parse(a.start_date),
       distance: a.distance, moving: a.moving_time, elev: a.total_elevation_gain, hr: Math.round(a.average_heartrate || 0),
+      kind: isRun(a) ? runKind(a) : "",
     })),
+    runMix: (() => {
+      // tipo di allenamento delle ultime 4 settimane (corsa): per capire se c'è equilibrio tra lento e qualità
+      const mix = {};
+      runs.filter((a) => (Date.now() - new Date(a.start_date)) / 86400000 <= 28).forEach((a) => { const k = runKind(a); mix[k] = (mix[k] || 0) + 1; });
+      return mix;
+    })(),
     updatedAt: Date.now(),
   };
 }
@@ -1118,4 +1173,71 @@ async function commentAlerts(env, state) {
   // aggiorna anche la pagina Sito senza aspettare il giro completo
   if (state.wordpress) state.wordpress.latestComments = list.map((x) => ({ author: decode(x.author_name), date: Date.parse(x.date_gmt + "Z"), link: x.link || "", excerpt: decode(x.content?.rendered).slice(0, 300) }));
   for (const x of fresh.slice(0, 3)) await notify(env, `💬 Nuovo commento su The Singletracks\n${decode(x.author_name)}: ${decode(x.content?.rendered).slice(0, 300)}\n${x.link || ""}`);
+}
+
+
+// ------------------------------------------------------------------ The Singletracks: salute tecnica e redazione
+
+async function siteHealth(env) {
+  const out = { at: Date.now() };
+  const base = SITE.replace(/\/$/, "");
+  const t = async (fn) => { try { return await fn(); } catch (e) { return null; } };
+  out.rest = await t(async () => (await fetch(base + "/wp-json/")).status === 200);
+  const feed = await t(async () => { const r = await fetch(base + "/feed/"); return { ok: r.status === 200, text: await r.text() }; });
+  out.rss = !!feed?.ok;
+  out.wpVersion = (feed?.text?.match(/wordpress\.org\/\?v=([\d.]+)/) || [])[1] || null;
+  out.wpLatest = await t(async () => (await (await fetch("https://api.wordpress.org/core/version-check/1.7/")).json()).offers?.[0]?.version);
+  out.domainExpires = await t(async () => {
+    const j = await (await fetch("https://rdap.verisign.com/com/v1/domain/thesingletracks.com")).json();
+    return (j.events || []).find((e) => e.eventAction === "expiration")?.eventDate || null;
+  });
+  out.sslExpires = await t(async () => {
+    const j = await (await fetch("https://api.certspotter.com/v1/issuances?domain=thesingletracks.com&expand=dns_names", { headers: { "user-agent": "MootLab" } })).json();
+    const nb = (Array.isArray(j) ? j : []).map((c) => c.not_after).filter(Boolean).sort();
+    return nb.length ? nb[nb.length - 1] : null;
+  });
+  out.speed = await t(async () => {
+    const r = await fetch("https://www.googleapis.com/pagespeedonline/v5/runPagespeed?strategy=mobile&category=performance&url=" + encodeURIComponent(SITE));
+    const j = await r.json();
+    const lr = j.lighthouseResult;
+    if (!lr) return null;
+    return { score: Math.round((lr.categories?.performance?.score || 0) * 100), lcp: lr.audits?.["largest-contentful-paint"]?.displayValue || "", cls: lr.audits?.["cumulative-layout-shift"]?.displayValue || "" };
+  });
+  return out;
+}
+
+/** Redazione: articoli programmati, bozze e commenti da moderare (serve una "password per le applicazioni" di WordPress). */
+async function editorial(env) {
+  const base = SITE.replace(/\/$/, "") + "/wp-json/wp/v2/";
+  const out = { at: Date.now() };
+  // pubblicati questa settimana (pubblici)
+  const monday = new Date(); monday.setUTCHours(0, 0, 0, 0); monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+  try {
+    const r = await fetch(base + "posts?per_page=20&after=" + monday.toISOString() + "&_fields=id,title,date,link");
+    out.published = (r.ok ? await r.json() : []).map((p) => ({ title: decode(p.title?.rendered), date: p.date, link: p.link, status: "pubblicato" }));
+  } catch (e) { out.published = []; }
+  if (!env.WP_USER || !env.WP_APP_PASSWORD) { out.auth = false; return out; }
+  out.auth = true;
+  const h = { authorization: "Basic " + btoa(env.WP_USER.trim() + ":" + env.WP_APP_PASSWORD.replace(/\s+/g, "")) };
+  try {
+    const r = await fetch(base + "posts?status=future&per_page=20&context=edit&_fields=id,title,date,status", { headers: h });
+    out.scheduled = (r.ok ? await r.json() : []).map((p) => ({ title: decode(p.title?.raw || p.title?.rendered), date: p.date, status: "programmato" }));
+    out.scheduledTotal = Number(r.headers.get("X-WP-Total") || out.scheduled.length);
+    if (!r.ok) out.authError = r.status;
+  } catch (e) { out.scheduled = []; }
+  try {
+    const r = await fetch(base + "posts?status=draft&per_page=5&context=edit&_fields=id,title,modified", { headers: h });
+    out.drafts = (r.ok ? await r.json() : []).map((p) => ({ title: decode(p.title?.raw || p.title?.rendered) || "(senza titolo)", date: p.modified }));
+    out.draftsTotal = Number(r.headers.get("X-WP-Total") || out.drafts.length);
+  } catch (e) {}
+  try {
+    const r = await fetch(base + "comments?status=hold&per_page=5&context=edit&_fields=id,author_name,content,date,link", { headers: h });
+    out.pending = (r.ok ? await r.json() : []).map((c) => ({ author: decode(c.author_name), text: decode(c.content?.raw || c.content?.rendered).slice(0, 200), date: c.date, link: c.link }));
+    out.pendingTotal = Number(r.headers.get("X-WP-Total") || out.pending.length);
+  } catch (e) {}
+  try {
+    const r = await fetch(base + "plugins?_fields=plugin,name,status,version", { headers: h });
+    if (r.ok) { const pl = await r.json(); out.plugins = { total: pl.length, active: pl.filter((p) => p.status === "active").length }; }
+  } catch (e) {}
+  return out;
 }

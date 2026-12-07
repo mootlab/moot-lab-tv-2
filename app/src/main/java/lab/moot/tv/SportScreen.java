@@ -43,7 +43,20 @@ public class SportScreen extends Screen {
             bar.addView(t, p);
             tabs.add(t);
         }
-        main.addView(bar);
+        // classifiche generali e calendari di F1, MotoGP e tennis
+        for (String[] x : new String[][]{{"f1", "🏆 Classifica F1"}, {"motogp", "🏍 MotoGP"}, {"atp", "🎾 Tennis"}}) {
+            TextView t = Ui.chip(a, x[1], v -> a.open(new RacingScreen(a, x[0])));
+            LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            p.setMargins(0, 0, dp(6), 0);
+            bar.addView(t, p);
+        }
+        android.widget.HorizontalScrollView hb = new android.widget.HorizontalScrollView(a);
+        hb.setHorizontalScrollBarEnabled(false);
+        hb.setFocusable(false);
+        hb.setClipToPadding(false);
+        hb.setPadding(dp(4), dp(4), dp(4), dp(4));
+        hb.addView(bar);
+        main.addView(hb);
         main.addView(Ui.space(a, 1, 10));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);

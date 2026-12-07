@@ -78,6 +78,8 @@ public class LiveScreen extends Screen {
         bar.addView(filter);
         bar.addView(Ui.space(a, 8, 1));
         bar.addView(Ui.chip(a, "Classifiche", v -> a.open(new SportScreen(a))));
+        bar.addView(Ui.space(a, 8, 1));
+        bar.addView(Ui.chip(a, "F1 · MotoGP · Tennis", v -> a.open(new RacingScreen(a, "f1"))));
         bar.addView(Ui.space(a, 16, 1));
         // uno sport alla volta, per non mescolare tutto
         for (String[] sp : SPORTS) {

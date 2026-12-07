@@ -1,0 +1,22 @@
+name: Classifiche F1 e MotoGP
+
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Classifiche F1 e MotoGP (da GitHub al backend)
+        if: env.CF_TOKEN != ''
+        continue-on-error: true
+        run: |
+          python3 scripts/sports_feed.py ext.json
+          curl -s -X PUT -H "Authorization: Bearer $CF_TOKEN" -H "content-type: application/json" --data-binary @ext.json \
+            "https://api.cloudflare.com/client/v4/accounts/d2b65b4e47a54d23ecbadd632a282b87/storage/kv/namespaces/f517dc9b19c04c59ae0622f534029ba1/values/sports_ext" | python3 -c "import sys,json;print('::notice title=KV classifiche::',json.load(sys.stdin).get('success'))"
+

@@ -93,6 +93,19 @@ public class BikeScreen extends Screen {
         JSONObject in = b.optJSONObject("indoor30"), out = b.optJSONObject("outdoor30");
         k.addView(kpi("Fuori / rulli · 30 gg", fmt(out.optDouble("hours")) + " h / " + fmt(in.optDouble("hours")) + " h", "velocità media fuori " + fmt(b.optDouble("speed30")) + " km/h"), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         left.addView(k);
+        JSONObject types = b.optJSONObject("types");
+        if (types != null && types.length() > 0) {
+            StringBuilder tb = new StringBuilder("30 giorni per tipo:  ");
+            for (java.util.Iterator<String> it = types.keys(); it.hasNext(); ) {
+                String tk = it.next();
+                JSONObject t = types.optJSONObject(tk);
+                String ic = tk.equals("Zwift") || tk.equals("Rulli") ? "🏠 " : tk.equals("Gravel") ? "🪨 " : tk.equals("MTB") ? "⛰ " : "🚴 ";
+                tb.append(ic).append(tk).append(" ").append(t.optInt("km")).append(" km (").append(t.optInt("n")).append(")   ");
+            }
+            TextView tt = Ui.oneLine(Ui.text(a, tb.toString(), 11, Ui.MUTED));
+            tt.setPadding(0, dp(6), 0, 0);
+            left.addView(tt);
+        }
         JSONObject form = b.optJSONObject("form");
         if (form != null) {
             TextView f = Ui.oneLine(Ui.bold(a, "📈 Forma (corsa + bici): " + form.optString("status") + " · " + form.optInt("acute") + " min questa settimana, media " + form.optInt("chronic") + " min", 11, Ui.TEXT));

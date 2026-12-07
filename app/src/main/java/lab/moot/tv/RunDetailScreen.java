@@ -309,7 +309,15 @@ public class RunDetailScreen extends Screen {
         r.setPadding(dp(6), dp(3), dp(6), dp(3));
         Ui.focusable(r, 8, Ui.SURFACE);
         LinearLayout l = Ui.col(a);
-        l.addView(Ui.oneLine(Ui.bold(a, x.optString("name"), 11, Ui.TEXT)));
+        LinearLayout top = Ui.row(a);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        String k = x.optString("kind");
+        if (!k.isEmpty()) {
+            top.addView(Ui.badge(a, kindLabel(k), kindColor(k), 0xFF000000));
+            top.addView(Ui.space(a, 6, 1));
+        }
+        top.addView(Ui.oneLine(Ui.bold(a, x.optString("name"), 11, Ui.TEXT)), Ui.weightW(1));
+        l.addView(top);
         l.addView(Ui.oneLine(Ui.text(a, day(x.optLong("date")) + " · " + x.optString("type") + (x.optInt("hr") > 0 ? " · ❤ " + x.optInt("hr") : ""), 9, Ui.FAINT)));
         r.addView(l, Ui.weightW(1));
         LinearLayout rr = Ui.col(a);
@@ -323,6 +331,14 @@ public class RunDetailScreen extends Screen {
         rr.addView(pc);
         r.addView(rr);
         return r;
+    }
+
+    static String kindLabel(String k) {
+        switch (k) { case "Scarico": return "SCARICO"; case "Lento": return "LENTO"; case "Qualità": return "QUALITÀ"; case "Lungo": return "LUNGO"; case "Gara": return "GARA"; default: return k.toUpperCase(Locale.ROOT); }
+    }
+
+    static int kindColor(String k) {
+        switch (k) { case "Scarico": return 0xFF7FD3FF; case "Lento": return Ui.GREEN; case "Qualità": return Ui.ORANGE; case "Lungo": return 0xFFB18CFF; case "Gara": return Ui.RED; default: return Ui.MUTED; }
     }
 
     static String time(long sec) {

@@ -88,6 +88,8 @@ public class SiteScreen extends Screen {
             if (up && !reason.isEmpty()) t.addView(Ui.oneLine(Ui.text(a, reason, 10, Ui.FAINT)));
         }
         st.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        st.addView(Ui.bold(a, "Centro di controllo ›", 11, Ui.ACCENT));
+        st.setOnClickListener(v -> a.open(new SiteControlScreen(a)));
         left.addView(st);
 
         if (site == null) return;

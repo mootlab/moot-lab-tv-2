@@ -236,6 +236,25 @@ public class RunScreen extends Screen {
         vlp.topMargin = dp(6);
         body.addView(vb, vlp);
 
+        // equilibrio degli allenamenti nelle ultime 4 settimane
+        JSONObject mix = s.optJSONObject("runMix");
+        if (mix != null && mix.length() > 0) {
+            int tot = 0, q = 0, easy = 0;
+            StringBuilder sb2 = new StringBuilder("🧩 Ultime 4 settimane: ");
+            for (String k : new String[]{"Scarico", "Lento", "Lungo", "Qualità", "Gara"}) {
+                int n = mix.optInt(k);
+                if (n == 0) continue;
+                tot += n;
+                if (k.equals("Qualità") || k.equals("Gara")) q += n; else easy += n;
+                sb2.append(n).append(" ").append(k.toLowerCase(Locale.ROOT)).append(" · ");
+            }
+            String advice = tot == 0 ? "" : q * 100 / tot > 35 ? "troppa intensità: aggiungi uscite lente e scarico"
+                    : q == 0 && tot >= 4 ? "tutto lento: inserisci un lavoro di qualità a settimana"
+                    : "buon equilibrio (circa 80% facile, 20% qualità)";
+            TextView mt = Ui.oneLine(Ui.bold(a, sb2.toString() + advice, 10, Ui.TEXT));
+            mt.setPadding(0, dp(4), 0, 0);
+            body.addView(mt);
+        }
         TextView note = Ui.text(a, "Valori 0-100 calcolati dalle tue corse · linea tratteggiata = 6 settimane precedenti · VO₂max da Garmin Connect", 9, Ui.FAINT);
         note.setPadding(0, dp(4), 0, 0);
         body.addView(note);

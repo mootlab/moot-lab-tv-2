@@ -34,6 +34,8 @@ jobs:
           GARMIN_API_KEY: ${{ secrets.GARMIN_API_KEY }}
           NETATMO_CLIENT_ID: ${{ secrets.NETATMO_CLIENT_ID }}
           NETATMO_CLIENT_SECRET: ${{ secrets.NETATMO_CLIENT_SECRET }}
+          WP_USER: ${{ secrets.WP_USER }}
+          WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
         run: |
           set -o pipefail
           echo "::notice::APP_KEY presente: $([ -n "$APP_KEY" ] && echo si || echo NO) · STRAVA: $([ -n "$STRAVA_CLIENT_ID" ] && echo si || echo NO)"
@@ -47,10 +49,18 @@ jobs:
           echo "::notice title=Backend::$URL"
           echo "Backend: $URL"
           echo "WORKER_URL=$URL" >> "$GITHUB_ENV"
-          for n in APP_KEY STRAVA_CLIENT_ID STRAVA_CLIENT_SECRET GA_SA_JSON SITE_SINCE TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID GARMIN_API_KEY NETATMO_CLIENT_ID NETATMO_CLIENT_SECRET; do
+          for n in APP_KEY STRAVA_CLIENT_ID STRAVA_CLIENT_SECRET GA_SA_JSON SITE_SINCE TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID GARMIN_API_KEY NETATMO_CLIENT_ID NETATMO_CLIENT_SECRET WP_USER WP_APP_PASSWORD; do
             v="${!n}"
             if [ -n "$v" ]; then printf '%s' "$v" | npx -y wrangler@4 secret put "$n" >/dev/null && echo "secret $n ok"; fi
           done
+
+      - name: Classifiche F1 e MotoGP (da GitHub al backend)
+        if: env.CF_TOKEN != ''
+        continue-on-error: true
+        run: |
+          python3 scripts/sports_feed.py ext.json
+          curl -s -X PUT -H "Authorization: Bearer $CF_TOKEN" -H "content-type: application/json" --data-binary @ext.json \
+            "https://api.cloudflare.com/client/v4/accounts/d2b65b4e47a54d23ecbadd632a282b87/storage/kv/namespaces/f517dc9b19c04c59ae0622f534029ba1/values/sports_ext" | python3 -c "import sys,json;print('::notice title=KV classifiche::',json.load(sys.stdin).get('success'))"
 
       - name: Verifica integrazioni (solo esito, nessun dato)
         if: env.CF_TOKEN != '' && env.APP_KEY != '' && env.WORKER_URL != ''
@@ -120,6 +130,10 @@ jobs:
           python3 -c "import json;d=json.load(open('ut.json'));r=d.get('ranking',{});m=d.get('me',{});print('::notice title=UTMB::classifiche',{k:len(v) for k,v in r.items()},'mio index categorie',sorted(k for k,v in (m.get('index') or {}).items() if v),'risultati',len(m.get('results') or []),'gare',len(d.get('races',[])),'prima gara campi',sorted((d.get('races') or [{}])[0].keys()),'notizie',len(d.get('news',[])))" || echo "::notice title=UTMB::errore"
           curl -s --max-time 120 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/sports" -o spx.json || true
           python3 -c "import json;d=json.load(open('spx.json'));f=d.get('f1',{});m=d.get('motogp',{});t=d.get('tennis',{});print('::notice title=F1 MotoGP Tennis::F1 piloti',len(f.get('drivers',[])),'team',len(f.get('teams',[])),'gare',len(f.get('races',[])),'primo',(f.get('drivers') or [{}])[0],f.get('error'),'| MotoGP',m.get('season'),'piloti',len(m.get('riders',[])),'gare',len(m.get('races',[])),(m.get('riders') or [{}])[0],(m.get('races') or [{}])[0],m.get('error'),'| ATP',len(t.get('atp',{}).get('ranks',[])),(t.get('atp',{}).get('ranks') or [{}])[0],'eventi',t.get('atp',{}).get('events'),'| WTA',len(t.get('wta',{}).get('ranks',[])))" || echo "::notice title=F1 MotoGP Tennis::errore"
+          curl -s --max-time 120 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/sitehealth" -o sh.json || true
+          python3 -c "import json;d=json.load(open('sh.json'));print('::notice title=Salute sito::REST',d.get('rest'),'RSS',d.get('rss'),'WP',d.get('wpVersion'),'ultima',d.get('wpLatest'),'dominio',d.get('domainExpires'),'SSL',d.get('sslExpires'),'velocita',d.get('speed'))" || echo "::notice title=Salute sito::errore"
+          curl -s --max-time 60 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/editorial" -o ed.json || true
+          python3 -c "import json;d=json.load(open('ed.json'));print('::notice title=Redazione::accesso WP',d.get('auth'),'errore',d.get('authError'),'pubblicati settimana',len(d.get('published',[])),'programmati',d.get('scheduledTotal'),'bozze',d.get('draftsTotal'),'da moderare',d.get('pendingTotal'))" || echo "::notice title=Redazione::errore"
           curl -s --max-time 90 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/gaming" -o gm.json || true
           python3 -c "import json;d=json.load(open('gm.json'));print('::notice title=Gaming::',{k:len(v) for k,v in d.get('news',{}).items()},'offerte',len(d.get('deals',[])))" || echo "::notice title=Gaming::errore"
           D=$(TZ=Europe/Rome date +%Y%m%d); curl -s --max-time 30 "https://site.api.espn.com/apis/site/v2/sports/soccer/ita.2/scoreboard?dates=$D" -o sb.json || true
