@@ -154,6 +154,7 @@ async function topicItems(env, tp) {
  * riscrive i titoli "acchiappa-click" spiegando cosa succede davvero. Risultati in cache, così ogni notizia si traduce una volta.
  */
 async function italianize(env, items, rewrite) {
+  topicItems.diag.ai = "avviata";
   if (!env.AI || !items.length) return items;
   const todo = [];
   for (const it of items.slice(0, 30)) {
@@ -177,7 +178,7 @@ async function italianize(env, items, rewrite) {
         try { out = await env.AI.run(model, req); if (out) break; } catch (e) { topicItems.diag.ai = model + ": " + String(e).slice(0, 100); }
       }
       const txt = String(out?.response ?? out?.choices?.[0]?.message?.content ?? (typeof out === "string" ? out : ""));
-      if (txt) topicItems.diag.ai = "ok";
+      topicItems.diag.ai = txt ? "ok " + todo.length : "vuoto: " + JSON.stringify(out).slice(0, 200);
       for (const line of txt.split("\n")) {
         const m = line.match(/^\s*(\d+)[).]?\s*\|\s*([^|]+)\|\s*(.*)$/);
         if (!m) continue;
