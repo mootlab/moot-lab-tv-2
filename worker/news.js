@@ -3,9 +3,10 @@ const g = (q) => "https://news.google.com/rss/search?q=" + encodeURIComponent(q)
 
 const b = (q) => "bing:" + q;
 export const TOPICS = [
-  { name: "Verona", color: "#ffd23f", feeds: [g("site:larena.it when:2d"), g("site:veronasera.it when:2d"), g("(site:daily.verona.network OR site:telenuovo.it OR site:veronaoggi.it OR site:verona-in.it) when:3d"), g("Verona (comune OR Tommasi OR traffico OR cantiere OR filobus OR quartiere) when:3d"), "https://www.ansa.it/veneto/notizie/veneto_rss.xml"] },
+  { name: "Verona", color: "#ffd23f", feeds: [b("Verona"), b("Verona cronaca"), b("Verona comune"), g("site:larena.it when:2d"), g("site:veronasera.it when:2d"), g("(site:daily.verona.network OR site:telenuovo.it OR site:veronaoggi.it OR site:verona-in.it) when:3d"), g("Verona (comune OR Tommasi OR traffico OR cantiere OR filobus OR quartiere) when:3d"), "https://www.ansa.it/veneto/notizie/veneto_rss.xml"] },
   { name: "Hellas", color: "#4f8bff", feeds: ["https://www.hellas1903.it/feed/", "https://www.calciohellas.it/feed/", g("Hellas Verona when:7d"), g("Verona (site:hellaslive.it OR site:hellasverona.it OR site:sport.sky.it) when:14d")] },
   { name: "Sport", color: "#fc4c02", feeds: [b("Hellas Verona"), b("Serie A"), b("calcio mercato"), b("Formula 1"), b("MotoGP"), b("Sinner tennis"), b("ciclismo"), b("Nazionale italiana"), b("basket Serie A"), b("volley")] },
+  { name: "Cucina", color: "#e67e22", feeds: [b("ricette"), b("ricetta facile"), b("ricette di stagione"), b("cucina italiana"), b("piatti tipici veronesi"), b("dolci ricetta"), b("ristoranti Verona"), b("chef stellati")] },
   { name: "Lavoro AOUI", color: "#4fd1c5", pin: 3, feeds: [b("AOUI Verona"), b("ospedale Borgo Trento Verona"), b("Azienda ospedaliera universitaria Verona"), b("contratto sanità rinnovo"), b("CCNL comparto sanità"), b("sciopero sanità"), b("Ulss 9 Scaligera"), g('("AOUI Verona" OR "Azienda ospedaliera universitaria integrata" OR "ospedale Borgo Trento" OR "Polo Confortini") when:21d'), g('("comparto sanità" OR "CCNL sanità" OR "contratto sanità") (rinnovo OR firma OR aumenti OR arretrati OR Aran OR trattativa) when:30d'), g('("operatore tecnico" OR "operatori tecnici" OR magazziniere OR "personale tecnico") (sanità OR ospedale OR Ulss OR AOUI) when:60d')] },
   { name: "Trail & run", color: "#fc4c02", feeds: ["https://thesingletracks.com/feed/", b("trail running"), b("ultra trail"), b("UTMB"), b("skyrunning"), b("corsa in montagna"), b("maratona Verona"), b("trail Lessinia"), b("mezza maratona"), g('(UTMB OR "UTMB World Series" OR ITRA OR "Western States" OR Lavaredo OR "Tor des Geants") when:7d')] },
   { name: "Tech", color: "#22d3ee", feeds: [b("NVIDIA"), b("schede video"), b("processori AMD Intel"), b("schede madri"), b("PC gaming"), b("cybersecurity"), b("attacco informatico"), b("antivirus"), b("ransomware"), b("Windows aggiornamento"), b("iPhone"), b("DJI drone"), "https://www.ansa.it/sito/notizie/tecnologia/tecnologia_rss.xml"] },
@@ -13,8 +14,8 @@ export const TOPICS = [
   { name: "Montagna", color: "#2ecc71", pin: 3, feeds: [b("Lessinia"), b("Monte Baldo"), b("Trentino montagna"), b("Dolomiti"), b("soccorso alpino Veneto"), b("montagna.tv"), b("Chamonix Monte Bianco"), b("Cervinia"), b("Everest"), b("K2 alpinismo"), b("alpinismo"), b("valanghe"), b("rifugi montagna"), "https://www.montagna.tv/feed/"] },
   { name: "Eventi & bimbi", color: "#ff7ab6", local: true, feeds: [b("eventi Verona"), b("eventi Verona weekend"), b("bambini Verona"), b("mercatini Natale Verona"), b("Verona spettacolo"), b("Lessinia eventi"), b("Valpolicella eventi"), b("Lago di Garda eventi"), b("Gardaland"), g('(eventi OR mercatini OR sagra OR festa OR spettacolo) (Verona OR Lessinia OR Valpolicella OR Bardolino OR Peschiera OR Lazise OR Malcesine OR Soave OR Villafranca) when:14d')] },
   { name: "Sanità", color: "#ff6b6b", feeds: [b("sanità Veneto"), b("infermieri stipendi"), b("personale sanitario"), b("ospedali Veneto"), b("Azienda Zero Veneto"), b("Servizio sanitario nazionale"), g("site:quotidianosanita.it when:2d")] },
-  { name: "Italia", color: "#4fa3ff", feeds: ["https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml", "https://news.google.com/rss?hl=it&gl=IT&ceid=IT:it"] },
-  { name: "Mondo", color: "#8e7cff", feeds: ["https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml", g("esteri when:1d")] },
+  { name: "Italia", color: "#4fa3ff", feeds: [b("ultime notizie Italia"), b("governo"), b("politica italiana"), "https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml", "https://news.google.com/rss?hl=it&gl=IT&ceid=IT:it"] },
+  { name: "Mondo", color: "#8e7cff", feeds: [b("notizie dal mondo"), b("esteri"), b("Stati Uniti"), b("Unione Europea"), b("Ucraina"), b("Medio Oriente"), b("Cina"), "https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml", g("esteri when:1d")] },
 ];
 const FOR_YOU = ["Verona", "Hellas", "Lavoro AOUI", "Trail & run", "Tech", "Montagna", "Italia"];
 
@@ -142,6 +143,25 @@ export async function newsApi(env, topic, force) {
   const c = force ? null : await env.KV.get(key, "json");
   if (c && Date.now() - c.at < 8 * 60000) return c;
   let items;
+  if (topic === "Mobile") {
+    // prima pagina dell'app iPhone: le sezioni nell'ordine scelto da Cri
+    const ORDER = [["Mondo", 5], ["Verona", 5], ["Sport", 5], ["Tech", 5], ["Cucina", 4], ["Trail & run", 4], ["Hellas", 3], ["Lavoro AOUI", 2]];
+    const groups = [];
+    let fetched = 0;
+    const seenT = new Set();
+    for (const [n, k] of ORDER) {
+      const tp = TOPICS.find((t) => t.name === n);
+      let its = ((await env.KV.get("news:" + n, "json")) || {}).items;
+      if (!its && fetched < 2) { fetched++; its = (await newsApi(env, n)).items; }
+      const pickd = (its || []).filter((i) => { const key = i.title.toLowerCase().slice(0, 50); if (seenT.has(key)) return false; seenT.add(key); return true; })
+        .sort((a, b) => (b.img ? 1 : 0) - (a.img ? 1 : 0) || b.time - a.time).slice(0, k).sort((a, b) => b.time - a.time)
+        .map((i) => ({ ...i, topic: n, color: tp ? tp.color : "" }));
+      groups.push({ name: n, items: pickd });
+    }
+    const res = { at: Date.now(), groups, items: groups.flatMap((g) => g.items) };
+    if (res.items.length) await env.KV.put(key, JSON.stringify(res), { expirationTtl: 86400 });
+    return res;
+  }
   if (topic === "Per te") {
     const per = [];
     let fetched = 0;
@@ -237,8 +257,13 @@ tabs();load();setInterval(()=>load(true),5*60000);
 
 /** Dal cron: tiene "calde" le notizie, un argomento ogni 5 minuti. */
 export async function warmNews(env) {
-  const i = Math.floor(Date.now() / 300000) % TOPICS.length;
-  await newsApi(env, TOPICS[i].name);
+  // ogni minuto un argomento, i più seguiti più spesso; ogni 5 minuti ricompongo la prima pagina dell'app
+  const PRIO = ["Mondo", "Verona", "Italia", "Sport", "Tech", "Hellas", "Mondo", "Verona", "Cucina", "Trail & run", "Sport", "Lavoro AOUI",
+    "Italia", "Tech", "Montagna", "Mondo", "Verona", "Eventi & bimbi", "Crypto & borsa", "Sanità", "Sport", "Hellas"];
+  const m = Math.floor(Date.now() / 60000);
+  const n = PRIO[m % PRIO.length];
+  if (TOPICS.some((t) => t.name === n)) await newsApi(env, n, true);
+  if (m % 5 === 0) await newsApi(env, "Mobile", true);
 }
 
 

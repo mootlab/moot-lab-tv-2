@@ -1,4 +1,5 @@
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
+import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive } from "./mobile.js";
 /**
  * MOOT LAB TV — Worker Cloudflare (piano gratuito)
  *
@@ -114,10 +115,33 @@ export default {
     if (url.pathname === "/app/icon.png") {
       return new Response(Uint8Array.from(atob(ICON_PNG), (c) => c.charCodeAt(0)), { headers: { "content-type": "image/png", "cache-control": "public, max-age=604800" } });
     }
+    // ---- app iPhone (MOOT News): service worker, lettore, notifiche, bot Telegram
+    if (url.pathname === "/app-sw.js") return new Response(swScript(), { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache", "service-worker-allowed": "/" } });
+    if (url.pathname.startsWith("/tg/") && req.method === "POST") {
+      if (!(await isHook(env, url.pathname))) return new Response("no", { status: 404 });
+      const upd = await req.json().catch(() => null);
+      ctx.waitUntil(telegramUpdate(env, upd).catch((e) => console.log("tg", e)));
+      return new Response("ok");
+    }
+    if (url.pathname === "/api/read" || url.pathname.startsWith("/api/push/")) {
+      const key = req.headers.get("X-App-Key") || url.searchParams.get("key");
+      if (!env.APP_KEY || key !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      try {
+        if (url.pathname === "/api/read") {
+          const u = url.searchParams.get("url") || "";
+          if (!/^https?:\/\//.test(u)) return json({ error: "url non valido" }, 400);
+          return json(await readArticle(env, u));
+        }
+        if (url.pathname === "/api/push/key") return json({ key: await pushPublicKey(env) });
+        if (url.pathname === "/api/push/subscribe" && req.method === "POST") return json({ ok: true, n: await pushSubscribe(env, await req.json()) });
+        if (url.pathname === "/api/push/test" && req.method === "POST") return json({ ok: true, sent: await pushTest(env) });
+      } catch (e) { return json({ error: String(e.message || e) }, 502); }
+      return json({ error: "not found" }, 404);
+    }
     if (url.pathname === "/app" || url.pathname === "/app/manifest.webmanifest" || url.pathname === "/api/news") {
       const key = req.headers.get("X-App-Key") || url.searchParams.get("key");
       if (!env.APP_KEY || key !== env.APP_KEY) return new Response("Non autorizzato", { status: 401 });
-      if (url.pathname === "/app") return new Response(appHtml(key), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+      if (url.pathname === "/app") return new Response(env.FAMILY ? appHtml(key) : appPage(key), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
       if (url.pathname === "/app/manifest.webmanifest") return new Response(manifest(key), { headers: { "content-type": "application/manifest+json" } });
       // risposta immediata con l'ultima versione salvata; se è vecchia la aggiorno in sottofondo
       const topic = url.searchParams.get("topic") || "Per te";
@@ -329,6 +353,11 @@ const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));const r=await fetch(
 
   async scheduled(event, env, ctx) {
     env = withStore(env);
+    if (event.cron === "* * * * *") {
+      // ogni minuto: partita del Verona (gol in tempo reale) e notizie sempre fresche
+      ctx.waitUntil(Promise.all([hellasLive(env).catch((e) => console.log("hellas", e)), warmNews(env).catch((e) => console.log("news", e))]));
+      return;
+    }
     ctx.waitUntil(run(env, false));
   },
 };
@@ -428,7 +457,8 @@ async function run(env, all) {
   if (env.NETATMO_CLIENT_ID) state.netatmo = await netatmo(env, state).catch((e) => ({ ...(state.netatmo || {}), error: String(e.message || e) }));
   await deadlineReminders(env).catch((e) => console.log("scadenze", e));
   await commentAlerts(env, state).catch((e) => console.log("commenti", e));
-  if (!all) await warmNews(env).catch((e) => console.log("news", e));
+  await newsAlerts(env, state).catch((e) => console.log("avvisi", e));
+  await ensureWebhook(env).catch((e) => console.log("webhook", e));
   state.updatedAt = Date.now();
   await env.KV.put("state", JSON.stringify(state));
   return state;

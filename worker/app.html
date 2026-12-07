@@ -1,0 +1,179 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="MOOT News">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0f12" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="/app/icon.png"><link rel="manifest" id="mf">
+<title>MOOT News</title>
+<style>
+:root{--bg:#fff;--fg:#121316;--mu:#6b7078;--line:#eceef1;--card:#f4f5f7;--acc:#e8432e;--serif:ui-serif,"New York",Georgia,serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0e0f12;--fg:#f2f3f5;--mu:#9aa0a8;--line:#1f2228;--card:#181a1f;--acc:#ff6a4d}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);padding:calc(env(safe-area-inset-top) + 8px) 18px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;justify-content:space-between;align-items:center}
+.brand h1{font:800 27px var(--serif);margin:0;letter-spacing:-.4px}.brand h1 b{color:var(--acc)}
+.date{color:var(--mu);font-size:12.5px;text-transform:capitalize;margin-top:1px}
+.gear{background:var(--card);border:0;color:var(--fg);width:36px;height:36px;border-radius:50%;font-size:17px}
+.tabs{display:flex;gap:20px;overflow-x:auto;padding:10px 0 0;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tab{background:none;border:0;color:var(--mu);font:600 15px -apple-system,system-ui;padding:4px 0 10px;flex:none;border-bottom:2.5px solid transparent;margin-bottom:-1px}
+.tab.on{color:var(--fg);border-color:var(--acc)}
+main{padding:14px 18px calc(env(safe-area-inset-bottom) + 50px);max-width:760px;margin:0 auto}
+.hero{display:block;margin-bottom:8px}
+.im{background:var(--card) center/cover no-repeat}
+.hero .im{width:100%;aspect-ratio:16/10;border-radius:16px}
+.kick{font:700 11px -apple-system,system-ui;letter-spacing:.08em;text-transform:uppercase;margin:12px 0 5px}
+.hero h2{font:700 27px/1.14 var(--serif);margin:0 0 7px;letter-spacing:-.3px}
+.hero p{font:16px/1.42 var(--serif);color:var(--mu);margin:0 0 6px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.meta{color:var(--mu);font-size:12.5px}
+.sec{margin:30px 0 4px;display:flex;align-items:baseline;justify-content:space-between;border-top:2px solid var(--fg);padding-top:10px}
+.sec h3{font:800 21px var(--serif);margin:0}.sec button{background:none;border:0;color:var(--acc);font:600 14px -apple-system}
+.row{display:flex;gap:14px;padding:14px 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
+.row .tx{flex:1;min-width:0}.row h4{font:650 17px/1.24 var(--serif);margin:3px 0 5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.row .im{flex:none;width:96px;height:96px;border-radius:12px}
+.car{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin:10px -18px 0;padding:0 18px 4px;scrollbar-width:none}.car::-webkit-scrollbar{display:none}
+.cc{flex:none;width:74%;max-width:330px;scroll-snap-align:start}.cc .im{aspect-ratio:16/10;border-radius:13px}
+.cc h4{font:650 16.5px/1.24 var(--serif);margin:9px 0 5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ph{display:flex;align-items:center;justify-content:center;font:800 30px var(--serif);color:#fff}
+.sk{height:96px;border-radius:12px;background:var(--card);margin:14px 0;animation:p 1s infinite alternate}@keyframes p{to{opacity:.45}}
+.empty{color:var(--mu);text-align:center;padding:60px 0}
+.hint{background:var(--card);border-radius:12px;padding:11px 13px;font-size:13.5px;margin-bottom:14px;display:none}
+/* lettore */
+#rd{position:fixed;inset:0;background:var(--bg);z-index:20;overflow-y:auto;-webkit-overflow-scrolling:touch;transform:translateX(100%);transition:transform .26s cubic-bezier(.2,.8,.2,1)}#rd.on{transform:none}
+.rbar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 6px) 14px 8px;background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);z-index:2}
+.rbar button{background:var(--card);border:0;color:var(--fg);border-radius:999px;padding:8px 14px;font:600 15px -apple-system}
+.art{padding:2px 20px 70px;max-width:680px;margin:0 auto}
+.art .cover{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:14px;margin:8px 0 14px;background:var(--card)}
+.art h1{font:700 30px/1.14 var(--serif);margin:4px 0 10px;letter-spacing:-.3px}
+.art .lead{font:19px/1.45 var(--serif);color:var(--mu);margin:0 0 14px}
+.art p{font:19px/1.62 var(--serif);margin:0 0 17px}
+.art h2{font:700 22px/1.25 var(--serif);margin:24px 0 10px}
+.art blockquote{border-left:3px solid var(--acc);margin:0 0 17px;padding:2px 0 2px 14px;font:italic 19px/1.55 var(--serif)}
+.art img.in{width:100%;border-radius:11px;margin:4px 0 17px;background:var(--card)}
+.btn{display:block;text-align:center;background:var(--fg);color:var(--bg);border-radius:13px;padding:14px;font:650 16px -apple-system;margin-top:20px;border:0;width:100%}
+.btn.sec2{background:var(--card);color:var(--fg)}
+.note{background:var(--card);border-radius:13px;padding:13px 14px;color:var(--mu);font-size:14.5px;line-height:1.45;margin:6px 0 10px}
+/* sito */
+.stat{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:15px;margin-bottom:12px}
+.dot{width:13px;height:13px;border-radius:50%;flex:none}
+.kp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.k{background:var(--card);border-radius:14px;padding:12px 13px}.k b{display:block;font:800 26px -apple-system;letter-spacing:-.5px}.k span{color:var(--mu);font-size:12.5px}
+.k i{font-style:normal;font-size:12.5px;font-weight:700}
+.li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:15px}
+.li .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.li .v{color:var(--mu);font-variant-numeric:tabular-nums}
+.bar{height:7px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:5px}.bar i{display:block;height:100%;background:var(--acc)}
+.spark{display:flex;align-items:flex-end;gap:2px;height:70px;margin:10px 0 4px}.spark i{flex:1;background:var(--acc);opacity:.85;border-radius:2px 2px 0 0;min-height:2px}
+/* impostazioni */
+#st{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:30;display:none;align-items:flex-end}#st.on{display:flex}
+.sheet{background:var(--bg);width:100%;border-radius:20px 20px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 18px);max-height:85vh;overflow:auto}
+.sheet h3{font:800 21px var(--serif);margin:0 0 10px}
+</style></head><body>
+<header><div class="brand"><div><h1>MOOT <b>News</b></h1><div class="date" id="date"></div></div><button class="gear" onclick="sheet(1)">⚙︎</button></div><div class="tabs" id="tabs"></div></header>
+<main><div class="hint" id="hint">📲 Per usarla come un'app: tocca <b>Condividi</b> → <b>Aggiungi alla schermata Home</b>.</div><div id="list"></div></main>
+<div id="rd"><div class="rbar"><button onclick="closeR()">‹ Indietro</button><button id="shr">Condividi</button></div><div class="art" id="art"></div></div>
+<div id="st" onclick="if(event.target.id=='st')sheet(0)"><div class="sheet" id="sheet"></div></div>
+<script>
+const KEY="__KEY__";
+const ORDER=[["Per te","#e8432e"],["Mondo","#8e7cff"],["Verona","#d89b00"],["Sport","#fc4c02"],["Tech","#1fa9c4"],["Sito","#2ecc71"],["Cucina","#e67e22"],["Trail & run","#fc4c02"],["Hellas","#2f6bff"],["Italia","#4f8bff"],["Montagna","#27ae60"],["Eventi & bimbi","#ff5fa2"],["Crypto & borsa","#16a34a"],["Sanità","#ef4444"],["Lavoro AOUI","#14b8a6"]];
+const COL=Object.fromEntries(ORDER);const LBL={"Sito":"🌲 Sito","Trail & run":"Trail e corsa","Cucina":"Cucina e ricette"};
+document.getElementById("mf").href="/app/manifest.webmanifest?key="+encodeURIComponent(KEY);
+let cur=localStorage.getItem("tab2")||"Per te";if(!COL[cur])cur="Per te";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const H={"X-App-Key":KEY};
+const api=p=>fetch(p,{headers:H}).then(r=>r.json());
+function ago(t){if(!t)return"";const m=Math.round((Date.now()-t)/6e4);if(m<1)return"ora";if(m<60)return m+" min fa";const h=Math.round(m/60);if(h<24)return h+" h fa";const d=Math.round(h/24);return d==1?"ieri":d+" giorni fa"}
+$("date").textContent=new Date().toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"});
+if(!navigator.standalone&&/iPhone|iPad/.test(navigator.userAgent))$("hint").style.display="block";
+function tabs(){$("tabs").innerHTML=ORDER.map(([t])=>'<button class="tab'+(t==cur?' on':'')+'" data-t="'+esc(t)+'">'+esc(LBL[t]||t)+'</button>').join("");
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>go(b.dataset.t));const on=document.querySelector(".tab.on");on&&on.scrollIntoView({inline:"center",block:"nearest"})}
+const ITEMS=new Map();let nid=0;
+function reg(i){const id="i"+(nid++);ITEMS.set(id,i);return id}
+function img(i,cls){const c=COL[i.topic]||"#e8432e";return i.img?'<div class="im '+cls+'" style="background-image:url(\''+esc(i.img).replace(/'/g,"%27")+'\')"></div>':'<div class="im ph '+cls+'" style="background:'+c+'">'+esc((i.source||i.topic||"•").trim()[0]||"•")+'</div>'}
+function kick(i,t){const c=COL[t||i.topic]||"#e8432e";return '<div class="kick" style="color:'+c+'">'+esc(LBL[t||i.topic]||t||i.topic||"")+'</div>'}
+function heroH(i,t){return '<a class="hero" data-id="'+reg(i)+'">'+img(i,"")+kick(i,t)+'<h2>'+esc(i.title)+'</h2>'+(i.summary?'<p>'+esc(i.summary)+'</p>':'')+'<div class="meta">'+esc(i.source)+' · '+ago(i.time)+'</div></a>'}
+function rowH(i){return '<a class="row" data-id="'+reg(i)+'"><div class="tx"><div class="meta">'+esc(i.source)+'</div><h4>'+esc(i.title)+'</h4><div class="meta">'+ago(i.time)+'</div></div>'+img(i,"")+'</a>'}
+function carH(list){return '<div class="car">'+list.map(i=>'<a class="cc" data-id="'+reg(i)+'">'+img(i,"")+'<h4>'+esc(i.title)+'</h4><div class="meta">'+esc(i.source)+' · '+ago(i.time)+'</div></a>').join("")+'</div>'}
+function bind(){document.querySelectorAll("[data-id]").forEach(a=>a.onclick=e=>{e.preventDefault();openR(ITEMS.get(a.dataset.id))})}
+function renderFeed(o,t){ITEMS.clear();let h="";
+ if(t=="Per te"){const gs=(o.groups||[]).filter(g=>g.items&&g.items.length);const first=gs.find(g=>g.items.some(i=>i.img))||gs[0];
+  if(!first){$("list").innerHTML='<div class="empty">Nessuna notizia</div>';return}
+  const heroI=first.items.find(i=>i.img)||first.items[0];h+=heroH(heroI,first.name);
+  gs.forEach((g,k)=>{const its=g.items.filter(i=>i!==heroI);if(!its.length)return;
+   h+='<div class="sec"><h3>'+esc(LBL[g.name]||g.name)+'</h3><button data-go="'+esc(g.name)+'">Tutte ›</button></div>';
+   h+=(k%2==1&&its.filter(i=>i.img).length>=3)?carH(its.slice(0,6)):its.slice(0,4).map(rowH).join("")});
+ }else{const its=o.items||[];if(!its.length){$("list").innerHTML='<div class="empty">Nessuna notizia</div>';return}
+  const hi=its.findIndex(i=>i.img);const heroI=its[hi>=0&&hi<4?hi:0];h+=heroH(heroI,t);h+=its.filter(i=>i!==heroI).slice(0,40).map(rowH).join("")}
+ $("list").innerHTML=h;bind();document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
+ // lettura istantanea: preparo in anticipo i primi articoli
+ [...ITEMS.values()].slice(0,8).forEach(i=>prefetch(i.link))}
+const PF=new Map();
+function prefetch(u){if(!u||PF.has(u)||/news\.google\./.test(u))return;PF.set(u,api("/api/read?url="+encodeURIComponent(u)).catch(()=>null))}
+let busy=0;
+async function load(force){const t=cur;if(t=="Sito")return site(force);const ck="n2:"+t;const c=localStorage.getItem(ck);
+ if(c){try{renderFeed(JSON.parse(c),t)}catch(e){}}else $("list").innerHTML='<div class="sk"></div>'.repeat(6);
+ if(c&&!force&&Date.now()-(JSON.parse(c).at||0)<90000)return;
+ const my=++busy;try{const o=await api("/api/news?topic="+encodeURIComponent(t=="Per te"?"Mobile":t));if(my!=busy||t!=cur)return;
+ if((o.items&&o.items.length)||(o.groups&&o.groups.length)){renderFeed(o,t);try{localStorage.setItem(ck,JSON.stringify(o))}catch(e){}}}catch(e){}}
+function go(t){cur=t;localStorage.setItem("tab2",t);tabs();scrollTo(0,0);load()}
+// ---------- lettore
+let rItem=null;
+async function openR(i){if(!i)return;rItem=i;const c=COL[i.topic]||"#e8432e";
+ $("art").innerHTML=(i.img?'<img class="cover" src="'+esc(i.img)+'">':'')+kick(i)+'<h1>'+esc(i.title)+'</h1><div class="meta">'+esc(i.source)+' · '+ago(i.time)+'</div>'+(i.summary?'<p class="lead" style="margin-top:12px">'+esc(i.summary)+'</p>':'')+'<div class="sk"></div><div class="sk" style="height:200px"></div>';
+ $("rd").scrollTop=0;$("rd").classList.add("on");history.pushState({r:1},"");
+ if(/news\.google\./.test(i.link)){fallbackR(i,"Questa notizia arriva da Google News e si apre sul sito originale.");return}
+ let r=null;try{r=await(PF.get(i.link)||api("/api/read?url="+encodeURIComponent(i.link)))}catch(e){}
+ if(rItem!==i)return;if(!r||r.error||!r.blocks){fallbackR(i,"Non riesco a leggere questo articolo qui.");return}
+ let h=(r.image||i.img?'<img class="cover" src="'+esc(r.image||i.img)+'">':'')+kick(i)+'<h1>'+esc(r.title||i.title)+'</h1><div class="meta">'+esc(r.site||i.source)+(r.author?' · '+esc(r.author):'')+' · '+ago(r.time||i.time)+(r.short?'':' · '+r.minutes+' min di lettura')+'</div><div style="height:14px"></div>';
+ if(r.short){h+=(r.description||i.summary?'<p class="lead">'+esc(r.description||i.summary)+'</p>':'')+'<div class="note">🔒 Il testo completo è riservato agli abbonati del giornale o non si può leggere qui.</div>'}
+ h+=r.blocks.map(b=>b.t=="img"?'<img class="in" loading="lazy" src="'+esc(b.x)+'">':b.t=="h"?'<h2>'+esc(b.x)+'</h2>':b.t=="q"?'<blockquote>'+esc(b.x)+'</blockquote>':'<p>'+esc(b.x)+'</p>').join("");
+ h+='<a class="btn sec2" href="'+esc(r.link||i.link)+'" target="_blank" rel="noopener">Apri l\'articolo originale ↗</a>';
+ $("art").innerHTML=h;$("art").querySelectorAll("img").forEach(im=>im.onerror=()=>im.remove())}
+function fallbackR(i,msg){$("art").innerHTML=(i.img?'<img class="cover" src="'+esc(i.img)+'">':'')+kick(i)+'<h1>'+esc(i.title)+'</h1><div class="meta">'+esc(i.source)+' · '+ago(i.time)+'</div>'+(i.summary?'<p class="lead" style="margin-top:12px">'+esc(i.summary)+'</p>':'')+'<div class="note">'+esc(msg)+'</div><a class="btn" href="'+esc(i.link)+'" target="_blank" rel="noopener">Leggi sul sito ↗</a>'}
+function closeR(){if($("rd").classList.contains("on")){$("rd").classList.remove("on");rItem=null;if(history.state&&history.state.r)history.back()}}
+addEventListener("popstate",()=>{$("rd").classList.remove("on");rItem=null});
+$("shr").onclick=()=>{if(rItem&&navigator.share)navigator.share({title:rItem.title,url:rItem.link}).catch(()=>{})};
+let sx=-1,sy=0;$("rd").addEventListener("touchstart",e=>{const t=e.touches[0];sx=t.clientX<28?t.clientX:-1;sy=t.clientY},{passive:true});
+$("rd").addEventListener("touchend",e=>{const t=e.changedTouches[0];if(sx>=0&&t.clientX-sx>80&&Math.abs(t.clientY-sy)<80)closeR();sx=-1},{passive:true});
+// ---------- The Singletracks
+const n=v=>v==null||v===""?"–":Number(v).toLocaleString("it-IT");
+function delta(a,b){if(!b)return"";const p=Math.round((a-b)/b*100);return '<i style="color:'+(p>=0?"#16a34a":"#ef4444")+'">'+(p>=0?"▲ +":"▼ ")+p+'%</i>'}
+async function site(force){const ck="site2";const c=localStorage.getItem(ck);if(c)try{siteR(JSON.parse(c))}catch(e){}else $("list").innerHTML='<div class="sk"></div>'.repeat(5);
+ try{const [s,hh]=await Promise.all([api("/api/state"),api("/api/sitehealth").catch(()=>({}))]);const o={s,h:hh};if(cur!="Sito")return;siteR(o);try{localStorage.setItem(ck,JSON.stringify(o))}catch(e){}}catch(e){}}
+function siteR(o){if(cur!="Sito")return;const st=o.s||{},s=st.site||{},a=st.analytics||{},w=st.wordpress||{},hh=o.h||{};let h="";
+ const up=s.up!==false;h+='<div class="stat"><span class="dot" style="background:'+(up?"#22c55e":"#ef4444")+'"></span><div style="flex:1"><b style="font-size:17px">'+(up?"Online":"OFFLINE")+'</b><div class="meta">thesingletracks.com'+(s.ms?' · risponde in '+s.ms+' ms':'')+(s.uptime24h?' · uptime 24h '+s.uptime24h+'%':'')+'</div></div><a class="meta" href="https://thesingletracks.com" target="_blank">Apri ↗</a></div>';
+ h+='<div class="kp"><div class="k"><span>In questo momento</span><b>'+n(a.realtime)+'</b><span>persone sul sito</span></div><div class="k"><span>Oggi</span><b>'+n(a.today&&a.today.users)+'</b><span>'+n(a.today&&a.today.views)+' visualizzazioni</span></div>';
+ h+='<div class="k"><span>Ultimi 30 giorni</span><b>'+n(a.d30&&a.d30.users)+'</b><span>utenti '+delta(a.d30&&a.d30.users,a.d30&&a.d30.prevUsers)+'</span></div><div class="k"><span>'+(a.year&&a.year.year||"Anno")+'</span><b>'+n(a.year&&a.year.users)+'</b><span>utenti '+delta(a.year&&a.year.users,a.year&&a.year.prevUsers)+'</span></div></div>';
+ const days=(a.days||[]).slice(-30);if(days.length){const mx=Math.max(1,...days.map(d=>d.users));h+='<div class="sec"><h3>Ultimi 30 giorni</h3></div><div class="spark">'+days.map(d=>'<i style="height:'+Math.max(3,d.users/mx*100)+'%"></i>').join("")+'</div><div class="meta">Utenti al giorno · media '+n(Math.round(days.reduce((t,d)=>t+d.users,0)/days.length))+'</div>'}
+ if((a.topToday||[]).length){h+='<div class="sec"><h3>Più letti oggi</h3></div>'+a.topToday.map(x=>'<a class="li" href="https://thesingletracks.com'+esc(x.path)+'" target="_blank"><span class="n">'+esc(x.title.replace(/ [-|–] The Singletracks.*$/,""))+'</span><span class="v">'+n(x.views)+'</span></a>').join("")}
+ const src=a.sources||[];if(src.length){const mx=Math.max(1,...src.map(x=>x.sessions));h+='<div class="sec"><h3>Da dove arrivano</h3></div>'+src.map(x=>'<div class="li" style="display:block"><div style="display:flex;justify-content:space-between"><span>'+esc(x.name)+'</span><span class="v">'+n(x.sessions)+'</span></div><div class="bar"><i style="width:'+(x.sessions/mx*100)+'%"></i></div></div>').join("")}
+ const sq=(a.seo&&a.seo.queries)||[];if(sq.length){h+='<div class="sec"><h3>Ricerche su Google</h3></div>'+sq.slice(0,8).map(q=>'<div class="li"><span class="n">'+esc(q.q)+'</span><span class="v">'+n(q.clicks)+' clic · '+(q.position?(Math.round(q.position*10)/10)+'°':'')+'</span></div>').join("")}
+ if((w.latestPosts||[]).length){h+='<div class="sec"><h3>Ultimi articoli</h3></div>'+w.latestPosts.slice(0,5).map(p=>{const i={title:p.title,link:p.link,img:p.image||"",source:"The Singletracks",time:+p.date||0,topic:"Trail & run",summary:p.excerpt||""};return rowH(i)}).join("")}
+ if((w.latestComments||[]).length){h+='<div class="sec"><h3>Commenti</h3></div>'+w.latestComments.slice(0,4).map(c=>'<a class="li" style="display:block" href="'+esc(c.link||"#")+'" target="_blank"><b>'+esc(c.author||c.name||"")+'</b><div class="meta" style="margin-top:3px">'+esc((c.excerpt||c.text||"").slice(0,160))+'</div></a>').join("")}
+ h+='<div class="sec"><h3>Salute del sito</h3></div>';
+ const ds=v=>v?new Date(v).toLocaleDateString("it-IT"):"–";
+ [["REST API",hh.rest===true?"✅ ok":hh.rest===false?"❌ errore":"–"],["Feed RSS",hh.rss===true?"✅ ok":hh.rss===false?"❌ errore":"–"],["WordPress",(hh.wpVersion||"nascosta")+(hh.wpLatest?" · ultima "+hh.wpLatest:"")],["Dominio scade",ds(hh.domainExpires)],["Certificato SSL",ds(hh.sslExpires)],["Velocità",hh.speed?hh.speed+"/100":"–"]].forEach(([k,v])=>h+='<div class="li"><span class="n">'+k+'</span><span class="v">'+esc(v)+'</span></div>');
+ $("list").innerHTML=h;bind()}
+// ---------- impostazioni e notifiche
+async function sheet(on){$("st").classList.toggle("on",!!on);if(!on)return;
+ const can="serviceWorker" in navigator&&"PushManager" in window;let state="";
+ if(!navigator.standalone&&/iPhone|iPad/.test(navigator.userAgent))state='<div class="note">Per le notifiche su iPhone prima aggiungi l\'app alla schermata Home (Condividi → Aggiungi alla schermata Home) e aprila da lì.</div>';
+ else if(!can)state='<div class="note">Questo telefono non supporta le notifiche delle app web (serve iOS 16.4 o più recente).</div>';
+ else if(Notification.permission=="granted")state='<div class="note">🔔 Notifiche attive su questo telefono.</div><button class="btn sec2" onclick="testP()">Manda una notifica di prova</button>';
+ else state='<button class="btn" onclick="enableP()">🔔 Attiva le notifiche</button>';
+ $("sheet").innerHTML='<h3>Impostazioni</h3>'+state+'<div class="note" style="margin-top:14px">💬 <b>Telegram</b>: il bot ti avvisa di notizie importanti, gol e risultati dell\'Hellas, The Singletracks (sito giù, articolo che decolla, commenti). Comandi: /notizie, /hellas, /sito, /meteo.</div><button class="btn sec2" onclick="localStorage.clear();location.reload()">Ricarica tutto</button>'}
+async function swReg(){return navigator.serviceWorker.register("/app-sw.js?k="+encodeURIComponent(KEY),{scope:"/"})}
+async function enableP(){try{const p=await Notification.requestPermission();if(p!="granted"){alert("Permesso negato: puoi riattivarlo da Impostazioni iPhone → Notifiche → MOOT News");return}
+ const reg=await swReg();await navigator.serviceWorker.ready;const k=(await api("/api/push/key")).key;
+ const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(k.replace(/-/g,"+").replace(/_/g,"/")+"==".slice(0,(4-k.length%4)%4)),c=>c.charCodeAt(0))});
+ await fetch("/api/push/subscribe",{method:"POST",headers:{...H,"content-type":"application/json"},body:JSON.stringify(sub)});await testP();sheet(1)}catch(e){alert("Non riesco ad attivare le notifiche: "+e.message)}}
+async function testP(){await fetch("/api/push/test",{method:"POST",headers:H})}
+if("serviceWorker" in navigator){swReg().catch(()=>{});navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.open)openR({title:"",link:e.data.open,source:"",topic:""})})}
+// ---------- avvio
+const hr=location.hash.match(/read=([^&]+)/);if(hr){const u=decodeURIComponent(hr[1]);history.replaceState(null,"",location.pathname+location.search);setTimeout(()=>openR({title:"",link:u,source:"",topic:""}),50)}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)load(true)});
+let y0=-1;addEventListener("touchstart",e=>{y0=scrollY<=0&&!$("rd").classList.contains("on")?e.touches[0].clientY:-1},{passive:true});
+addEventListener("touchend",e=>{if(y0>=0&&e.changedTouches[0].clientY-y0>90)load(true);y0=-1},{passive:true});
+tabs();load();setInterval(()=>{if(!document.hidden)load(true)},3*60000);
+</script></body></html>

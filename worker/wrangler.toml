@@ -5,7 +5,7 @@ workers_dev = true
 account_id = "d2b65b4e47a54d23ecbadd632a282b87"
 
 [triggers]
-crons = ["*/5 * * * *"]
+crons = ["*/5 * * * *", "* * * * *"]
 
 [vars]
 GA_PROPERTY_ID = "538056756"

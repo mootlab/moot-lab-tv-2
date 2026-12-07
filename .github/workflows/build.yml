@@ -120,6 +120,7 @@ jobs:
       - name: Verifica notizie per tema (quante e con foto)
         env:
           APP_KEY: ${{ secrets.APP_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
           WORKER_URL="https://mootlab-tv.mootlab.workers.dev"
           for t in "Lavoro AOUI" "Trail & run" "Tech" "Crypto & borsa" "Montagna" "Eventi & bimbi" "Sanità"; do
@@ -135,6 +136,17 @@ jobs:
           curl -s --max-time 60 -H "X-App-Key: $FAM" "$WORKER_URL/api/state" -o fs.json || true
           python3 -c "import json;d=json.load(open('fs.json'));print('::notice title=Genitori stato::campi',sorted(d.keys()),'dati personali presenti',any(k in d for k in ('garmin','deadlines','manual','netatmo','garage')))" || echo "::notice title=Genitori stato::errore"
           echo "::notice title=Genitori accessi::utmb $(curl -s -o /dev/null -w '%{http_code}' -H "X-App-Key: $FAM" "$WORKER_URL/api/utmb") · scadenze $(curl -s -o /dev/null -w '%{http_code}' "$WORKER_URL/scadenze?key=$FAM") · notizie sport $(curl -s --max-time 90 -H "X-App-Key: $FAM" "$WORKER_URL/api/news?topic=Sport&fresh=1" | python3 -c "import sys,json;it=json.load(sys.stdin).get('items',[]);print(len(it),'con foto',sum(1 for i in it if i.get('img')))")"
+      - name: Verifica app iPhone (lettore, notifiche, bot)
+        env:
+          APP_KEY: ${{ secrets.APP_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          WORKER_URL="https://mootlab-tv.mootlab.workers.dev"
+          curl -s -o /dev/null -w "::notice title=App iPhone nuova::HTTP %{http_code}\n" "$WORKER_URL/app?key=$APP_KEY" || true
+          curl -s --max-time 90 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/news?topic=Mobile&fresh=1" | python3 -c "import sys,json;d=json.load(sys.stdin);print('::notice title=Prima pagina iPhone::',[(g['name'],len(g['items']),sum(1 for i in g['items'] if i.get('img'))) for g in d.get('groups',[])])" || echo "::notice title=Prima pagina iPhone::errore"
+          L=$(curl -s -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/news?topic=Verona" | python3 -c "import sys,json;print(next((i['link'] for i in json.load(sys.stdin).get('items',[]) if 'news.google' not in i['link']),''))")
+          curl -s --max-time 60 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/read?url=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$L")" | python3 -c "import sys,json;d=json.load(sys.stdin);print('::notice title=Lettore::sito',d.get('site'),'parole',d.get('words'),'blocchi',len(d.get('blocks') or []),'foto',bool(d.get('image')),'breve',d.get('short'),'errore',d.get('error'))" || echo "::notice title=Lettore::errore"
+          echo "::notice title=Push e Telegram::chiave push $(curl -s -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/push/key" | python3 -c "import sys,json;print(len(json.load(sys.stdin).get('key','')))") caratteri · bot Telegram configurato: $( [ -n "$TELEGRAM_BOT_TOKEN" ] && echo si || echo NO) · service worker HTTP $(curl -s -o /dev/null -w '%{http_code}' "$WORKER_URL/app-sw.js")"
       - name: Verifica contenuti (notizie, traffico, gaming, calcio)
         if: env.CF_TOKEN != '' && env.APP_KEY != '' && env.WORKER_URL != ''
         continue-on-error: true
