@@ -45,7 +45,7 @@ public class CalendarScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Calendario", "Feste, compleanni, scadenze ed eventi · turni di Giulia a destra", VIOLET));
+        main.addView(header("Calendario", Config.GENITORI ? "Feste, compleanni ed eventi · turni di Giulia a destra" : "Feste, compleanni, scadenze ed eventi · turni di Giulia a destra", VIOLET));
 
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
@@ -67,7 +67,7 @@ public class CalendarScreen extends Screen {
         months = Ui.row(a);
         months.setGravity(Gravity.TOP);
         left.addView(months, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        cols.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3.1f));
+        cols.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3.6f));
         cols.addView(Ui.space(a, 12, 1));
 
         side = Ui.col(a);
@@ -75,7 +75,7 @@ public class CalendarScreen extends Screen {
         ss.setFocusable(false);
         ss.setVerticalScrollBarEnabled(false);
         ss.addView(side);
-        cols.addView(ss, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.15f));
+        cols.addView(ss, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.1f));
         main.addView(cols, Ui.weightV(1));
         renderMonths(true);
         renderSide();
@@ -104,10 +104,10 @@ public class CalendarScreen extends Screen {
         return String.format(Locale.ROOT, "%04d-%02d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH));
     }
 
-    private final Map<Integer, Map<String, String>> holidayCache = new HashMap<>();
+    private static final Map<Integer, Map<String, String>> holidayCache = new HashMap<>();
 
     /** Feste nazionali italiane (con Pasqua calcolata) + San Zeno, patrono di Verona. */
-    private Map<String, String> holidays(int y) {
+    static synchronized Map<String, String> holidays(int y) {
         Map<String, String> h = holidayCache.get(y);
         if (h != null) return h;
         h = new HashMap<>();
@@ -203,24 +203,24 @@ public class CalendarScreen extends Screen {
         first.set(Calendar.DAY_OF_MONTH, 1);
         first.add(Calendar.MONTH, offset - 1);
         Calendar last = (Calendar) first.clone();
-        last.add(Calendar.MONTH, 2);
+        last.add(Calendar.MONTH, 3);
         rangeLabel.setText(MONTHS[first.get(Calendar.MONTH)] + " " + first.get(Calendar.YEAR) + " – " + MONTHS[last.get(Calendar.MONTH)] + " " + last.get(Calendar.YEAR));
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             Calendar m = (Calendar) first.clone();
             m.add(Calendar.MONTH, i);
             months.addView(month(m, i == 1), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            if (i < 2) months.addView(Ui.space(a, 10, 1));
+            if (i < 3) months.addView(Ui.space(a, 8, 1));
         }
         if (focusToday && todayCell != null) todayCell.post(todayCell::requestFocus);
     }
 
     private View month(Calendar m, boolean center) {
         LinearLayout p = Ui.col(a);
-        p.setPadding(dp(10), dp(8), dp(10), dp(10));
+        p.setPadding(dp(8), dp(8), dp(8), dp(10));
         p.setBackground(Ui.round(center ? 0xFF1B1E2A : Ui.SURFACE, dp(14)));
         Calendar now = Calendar.getInstance();
         boolean thisMonth = m.get(Calendar.YEAR) == now.get(Calendar.YEAR) && m.get(Calendar.MONTH) == now.get(Calendar.MONTH);
-        TextView t = Ui.bold(a, MONTHS[m.get(Calendar.MONTH)] + " " + m.get(Calendar.YEAR), 16, thisMonth ? Ui.ACCENT : Ui.TEXT);
+        TextView t = Ui.oneLine(Ui.bold(a, MONTHS[m.get(Calendar.MONTH)] + " " + m.get(Calendar.YEAR), 15, thisMonth ? Ui.ACCENT : Ui.TEXT));
         t.setPadding(dp(4), 0, 0, dp(6));
         p.addView(t);
         LinearLayout h = Ui.row(a);
@@ -348,6 +348,8 @@ public class CalendarScreen extends Screen {
         }
         g.addView(Ui.bold(a, status, 15, col));
         if (s != null && !s.equalsIgnoreCase("R")) g.addView(Ui.text(a, "Orario di oggi: " + shiftText(s), 11, Ui.MUTED));
+        double[] hrs = ShiftsScreen.monthHours(data, now);
+        if (hrs[0] > 0) g.addView(Ui.text(a, "⏱ " + MONTHS[now.get(Calendar.MONTH)] + ": " + ShiftsScreen.h(hrs[0]) + " in tutto · fatte " + ShiftsScreen.h(hrs[1]) + " · mancano " + ShiftsScreen.h(hrs[0] - hrs[1]), 11, SHIFT));
         g.addView(Ui.space(a, 1, 6));
         Calendar d = (Calendar) now.clone();
         for (int i = 1; i <= 7; i++) {

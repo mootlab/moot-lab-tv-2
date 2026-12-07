@@ -67,7 +67,7 @@ export default {
       if (reqKey && reqKey !== env.APP_KEY && !family && !url.pathname.startsWith("/tg/")) await env.KV.put(badKey, String(n + 1), { expirationTtl: 3700 });
     }
     if (family) {
-      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
+      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
       if (!ok) return new Response("Non disponibile in questa versione", { status: 404 });
       env = new Proxy(env, { get: (t, p) => (p === "APP_KEY" ? famKey : p === "FAMILY" ? true : p === "__realKey" ? t.APP_KEY : t[p]) });
     }
@@ -147,8 +147,9 @@ export default {
     if (url.pathname === "/api/epg" || url.pathname === "/api/calendar") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       if (url.pathname === "/api/epg") return json((await env.KV.get("epg_ext", "json")) || { channels: [] });
-      if (env.FAMILY) return json({ error: "non disponibile" }, 404);
       const cal = (await env.KV.get("calendar", "json")) || {};
+      // versione genitori: compleanni, eventi di famiglia e turni di Giulia (per il nipote); niente scadenze personali
+      if (env.FAMILY) return json({ at: Date.now(), birthdays: cal.birthdays || [], events: (cal.events || []).filter((e) => e && e.family !== false), shifts: cal.shifts || {}, deadlines: [] });
       const dl = (await env.KV.get("deadlines", "json")) || [];
       return json({ at: Date.now(), ...cal, deadlines: enrichDeadlines(dl).map((d) => ({ title: d.title, date: d.date, next: d.next || d.date, days: d.days, group: d.group || "" })) });
     }

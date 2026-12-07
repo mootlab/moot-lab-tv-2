@@ -9,10 +9,12 @@ import android.widget.TextView;
 
 import org.json.JSONObject;
 
+import android.widget.ScrollView;
+
 import java.util.Calendar;
 import java.util.Locale;
 
-/** Turni di Giulia di un mese intero: griglia con orario di ogni giorno, riposi in verde, totale ore del mese. */
+/** Turni di Giulia di un mese intero: griglia con l'orario di ogni giorno e, a destra, il resoconto ore (CCNL sanità, 36 h/settimana). */
 public class ShiftsScreen extends Screen {
 
     private static final int SHIFT = 0xFF4FD1C5, HOLIDAY = 0xFFFF5A5A;
@@ -21,7 +23,7 @@ public class ShiftsScreen extends Screen {
 
     private final JSONObject data;
     private int offset = 0;
-    private LinearLayout grid;
+    private LinearLayout grid, report;
     private TextView title, summary;
     private View todayCell, firstChip;
 
@@ -52,8 +54,18 @@ public class ShiftsScreen extends Screen {
         nav.addView(summary);
         main.addView(nav);
         main.addView(Ui.space(a, 1, 8));
+        LinearLayout body = Ui.row(a);
         grid = Ui.col(a);
-        main.addView(grid, Ui.weightV(1));
+        body.addView(grid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3f));
+        body.addView(Ui.space(a, 10, 1));
+        ScrollView rs = new ScrollView(a);
+        rs.setFillViewport(true);
+        rs.setVerticalScrollBarEnabled(false);
+        report = Ui.panel(a);
+        report.setPadding(dp(14), dp(12), dp(14), dp(12));
+        rs.addView(report);
+        body.addView(rs, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.25f));
+        main.addView(body, Ui.weightV(1));
         render(true);
         return root;
     }
@@ -64,15 +76,17 @@ public class ShiftsScreen extends Screen {
         return String.format(Locale.ROOT, "%04d-%02d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH));
     }
 
-    private String shift(Calendar c) {
-        JSONObject s = data.optJSONObject("shifts");
+    private String shift(Calendar c) { return shift(data, c); }
+
+    static String shift(JSONObject data, Calendar c) {
+        JSONObject s = data != null ? data.optJSONObject("shifts") : null;
         JSONObject d = s != null ? s.optJSONObject("days") : null;
         String v = d != null ? d.optString(key(c), "") : "";
         return v.isEmpty() ? null : v;
     }
 
     /** Minuti lavorati in un turno "07:00-14:00" o "09:30-12:30,14:00-18:30". */
-    private static int minutes(String v) {
+    static int minutes(String v) {
         if (v == null || !v.contains("-")) return 0;
         int tot = 0;
         for (String part : v.split(",")) {
@@ -83,9 +97,49 @@ public class ShiftsScreen extends Screen {
         return tot;
     }
 
-    private static int toMin(String s) {
+    static int toMin(String s) {
         try { String[] p = s.trim().split(":"); return Integer.parseInt(p[0]) * 60 + (p.length > 1 ? Integer.parseInt(p[1]) : 0); } catch (Exception e) { return 0; }
     }
+
+
+    /** Minuti già lavorati di un turno alle ore {@code nowMin} del giorno stesso. */
+    private static int minutesDone(String v, int nowMin) {
+        if (v == null || !v.contains("-")) return 0;
+        int tot = 0;
+        for (String part : v.split(",")) {
+            String[] ab = part.split("-");
+            if (ab.length != 2) continue;
+            int s = toMin(ab[0]), e = toMin(ab[1]);
+            tot += Math.max(0, Math.min(e, nowMin) - s);
+        }
+        return tot;
+    }
+
+    /** Ore del mese di {@code now}: [totale programmato, fatte fino ad adesso]. */
+    public static double[] monthHours(JSONObject data, Calendar now) {
+        Calendar c = (Calendar) now.clone();
+        c.set(Calendar.DAY_OF_MONTH, 1);
+        int days = c.getActualMaximum(Calendar.DAY_OF_MONTH), today = now.get(Calendar.DAY_OF_MONTH);
+        int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        int tot = 0, done = 0;
+        for (int d = 1; d <= days; d++) {
+            c.set(Calendar.DAY_OF_MONTH, d);
+            String v = shift(data, c);
+            int m = minutes(v);
+            tot += m;
+            if (d < today) done += m; else if (d == today) done += minutesDone(v, nowMin);
+        }
+        return new double[]{tot / 60.0, done / 60.0};
+    }
+
+    /** 154.5 → "154,5 h"; 7 → "7 h". */
+    public static String h(double hours) {
+        double r = Math.round(hours * 100) / 100.0;
+        String s = r == Math.rint(r) ? String.valueOf((long) r) : String.format(Locale.ITALY, "%.2f", r).replaceAll("0+$", "");
+        return s + " h";
+    }
+
+    private static String signed(double hours) { return (hours >= 0 ? "+" : "−") + h(Math.abs(hours)); }
 
     private void render(boolean focusToday) {
         grid.removeAllViews();
@@ -133,8 +187,112 @@ public class ShiftsScreen extends Screen {
             grid.addView(row, Ui.weightV(1));
             if (cell - lead + 1 > days) break;
         }
-        int h0 = mins / 60, m0 = mins % 60;
-        summary.setText(work == 0 && rest == 0 ? "Turni di questo mese non ancora inseriti" : work + " giorni di lavoro · " + rest + " riposi · " + h0 + " h" + (m0 > 0 ? " " + m0 + " min" : "") + " in tutto");
+        summary.setText(work == 0 && rest == 0 ? "Turni di questo mese non ancora inseriti" : work + " giorni di lavoro · " + rest + " riposi · " + h(mins / 60.0) + " in tutto");
+        renderReport(m);
         if (focusToday && todayCell != null) todayCell.post(todayCell::requestFocus);
+    }
+
+    // ------------------------------------------------------------------ resoconto ore
+
+    private void section(String t) {
+        report.addView(Ui.space(a, 1, 10));
+        report.addView(Ui.bold(a, t, 12, Ui.FAINT));
+        report.addView(Ui.space(a, 1, 3));
+    }
+
+    private void line(String label, String value, int color) {
+        LinearLayout r = Ui.row(a);
+        r.addView(Ui.text(a, label, 13, Ui.MUTED), Ui.weightW(1));
+        r.addView(Ui.bold(a, value, 14, color));
+        report.addView(r);
+    }
+
+    private void renderReport(Calendar month) {
+        report.removeAllViews();
+        int days = month.getActualMaximum(Calendar.DAY_OF_MONTH);
+        Calendar now = Calendar.getInstance();
+        int cmp = Integer.compare(month.get(Calendar.YEAR) * 12 + month.get(Calendar.MONTH), now.get(Calendar.YEAR) * 12 + now.get(Calendar.MONTH));
+        java.util.Map<String, String> hol = CalendarScreen.holidays(month.get(Calendar.YEAR));
+        int work = 0, rest = 0, empty = 0, tot = 0, festive = 0, festDays = 0, morning = 0, afternoon = 0, split = 0, longest = 0, ferialiLs = 0;
+        // ore per settimana (lunedì–domenica), solo i giorni del mese
+        java.util.List<int[]> weeks = new java.util.ArrayList<>(); // {primo giorno, ultimo giorno, minuti}
+        Calendar c = (Calendar) month.clone();
+        for (int d = 1; d <= days; d++) {
+            c.set(Calendar.DAY_OF_MONTH, d);
+            int dow = c.get(Calendar.DAY_OF_WEEK);
+            boolean isHol = hol.containsKey(key(c).substring(5));
+            if (dow != Calendar.SUNDAY && !isHol) ferialiLs++;
+            if (weeks.isEmpty() || dow == Calendar.MONDAY) weeks.add(new int[]{d, d, 0});
+            int[] wk = weeks.get(weeks.size() - 1);
+            wk[1] = d;
+            String v = shift(c);
+            if (v == null) { empty++; continue; }
+            if (v.equalsIgnoreCase("R")) { rest++; continue; }
+            int mi = minutes(v);
+            work++; tot += mi; wk[2] += mi;
+            longest = Math.max(longest, mi);
+            if (dow == Calendar.SUNDAY || isHol) { festive += mi; festDays++; }
+            if (v.contains(",")) split++;
+            else if (toMin(v.split("-")[0]) < 12 * 60) morning++;
+            else afternoon++;
+        }
+        report.addView(Ui.bold(a, "📊 Resoconto " + MONTHS[month.get(Calendar.MONTH)], 17, SHIFT));
+        report.addView(Ui.text(a, "Contratto sanità · 36 h a settimana", 11, Ui.FAINT));
+        if (work == 0) {
+            report.addView(Ui.space(a, 1, 12));
+            report.addView(Ui.text(a, "Turni non ancora inseriti.\nMandami la foto del foglio e li carico io, senza aggiornare l'app.", 13, Ui.MUTED));
+            return;
+        }
+        section("ORE");
+        line("Totale del mese", h(tot / 60.0), Ui.TEXT);
+        if (cmp == 0) {
+            double[] hd = monthHours(data, now);
+            line("Fatte finora", h(hd[1]), Ui.GREEN);
+            line("Ancora da fare", h(hd[0] - hd[1]), Ui.ACCENT);
+        } else line(cmp < 0 ? "Mese concluso" : "Mese da fare", cmp < 0 ? "✓" : "in arrivo", cmp < 0 ? Ui.GREEN : Ui.MUTED);
+        // debito orario: dal foglio se c'è (shifts.debt["2026-12"]), altrimenti stima 6 h × giorni feriali (lun–sab, festivi esclusi)
+        JSONObject sh = data.optJSONObject("shifts");
+        JSONObject debtObj = sh != null ? sh.optJSONObject("debt") : null;
+        String mk = key(month).substring(0, 7);
+        boolean fromSheet = debtObj != null && debtObj.has(mk);
+        double debt = fromSheet ? debtObj.optDouble(mk, 0) : ferialiLs * 6.0;
+        line(fromSheet ? "Dovute (dal foglio)" : "Dovute (stima 36 h)", h(debt), Ui.MUTED);
+        double saldo = tot / 60.0 - debt;
+        line("Saldo del mese", signed(saldo), saldo >= 0 ? Ui.GREEN : Ui.RED);
+        if (!fromSheet) report.addView(Ui.text(a, "Stima: 6 h × " + ferialiLs + " giorni feriali (lun–sab, festivi esclusi). Ferie e permessi non sono conteggiati.", 10, Ui.FAINT));
+
+        section("GIORNI");
+        line("Di lavoro", String.valueOf(work), Ui.TEXT);
+        line("Riposi", String.valueOf(rest), Ui.GREEN);
+        if (empty > 0) line("Non inseriti", String.valueOf(empty), Ui.FAINT);
+        line("Media per turno", h(tot / 60.0 / work), Ui.TEXT);
+        line("Turno più lungo", h(longest / 60.0), Ui.TEXT);
+
+        section("TIPI DI TURNO");
+        if (morning > 0) line("☀️ Mattina", morning + " turni", Ui.TEXT);
+        if (afternoon > 0) line("🌙 Pomeriggio", afternoon + " turni", Ui.TEXT);
+        if (split > 0) line("↔️ Spezzati", split + " turni", Ui.TEXT);
+        if (festDays > 0) line("🎉 Domeniche e festivi", festDays + " · " + h(festive / 60.0), HOLIDAY);
+
+        section("SETTIMANE (su 36 h)");
+        for (int[] wk : weeks) {
+            int len = wk[1] - wk[0] + 1;
+            double target = 36.0 * len / 7.0;
+            double hrs = wk[2] / 60.0;
+            String lbl = wk[0] == wk[1] ? String.valueOf(wk[0]) : wk[0] + "–" + wk[1];
+            int col = len < 7 ? Ui.MUTED : hrs > 36.01 ? Ui.ORANGE : hrs >= 35.99 ? Ui.GREEN : Ui.TEXT;
+            line(lbl + (len < 7 ? " (parziale)" : ""), h(hrs) + (len == 7 ? "  " + signed(hrs - 36) : ""), col);
+            // barretta
+            LinearLayout bar = Ui.row(a);
+            View fill = new View(a);
+            fill.setBackgroundColor(col == Ui.ORANGE ? Ui.ORANGE : SHIFT);
+            float pct = (float) Math.min(1.0, hrs / Math.max(1.0, target * 1.25));
+            bar.addView(fill, new LinearLayout.LayoutParams(0, dp(4), Math.max(0.001f, pct)));
+            bar.addView(new View(a), new LinearLayout.LayoutParams(0, dp(4), Math.max(0.001f, 1 - pct)));
+            bar.setBackgroundColor(Ui.SURFACE_2);
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(4));
+            bl.setMargins(0, dp(2), 0, dp(5));
+            report.addView(bar, bl);
+        }
     }
 }
