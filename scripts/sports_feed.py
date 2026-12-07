@@ -104,7 +104,7 @@ def _motogp(B):
         today = dt.datetime.utcnow().strftime("%Y-%m-%d")
         for y in (year, year + 1):
             for e in get(f"{B}/events?seasonYear={y}"):
-                if e.get("test") or "TEST" in str(e.get("type", "")).upper():
+                if e.get("test") or "TEST" in str(e.get("type", "")).upper() or "TEST" in str(e.get("name", "")).upper():
                     continue
                 d = e.get("date_start") or e.get("dateStart") or ""
                 if d and d[:10] >= today:
@@ -114,6 +114,42 @@ def _motogp(B):
     except Exception as ex:
         out["error"] = (out.get("error", "") + " " + str(ex)).strip()
     return out
+
+
+def motogp_standings_wiki():
+    """Classifica piloti MotoGP dalla pagina Wikipedia della stagione."""
+    import re
+    y = dt.datetime.utcnow().year
+    for year in (y, y - 1):
+        try:
+            req = urllib.request.Request(f"https://en.wikipedia.org/api/rest_v1/page/html/{year}_MotoGP_World_Championship", headers={"user-agent": "MootLabTV/2 (github actions)"})
+            html = urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "ignore")
+        except Exception:
+            continue
+        i = html.find("Riders'_standings")
+        if i < 0:
+            i = html.find("Riders' standings")
+        if i < 0:
+            continue
+        t = re.search(r"<table.*?</table>", html[i:], re.S)
+        if not t:
+            continue
+        out = []
+        for row in re.findall(r"<tr.*?</tr>", t.group(0), re.S):
+            cells = re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S)
+            if len(cells) < 4:
+                continue
+            pos = re.sub(r"<[^>]+>|\s", "", cells[0])
+            if not pos.isdigit():
+                continue
+            names = re.findall(r'<a [^>]*title="([^"]+)"', cells[1])
+            name = next((n for n in names if not re.search(r"(?i)flag|^[A-Z][a-z]+$", n) or " " in n), None)
+            pts = re.sub(r"<[^>]+>|\s", "", cells[-1])
+            if name and pts.lstrip("-").isdigit():
+                out.append({"pos": int(pos), "name": re.sub(r"\s*\(.*\)$", "", name), "flag": "", "team": "", "pts": int(pts)})
+        if out:
+            return out[:22], year
+    return [], None
 
 
 def motogp_standings_fallback():
@@ -149,6 +185,13 @@ def iso(f):
 
 if __name__ == "__main__":
     data = {"at": int(dt.datetime.utcnow().timestamp() * 1000), "f1": f1(), "motogp": motogp()}
+    if not data["motogp"]["riders"]:
+        try:
+            rw, yr = motogp_standings_wiki()
+            if rw:
+                data["motogp"].update({"riders": rw, "season": yr, "source": "wikipedia"})
+        except Exception as ex:
+            data["motogp"]["error"] = (data["motogp"].get("error", "") + " wiki: " + str(ex)).strip()
     if not data["motogp"]["riders"]:
         try:
             data["motogp"]["riders"] = motogp_standings_fallback()
