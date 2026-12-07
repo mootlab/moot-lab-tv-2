@@ -1,4 +1,4 @@
-import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi } from "./news.js";
+import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi } from "./news.js";
 /**
  * MOOT LAB TV — Worker Cloudflare (piano gratuito)
  *
@@ -103,9 +103,9 @@ export default {
       return json(await newsApi(env, topic));
     }
 
-    if (url.pathname === "/api/traffic" || url.pathname === "/api/gaming") {
+    if (url.pathname === "/api/traffic" || url.pathname === "/api/gaming" || url.pathname === "/api/utmb") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
-      return json(url.pathname === "/api/traffic" ? await trafficApi(env) : await gamingApi(env));
+      return json(url.pathname === "/api/traffic" ? await trafficApi(env) : url.pathname === "/api/gaming" ? await gamingApi(env) : await utmbApi(env));
     }
 
     // ---- Impostazioni dal telefono: VO2max a mano, foto per lo sfondo della TV

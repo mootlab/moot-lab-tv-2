@@ -276,3 +276,77 @@ export async function gamingApi(env) {
   await env.KV.put("gaming", JSON.stringify(res), { expirationTtl: 86400 });
   return res;
 }
+
+
+// ------------------------------------------------------------------ UTMB: classifica mondiale, il mio Index, gare, notizie
+
+const UTMB_API = "https://api.utmb.world";
+const UTMB_ME = { uri: "5501305.cristian.soave", search: "cristian soave" };
+const UTMB_CATS = ["general", "20k", "50k", "100k", "100m"];
+const UTMB_NEWS = [
+  g('(UTMB OR "UTMB World Series" OR "by UTMB") when:7d'),
+  g('(ITRA OR "trail running" OR ultratrail) (classifica OR risultati OR vince OR record) when:5d'),
+  g('site:ansa.it (trail OR UTMB OR ultramaratona OR skyrunning) when:30d'),
+  "https://thesingletracks.com/feed/",
+];
+
+async function kvCached(env, key, maxAgeMs, fn) {
+  const c = await env.KV.get(key, "json");
+  if (c && Date.now() - c.at < maxAgeMs) return c.v;
+  try {
+    const v = await fn();
+    await env.KV.put(key, JSON.stringify({ at: Date.now(), v }), { expirationTtl: 7 * 86400 });
+    return v;
+  } catch (e) { return c ? c.v : null; }
+}
+
+async function utmbJson(path) {
+  const r = await fetch(UTMB_API + path, { headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (MootLab)" } });
+  if (!r.ok) throw new Error("utmb " + r.status);
+  return r.json();
+}
+
+const runner = (x, i) => ({ rank: i + 1, name: x.fullname, uri: x.uri, index: x.ip, nat: x.nationality, age: x.ageGroup, sex: x.sex });
+
+export async function utmbApi(env) {
+  const ranking = await kvCached(env, "utmb:ranking", 6 * 3600000, async () => {
+    const out = {};
+    for (const cat of UTMB_CATS) for (const sex of ["H", "F"]) {
+      const j = await utmbJson(`/search/runners?category=${cat}&gender=${sex}&ageGroup=&nationality=&limit=20&offset=0`);
+      out[cat + "_" + sex] = (j.runners || []).map(runner);
+    }
+    for (const sex of ["H", "F"]) {
+      try { const j = await utmbJson(`/search/runners?category=general&gender=${sex}&ageGroup=&nationality=IT&limit=20&offset=0`); out["it_" + sex] = (j.runners || []).filter((r) => !r.nationality || /^it/i.test(r.nationality)).map(runner); } catch (e) {}
+    }
+    return out;
+  });
+  const me = await kvCached(env, "utmb:me", 6 * 3600000, async () => {
+    const res = { uri: UTMB_ME.uri, link: "https://utmb.world/runner/" + UTMB_ME.uri, index: {} };
+    for (const cat of UTMB_CATS) {
+      const j = await utmbJson(`/search/runners?category=${cat}&search=${encodeURIComponent(UTMB_ME.search)}&limit=10&offset=0`);
+      const r = (j.runners || []).find((x) => x.uri === UTMB_ME.uri);
+      if (r) { res.index[cat] = r.ip || null; res.name = r.fullname; res.age = r.ageGroup; res.nat = r.nationality; }
+    }
+    // risultati: dalla pagina pubblica del profilo (best effort)
+    try {
+      const h = await (await fetch(res.link, { headers: { "user-agent": "Mozilla/5.0" } })).text();
+      const m = h.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+      if (m) {
+        const d = JSON.parse(m[1]);
+        const find = (o, depth = 0) => { if (!o || typeof o !== "object" || depth > 8) return null; if (Array.isArray(o) && o.length && o[0] && (o[0].race || o[0].raceName) && (o[0].time || o[0].date)) return o; for (const v of Object.values(o)) { const f = find(v, depth + 1); if (f) return f; } return null; };
+        const rs = find(d) || [];
+        res.results = rs.slice(0, 8).map((x) => ({ race: x.race || x.raceName, event: x.event || x.eventName || "", date: x.date, time: x.time, rank: x.ranking || x.rank, total: x.total || x.nbRunners, cat: x.category || x.index || "", km: x.distance, elev: x.elevationGain || x.elevation }));
+      }
+    } catch (e) {}
+    return res;
+  });
+  const races = await kvCached(env, "utmb:races", 6 * 3600000, async () => {
+    const j = await utmbJson("/search/races?lang=it&limit=100&offset=0");
+    const now = Date.now() - 2 * 86400000;
+    return (j.races || []).map((r) => ({ name: r.name, date: r.startDate, place: r.startLocation, slug: r.slug, status: r.raceStatus?.type || r.raceStatus?.name || "", km: r.details?.statsUp?.find?.((x) => /distance/i.test(x.name))?.value || r.details?.distance || null, elev: r.details?.statsUp?.find?.((x) => /elevation/i.test(x.name))?.value || r.details?.elevationGain || null }))
+      .filter((r) => r.date && Date.parse(r.date) >= now).sort((a, b) => Date.parse(a.date) - Date.parse(b.date)).slice(0, 12);
+  });
+  const news = (await topicItems(env, { name: "UTMB", feeds: UTMB_NEWS }))
+    .filter((i) => i.source !== "The Singletracks" || /utmb|itra|ultra|trail/i.test(i.title)).slice(0, 25);
+  return { at: Date.now(), ranking: ranking || {}, me: me || {}, races: races || [], news, live: "https://live.utmb.world", play: "https://utmb.world/utmb-play" };
+}
