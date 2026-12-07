@@ -75,7 +75,7 @@ main{padding:14px 18px calc(env(safe-area-inset-bottom) + 50px);max-width:760px;
 <div id="st" onclick="if(event.target.id=='st')sheet(0)"><div class="sheet" id="sheet"></div></div>
 <script>
 const KEY="__KEY__";
-const ORDER=[["Per te","#e8432e"],["Mondo","#8e7cff"],["Verona","#d89b00"],["Sport","#fc4c02"],["Tech","#1fa9c4"],["Sito","#2ecc71"],["Cucina","#e67e22"],["Trail & run","#fc4c02"],["Hellas","#2f6bff"],["Italia","#4f8bff"],["Montagna","#27ae60"],["Eventi & bimbi","#ff5fa2"],["Crypto & borsa","#16a34a"],["Sanità","#ef4444"],["Lavoro AOUI","#14b8a6"]];
+const ORDER=[["Per te","#e8432e"],["Mondo","#8e7cff"],["Verona","#d89b00"],["Sport","#fc4c02"],["Tech","#1fa9c4"],["Sito","#2ecc71"],["Cucina","#e67e22"],["Trail & run","#fc4c02"],["Fake news","#f43f5e"],["Libri","#a855f7"],["Vino","#b91c1c"],["Hellas","#2f6bff"],["Italia","#4f8bff"],["Montagna","#27ae60"],["Eventi & bimbi","#ff5fa2"],["Crypto & borsa","#16a34a"],["Sanità","#ef4444"],["Lavoro AOUI","#14b8a6"]];
 const COL=Object.fromEntries(ORDER);const LBL={"Sito":"🌲 Sito","Trail & run":"Trail e corsa","Cucina":"Cucina e ricette"};
 document.getElementById("mf").href="/app/manifest.webmanifest?key="+encodeURIComponent(KEY);
 let cur=localStorage.getItem("tab2")||"Per te";if(!COL[cur])cur="Per te";

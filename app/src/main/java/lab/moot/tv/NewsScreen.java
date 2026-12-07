@@ -62,6 +62,14 @@ public class NewsScreen extends Screen {
                     Rss.googleNews("(\"trail running\" OR \"ultra trail\" OR ultratrail OR skyrunning OR \"Golden Trail\") when:3d"),
                     Rss.googleNews("(maratona OR \"mezza maratona\" OR podismo OR \"corsa su strada\" OR atletica) (Verona OR Veneto OR Italia) when:3d"),
                     Rss.googleNews("(trail OR \"corsa in montagna\") (Lessinia OR Baldo OR Garda OR Valpolicella OR Verona OR Veneto) when:21d")),
+            new Topic("Libri", 0xFFC084FC,
+                    "https://www.illibraio.it/feed/",
+                    Rss.googleNews("(\"libri più venduti\" OR \"classifica libri\" OR bestseller OR \"in libreria\") when:7d")),
+            new Topic("Fake news", 0xFFF43F5E,
+                    "https://www.bufale.net/feed/", "https://www.butac.it/feed/", "https://facta.news/feed/"),
+            new Topic("Vino", 0xFFC0392B,
+                    "https://www.gamberorosso.it/notizie/vino/feed/",
+                    Rss.googleNews("(vino OR vini) (annata OR vendemmia OR Brunello OR Amarone OR Barolo OR Sassicaia) when:7d")),
             new Topic("Tech", 0xFF22D3EE,
                     "https://www.ansa.it/sito/notizie/tecnologia/tecnologia_rss.xml",
                     Rss.googleNews("(videogiochi OR gaming OR PlayStation OR Nintendo) when:2d"),
@@ -87,7 +95,7 @@ public class NewsScreen extends Screen {
     };
 
     /** Stesso ordine dell'app iPhone: Mondo, Verona, Sport, Tech, Cucina, Trail e corsa, poi le altre. */
-    private static final String[] ORDER = {"Mondo", "Verona", "Sport", "Tech", "Cucina", "Trail & run", "Hellas", "Italia", "Montagna", "Eventi & bimbi", "Crypto & borsa", "Sanità", "Lavoro AOUI"};
+    private static final String[] ORDER = {"Mondo", "Verona", "Sport", "Tech", "Cucina", "Trail & run", "Hellas", "Italia", "Fake news", "Libri", "Vino", "Montagna", "Eventi & bimbi", "Crypto & borsa", "Sanità", "Lavoro AOUI"};
     private static final Topic[] ALL_TOPICS = ordered();
     private static Topic[] ordered() {
         java.util.List<Topic> out = new java.util.ArrayList<>();
