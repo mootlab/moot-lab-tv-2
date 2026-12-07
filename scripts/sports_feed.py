@@ -31,7 +31,7 @@ def f1():
         out["season"] = drv.get("standings", {}).get("season", "")
         for i, e in enumerate(drv.get("standings", {}).get("entries", [])):
             a = e.get("athlete", {})
-            out["drivers"].append({"pos": int(float(stat(e, "rank") or i + 1)), "name": a.get("displayName", ""), "flag": (a.get("flag") or {}).get("alt", ""),
+            out["drivers"].append({"pos": int(float(stat(e, "rank") or i + 1)), "name": a.get("displayName", ""), "flag": iso((a.get("flag") or {}).get("alt", "")),
                                    "team": (a.get("team") or {}).get("name", ""), "pts": float(stat(e, "championshipPts", "points") or 0)})
         for i, e in enumerate(tm.get("standings", {}).get("entries", [])):
             t = e.get("team", {})
@@ -42,7 +42,7 @@ def f1():
     now = dt.datetime.utcnow()
     for y in (now.year, now.year + 1):
         try:
-            sb = get(f"https://site.api.espn.com/apis/site/v2/sports/racing/f1/scoreboard?dates={y}")
+            sb = get(f"https://site.api.espn.com/apis/site/v2/sports/racing/f1/scoreboard?dates={y}0101-{y}1231&limit=40")
             for e in sb.get("events", []):
                 d = e.get("date", "")
                 if d and d[:10] >= (now - dt.timedelta(days=2)).strftime("%Y-%m-%d"):
@@ -55,7 +55,16 @@ def f1():
 
 
 def motogp():
-    B = "https://api.motogp.pulselive.com/motogp/v1"
+    out = {"riders": [], "races": []}
+    for B in ("https://api.pulselive.motogp.com/motogp/v1", "https://api.motogp.pulselive.com/motogp/v1"):
+        res = _motogp(B)
+        if res["riders"] or res["races"]:
+            return res
+        out = res
+    return out
+
+
+def _motogp(B):
     out = {"riders": [], "races": []}
     try:
         seasons = sorted(get(B + "/results/seasons"), key=lambda s: -s["year"])
@@ -87,6 +96,15 @@ def motogp():
     except Exception as ex:
         out["error"] = str(ex)
     return out
+
+
+ISO = {"italy": "IT", "spain": "ES", "france": "FR", "united kingdom": "GB", "great britain": "GB", "netherlands": "NL", "germany": "DE", "australia": "AU",
+       "monaco": "MC", "mexico": "MX", "canada": "CA", "finland": "FI", "thailand": "TH", "japan": "JP", "denmark": "DK", "united states": "US", "usa": "US",
+       "brazil": "BR", "argentina": "AR", "new zealand": "NZ", "china": "CN", "south africa": "ZA", "portugal": "PT", "austria": "AT", "switzerland": "CH"}
+
+
+def iso(f):
+    return ISO.get(str(f).strip().lower(), f)
 
 
 if __name__ == "__main__":
