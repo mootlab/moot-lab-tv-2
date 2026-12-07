@@ -67,6 +67,12 @@ public class CalendarScreen extends Screen {
         months = Ui.row(a);
         months.setGravity(Gravity.TOP);
         left.addView(months, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // riquadro scadenze (bollo, assicurazione, revisione…): solo nella versione di Cri
+        if (!Config.GENITORI) {
+            left.addView(Ui.space(a, 1, 10));
+            deadStrip = Ui.col(a);
+            left.addView(deadStrip, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
         cols.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3.6f));
         cols.addView(Ui.space(a, 12, 1));
 
@@ -79,10 +85,59 @@ public class CalendarScreen extends Screen {
         main.addView(cols, Ui.weightV(1));
         renderMonths(true);
         renderSide();
+        renderDeadlines();
         return root;
     }
 
+    private LinearLayout deadStrip;
+
     @Override public View firstFocus() { return todayCell; }
+
+    private static int deadLevel(int days) { return days <= 7 ? 3 : days <= 30 ? 2 : days <= 60 ? 1 : 0; }
+
+    /** Riquadro piccolo sotto i mesi: le prossime scadenze (90 giorni); OK su una scadenza o su "Tutte" apre la pagina Scadenze. */
+    private void renderDeadlines() {
+        if (deadStrip == null) return;
+        deadStrip.removeAllViews();
+        JSONArray dl = data.optJSONArray("deadlines");
+        List<JSONObject> near = new ArrayList<>();
+        for (int i = 0; dl != null && i < dl.length(); i++) {
+            JSONObject x = dl.optJSONObject(i);
+            if (x != null && x.optInt("days", 999) <= 90) near.add(x);
+        }
+        java.util.Collections.sort(near, (p, q) -> Integer.compare(p.optInt("days"), q.optInt("days")));
+        LinearLayout head = Ui.row(a);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(Ui.bold(a, "⏰ Scadenze", 14, Ui.TEXT));
+        head.addView(Ui.space(a, 10, 1));
+        head.addView(Ui.text(a, near.isEmpty() ? "niente nei prossimi 90 giorni · bollo, assicurazione e revisione sono tutte in regola" : "bollo, assicurazione, revisione e cose importanti · prossimi 90 giorni", 11, Ui.MUTED), Ui.weightW(1));
+        head.addView(chip("Tutte le scadenze ›", () -> a.open(new DeadlinesScreen(a))));
+        deadStrip.addView(head);
+        if (near.isEmpty()) return;
+        deadStrip.addView(Ui.space(a, 1, 6));
+        LinearLayout row = Ui.row(a);
+        int n = Math.min(4, near.size());
+        for (int i = 0; i < 4; i++) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            if (i > 0) lp.setMargins(dp(8), 0, 0, 0);
+            if (i >= n) { row.addView(new View(a), lp); continue; }
+            JSONObject x = near.get(i);
+            int days = x.optInt("days");
+            int col = DeadlinesScreen.COLORS[deadLevel(days)];
+            LinearLayout card = Ui.col(a);
+            card.setPadding(dp(10), dp(6), dp(10), dp(7));
+            Ui.focusable(card, 12, days <= 7 ? 0xFF3A1E1E : Ui.SURFACE);
+            String g = x.optString("group");
+            card.addView(Ui.oneLine(Ui.bold(a, x.optString("title") + (g.isEmpty() ? "" : " · " + g), 13, Ui.TEXT)));
+            String date = x.optString("next", x.optString("date"));
+            String nice = date.length() >= 10 ? date.substring(8, 10) + "/" + date.substring(5, 7) + "/" + date.substring(0, 4) : date;
+            card.addView(Ui.oneLine(Ui.bold(a, DeadlinesScreen.when(x) + "  ·  " + nice, 12, col)));
+            card.setOnClickListener(v -> a.open(new DeadlinesScreen(a)));
+            row.addView(card, lp);
+        }
+        deadStrip.addView(row);
+        if (near.size() > 4) deadStrip.addView(Ui.text(a, "+ altre " + (near.size() - 4) + " · apri Tutte le scadenze", 10, Ui.FAINT));
+    }
     @Override public void tick() { super.tick(); refresh(); }
 
     @Override
@@ -95,6 +150,7 @@ public class CalendarScreen extends Screen {
             setUpdated(saved, true);
             renderMonths(false);
             renderSide();
+            renderDeadlines();
         });
     }
 
