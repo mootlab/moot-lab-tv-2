@@ -174,10 +174,11 @@ async function italianize(env, items, rewrite) {
     try {
       const req = { messages: [{ role: "system", content: sys + " Rispondi SOLO con righe nel formato: numero|titolo|riassunto" }, { role: "user", content: list }], max_tokens: 1200 };
       let out = null;
-      for (const model of ["@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-3.1-8b-instruct-fast", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"]) {
-        try { out = await env.AI.run(model, req); if (out) break; } catch (e) { topicItems.diag.ai = model + ": " + String(e).slice(0, 100); }
+      const text = (o) => String(o?.response ?? o?.choices?.[0]?.message?.content ?? (typeof o === "string" ? o : "") ?? "");
+      for (const model of ["@cf/meta/llama-3.1-8b-instruct-fast", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/google/gemma-4-26b-a4b-it"]) {
+        try { out = await env.AI.run(model, model.includes("gemma") ? { ...req, chat_template_kwargs: { enable_thinking: false } } : req); if (text(out).trim()) break; } catch (e) { topicItems.diag.ai = model + ": " + String(e).slice(0, 100); }
       }
-      const txt = String(out?.response ?? out?.choices?.[0]?.message?.content ?? (typeof out === "string" ? out : ""));
+      const txt = text(out).replace(/^null$/, "");
       topicItems.diag.ai = txt ? "ok " + todo.length : "vuoto: " + JSON.stringify(out).slice(0, 200);
       for (const line of txt.split("\n")) {
         const m = line.match(/^\s*(\d+)[).]?\s*\|\s*([^|]+)\|\s*(.*)$/);
