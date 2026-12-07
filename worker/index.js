@@ -31,6 +31,7 @@ const sid = (env) => String(env.STRAVA_CLIENT_ID || "").trim();
 const ssec = (env) => String(env.STRAVA_CLIENT_SECRET || "").trim();
 export default {
   async fetch(req, env, ctx) {
+    env = withStore(env);
     const url = new URL(req.url);
     // versione dei genitori: chiave propria (derivata da APP_KEY), solo le pagine consentite, nessun dato personale
     const famKey = await familyKey(env);
@@ -303,6 +304,7 @@ const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));const r=await fetch(
   },
 
   async scheduled(event, env, ctx) {
+    env = withStore(env);
     ctx.waitUntil(run(env, false));
   },
 };
@@ -310,6 +312,45 @@ const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));const r=await fetch(
 function publicState(s) {
   const { gaToken, garminToken, netatmoToken, stravaFamily, ...rest } = s || {};
   return rest;
+}
+
+/**
+ * Archivio: i testi (stato, cache, notizie…) vanno su D1, che regge 100.000 scritture al giorno.
+ * KV (1.000 scritture al giorno sul piano gratuito) resta per i file (APK, foto) e come riserva in lettura
+ * per i dati salvati prima del passaggio a D1.
+ */
+function withStore(env) {
+  if (!env.DB || env.__store) return env;
+  const kv = env.KV, db = env.DB;
+  let ready = null;
+  const init = () => ready || (ready = db.prepare("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT, exp INTEGER)").run().catch(() => {}));
+  const isJson = (t) => t === "json" || (t && t.type === "json");
+  const store = {
+    async get(k, type) {
+      if (type === "arrayBuffer" || type === "stream" || (type && (type.type === "arrayBuffer" || type.type === "stream"))) return kv.get(k, type);
+      try {
+        await init();
+        const r = await db.prepare("SELECT v, exp FROM kv WHERE k = ?").bind(k).first();
+        if (r && (!r.exp || r.exp > Date.now())) { if (isJson(type)) { try { return JSON.parse(r.v); } catch (e) { return null; } } return r.v; }
+        if (r) return null; // scaduto
+      } catch (e) {}
+      return kv.get(k, type);
+    },
+    async put(k, v, opt) {
+      if (typeof v !== "string") return kv.put(k, v, opt);
+      await init();
+      const exp = opt && opt.expirationTtl ? Date.now() + opt.expirationTtl * 1000 : null;
+      await db.prepare("INSERT INTO kv (k, v, exp) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, exp = excluded.exp").bind(k, v, exp).run();
+    },
+    async delete(k) {
+      await init();
+      await db.prepare("DELETE FROM kv WHERE k = ?").bind(k).run();
+      try { await kv.delete(k); } catch (e) {}
+    },
+    getWithMetadata: (k, t) => kv.getWithMetadata(k, t),
+    list: (o) => kv.list(o),
+  };
+  return new Proxy(env, { get: (t, p) => (p === "KV" ? store : p === "__store" ? true : t[p]) });
 }
 
 /** Chiave della versione genitori: derivata da APP_KEY (stessa formula in GitHub Actions), così non serve un altro secret. */

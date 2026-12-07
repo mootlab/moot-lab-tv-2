@@ -222,8 +222,10 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          cd worker && npx -y wrangler@4 kv key put apk --path=../MOOT-LAB-TV.apk --namespace-id=f517dc9b19c04c59ae0622f534029ba1 --remote
-          if [ -f ../MOOT-LAB-TV-genitori.apk ]; then npx -y wrangler@4 kv key put apk_genitori --path=../MOOT-LAB-TV-genitori.apk --namespace-id=f517dc9b19c04c59ae0622f534029ba1 --remote; fi
+          cd worker
+          # KV gratuito: 1.000 scritture al giorno. Se il limite è finito non blocco la build (si riprova con una nuova build).
+          npx -y wrangler@4 kv key put apk --path=../MOOT-LAB-TV.apk --namespace-id=f517dc9b19c04c59ae0622f534029ba1 --remote && echo "::notice title=APK caricato::casa" || echo "::warning title=APK non caricato::limite giornaliero KV"
+          if [ -f ../MOOT-LAB-TV-genitori.apk ]; then npx -y wrangler@4 kv key put apk_genitori --path=../MOOT-LAB-TV-genitori.apk --namespace-id=f517dc9b19c04c59ae0622f534029ba1 --remote && echo "::notice title=APK caricato::genitori" || echo "::warning title=APK genitori non caricato::limite giornaliero KV"; fi
           echo "Scarica sulla TV: $WORKER_URL/tv/<APP_KEY>.apk"
       # Senza backend (APK senza chiavi): release pubblica con link fisso.
       - name: Pubblica come release "latest"

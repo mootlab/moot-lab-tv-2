@@ -17,6 +17,8 @@ import java.util.List;
  */
 public class SportScreen extends Screen {
 
+    private static final java.util.concurrent.ExecutorService DAYS = java.util.concurrent.Executors.newFixedThreadPool(6);
+
     private int league = 0;
     private LinearLayout matchesCol, tableCol;
     private final List<TextView> tabs = new ArrayList<>();
@@ -94,32 +96,40 @@ public class SportScreen extends Screen {
         final int my = ++token;
         final Espn.League l = Espn.LEAGUES[league];
         Net.POOL.execute(() -> {
-            // tutta la finestra in una sola richiesta: 3 giorni fa → 10 giorni avanti, divisa per giorno
-            Calendar from = Calendar.getInstance();
-            from.add(Calendar.DAY_OF_MONTH, -3);
-            Calendar to = Calendar.getInstance();
-            to.add(Calendar.DAY_OF_MONTH, 10);
-            String range = Espn.ymd(from) + "-" + Espn.ymd(to);
-            Calendar now = Calendar.getInstance();
-            String today = Espn.ymd(now);
-            List<Espn.Match> all = Espn.parseScoreboard(Net.sync("sbr-" + l.code + "-" + range, Espn.scoreboardUrl(l, range), null, anyLive ? 30_000 : 3 * 60_000), l.name);
-            java.util.Collections.sort(all, (x, y) -> Long.compare(x.time, y.time));
+            // giorno per giorno, in parallelo: risultati degli ultimi 4 giorni e partite dei prossimi 14
+            // (la richiesta "a intervallo di date" di ESPN non è affidabile per tutti i campionati)
+            String today = Espn.ymd(Calendar.getInstance());
+            List<String> keys = new ArrayList<>();
+            List<java.util.concurrent.Future<String>> fut = new ArrayList<>();
+            List<Calendar> cals = new ArrayList<>();
+            for (int i = -4; i <= 14; i++) {
+                Calendar c = Calendar.getInstance();
+                c.add(Calendar.DAY_OF_MONTH, i);
+                String day = Espn.ymd(c);
+                long maxAge = i == 0 ? (anyLive ? 30_000 : 60_000) : i < 0 ? 3 * 3600_000L : 30 * 60_000L;
+                cals.add(c);
+                keys.add(day);
+                fut.add(DAYS.submit(() -> Net.sync("sb-" + l.code + "-" + day, Espn.scoreboardUrl(l, day), null, maxAge)));
+            }
             List<String> labels = new ArrayList<>();
             List<List<Espn.Match>> days = new ArrayList<>();
             boolean live = false;
-            String cur = null;
-            Calendar c = Calendar.getInstance();
-            for (Espn.Match m : all) {
-                c.setTimeInMillis(m.time);
-                String d = Espn.ymd(c);
-                if (!d.equals(cur)) {
-                    cur = d;
-                    labels.add(Espn.date(c) + (d.equals(today) ? " (oggi)" : ""));
-                    days.add(new ArrayList<>());
-                }
-                days.get(days.size() - 1).add(m);
-                if (m.live()) live = true;
+            int past = 0, next = 0;
+            for (int i = 0; i < fut.size(); i++) {
+                String body = null;
+                try { body = fut.get(i).get(25, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception ignored) { }
+                List<Espn.Match> ms = Espn.parseScoreboard(body, l.name);
+                if (ms.isEmpty()) continue;
+                boolean isPast = keys.get(i).compareTo(today) < 0;
+                if (isPast) past++; else next++;
+                java.util.Collections.sort(ms, (x, y) -> Long.compare(x.time, y.time));
+                String d = keys.get(i);
+                labels.add((isPast ? "✅ " : d.equals(today) ? "🔴 " : "📅 ") + Espn.date(cals.get(i)) + (d.equals(today) ? " (oggi)" : ""));
+                days.add(ms);
+                for (Espn.Match m : ms) if (m.live()) live = true;
             }
+            // dei giorni passati tengo solo gli ultimi 2 con partite (l'ultima giornata), senza esagerare
+            while (past > 2) { labels.remove(0); days.remove(0); past--; }
             List<Espn.Row> rows = l.soccer() || l.code.equals("nba")
                     ? Espn.parseStandings(Net.sync("st-" + l.code, Espn.standingsUrl(l), null, 20 * 60_000))
                     : new ArrayList<>();
@@ -136,7 +146,7 @@ public class SportScreen extends Screen {
     private void show(Espn.League l, List<String> labels, List<List<Espn.Match>> days, List<Espn.Row> rows) {
         matchesCol.removeAllViews();
         if (days.isEmpty()) {
-            matchesCol.addView(empty("Nessuna partita tra 3 giorni fa e i prossimi 10"));
+            matchesCol.addView(empty("Nessuna partita negli ultimi 4 giorni e nei prossimi 14 (pausa del campionato?)"));
         }
         int shown = 0;
         String hl = HellasData.cached() != null && HellasData.cached().me != null ? HellasData.cached().me.teamId : null;

@@ -13,3 +13,9 @@ GA_PROPERTY_ID = "538056756"
 [[kv_namespaces]]
 binding = "KV"
 id = "f517dc9b19c04c59ae0622f534029ba1"
+
+# cache e stato su D1 (100.000 scritture al giorno gratis; KV ne permette solo 1.000): vedi withStore() in index.js
+[[d1_databases]]
+binding = "DB"
+database_name = "mootlab-cache"
+database_id = "75f220d5-3caf-497b-a1af-dc40173662cb"
