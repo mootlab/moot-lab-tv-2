@@ -43,6 +43,7 @@ public class AppsScreen extends Screen {
                     + "2) Tasto Home: premilo; se Android chiede quale Home usare scegli MOOT LAB → Sempre.\n"
                     + "3) Se torna alla Home Google serve un comando dal PC, una volta sola: sulla chiavetta Impostazioni → Preferenze dispositivo → Info → premi 7 volte Build; poi Opzioni sviluppatore → Debug USB attivo. "
                     + "Dal PC: adb connect IP-CHIAVETTA:5555 e poi adb shell pm disable-user --user 0 com.google.android.tvlauncher\n"
+                    + "Per l'avvio all'accensione: adb shell appops set " + a.getPackageName() + " SYSTEM_ALERT_WINDOW allow\n"
                     + "Per tornare indietro: adb shell pm enable com.google.android.tvlauncher";
             it.link = "https://developer.android.com/tools/releases/platform-tools";
             a.open(new ArticleScreen(a, it));
@@ -106,7 +107,7 @@ public class AppsScreen extends Screen {
                         android.net.Uri.parse("package:" + a.getPackageName())));
                 a.toast("Attiva \"Mostra sopra altre app\" per MOOT LAB, poi torna qui");
             } catch (Exception e) {
-                a.toast("Permesso da dare via ADB (vedi guida): appops set lab.moot.tv SYSTEM_ALERT_WINDOW allow");
+                a.toast("Permesso da dare via ADB (vedi guida): appops set " + a.getPackageName() + " SYSTEM_ALERT_WINDOW allow");
             }
         } else if (on) a.toast("Alla prossima accensione si apre MOOT LAB");
         updateHomeChip();
