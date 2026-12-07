@@ -40,7 +40,10 @@ export default {
       // più link temporanei insieme (uno per chiave "tmpdl:<codice>"); "tmpdl" è il formato del primo link creato
       let c = pin ? await env.KV.get("tmpdl:" + pin, "json") : null;
       if (!c) { const old = await env.KV.get("tmpdl", "json"); if (old && old.pin === pin) c = old; }
-      if (!c || !pin || c.pin !== pin || Date.now() > c.exp) return new Response("Codice scaduto o non valido", { status: 404 });
+      if (!c || !pin || c.pin !== pin || Date.now() > c.exp) {
+        await env.KV.put(badKey, String((+(await env.KV.get(badKey)) || 0) + 1), { expirationTtl: 3700 });
+        return new Response("Codice scaduto o non valido", { status: 404 });
+      }
       const apk = await apkFromGitHub(env, c.name).catch(() => null);
       if (!apk) return new Response("APK non disponibile", { status: 503 });
       return new Response(apk, { headers: { "content-type": "application/vnd.android.package-archive", "content-disposition": `attachment; filename="MOOT-LAB-TV${c.name === "apk_genitori" ? "-genitori" : ""}.apk"`, "cache-control": "no-store" } });
@@ -49,6 +52,15 @@ export default {
     const famKey = await familyKey(env);
     const reqKey = req.headers.get("X-App-Key") || url.searchParams.get("key") || url.searchParams.get("state") || decodeURIComponent((url.pathname.match(/^\/tv\/(.+)\.apk$/) || [])[1] || "");
     const family = !!famKey && reqKey === famKey;
+    // protezione dai tentativi: chiavi o codici sbagliati da uno stesso indirizzo → blocco per un'ora dopo 20 errori
+    const ip = req.headers.get("cf-connecting-ip") || "";
+    const badKey = "bad:" + ip + ":" + Math.floor(Date.now() / 3600000);
+    const isTmp = url.pathname.startsWith("/t/");
+    if ((reqKey && reqKey !== env.APP_KEY && !family) || isTmp) {
+      const n = +(await env.KV.get(badKey)) || 0;
+      if (n >= 20) return new Response("Troppi tentativi, riprova più tardi", { status: 429 });
+      if (reqKey && reqKey !== env.APP_KEY && !family && !url.pathname.startsWith("/tg/")) await env.KV.put(badKey, String(n + 1), { expirationTtl: 3700 });
+    }
     if (family) {
       const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
       if (!ok) return new Response("Non disponibile in questa versione", { status: 404 });
@@ -223,7 +235,8 @@ export default {
       }
       if (url.pathname === "/impostazioni/codice" && req.method === "POST") {
         const b = await req.json().catch(() => ({}));
-        const pin = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+        // codice lungo e casuale (impossibile da indovinare): 16 caratteri
+        const pin = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
         const c = { pin, name: b.per === "casa" ? "apk" : "apk_genitori", exp: Date.now() + 48 * 3600000 };
         await env.KV.put("tmpdl:" + pin, JSON.stringify(c), { expirationTtl: 48 * 3600 });
         return json({ ok: true, url: `${url.origin}/t/${pin}`, exp: c.exp, per: b.per === "casa" ? "casa" : "genitori" });
@@ -239,7 +252,7 @@ export default {
       const st = (await env.KV.get("state", "json")) || {};
       const gv = st.garmin?.vo2max;
       const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-      return new Response(`<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+      return new Response(`<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Impostazioni · MOOT LAB</title><style>body{font-family:-apple-system,system-ui,sans-serif;background:#0f1115;color:#eef;margin:0 auto;padding:18px;max-width:560px}
 .c{background:#1a1d23;border-radius:14px;padding:14px;margin:12px 0}h1{font-size:22px}h2{font-size:16px;margin:0 0 8px}p{color:#9aa;font-size:14px}
 input{background:#0f1115;color:#fff;border:1px solid #333;border-radius:8px;padding:10px;font-size:16px;width:100%;box-sizing:border-box}
@@ -1224,7 +1237,7 @@ function deadlinesPage(list) {
   <div class="b"><button onclick="act('done','${x.id}')">✓ Fatto${x.repeat ? " → prossima" : ""}</button>
   <button onclick="chg('${x.id}','${x.date}')">📅 Cambia data</button>
   <button class="del" onclick="if(confirm('Eliminare?'))act('del','${x.id}')">🗑</button></div></div>`).join("");
-  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Scadenze · MOOT LAB</title><style>
 body{font-family:-apple-system,system-ui,sans-serif;background:#0f1115;color:#eef;margin:0;padding:16px;max-width:640px;margin:auto}
 h1{font-size:22px}.it{background:#1a1d23;border-radius:12px;padding:12px;margin:10px 0}.g{color:#9aa;font-size:13px}
@@ -1495,7 +1508,7 @@ function buildGarage(g, bk) {
 
 function garageHtml(key, data) {
   const K = JSON.stringify(key), D = JSON.stringify(data).replace(/</g, "\\u003c");
-  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Garage · MOOT LAB</title><style>body{font-family:-apple-system,system-ui,sans-serif;background:#0f1115;color:#eef;margin:0 auto;padding:16px;max-width:620px}
 .c{background:#1a1d23;border-radius:14px;padding:14px;margin:12px 0}h1{font-size:22px}h2{font-size:17px;margin:0 0 6px}p,.mu{color:#9aa;font-size:13px}
 input,select,textarea{background:#0f1115;color:#fff;border:1px solid #333;border-radius:8px;padding:9px;font-size:16px;width:100%;box-sizing:border-box;margin:3px 0}

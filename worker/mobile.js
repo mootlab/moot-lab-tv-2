@@ -283,8 +283,12 @@ export async function telegramUpdate(env, upd) {
   if (!m || !m.chat) return;
   // collegamento dall'app: /start <codice> (il codice lo conosce solo chi ha la chiave dell'app)
   const txt = String(m.text || "").trim();
-  if (/^\/start\s+\d{6}$/.test(txt) && txt.split(/\s+/)[1] === await pairCode(env) && !env.TELEGRAM_CHAT_ID) {
+  if (/^\/start/.test(txt) && !env.TELEGRAM_CHAT_ID && !(await env.KV.get("tg_chat"))) {
+    // collegamento possibile una volta sola; dopo 10 codici sbagliati si blocca
+    const fails = +(await env.KV.get("tg_fail")) || 0;
+    if (fails >= 10 || txt.split(/\s+/)[1] !== await pairCode(env)) { await env.KV.put("tg_fail", String(fails + 1)); return; }
     await env.KV.put("tg_chat", String(m.chat.id));
+    await env.KV.delete("tg_fail").catch(() => {});
     await tg(env, "✅ Collegato! Da adesso ti avviso qui di notizie importanti, Hellas e The Singletracks.\nComandi: /notizie /hellas /sito /meteo", false, String(m.chat.id));
     return;
   }
