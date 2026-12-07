@@ -62,6 +62,8 @@ public class NewsScreen extends Screen {
                     Rss.googleNews("(\"trail running\" OR \"ultra trail\" OR ultratrail OR skyrunning OR \"Golden Trail\") when:3d"),
                     Rss.googleNews("(maratona OR \"mezza maratona\" OR podismo OR \"corsa su strada\" OR atletica) (Verona OR Veneto OR Italia) when:3d"),
                     Rss.googleNews("(trail OR \"corsa in montagna\") (Lessinia OR Baldo OR Garda OR Valpolicella OR Verona OR Veneto) when:21d")),
+            new Topic("Fotografia", 0xFF38BDF8,
+                    Rss.googleNews("(mirrorless OR fotocamera OR obiettivo) (Sony OR Canon OR Nikon OR Fujifilm OR Panasonic) when:7d")),
             new Topic("Libri", 0xFFC084FC,
                     "https://www.illibraio.it/feed/",
                     Rss.googleNews("(\"libri più venduti\" OR \"classifica libri\" OR bestseller OR \"in libreria\") when:7d")),
@@ -95,7 +97,7 @@ public class NewsScreen extends Screen {
     };
 
     /** Stesso ordine dell'app iPhone: Mondo, Verona, Sport, Tech, Cucina, Trail e corsa, poi le altre. */
-    private static final String[] ORDER = {"Mondo", "Verona", "Sport", "Tech", "Cucina", "Trail & run", "Hellas", "Italia", "Fake news", "Libri", "Vino", "Montagna", "Eventi & bimbi", "Crypto & borsa", "Sanità", "Lavoro AOUI"};
+    private static final String[] ORDER = {"Mondo", "Verona", "Sport", "Tech", "Cucina", "Trail & run", "Hellas", "Italia", "Fake news", "Libri", "Fotografia", "Vino", "Montagna", "Eventi & bimbi", "Crypto & borsa", "Sanità", "Lavoro AOUI"};
     private static final Topic[] ALL_TOPICS = ordered();
     private static Topic[] ordered() {
         java.util.List<Topic> out = new java.util.ArrayList<>();
@@ -262,6 +264,7 @@ public class NewsScreen extends Screen {
             tabViews.get(i).setTextColor(i == topic ? TOPICS[topic].color : Ui.TEXT);
         }
         content.removeAllViews();
+        if (COMPACT.contains(TOPICS[topic].name)) { renderCompact(); return; }
         int per = 9;
         if (page * per >= items.size()) page = 0;
         if (items.isEmpty()) { content.addView(empty("Caricamento notizie…"), Ui.weight(1)); return; }
@@ -303,6 +306,50 @@ public class NewsScreen extends Screen {
             content.addView(col, Ui.weight(1));
             if (c == 0) content.addView(Ui.space(a, 10, 1));
         }
+    }
+
+    /** Sezioni "da leggere al volo": tante notizie strette, titolo e due righe di anteprima, foto piccole (caricano subito). */
+    private static final java.util.Set<String> COMPACT = new java.util.HashSet<>(java.util.Arrays.asList(
+            "Tech", "Crypto & borsa", "Libri", "Fake news", "Fotografia", "Eventi & bimbi", "Vino", "Sanità", "Lavoro AOUI"));
+
+    private void renderCompact() {
+        int per = 15;
+        if (page * per >= items.size()) page = 0;
+        if (items.isEmpty()) { content.addView(empty("Caricamento notizie…"), Ui.weight(1)); return; }
+        List<Rss.Item> slice = items.subList(page * per, Math.min(items.size(), page * per + per));
+        for (int c = 0; c < 3; c++) {
+            LinearLayout col = Ui.col(a);
+            for (int r = 0; r < 5; r++) {
+                int idx = c * 5 + r;
+                if (idx >= slice.size()) { col.addView(new View(a), Ui.weightV(1)); continue; }
+                col.addView(compactRow(slice.get(idx)), Ui.weightV(1));
+                if (r < 4) col.addView(Ui.space(a, 1, 5));
+            }
+            content.addView(col, Ui.weight(1));
+            if (c < 2) content.addView(Ui.space(a, 8, 1));
+        }
+    }
+
+    private View compactRow(Rss.Item it) {
+        LinearLayout row = Ui.row(a);
+        row.setPadding(dp(8), dp(5), dp(8), dp(5));
+        Ui.focusable(row, 8, Ui.SURFACE);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        if (!it.image.isEmpty()) {
+            ImageView th = Ui.image(a, 64, 48);
+            th.setBackground(Ui.round(Ui.SURFACE_2, dp(5)));
+            th.setClipToOutline(true);
+            row.addView(th);
+            Img.load(th, it.image, 160);
+            row.addView(Ui.space(a, 8, 1));
+        }
+        LinearLayout txt = Ui.col(a);
+        txt.addView(Ui.lines(Ui.bold(a, it.title, 12, Ui.TEXT), 2));
+        if (!it.summary.isEmpty() && !it.summary.startsWith(it.title)) txt.addView(Ui.lines(Ui.text(a, it.summary, 10, Ui.MUTED), 2));
+        txt.addView(Ui.oneLine(Ui.text(a, Ui.or(it.source, "") + " · " + Rss.ago(it.time), 9, TOPICS[topic].color)));
+        row.addView(txt, Ui.weightW(1));
+        row.setOnClickListener(v -> a.open(new ArticleScreen(a, it)));
+        return row;
     }
 
     private View small(Rss.Item it) {

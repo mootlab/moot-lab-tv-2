@@ -9,14 +9,15 @@ export const TOPICS = [
   { name: "Cucina", color: "#e67e22", feeds: [b("ricette"), b("ricetta facile"), b("ricette di stagione"), b("cucina italiana"), b("piatti tipici veronesi"), b("dolci ricetta"), b("ristoranti Verona"), b("chef stellati")] },
   { name: "Lavoro AOUI", color: "#4fd1c5", pin: 3, feeds: [b("AOUI Verona"), b("ospedale Borgo Trento Verona"), b("Azienda ospedaliera universitaria Verona"), b("contratto sanità rinnovo"), b("CCNL comparto sanità"), b("sciopero sanità"), b("Ulss 9 Scaligera"), g('("AOUI Verona" OR "Azienda ospedaliera universitaria integrata" OR "ospedale Borgo Trento" OR "Polo Confortini") when:21d'), g('("comparto sanità" OR "CCNL sanità" OR "contratto sanità") (rinnovo OR firma OR aumenti OR arretrati OR Aran OR trattativa) when:30d'), g('("operatore tecnico" OR "operatori tecnici" OR magazziniere OR "personale tecnico") (sanità OR ospedale OR Ulss OR AOUI) when:60d')] },
   { name: "Trail & run", color: "#fc4c02", feeds: ["https://thesingletracks.com/feed/", b("trail running"), b("ultra trail"), b("UTMB"), b("skyrunning"), b("corsa in montagna"), b("maratona Verona"), b("trail Lessinia"), b("mezza maratona"), g('(UTMB OR "UTMB World Series" OR ITRA OR "Western States" OR Lavaredo OR "Tor des Geants") when:7d')] },
-  { name: "Tech", color: "#22d3ee", feeds: [b("NVIDIA"), b("schede video"), b("processori AMD Intel"), b("schede madri"), b("PC gaming"), b("cybersecurity"), b("attacco informatico"), b("antivirus"), b("ransomware"), b("Windows aggiornamento"), b("iPhone"), b("DJI drone"), b("nuova scheda video"), b("nuovo processore"), b("RTX GeForce"), b("Radeon"), b("vulnerabilità sicurezza"), "https://www.hwupgrade.it/rss_hwup.xml", "https://www.tomshw.it/feed/", "https://www.ansa.it/sito/notizie/tecnologia/tecnologia_rss.xml"] },
-  { name: "Libri", color: "#c084fc", feeds: ["https://www.illibraio.it/feed/", b("libri più venduti"), b("classifica libri"), b("bestseller libri"), b("libri in uscita"), b("novità libri"), b("Kindle"), b("libro trail running"), b("libro corsa"), b("libro montagna alpinismo"), g("(classifica libri OR \"libri più venduti\") when:7d")] },
+  { name: "Tech", color: "#22d3ee", it: true, feeds: [b("NVIDIA"), b("schede video"), b("processori AMD Intel"), b("schede madri"), b("PC gaming"), b("cybersecurity"), b("attacco informatico"), b("antivirus"), b("ransomware"), b("Windows aggiornamento"), b("iPhone"), b("DJI drone"), b("nuova scheda video"), b("nuovo processore"), b("RTX GeForce"), b("Radeon"), b("vulnerabilità sicurezza"), "https://www.hwupgrade.it/rss_hwup.xml", "https://www.tomshw.it/feed/", "https://www.ansa.it/sito/notizie/tecnologia/tecnologia_rss.xml"] },
+  { name: "Libri", color: "#c084fc", it: true, need: "books", feeds: ["https://www.illibraio.it/feed/", b("libri in uscita"), b("classifica libri più venduti"), b("romanzo in libreria"), b("nuovo libro"), b("Premio Strega"), b("libreria Verona"), b("presentazione libro Verona"), b("libro montagna"), b("libro corsa running"), g("(libro OR romanzo OR libreria OR scrittore OR scrittrice) Verona when:21d"), g("(\"libri più venduti\" OR \"classifica dei libri\" OR \"in libreria\") when:7d")] },
   { name: "Fake news", color: "#f43f5e", feeds: ["https://www.bufale.net/feed/", "https://www.butac.it/feed/", "https://facta.news/feed/", b("bufala smentita"), b("fake news fact checking"), b("notizia falsa"), g("(bufala OR \"fact checking\" OR \"notizia falsa\") when:7d")] },
-  { name: "Cinema & serie", color: "#e50914", feeds: [b("film al cinema questa settimana"), b("box office Italia"), b("uscite cinema"), b("Netflix uscite"), b("Prime Video novità"), b("Disney+ novità"), b("Apple TV+ novità"), b("NOW Sky serie"), b("serie tv più viste"), g("(Netflix OR \"Prime Video\" OR \"Disney+\" OR NOW OR \"Apple TV\") (uscite OR novità OR arriva OR debutta) when:7d"), g("(\"al cinema\" OR \"box office\") when:7d")] },
-  { name: "Vino", color: "#c0392b", feeds: ["https://www.gamberorosso.it/notizie/vino/feed/", b("vino annata"), b("vendemmia"), b("Brunello di Montalcino"), b("Amarone Valpolicella"), b("Ripasso Valpolicella"), b("Sassicaia"), b("Barolo"), b("vini aste"), b("Vinitaly"), g("(vino OR vini) (annata OR vendemmia OR aste OR investimento) when:7d")] },
-  { name: "Crypto & borsa", color: "#2ecc71", feeds: [b("bitcoin"), b("ethereum"), b("criptovalute"), b("Wall Street"), b("Piazza Affari"), b("Nasdaq"), b("Borsa Milano")] },
+  { name: "Cinema & serie", color: "#e50914", it: true, feeds: [b("film al cinema questa settimana"), b("box office Italia"), b("uscite cinema"), b("Netflix uscite"), b("Prime Video novità"), b("Disney+ novità"), b("Apple TV+ novità"), b("NOW Sky serie"), b("serie tv più viste"), g("(Netflix OR \"Prime Video\" OR \"Disney+\" OR NOW OR \"Apple TV\") (uscite OR novità OR arriva OR debutta) when:7d"), g("(\"al cinema\" OR \"box office\") when:7d")] },
+  { name: "Fotografia", color: "#38bdf8", it: true, feeds: [b("Sony Alpha fotocamera"), b("Sony A7"), b("fotocamera mirrorless"), b("nuovo obiettivo mirrorless"), b("Canon EOS R"), b("Nikon Z"), b("Fujifilm X"), b("Panasonic Lumix"), b("fotografia novità"), b("DJI fotocamera"), g("site:juzaphoto.com when:30d"), g("(mirrorless OR fotocamera OR obiettivo) (Sony OR Canon OR Nikon OR Fujifilm OR Panasonic OR Leica) when:7d")] },
+  { name: "Vino", color: "#c0392b", it: true, feeds: ["https://www.gamberorosso.it/notizie/vino/feed/", b("vino annata"), b("vendemmia"), b("Brunello di Montalcino"), b("Amarone Valpolicella"), b("Ripasso Valpolicella"), b("Sassicaia"), b("Barolo"), b("vini aste"), b("Vinitaly"), g("(vino OR vini) (annata OR vendemmia OR aste OR investimento) when:7d")] },
+  { name: "Crypto & borsa", color: "#2ecc71", it: true, feeds: [b("bitcoin prezzo oggi"), b("criptovalute notizie"), b("ethereum oggi"), b("Borsa Milano oggi"), b("Piazza Affari chiusura"), b("Wall Street oggi"), b("spread BTP"), b("mercati finanziari oggi"), g("(bitcoin OR criptovalute OR \"Piazza Affari\" OR \"Borsa di Milano\" OR \"Wall Street\") when:2d")] },
   { name: "Montagna", color: "#2ecc71", pin: 3, feeds: [b("Lessinia"), b("Monte Baldo"), b("Trentino montagna"), b("Dolomiti"), b("soccorso alpino Veneto"), b("montagna.tv"), b("Chamonix Monte Bianco"), b("Cervinia"), b("Everest"), b("K2 alpinismo"), b("alpinismo"), b("valanghe"), b("rifugi montagna"), "https://www.montagna.tv/feed/"] },
-  { name: "Eventi & bimbi", color: "#ff7ab6", local: true, feeds: [b("eventi Verona"), b("eventi Verona weekend"), b("bambini Verona"), b("mercatini Natale Verona"), b("Verona spettacolo"), b("Lessinia eventi"), b("Valpolicella eventi"), b("Lago di Garda eventi"), b("Gardaland"), g('(eventi OR mercatini OR sagra OR festa OR spettacolo) (Verona OR Lessinia OR Valpolicella OR Bardolino OR Peschiera OR Lazise OR Malcesine OR Soave OR Villafranca) when:14d')] },
+  { name: "Eventi & bimbi", color: "#ff7ab6", local: true, need: "events", feeds: [b("eventi bambini Verona"), b("Gardaland"), b("Flover Bussolengo"), b("Parco Natura Viva"), b("sagra Verona"), b("festa Lessinia"), b("mercatini Natale Verona"), b("presepi Verona"), b("Borgo Venezia festa"), b("Santa Croce Verona festa"), b("San Michele Extra festa"), b("Corti Venete"), b("sport bambini Verona"), b("laboratori bambini Verona"), b("teatro bambini Verona"), b("Verona weekend cosa fare"), g('(bambini OR famiglie OR sagra OR festa OR mercatini OR laboratori OR spettacolo) (Verona OR Lessinia OR Valpolicella OR Garda OR Bussolengo OR Pastrengo) when:14d')] },
   { name: "Sanità", color: "#ff6b6b", feeds: [b("sanità Veneto"), b("infermieri stipendi"), b("personale sanitario"), b("ospedali Veneto"), b("Azienda Zero Veneto"), b("Servizio sanitario nazionale"), g("site:quotidianosanita.it when:2d")] },
   { name: "Italia", color: "#4fa3ff", feeds: [b("ultime notizie Italia"), b("governo"), b("politica italiana"), "https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml", "https://news.google.com/rss?hl=it&gl=IT&ceid=IT:it"] },
   { name: "Mondo", color: "#8e7cff", feeds: [b("notizie dal mondo"), b("esteri"), b("Stati Uniti"), b("Unione Europea"), b("Ucraina"), b("Medio Oriente"), b("Cina"), "https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml", g("esteri when:1d")] },
@@ -30,6 +31,18 @@ const CRONACA = ["incidente", "morto", "morta", "morti", "muore", "deced", "arre
 const ent = (s) => String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&#039;|&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&nbsp;/g, " ");
 const tag = (x, t) => { const m = x.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`, "i")); return m ? ent(m[1]).trim() : ""; };
 const strip = (h) => ent(h).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+
+// notizie solo in italiano: conta le parole più comuni delle due lingue
+const IT_W = /\b(il|lo|la|gli|le|di|del|della|dei|che|per|con|una|uno|sono|è|nel|nella|alla|dal|non|più|anche|come|tra|questo|oggi)\b/g;
+const EN_W = /\b(the|and|of|to|is|for|with|this|that|are|from|was|will|has|have|new|on|at|by|its)\b/g;
+function isItalian(t) {
+  const s = " " + String(t || "").toLowerCase() + " ";
+  return (s.match(IT_W) || []).length >= (s.match(EN_W) || []).length;
+}
+const NEED = {
+  books: /libr|romanz|autor|scrittor|editor|lettur|lettor|bestseller|best seller|classifica|saggio|premio strega|kindle|ebook|e-book|presentazion|poesi|fumett|narrativa|giallo|thriller|pagine/,
+  events: /event|festa|feste|sagra|sagre|mercatin|spettacol|bambin|famigli|laborator|mostra|concert|parco|gardaland|natura viva|flover|presep|luci|pattin|teatro|museo|weekend|apre|inaugur|sport|corso|camp|gioc|animazion|babbo natale|carnevale|befana|fiera|visit|gita|escursion/,
+};
 
 function parse(xml, feed) {
   const out = [];
@@ -116,6 +129,8 @@ async function topicItems(env, tp) {
     if (!vr && FAR.some((f) => t.includes(f))) return false;
     return PLACES.some((p) => t.includes(p));
   });
+  if (tp.it) all = all.filter((i) => isItalian(i.title + " " + i.summary));
+  if (tp.need) all = all.filter((i) => NEED[tp.need].test((i.title + " " + i.summary).toLowerCase()));
   const res = [...pinned, ...all].slice(0, 60);
   await addImages(env, res);
   return res;
@@ -262,7 +277,7 @@ tabs();load();setInterval(()=>load(true),5*60000);
 /** Dal cron: tiene "calde" le notizie, un argomento ogni 5 minuti. */
 export async function warmNews(env) {
   // ogni minuto un argomento, i più seguiti più spesso; ogni 5 minuti ricompongo la prima pagina dell'app
-  const PRIO = ["Mondo", "Verona", "Italia", "Sport", "Tech", "Hellas", "Mondo", "Verona", "Cucina", "Trail & run", "Sport", "Lavoro AOUI", "Fake news", "Libri", "Vino",
+  const PRIO = ["Mondo", "Verona", "Italia", "Sport", "Tech", "Hellas", "Mondo", "Verona", "Cucina", "Trail & run", "Sport", "Lavoro AOUI", "Fake news", "Libri", "Vino", "Fotografia", "Cinema & serie",
     "Italia", "Tech", "Montagna", "Mondo", "Verona", "Eventi & bimbi", "Crypto & borsa", "Sanità", "Sport", "Hellas"];
   const m = Math.floor(Date.now() / 60000);
   const n = PRIO[m % PRIO.length];
