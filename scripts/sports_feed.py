@@ -207,4 +207,4 @@ if __name__ == "__main__":
             data["motogp"]["error"] = (data["motogp"].get("error", "") + " fallback: " + str(ex)).strip()
     json.dump(data, open(sys.argv[1], "w"))
     f, m = data["f1"], data["motogp"]
-    print(f"::notice title=Classifiche esterne::F1 piloti {len(f['drivers'])} team {len(f['teams'])} gare {len(f['races'])} {f.get('error','')} | MotoGP {m.get('season')} piloti {len(m['riders'])} gare {len(m['races'])} {m.get('error','')} | primo F1 {f['drivers'][:1]} primo MotoGP {m['riders'][:1]} gara {m['races'][:1]}")
+    print(f"::notice title=Classifiche esterne::F1 piloti {len(f['drivers'])} team {len(f['teams'])} gare {len(f['races'])} {f.get('error','')} | MotoGP {m.get('season')} piloti {len(m['riders'])} gare {len(m['races'])} {m.get('error','')} | primo F1 {f['drivers'][:1]} primo MotoGP {m['riders'][:1]} gara {m['races'][:1]} wiki {m.get('wiki')}")
