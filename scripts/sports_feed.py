@@ -116,6 +116,9 @@ def _motogp(B):
     return out
 
 
+WIKI_DIAG = []
+
+
 def motogp_standings_wiki():
     """Classifica piloti MotoGP dalla pagina Wikipedia della stagione."""
     import re
@@ -124,12 +127,14 @@ def motogp_standings_wiki():
         try:
             req = urllib.request.Request(f"https://en.wikipedia.org/api/rest_v1/page/html/{year}_MotoGP_World_Championship", headers={"user-agent": "MootLabTV/2 (github actions)"})
             html = urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "ignore")
-        except Exception:
+        except Exception as ex:
+            WIKI_DIAG.append(f"{year}:{ex}")
             continue
+        WIKI_DIAG.append(f"{year}:len{len(html)}:tab{html.count('<table')}")
         t = None
         for tb in re.findall(r"<table.*?</table>", html, re.S):
             head = re.sub(r"<[^>]+>", " ", tb[:3000])
-            if re.search(r"\bRider\b", head) and re.search(r"\bPts\b|\bPoints\b", head) and "Bike" not in head and len(tb) > 20000:
+            if re.search(r"\bRider\b", head) and re.search(r"\bPts\b|\bPoints\b", head) and len(tb) > 20000:
                 t = tb
                 break
         if not t:
@@ -188,6 +193,7 @@ if __name__ == "__main__":
     if not data["motogp"]["riders"]:
         try:
             rw, yr = motogp_standings_wiki()
+            data["motogp"]["wiki"] = WIKI_DIAG
             if rw:
                 data["motogp"].update({"riders": rw, "season": yr, "source": "wikipedia"})
         except Exception as ex:
