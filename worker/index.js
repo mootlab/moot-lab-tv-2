@@ -56,6 +56,11 @@ export default {
     const ip = req.headers.get("cf-connecting-ip") || "";
     const badKey = "bad:" + ip + ":" + Math.floor(Date.now() / 3600000);
     const isTmp = url.pathname.startsWith("/t/");
+    // vecchia chiave (sostituita il 7/12/2026): le app non ancora reinstallate non devono far bloccare la rete di casa
+    if (reqKey && reqKey !== env.APP_KEY && !family) {
+      const hk = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(reqKey)))].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+      if (hk === "294630df7bd3e195") return new Response(JSON.stringify({ error: "app da aggiornare: chiave vecchia" }), { status: 401, headers: { "content-type": "application/json" } });
+    }
     if ((reqKey && reqKey !== env.APP_KEY && !family) || isTmp) {
       const n = +(await env.KV.get(badKey)) || 0;
       if (n >= 20) return new Response("Troppi tentativi, riprova più tardi", { status: 429 });
