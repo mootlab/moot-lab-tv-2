@@ -55,3 +55,10 @@ jobs:
         run: |
           python3 scripts/entertainment.py fun.json
           python3 scripts/d1_put.py fun_ext fun.json
+
+      - name: Esports Counter-Strike (Liquipedia)
+        if: env.APP_KEY != ''
+        continue-on-error: true
+        run: |
+          python3 scripts/esports.py esports.json
+          python3 scripts/d1_put.py esports_ext esports.json

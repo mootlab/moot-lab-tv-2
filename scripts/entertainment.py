@@ -39,6 +39,14 @@ for name, pkg in (("Netflix", "nfx"), ("Prime Video", "prv"), ("Disney+", "dnp")
     except Exception as e:
         print(f"::warning title=JustWatch {name}::", str(e)[:200])
 if jwp: res["platforms"] = jwp
+# film e serie "nerd" (fantascienza, fantasy, animazione) più popolari in Italia
+try:
+    flt = {"genres": ["scf", "fnt"]}
+    body = json.dumps({"query": JW_Q, "variables": {"country": "IT", "language": "it", "first": 20, "filter": flt, "sortBy": "POPULAR"}}).encode()
+    j = json.loads(urllib.request.urlopen(urllib.request.Request("https://apis.justwatch.com/graphql", data=body, headers={**UA, "content-type": "application/json"}), timeout=60).read())
+    res["nerd"] = [(e["node"].get("content") or {}).get("title", "") + " · " + ("serie" if e["node"].get("objectType") == "SHOW" else "film") for e in j["data"]["popularTitles"]["edges"]]
+except Exception as e:
+    print("::warning title=JustWatch nerd::", str(e)[:200])
 
 try:
     if jwp: raise RuntimeError("già da JustWatch")

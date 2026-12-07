@@ -175,6 +175,22 @@ public final class Net {
         return old;
     }
 
+    /** POST JSON sincrono (da chiamare fuori dal thread principale); null se fallisce. */
+    public static String post(String url, String json) {
+        try {
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(15000);
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setRequestProperty("content-type", "application/json");
+            c.setRequestProperty("user-agent", "MootLabTV/2");
+            try (java.io.OutputStream o = c.getOutputStream()) { o.write(json.getBytes("UTF-8")); }
+            if (c.getResponseCode() / 100 != 2) return null;
+            return read(c.getInputStream(), Charset.forName("UTF-8"));
+        } catch (Exception e) { return null; }
+    }
+
     public static String enc(String s) {
         try { return java.net.URLEncoder.encode(s, "UTF-8"); } catch (Exception e) { return s; }
     }

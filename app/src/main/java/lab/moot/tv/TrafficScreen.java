@@ -19,6 +19,37 @@ public class TrafficScreen extends Screen {
     private long loadedAt;
     private View first;
 
+    /** {nome, anno, mese, giorno della scadenza annunciata, cosa hanno promesso} */
+    private static final Object[][] WORKS = {
+            {"🚄 Alta velocità Brescia–Verona", 2027, 3, 31, "apertura prevista nel 1° trimestre 2027 (collaudi finali)"},
+            {"🚎 Filovia di Verona", 2027, 3, 31, "servizio previsto a inizio 2027 (prove sotto la linea in corso)"},
+            {"🚄 Alta velocità Verona–Vicenza", 2027, 12, 31, "attivazione prevista nel 2027 (lavori del 1° lotto finiti)"},
+            {"⛰ Galleria del Brennero", 2032, 12, 31, "apertura prevista nel 2032"},
+    };
+
+    /** Piccolo riquadro con il conto alla rovescia dei grandi lavori, secondo i termini annunciati. */
+    private View works() {
+        LinearLayout row = Ui.row(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(Ui.bold(a, "⏳ Grandi lavori", 12, Ui.MUTED));
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        for (Object[] w : WORKS) {
+            java.util.Calendar t = java.util.Calendar.getInstance();
+            t.set((Integer) w[1], (Integer) w[2] - 1, (Integer) w[3], 23, 59);
+            long days = (t.getTimeInMillis() - now.getTimeInMillis()) / 86_400_000L;
+            LinearLayout c = Ui.col(a);
+            c.setPadding(dp(10), dp(5), dp(10), dp(5));
+            Ui.focusable(c, 10, Ui.SURFACE);
+            c.addView(Ui.oneLine(Ui.bold(a, (String) w[0], 12, Ui.TEXT)));
+            c.addView(Ui.oneLine(Ui.bold(a, days >= 0 ? "mancano " + days + " giorni" : "scadenza superata da " + (-days) + " giorni", 13, days < 0 ? Ui.RED : days < 120 ? Ui.ORANGE : Ui.ACCENT)));
+            c.addView(Ui.oneLine(Ui.text(a, (String) w[4], 10, Ui.FAINT)));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            lp.setMargins(dp(8), 0, 0, 0);
+            row.addView(c, lp);
+        }
+        return row;
+    }
+
     public TrafficScreen(MainActivity a) { super(a); }
 
     @Override
@@ -28,6 +59,8 @@ public class TrafficScreen extends Screen {
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Verona Live", "Incidenti · code · strade chiuse · cantieri · autobus — ultime 48 ore, aggiornato ogni 4 minuti", Ui.RED));
+        main.addView(works());
+        main.addView(Ui.space(a, 1, 8));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         ScrollView sv = new ScrollView(a);

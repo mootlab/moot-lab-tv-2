@@ -1,0 +1,261 @@
+package lab.moot.tv;
+
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+/** Nerd extra: fiere tech e comics, film e serie nerd più visti, Counter-Strike (giocatori online, aggiornamenti), partite ESL. */
+public class NerdExtraScreen extends Screen {
+
+    public static final String FAIRS = "fairs", MOVIES = "movies", CS = "cs", ESL = "esl";
+    private static final int VIOLET = 0xFF8E7CFF;
+    private final String kind;
+    private LinearLayout left, right;
+    private View first;
+    private long loadedAt;
+
+    public NerdExtraScreen(MainActivity a, String kind) { super(a); this.kind = kind; }
+
+    @Override
+    protected View build() {
+        FrameLayout root = Ui.safeRoot(a);
+        root.setBackgroundColor(Ui.BG);
+        LinearLayout main = Ui.col(a);
+        root.addView(main);
+        String[] h = kind.equals(FAIRS) ? new String[]{"🎪 Fiere tech e comics", "Le date delle fiere da segnare: elettronica, smartphone, PC, videogiochi e fumetti"}
+                : kind.equals(MOVIES) ? new String[]{"🛸 Film e serie nerd", "Fantascienza e fantasy più visti in Italia e le uscite"}
+                : kind.equals(CS) ? new String[]{"🔫 Counter-Strike", "Giocatori online adesso, stato dei server Steam, aggiornamenti e notizie"}
+                : new String[]{"🏆 ESL e tornei CS", "Partite in corso e in arrivo (ESL Pro League, IEM, Major, BLAST…) e dove guardarle"};
+        main.addView(header(h[0], h[1], VIOLET));
+        LinearLayout cols = Ui.row(a);
+        cols.setGravity(Gravity.TOP);
+        left = Ui.col(a);
+        right = Ui.col(a);
+        cols.addView(scroll(left), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.2f));
+        cols.addView(Ui.space(a, 12, 1));
+        cols.addView(scroll(right), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        main.addView(cols, Ui.weightV(1));
+        left.addView(empty("Carico…"));
+        return root;
+    }
+
+    private View scroll(LinearLayout l) {
+        ScrollView s = new ScrollView(a);
+        s.setVerticalScrollBarEnabled(false);
+        s.setFocusable(false);
+        s.addView(l);
+        return s;
+    }
+
+    @Override public View firstFocus() { return first; }
+    @Override public void tick() { super.tick(); refresh(); }
+
+    @Override
+    public void refresh() {
+        if (System.currentTimeMillis() - loadedAt < (kind.equals(CS) ? 5 : 20) * 60_000) return;
+        loadedAt = System.currentTimeMillis();
+        switch (kind) {
+            case FAIRS: fairs(); break;
+            case MOVIES: movies(); break;
+            case CS: cs(); break;
+            default: esl();
+        }
+    }
+
+    private View card(String title, String sub, int color, int bg) {
+        LinearLayout c = Ui.col(a);
+        c.setPadding(dp(12), dp(7), dp(12), dp(7));
+        Ui.focusable(c, 10, bg);
+        c.addView(Ui.lines(Ui.bold(a, title, 14, color), 2));
+        if (sub != null && !sub.isEmpty()) c.addView(Ui.lines(Ui.text(a, sub, 11, Ui.MUTED), 3));
+        LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 0, 0, dp(6));
+        c.setLayoutParams(lp);
+        if (first == null) first = c;
+        return c;
+    }
+
+    private void news(LinearLayout p, String title, String... queries) {
+        Net.POOL.execute(() -> {
+            List<List<Rss.Item>> lists = new ArrayList<>();
+            for (String q : queries) { String f = Rss.googleNews(q); lists.add(Rss.parse(Net.sync("news-" + f, f, null, 15 * 60_000), "")); }
+            List<Rss.Item> items = Rss.merge(lists, 12);
+            Net.MAIN.post(() -> {
+                p.addView(SportViews.section(a, title));
+                if (items.isEmpty()) p.addView(Ui.text(a, "Notizie non disponibili ora", 11, Ui.FAINT));
+                for (Rss.Item it : items) {
+                    View c = card(it.title, Ui.or(it.source, "") + " · " + Rss.ago(it.time), Ui.TEXT, Ui.SURFACE);
+                    c.setOnClickListener(v -> a.open(new ArticleScreen(a, it)));
+                    p.addView(c);
+                }
+                setUpdated(System.currentTimeMillis(), true);
+            });
+        });
+    }
+
+    // ------------------------------------------------------------------ fiere
+
+    /** {nome, anno, mese, giorno inizio, giorno fine, mese fine, dove, cosa, confermata} */
+    private static final Object[][] FAIRS_LIST = {
+            {"CES", 2027, 1, 6, 9, 1, "Las Vegas", "Elettronica di consumo: TV, PC, auto, smart home", true},
+            {"MWC", 2027, 3, 1, 4, 3, "Barcellona", "Smartphone e telecomunicazioni", true},
+            {"Google I/O", 2027, 5, 18, 20, 5, "Mountain View", "Android, AI e prodotti Google", false},
+            {"Computex", 2027, 6, 1, 4, 6, "Taipei", "PC, schede video, processori, schede madri", false},
+            {"Apple WWDC", 2027, 6, 7, 11, 6, "Cupertino", "iOS, macOS e novità Apple per sviluppatori", false},
+            {"Gamescom", 2027, 8, 25, 29, 8, "Colonia", "La fiera dei videogiochi più grande d'Europa", false},
+            {"IFA", 2027, 9, 3, 7, 9, "Berlino", "Elettronica di consumo ed elettrodomestici", false},
+            {"Lucca Comics & Games", 2027, 10, 27, 31, 10, "Lucca", "Fumetti, giochi, videogiochi, cosplay", false},
+            {"Milan Games Week & Cartoomics", 2027, 11, 26, 28, 11, "Milano (Rho Fiera)", "Videogiochi, creator e fumetti", false},
+    };
+
+    private void fairs() {
+        left.removeAllViews();
+        right.removeAllViews();
+        first = null;
+        left.addView(SportViews.section(a, "📅 Calendario fiere 2027"));
+        Calendar now = Calendar.getInstance();
+        for (Object[] f : FAIRS_LIST) {
+            Calendar s = Calendar.getInstance(), e = Calendar.getInstance();
+            s.set((Integer) f[1], (Integer) f[2] - 1, (Integer) f[3], 0, 0);
+            e.set((Integer) f[1], (Integer) f[5] - 1, (Integer) f[4], 23, 59);
+            boolean live = !now.before(s) && !now.after(e), done = now.after(e);
+            long days = (s.getTimeInMillis() - now.getTimeInMillis()) / 86_400_000L;
+            String when = f[3] + "–" + f[4] + " " + new SimpleDateFormat("MMMM yyyy", Locale.ITALY).format(s.getTime()) + ((Boolean) f[8] ? "" : " (data stimata)");
+            String st = live ? "● IN CORSO" : done ? "finita" : "tra " + days + " giorni";
+            left.addView(card(f[0] + " · " + st, when + " · " + f[6] + "\n" + f[7], live ? Ui.RED : done ? Ui.FAINT : Ui.TEXT, live ? 0xFF2A1A1C : Ui.SURFACE));
+        }
+        TextView n = Ui.text(a, "Le date \"stimate\" seguono il calendario degli anni scorsi: le aggiorno appena gli organizzatori le annunciano.", 10, Ui.FAINT);
+        n.setPadding(dp(4), dp(2), 0, 0);
+        left.addView(n);
+        news(right, "📰 Dalle fiere", "(CES OR MWC OR Computex OR Gamescom OR IFA OR \"Lucca Comics\" OR \"Games Week\") when:14d");
+    }
+
+    // ------------------------------------------------------------------ film nerd
+
+    private void movies() {
+        left.removeAllViews();
+        right.removeAllViews();
+        first = null;
+        Backend.api("/api/data?name=fun", 60 * 60_000, (o, s) -> {
+            left.removeAllViews();
+            left.addView(SportViews.section(a, "🔥 Fantascienza e fantasy più visti in Italia"));
+            JSONArray n = o != null ? o.optJSONArray("nerd") : null;
+            if (n == null || n.length() == 0) left.addView(Ui.text(a, "Classifica in arrivo (si aggiorna ogni 3 ore)", 11, Ui.FAINT));
+            for (int i = 0; n != null && i < n.length(); i++) {
+                String[] t = n.optString(i).split(" · ", 2);
+                left.addView(card((i + 1) + ". " + t[0], t.length > 1 ? t[1] : "", i < 3 ? Ui.ACCENT : Ui.TEXT, Ui.SURFACE));
+            }
+            left.addView(Ui.text(a, "Popolarità in Italia su tutte le piattaforme (JustWatch)", 10, Ui.FAINT));
+        });
+        news(right, "📰 Uscite e box office nerd", "(Marvel OR \"Star Wars\" OR DC OR fantascienza OR fantasy OR anime) (film OR serie) when:7d", "(\"box office\" OR \"incassi\") (Marvel OR \"Star Wars\" OR fantascienza OR Dune OR Avatar) when:14d");
+    }
+
+    // ------------------------------------------------------------------ Counter-Strike
+
+    private void cs() {
+        left.removeAllViews();
+        right.removeAllViews();
+        first = null;
+        left.addView(SportViews.section(a, "👥 Giocatori online adesso"));
+        final LinearLayout pl = Ui.col(a);
+        left.addView(pl);
+        left.addView(SportViews.section(a, "🛠 Aggiornamenti ufficiali (Steam)"));
+        final LinearLayout up = Ui.col(a);
+        left.addView(up);
+        Net.POOL.execute(() -> {
+            String css = Net.sync("cs-pl-240", "https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=240", null, 5 * 60_000);
+            String cs2 = Net.sync("cs-pl-730", "https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=730", null, 5 * 60_000);
+            String n240 = Net.sync("cs-news-240", "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=240&count=5&maxlength=220", null, 60 * 60_000);
+            String n730 = Net.sync("cs-news-730", "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=730&count=6&maxlength=220&feeds=steam_community_announcements", null, 60 * 60_000);
+            String st = Net.sync("steamstat", "https://crowbar.steamstat.us/gravity.json", null, 5 * 60_000);
+            Net.MAIN.post(() -> {
+                pl.removeAllViews();
+                pl.addView(players("Counter-Strike: Source", css));
+                pl.addView(players("Counter-Strike 2", cs2));
+                try {
+                    JSONObject j = new JSONObject(st);
+                    JSONArray services = j.optJSONArray("services");
+                    int bad = 0; String cm = "";
+                    for (int i = 0; services != null && i < services.length(); i++) {
+                        JSONArray x = services.optJSONArray(i);
+                        if (x == null) continue;
+                        String id = x.optString(0), status = x.optString(1), txt = x.optString(2);
+                        if ("cms".equals(id)) cm = txt;
+                        if ("major".equals(status)) bad++;
+                    }
+                    pl.addView(card(bad == 0 ? "✅ Server Steam regolari" : "⚠️ " + bad + " servizi Steam con problemi", cm.isEmpty() ? "" : "Server di connessione: " + cm, bad == 0 ? Ui.GREEN : Ui.ORANGE, Ui.SURFACE));
+                } catch (Exception e) { pl.addView(Ui.text(a, "Stato server Steam non disponibile ora", 11, Ui.FAINT)); }
+                up.removeAllViews();
+                for (String body : new String[]{n240, n730}) {
+                    try {
+                        JSONArray it = new JSONObject(body).getJSONObject("appnews").getJSONArray("newsitems");
+                        for (int i = 0; i < it.length(); i++) {
+                            JSONObject x = it.getJSONObject(i);
+                            String date = new SimpleDateFormat("d MMM yyyy", Locale.ITALY).format(new Date(x.optLong("date") * 1000));
+                            View c = card((x.optInt("appid") == 240 ? "CS:Source · " : "CS2 · ") + x.optString("title"), date + " · " + x.optString("contents").replaceAll("\\[[^\\]]+\\]|<[^>]+>", " ").replaceAll("\\s+", " "), Ui.TEXT, Ui.SURFACE);
+                            Rss.Item ri = new Rss.Item();
+                            ri.title = x.optString("title"); ri.link = x.optString("url"); ri.source = "Steam";
+                            c.setOnClickListener(v -> a.open(new ArticleScreen(a, ri)));
+                            up.addView(c);
+                        }
+                    } catch (Exception ignored) { }
+                }
+                setUpdated(System.currentTimeMillis(), true);
+            });
+        });
+        news(right, "📰 Notizie Counter-Strike", "(\"Counter-Strike\" OR CS2) when:7d", "(\"Counter-Strike\" OR CS2) (aggiornamento OR patch OR mappa OR Major) when:14d");
+    }
+
+    private View players(String name, String body) {
+        int n = -1;
+        try { n = new JSONObject(body).getJSONObject("response").optInt("player_count", -1); } catch (Exception ignored) { }
+        return card(name, n >= 0 ? String.format(Locale.ITALY, "%,d giocatori online adesso", n) : "dato non disponibile", Ui.ACCENT, Ui.SURFACE);
+    }
+
+    // ------------------------------------------------------------------ ESL e tornei
+
+    private void esl() {
+        left.removeAllViews();
+        right.removeAllViews();
+        first = null;
+        left.addView(Ui.bold(a, "📺 Dove guardarle: Twitch (canali ESL CS, BLAST, PGL) e YouTube · in italiano spesso in co-streaming su Twitch", 12, Ui.ACCENT));
+        left.addView(Ui.space(a, 1, 6));
+        Backend.api("/api/data?name=esports", 30 * 60_000, (o, s) -> {
+            JSONArray m = o != null ? o.optJSONArray("matches") : null;
+            left.removeViews(2, Math.max(0, left.getChildCount() - 2));
+            if (m == null || m.length() == 0) { left.addView(Ui.text(a, "Calendario partite in arrivo (si aggiorna da GitHub ogni 3 ore)", 11, Ui.FAINT)); return; }
+            setUpdated(o.optLong("at", s), true);
+            SimpleDateFormat f = new SimpleDateFormat("EEE d MMM · HH:mm", Locale.ITALY);
+            long now = System.currentTimeMillis();
+            String lastDay = "";
+            for (int i = 0; i < m.length(); i++) {
+                JSONObject x = m.optJSONObject(i);
+                long t = x.optLong("time");
+                if (t < now - 4 * 3600_000L) continue;
+                String day = new SimpleDateFormat("EEEE d MMMM", Locale.ITALY).format(new Date(t));
+                if (!day.equals(lastDay)) { lastDay = day; left.addView(SportViews.section(a, day)); }
+                boolean live = t <= now && t > now - 3 * 3600_000L;
+                JSONArray st = x.optJSONArray("streams");
+                String streams = st != null && st.length() > 0 ? " · twitch.tv/" + st.optString(0) : "";
+                left.addView(card((live ? "● " : "") + x.optString("a") + "  vs  " + x.optString("b") + (x.optString("score").isEmpty() || !live ? "" : "  " + x.optString("score")),
+                        (live ? "IN CORSO · " : f.format(new Date(t)) + " · ") + x.optString("event") + (x.optInt("bo") > 0 ? " · Bo" + x.optInt("bo") : "") + streams,
+                        live ? Ui.RED : Ui.TEXT, live ? 0xFF2A1A1C : Ui.SURFACE));
+            }
+        });
+        news(right, "📰 ESL, IEM e Major", "(ESL OR IEM OR \"Pro League\" OR BLAST OR Major) (\"Counter-Strike\" OR CS2) when:7d");
+    }
+}

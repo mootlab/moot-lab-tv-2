@@ -33,6 +33,10 @@ public class NerdScreen extends Screen {
         LinearLayout nbar = Ui.row(a);
         topChip = Ui.chip(a, "🌐 Siti più visitati al mondo", v -> a.open(new TopSitesScreen(a)));
         nbar.addView(topChip);
+        for (String[] x : new String[][]{{NerdExtraScreen.FAIRS, "🎪 Fiere"}, {NerdExtraScreen.MOVIES, "🛸 Film nerd"}, {NerdExtraScreen.CS, "🔫 Counter-Strike"}, {NerdExtraScreen.ESL, "🏆 ESL e tornei"}}) {
+            nbar.addView(Ui.space(a, 8, 1));
+            nbar.addView(Ui.chip(a, x[1], v -> a.open(new NerdExtraScreen(a, x[0]))));
+        }
         main.addView(nbar);
         main.addView(Ui.space(a, 1, 8));
         LinearLayout cols = Ui.row(a);

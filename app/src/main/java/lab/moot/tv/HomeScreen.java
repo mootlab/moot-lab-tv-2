@@ -203,6 +203,7 @@ public class HomeScreen extends Screen {
         addChip(sc, "Sport", () -> a.open(new SportScreen(a)));
         addChip(sc, "Notizie", () -> a.open(new NewsScreen(a)));
         addChip(sc, "Meteo", () -> a.open(new WeatherScreen(a)));
+        addChip(sc, "Voli", () -> a.open(new FlightsScreen(a)));
         addChip(sc, "Guida TV", () -> a.open(new TvGuideScreen(a)));
         addChip(sc, "Cucina", () -> a.open(new KitchenScreen(a)));
         addChip(sc, "Film e musica", () -> a.open(new FunScreen(a)));
