@@ -252,7 +252,7 @@ public class NerdExtraScreen extends Screen {
                 JSONArray st = x.optJSONArray("streams");
                 String streams = st != null && st.length() > 0 ? " · twitch.tv/" + st.optString(0) : "";
                 left.addView(card((live ? "● " : "") + x.optString("a") + "  vs  " + x.optString("b") + (x.optString("score").isEmpty() || !live ? "" : "  " + x.optString("score")),
-                        (live ? "IN CORSO · " : f.format(new Date(t)) + " · ") + x.optString("event") + (x.optInt("bo") > 0 ? " · Bo" + x.optInt("bo") : "") + streams,
+                        (live ? "IN CORSO · " : f.format(new Date(t)) + " · ") + x.optString("event") + (x.optString("stage").isEmpty() ? "" : " · " + x.optString("stage").replaceAll(" - Bo\\d", "")) + (x.optInt("bo") > 0 ? " · Bo" + x.optInt("bo") : "") + streams,
                         live ? Ui.RED : Ui.TEXT, live ? 0xFF2A1A1C : Ui.SURFACE));
             }
         });

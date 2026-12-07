@@ -28,7 +28,7 @@ try:
         key = (teams[0], teams[1], t)
         if key in seen: continue
         seen.add(key)
-        res["matches"].append({"time": t, "a": teams[0], "b": teams[1], "event": html.unescape(tour.group(1)) if tour else "",
+        res["matches"].append({"time": t, "a": teams[0], "b": teams[1], "event": html.unescape(tour.group(1)).split("#")[0].replace("/", " · ").replace("_", " ") if tour else "",
                                "stage": html.unescape(head.group(1)).strip() if head else "", "score": ":".join(scores[:2]) if len(scores) >= 2 else "",
                                "bo": int(bo.group(1)) if bo else 0, "streams": []})
     res["matches"].sort(key=lambda m: m["time"])
