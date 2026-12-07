@@ -22,7 +22,13 @@ public class NewsScreen extends Screen {
         Topic(String name, int color, String... feeds) { this.name = name; this.color = color; this.feeds = feeds; }
     }
 
-    private static final Topic[] ALL_TOPICS = {
+    private static final Topic[] DEFINED = {
+            new Topic("Sport", 0xFFFC4C02,
+                    Rss.googleNews("(\"Serie A\" OR \"Formula 1\" OR MotoGP OR Sinner OR ciclismo) when:1d"),
+                    "https://www.ansa.it/sito/notizie/sport/sport_rss.xml"),
+            new Topic("Cucina", 0xFFE67E22,
+                    Rss.googleNews("(ricetta OR ricette) when:7d"),
+                    Rss.googleNews("(cucina OR chef OR ristoranti) (Verona OR Veneto OR italiana) when:7d")),
             new Topic("Verona", Ui.ACCENT,
                     Rss.googleNews("site:larena.it when:2d"),
                     Rss.googleNews("site:veronasera.it when:2d"),
@@ -79,6 +85,17 @@ public class NewsScreen extends Screen {
                     Rss.googleNews("(Nursind OR \"Nursing Up\" OR \"Fp Cgil\" OR \"Cisl Fp\") (Verona OR Veneto) sanità when:30d"),
                     Rss.googleNews("site:quotidianosanita.it when:2d")),
     };
+
+    /** Stesso ordine dell'app iPhone: Mondo, Verona, Sport, Tech, Cucina, Trail e corsa, poi le altre. */
+    private static final String[] ORDER = {"Mondo", "Verona", "Sport", "Tech", "Cucina", "Trail & run", "Hellas", "Italia", "Montagna", "Eventi & bimbi", "Crypto & borsa", "Sanità", "Lavoro AOUI"};
+    private static final Topic[] ALL_TOPICS = ordered();
+    private static Topic[] ordered() {
+        java.util.List<Topic> out = new java.util.ArrayList<>();
+        for (String n : ORDER) for (Topic t : DEFINED) if (t.name.equals(n)) out.add(t);
+        for (Topic t : DEFINED) if (!out.contains(t)) out.add(t);
+        return out.toArray(new Topic[0]);
+    }
+    static Topic byName(String n) { for (Topic t : ALL_TOPICS) if (t.name.equals(n)) return t; return ALL_TOPICS[0]; }
     /** Nella versione dei genitori niente "Lavoro AOUI" (è il lavoro di Cri). */
     static final Topic[] TOPICS = Config.GENITORI
             ? java.util.Arrays.stream(ALL_TOPICS).filter(t -> !t.name.equals("Lavoro AOUI")).toArray(Topic[]::new)

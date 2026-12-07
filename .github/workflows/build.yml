@@ -59,8 +59,7 @@ jobs:
         continue-on-error: true
         run: |
           python3 scripts/sports_feed.py ext.json
-          curl -s -X PUT -H "Authorization: Bearer $CF_TOKEN" -H "content-type: application/json" --data-binary @ext.json \
-            "https://api.cloudflare.com/client/v4/accounts/d2b65b4e47a54d23ecbadd632a282b87/storage/kv/namespaces/f517dc9b19c04c59ae0622f534029ba1/values/sports_ext" | python3 -c "import sys,json;print('::notice title=KV classifiche::',json.load(sys.stdin).get('success'))"
+          python3 scripts/d1_put.py sports_ext ext.json
 
       - name: Verifica integrazioni (solo esito, nessun dato)
         if: env.CF_TOKEN != '' && env.APP_KEY != '' && env.WORKER_URL != ''

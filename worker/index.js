@@ -1423,12 +1423,12 @@ async function siteHealth(env) {
     const nb = (Array.isArray(j) ? j : []).map((c) => c.not_after).filter(Boolean).sort();
     return nb.length ? nb[nb.length - 1] : null;
   });
+  // velocità: misurata da GitHub ogni 3 ore (da Cloudflare PageSpeed non risponde), salvata in "speed_ext"
   out.speed = await t(async () => {
-    const r = await fetch("https://www.googleapis.com/pagespeedonline/v5/runPagespeed?strategy=mobile&category=performance&url=" + encodeURIComponent(SITE));
-    const j = await r.json();
-    const lr = j.lighthouseResult;
-    if (!lr) return null;
-    return { score: Math.round((lr.categories?.performance?.score || 0) * 100), lcp: lr.audits?.["largest-contentful-paint"]?.displayValue || "", cls: lr.audits?.["cumulative-layout-shift"]?.displayValue || "" };
+    const e = await env.KV.get("speed_ext", "json");
+    const m = e && e.mobile;
+    if (!m || m.score == null) return null;
+    return { score: m.score, lcp: m.lcp ? m.lcp.toLocaleString("it-IT") + " s" : "", cls: m.cls != null ? String(m.cls) : "", desktop: e.desktop && e.desktop.score, at: e.at };
   });
   return out;
 }

@@ -155,7 +155,7 @@ public class HellasScreen extends Screen {
     }
 
     private void loadNews() {
-        NewsScreen.Topic tp = NewsScreen.TOPICS[3]; // Hellas
+        NewsScreen.Topic tp = NewsScreen.byName("Hellas");
         Net.POOL.execute(() -> {
             List<List<Rss.Item>> lists = new ArrayList<>();
             for (String f : tp.feeds) lists.add(Rss.parse(Net.sync("news-" + f, f, null, 5 * 60_000), f.contains("hellaslive") ? "HellasLive" : ""));

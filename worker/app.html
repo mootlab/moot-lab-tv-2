@@ -153,7 +153,7 @@ function siteR(o){if(cur!="Sito")return;const st=o.s||{},s=st.site||{},a=st.anal
  if((w.latestComments||[]).length){h+='<div class="sec"><h3>Commenti</h3></div>'+w.latestComments.slice(0,4).map(c=>'<a class="li" style="display:block" href="'+esc(c.link||"#")+'" target="_blank"><b>'+esc(c.author||c.name||"")+'</b><div class="meta" style="margin-top:3px">'+esc((c.excerpt||c.text||"").slice(0,160))+'</div></a>').join("")}
  h+='<div class="sec"><h3>Salute del sito</h3></div>';
  const ds=v=>v?new Date(v).toLocaleDateString("it-IT"):"–";
- [["REST API",hh.rest===true?"✅ ok":hh.rest===false?"❌ errore":"–"],["Feed RSS",hh.rss===true?"✅ ok":hh.rss===false?"❌ errore":"–"],["WordPress",(hh.wpVersion||"nascosta")+(hh.wpLatest?" · ultima "+hh.wpLatest:"")],["Dominio scade",ds(hh.domainExpires)],["Certificato SSL",ds(hh.sslExpires)],["Velocità",hh.speed?hh.speed+"/100":"–"]].forEach(([k,v])=>h+='<div class="li"><span class="n">'+k+'</span><span class="v">'+esc(v)+'</span></div>');
+ [["REST API",hh.rest===true?"✅ ok":hh.rest===false?"❌ errore":"–"],["Feed RSS",hh.rss===true?"✅ ok":hh.rss===false?"❌ errore":"–"],["WordPress",(hh.wpVersion||"nascosta")+(hh.wpLatest?" · ultima "+hh.wpLatest:"")],["Dominio scade",ds(hh.domainExpires)],["Certificato SSL",ds(hh.sslExpires)],["Velocità (telefono)",hh.speed&&hh.speed.score!=null?hh.speed.score+"/100"+(hh.speed.lcp?" · LCP "+hh.speed.lcp:""):"–"]].forEach(([k,v])=>h+='<div class="li"><span class="n">'+k+'</span><span class="v">'+esc(v)+'</span></div>');
  $("list").innerHTML=h;bind()}
 // ---------- impostazioni e notifiche
 async function sheet(on){$("st").classList.toggle("on",!!on);if(!on)return;

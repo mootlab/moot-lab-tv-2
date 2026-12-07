@@ -271,12 +271,31 @@ export async function warmNews(env) {
 
 export const TG_CHANNELS = []; // canali Telegram pubblici (nome dopo t.me/), letti da t.me/s/<nome>
 const TRAFFIC_FEEDS = [
-  // ricerche semplici (Bing le gestisce bene): più fonti locali, foto e anteprima
-  g("Verona incidente when:1d"), g("Verona traffico when:1d"), g("Verona strada chiusa when:2d"),
-  g("tangenziale Verona when:2d"), g("A4 Verona coda when:1d"), g("A22 Verona when:2d"),
-  g("Verona cantiere viabilità when:3d"), g("ATV Verona autobus when:3d"),
+  // ricerche semplici su Bing (foto, anteprima, link diretto) + feed diretti dei giornali locali
+  b("Verona incidente"), b("Verona traffico"), b("Verona strada chiusa"), b("tangenziale Verona"), b("A4 Verona coda"),
+  b("A22 Verona"), b("Verona cantiere"), b("ATV Verona autobus"), b("Verona incidente stradale"), b("Verona viabilità"),
+  "https://www.veronasera.it/rss", "https://www.veronasera.it/rss/cronaca/", "https://www.larena.it/rss",
   g("site:larena.it incidente when:2d"), g("site:veronasera.it incidente when:2d"),
 ];
+/** Luceverde Verona (infomobilità di Comune e ACI): legge i post della pagina traffico. */
+async function luceverde() {
+  try {
+    const r = await fetch("https://verona.luceverde.it/traffico", { headers: { "user-agent": "Mozilla/5.0", "accept-language": "it-IT" }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return [];
+    const text = strip((await r.text()).replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<br\s*\/?>/gi, " "));
+    const re = /(\d{2})\.(\d{2})\.(\d{4}) - (\d{2}):(\d{2})/g;
+    const marks = [...text.matchAll(re)];
+    const out = [];
+    for (let k = 0; k < marks.length; k++) {
+      const m = marks[k];
+      const body = text.slice(m.index + m[0].length, k + 1 < marks.length ? marks[k + 1].index : m.index + 600).replace(/#Luceverde/gi, "").trim();
+      if (body.length < 20) continue;
+      const t = Date.parse(`${m[3]}-${m[2]}-${m[1]}T${m[4]}:${m[5]}:00+01:00`);
+      out.push({ title: body.slice(0, 220), link: "https://verona.luceverde.it/traffico", source: "Luceverde Verona", time: t || 0, img: "", summary: body.slice(220, 480) });
+    }
+    return out;
+  } catch (e) { return []; }
+}
 const ROUTE = ["san michele", "porto san pancrazio", "corso venezia", "porta vescovo", "unità d'italia", "via unità", "borgo trento", "valdonega", "ospedale maggiore", "ospedale di borgo trento", "lungadige", "ponte garibaldi", "ponte pietra", "ponte nuovo", "veronetta", "tangenziale est", "san martino buon albergo", "borgo venezia", "piazzale stefani", "via mameli"];
 const KIND = [
   ["incidente", "🚨", /incident|scontr|investit|tampona|ribalt|sinistro|schianto|feriti/],
@@ -305,13 +324,16 @@ export async function trafficApi(env, force) {
   if (c && Date.now() - c.at < 4 * 60000) return c;
   const tp = { name: "Verona Live", feeds: TRAFFIC_FEEDS };
   let items = await topicItems(env, tp);
+  const lv = await luceverde();
+  topicItems.diag["Verona Live"] = (topicItems.diag["Verona Live"] || []).concat(["luceverde:" + lv.length]);
+  items = items.concat(lv);
   for (const ch of TG_CHANNELS) items = items.concat(await telegramChannel(ch));
   const since = Date.now() - 48 * 3600000;
   items = items.filter((i) => (i.time >= since || i.source.startsWith("Telegram")) && !/hellas|serie [ab]\b|calciomercato|bentegodi.*gol/i.test(i.title)).map((i) => {
     const t = (i.title + " " + i.summary).toLowerCase();
     const k = KIND.find(([, , re]) => re.test(t)) || ["notizia", "📰"];
     return { ...i, kind: k[0], icon: k[1], route: ROUTE.some((r) => t.includes(r)) };
-  }).filter((i) => i.kind !== "notizia" || i.source.startsWith("Telegram")).sort((a, b) => b.time - a.time).slice(0, 40);
+  }).filter((i) => i.kind !== "notizia" || i.source.startsWith("Telegram") || i.source.startsWith("Luceverde")).sort((a, b) => b.time - a.time).slice(0, 40);
   // terremoti entro 80 km da Verona negli ultimi 3 giorni (INGV)
   let quakes = [];
   try {
