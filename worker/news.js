@@ -369,7 +369,20 @@ const runner = (x, i) => ({ rank: i + 1, name: x.fullname, uri: x.uri, index: x.
 
 export async function utmbApi(env) {
   // il codice del sesso femminile cambia tra le versioni dell'API: provo F, W, female e tengo quello che dà una lista diversa dagli uomini
+  const isF = (r) => /^(f|w)/i.test(String(r.sex || ""));
   const women = async (q, men) => {
+    // 1) la lista completa filtrata sul campo "sesso" di ogni atleta (il più affidabile)
+    try {
+      let all = [];
+      for (let off = 0; off < 600 && all.filter(isF).length < 50; off += 200) {
+        const j = await utmbJson(q.replace("&gender={g}", "").replace("limit=50&offset=0", "limit=200&offset=" + off));
+        const page = j.runners || [];
+        all = all.concat(page.map(runner));
+        if (page.length < 200) break;
+      }
+      const f = all.filter(isF).slice(0, 50).map((r, i) => ({ ...r, rank: i + 1 }));
+      if (f.length) return f;
+    } catch (e) {}
     for (const code of ["F", "W", "female", "woman"]) {
       try {
         const j = await utmbJson(q.replace("{g}", code));
@@ -383,7 +396,7 @@ export async function utmbApi(env) {
     const out = {};
     for (const cat of UTMB_CATS) {
       const q = `/search/runners?category=${cat}&gender={g}&ageGroup=&nationality=&limit=50&offset=0`;
-      out[cat + "_H"] = ((await utmbJson(q.replace("{g}", "H"))).runners || []).map(runner);
+      out[cat + "_H"] = ((await utmbJson(q.replace("{g}", "H"))).runners || []).map(runner).filter((r) => !isF(r)).map((r, i) => ({ ...r, rank: i + 1 }));
       out[cat + "_F"] = await women(q, out[cat + "_H"]);
     }
     const qi = `/search/runners?category=general&gender={g}&ageGroup=&nationality=IT&limit=50&offset=0`;

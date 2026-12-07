@@ -204,7 +204,7 @@ const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));const r=await fetch(
     if (url.pathname === "/api/markets") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       const cached = await env.KV.get("markets", "json");
-      if (cached && Date.now() - cached.at < 5 * 60000) return json(cached);
+      if (cached && cached.eurusd !== undefined && Date.now() - cached.at < 5 * 60000) return json(cached);
       const fresh = await markets();
       if (fresh.items.some((i) => i.price)) await env.KV.put("markets", JSON.stringify(fresh));
       return json(fresh.items.some((i) => i.price) || !cached ? fresh : cached);
@@ -1181,6 +1181,19 @@ async function markets() {
     }
   };
   const items = await Promise.all(MARKETS.map(one));
+  // tutto in euro: converto i prezzi in dollari (e in centesimi di dollaro dei future agricoli) col cambio del momento
+  const fx = items.find((i) => i.sym === "EURUSD=X" && i.price);
+  const eurusd = fx ? fx.price : 0;
+  if (eurusd) for (const it of items) {
+    if (!it.price || it.cat === "indice" || it.cat === "valuta") continue;
+    const cur = it.currency || "";
+    const div = cur === "USD" ? eurusd : cur === "USX" ? eurusd * 100 : 0;
+    if (!div) continue;
+    it.origPrice = it.price; it.origCurrency = cur === "USX" ? "USD" : cur;
+    it.price = it.price / div;
+    if (it.spark) it.spark = it.spark.map((v) => v / div);
+    it.currency = "EUR";
+  }
   // IPO in arrivo (Nasdaq): nuove società che si quotano a breve
   let ipos = [];
   try {
@@ -1193,7 +1206,7 @@ async function markets() {
       .concat(fil.slice(0, 6).map((x) => ({ name: x.companyName, ticker: x.proposedTickerSymbol, exchange: "", price: "", date: x.filedDate, size: x.dollarValueOfSharesOffered, status: "domanda depositata" })))
       .slice(0, 10);
   } catch (e) {}
-  return { at: Date.now(), items, ipos, source: [...new Set(items.map((i) => i.src).filter(Boolean))].join("+") || "nessuna" };
+  return { at: Date.now(), items, ipos, eurusd, source: [...new Set(items.map((i) => i.src).filter(Boolean))].join("+") || "nessuna" };
 }
 
 
