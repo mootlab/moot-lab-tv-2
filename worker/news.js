@@ -49,6 +49,13 @@ function parse(xml, feed) {
 }
 
 topicItems.diag = {};
+/** Bing News accetta solo ricerche semplici (niente virgolette, OR limitati): tengo la prima alternativa di ogni gruppo. */
+function bingQuery(q) {
+  let t = q.replace(/\s*when:\d+[dh]/g, "").replace(/"/g, "");
+  t = t.replace(/\(([^()]*)\)/g, (_, inner) => inner.split(/\s+OR\s+/)[0].trim());
+  t = t.split(/\s+OR\s+/)[0];
+  return t.replace(/\s+/g, " ").trim();
+}
 const hash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 async function topicItems(env, tp) {
   const diag = [];
@@ -65,7 +72,7 @@ async function topicItems(env, tp) {
         // prima Bing News: dà foto, anteprima del testo e link diretto all'articolo
         const q = new URL(f).searchParams.get("q") || "";
         const days = +(q.match(/when:(\d+)d/) || [])[1] || 3;
-        const bq = q.replace(/\s*when:\d+[dh]/g, "").trim();
+        const bq = bingQuery(q);
         try {
           const b = await fetch("https://www.bing.com/news/search?format=rss&setlang=it&cc=IT&q=" + encodeURIComponent(bq), { headers: UA });
           const since = Date.now() - days * 86400000;
