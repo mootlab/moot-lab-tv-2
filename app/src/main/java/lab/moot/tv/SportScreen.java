@@ -39,6 +39,7 @@ public class SportScreen extends Screen {
         for (int i = 0; i < Espn.LEAGUES.length; i++) {
             final int idx = i;
             Espn.League l = Espn.LEAGUES[i];
+            if (l.sport.equals("racing")) continue; // la F1 ha la sua pagina (classifiche e calendario anche a campionato finito)
             TextView t = Ui.chip(a, l.flag + " " + l.name, v -> { league = idx; loadedAt = 0; render(); refresh(); });
             LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             p.setMargins(0, 0, dp(6), 0);
@@ -46,8 +47,14 @@ public class SportScreen extends Screen {
             tabs.add(t);
         }
         // classifiche generali e calendari di F1, MotoGP e tennis
-        for (String[] x : new String[][]{{"f1", "🏆 Classifica F1"}, {"motogp", "🏍 MotoGP"}, {"atp", "🎾 Tennis"}}) {
+        for (String[] x : new String[][]{{"f1", "🏎 Formula 1"}, {"motogp", "🏍 MotoGP"}, {"atp", "🎾 Tennis"}}) {
             TextView t = Ui.chip(a, x[1], v -> a.open(new RacingScreen(a, x[0])));
+            LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            p.setMargins(0, 0, dp(6), 0);
+            bar.addView(t, p);
+        }
+        for (String[] x : new String[][]{{OtherSportScreen.RACKET, "🏓 Padel · ping pong"}, {OtherSportScreen.FIGHT, "🥊 MMA · Boxe · Kick"}, {OtherSportScreen.CYCLING, "🚴 Ciclismo"}, {OtherSportScreen.BALL, "🏀 Basket · 🏐 Volley"}}) {
+            TextView t = Ui.chip(a, x[1], v -> a.open(new OtherSportScreen(a, x[0])));
             LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             p.setMargins(0, 0, dp(6), 0);
             bar.addView(t, p);

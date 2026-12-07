@@ -32,28 +32,74 @@ final class SportViews {
         int count = Math.min(rows.size(), maxRows);
         for (int i = 0; i < count; i++) {
             Espn.Row r = rows.get(i);
-            boolean me = r.teamId.equals(highlightId);
+            boolean me = r.teamId.equals(highlightId) || r.name.contains("West Ham") || r.name.equals("Verona") || r.name.contains("Hellas");
             LinearLayout row = Ui.row(a);
             row.setPadding(Ui.dp(a, 6), 0, Ui.dp(a, 6), 0);
+            int zc = zoneColor(isDown(r.note) ? "e74c3c" : r.noteColor);
             if (me) row.setBackground(Ui.round(0x33FFD23F, Ui.dp(a, 6)));
+            else if (zc != Color.TRANSPARENT) row.setBackground(Ui.round((zc & 0x00FFFFFF) | (isDown(r.note) ? 0x40000000 : 0x26000000), Ui.dp(a, 4)));
             else if (i % 2 == 1) row.setBackground(Ui.round(0x0AFFFFFF, Ui.dp(a, 4)));
             View zone = new View(a);
-            zone.setBackgroundColor(zoneColor(r.noteColor));
-            row.addView(zone, new LinearLayout.LayoutParams(Ui.dp(a, 3), Ui.dp(a, rowDp - 6)));
+            zone.setBackgroundColor(zc);
+            row.addView(zone, new LinearLayout.LayoutParams(Ui.dp(a, 4), Ui.dp(a, rowDp - 6)));
             row.addView(cell(a, String.valueOf(r.rank), 19, me ? Ui.ACCENT : Ui.MUTED, true));
             ImageView logo = Ui.image(a, 15, 15);
             logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
             Img.load(logo, r.logo, 48);
             row.addView(logo);
             row.addView(Ui.space(a, 6, 1));
-            TextView name = Ui.oneLine(me ? Ui.bold(a, r.name, 12, Ui.ACCENT) : Ui.text(a, r.name, 12, Ui.TEXT));
+            TextView name = Ui.oneLine(me ? Ui.bold(a, r.name, 12, Ui.ACCENT) : isDown(r.note) ? Ui.bold(a, r.name, 12, 0xFFFF6B6B) : Ui.text(a, r.name, 12, Ui.TEXT));
             row.addView(name, Ui.weight(1));
             row.addView(cell(a, String.valueOf(r.played), 24, Ui.MUTED, false));
             row.addView(cell(a, (r.gd > 0 ? "+" : "") + r.gd, 30, Ui.MUTED, false));
             row.addView(cell(a, String.valueOf(r.points), 30, me ? Ui.ACCENT : Ui.TEXT, true));
             t.addView(row, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(a, rowDp)));
         }
+        // legenda delle zone (Champions, Europa, retrocessione…), tradotta
+        java.util.LinkedHashMap<String, Integer> leg = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < count; i++) {
+            Espn.Row r = rows.get(i);
+            if (r.note == null || r.note.isEmpty()) continue;
+            leg.put(zoneName(r.note), zoneColor(isDown(r.note) ? "e74c3c" : r.noteColor));
+        }
+        if (!leg.isEmpty()) {
+            LinearLayout lg = Ui.row(a);
+            lg.setPadding(Ui.dp(a, 6), Ui.dp(a, 6), 0, 0);
+            for (java.util.Map.Entry<String, Integer> e : leg.entrySet()) {
+                View d = new View(a);
+                d.setBackground(Ui.round(e.getValue(), Ui.dp(a, 2)));
+                lg.addView(d, new LinearLayout.LayoutParams(Ui.dp(a, 10), Ui.dp(a, 10)));
+                lg.addView(Ui.space(a, 4, 1));
+                lg.addView(Ui.text(a, e.getKey(), 10, Ui.MUTED));
+                lg.addView(Ui.space(a, 10, 1));
+            }
+            android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(a);
+            hs.setHorizontalScrollBarEnabled(false);
+            hs.setFocusable(false);
+            hs.addView(lg);
+            t.addView(hs);
+        }
         return t;
+    }
+
+    static boolean isDown(String note) {
+        String n = note == null ? "" : note.toLowerCase(java.util.Locale.ROOT);
+        return n.contains("relegat") || n.contains("retroced");
+    }
+
+    static String zoneName(String note) {
+        String n = note.toLowerCase(java.util.Locale.ROOT);
+        if (isDown(note)) return n.contains("play") ? "Spareggio retrocessione" : "Retrocessione";
+        if (n.contains("champions")) return "Champions League";
+        if (n.contains("europa league")) return "Europa League";
+        if (n.contains("conference")) return "Conference League";
+        if (n.contains("promotion") && n.contains("play")) return "Playoff promozione";
+        if (n.contains("promotion") || n.contains("promoz")) return "Promozione";
+        if (n.contains("play-in") || n.contains("playin")) return "Play-in";
+        if (n.contains("playoff") || n.contains("play-off")) return "Playoff";
+        if (n.contains("knockout")) return "Spareggi";
+        if (n.contains("round of 16") || n.contains("ottavi")) return "Ottavi";
+        return note;
     }
 
     private static int zoneColor(String hex) {

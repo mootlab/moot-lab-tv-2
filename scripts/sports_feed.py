@@ -64,7 +64,19 @@ def f1():
                                              "country": (c.get("Location") or {}).get("country", "")})
             except Exception:
                 pass
-    out["races"] = sorted({r["date"] + r["name"]: r for r in out["races"]}.values(), key=lambda r: r["date"])[:8]
+    if not out["races"]:
+        # calendario ufficiale 2027 (FIA, 16 settembre 2026): data = domenica della gara
+        CAL27 = [("GP del Bahrain", "03-14", "Sakhir", "Bahrain"), ("GP dell'Arabia Saudita", "03-21", "Jeddah", "Arabia Saudita"), ("GP d'Australia", "04-04", "Melbourne", "Australia"),
+                 ("GP del Giappone", "04-11", "Suzuka", "Giappone"), ("GP di Cina", "04-18", "Shanghai", "Cina"), ("GP di Miami", "05-02", "Miami", "USA"), ("GP del Canada", "05-23", "Montréal", "Canada"),
+                 ("GP di Monaco", "06-06", "Monte Carlo", "Monaco"), ("GP del Portogallo", "06-20", "Portimão", "Portogallo"), ("GP di Gran Bretagna", "07-04", "Silverstone", "Regno Unito"),
+                 ("GP d'Austria", "07-11", "Spielberg", "Austria"), ("GP del Belgio", "07-25", "Spa-Francorchamps", "Belgio"), ("GP d'Ungheria", "08-01", "Budapest", "Ungheria"),
+                 ("GP d'Italia", "09-05", "Monza", "Italia"), ("GP di Spagna", "09-12", "Madrid", "Spagna"), ("GP dell'Azerbaigian", "09-26", "Baku", "Azerbaigian"), ("GP di Turchia", "10-03", "Istanbul", "Turchia"),
+                 ("GP di Singapore", "10-10", "Singapore", "Singapore"), ("GP degli Stati Uniti", "10-24", "Austin", "USA"), ("GP del Messico", "10-31", "Città del Messico", "Messico"),
+                 ("GP del Brasile", "11-07", "San Paolo", "Brasile"), ("GP di Las Vegas", "11-20", "Las Vegas", "USA"), ("GP del Qatar", "12-05", "Lusail", "Qatar"), ("GP di Abu Dhabi", "12-12", "Yas Marina", "Emirati Arabi")]
+        today = now.strftime("%Y-%m-%d")
+        out["races"] = [{"name": n, "date": f"2027-{d}T14:00:00Z", "place": p, "country": c} for n, d, p, c in CAL27 if f"2027-{d}" >= today]
+        out["calendarNote"] = "Calendario 2027 ufficiale · test in Bahrain 24-27 febbraio"
+    out["races"] = sorted({r["date"] + r["name"]: r for r in out["races"]}.values(), key=lambda r: r["date"])[:24]
     return out
 
 

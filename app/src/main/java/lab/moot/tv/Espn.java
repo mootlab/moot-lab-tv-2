@@ -31,6 +31,7 @@ public final class Espn {
             new League("soccer", "ita.1", "Serie A", "🇮🇹"),
             new League("soccer", "ita.2", "Serie B", "🇮🇹"),
             new League("soccer", "eng.1", "Premier", "🇬🇧"),
+            new League("soccer", "eng.2", "Championship", "🇬🇧"),
             new League("soccer", "esp.1", "LaLiga", "🇪🇸"),
             new League("soccer", "uefa.champions", "Champions", "🇪🇺"),
             new League("soccer", "ger.1", "Bundesliga", "🇩🇪"),

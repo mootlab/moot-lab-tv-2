@@ -135,6 +135,19 @@ jobs:
           curl -s --max-time 60 -H "X-App-Key: $FAM" "$WORKER_URL/api/state" -o fs.json || true
           python3 -c "import json;d=json.load(open('fs.json'));print('::notice title=Genitori stato::campi',sorted(d.keys()),'dati personali presenti',any(k in d for k in ('garmin','deadlines','manual','netatmo','garage')))" || echo "::notice title=Genitori stato::errore"
           echo "::notice title=Genitori accessi::utmb $(curl -s -o /dev/null -w '%{http_code}' -H "X-App-Key: $FAM" "$WORKER_URL/api/utmb") · scadenze $(curl -s -o /dev/null -w '%{http_code}' "$WORKER_URL/scadenze?key=$FAM") · notizie sport $(curl -s --max-time 90 -H "X-App-Key: $FAM" "$WORKER_URL/api/news?topic=Sport&fresh=1" | python3 -c "import sys,json;it=json.load(sys.stdin).get('items',[]);print(len(it),'con foto',sum(1 for i in it if i.get('img')))")"
+      - name: Verifica cucina, vino e dati nuovi (solo esito)
+        continue-on-error: true
+        env:
+          APP_KEY: ${{ secrets.APP_KEY }}
+        run: |
+          WORKER_URL="https://mootlab-tv.mootlab.workers.dev"
+          curl -s --max-time 120 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/kitchen?fresh=1" | python3 -c "import sys,json;d=json.load(sys.stdin);r=d.get('daily',[]);print('::notice title=Cucina::ricette',len(r),'lette',sum(1 for x in r if x.get('read')),'con uovo',sum(1 for x in r if x.get('egg')=='si'),'con lattosio',sum(1 for x in r if x.get('milk')=='si'),'senza nessuno',sum(1 for x in r if x.get('egg')=='no' and x.get('milk')=='no'),'fonti',sorted(set(x.get('source') for x in r)))" || echo "::notice title=Cucina::errore"
+          curl -s -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/wine" | python3 -c "import sys,json;d=json.load(sys.stdin);print('::notice title=Vino::cantina',len(d.get('cantina',d.get('cellar',[]))),'guida',len((d.get('guide') or {}).get('vintages',[])))" || echo "::notice title=Vino::errore"
+          FAM=$(python3 -c "import hashlib,os;print('g'+hashlib.sha256((os.environ['APP_KEY'].strip()+':genitori').encode()).hexdigest()[:23])")
+          echo "::notice title=Genitori nuove pagine::cucina $(curl -s -o /dev/null -w '%{http_code}' -H "X-App-Key: $FAM" "$WORKER_URL/api/kitchen") vino $(curl -s -o /dev/null -w '%{http_code}' -H "X-App-Key: $FAM" "$WORKER_URL/api/wine") calendario $(curl -s -H "X-App-Key: $FAM" "$WORKER_URL/api/calendar" | python3 -c "import sys,json;d=json.load(sys.stdin);print('turni',len((d.get('shifts') or {}).get('days',{})),'scadenze',len(d.get('deadlines',[])))")"
+          for n in topsites prices fun; do curl -s -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/data?name=$n" | python3 -c "import sys,json;d=json.load(sys.stdin);print('::notice title=Dati $n::',{k:(len(v) if isinstance(v,(list,dict)) else v) for k,v in d.items() if k!='at'})" || true; done
+          for t in "Vino" "Libri" "Fake%20news" "Cinema%20%26%20serie"; do curl -s --max-time 90 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/news?topic=$t&fresh=1" | python3 -c "import sys,json;it=json.load(sys.stdin).get('items',[]);print('::notice title=Notizie $t::',len(it),'con foto',sum(1 for i in it if i.get('img')))" || true; done
+
       - name: Verifica app iPhone (lettore, notifiche, bot)
         env:
           APP_KEY: ${{ secrets.APP_KEY }}

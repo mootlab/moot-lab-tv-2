@@ -100,7 +100,8 @@ public class RacingScreen extends Screen {
                 table(left, f.optJSONArray("drivers"), true);
                 right.addView(SportViews.section(a, "Costruttori"));
                 table(right, f.optJSONArray("teams"), false);
-                right.addView(SportViews.section(a, "📅 Prossimi GP"));
+                right.addView(SportViews.section(a, "📅 Prossimi GP" + (f.optString("calendarNote").isEmpty() ? "" : " · " + f.optString("calendarNote"))));
+                right.addView(Ui.text(a, "📺 In Italia: Sky Sport F1 e NOW (tutte in diretta) · TV8 in chiaro (alcune in diretta, le altre in differita)", 11, Ui.MUTED));
                 races(right, f.optJSONArray("races"));
                 break;
             }
@@ -110,6 +111,7 @@ public class RacingScreen extends Screen {
                 left.addView(SportViews.section(a, "Classifica piloti MotoGP " + m.optString("season")));
                 table(left, m.optJSONArray("riders"), true);
                 right.addView(SportViews.section(a, "📅 Prossimi GP"));
+                right.addView(Ui.text(a, "📺 In Italia: Sky Sport MotoGP e NOW (tutte in diretta) · TV8 in chiaro (in differita, alcune in diretta)", 11, Ui.MUTED));
                 races(right, m.optJSONArray("races"));
                 break;
             }
@@ -126,6 +128,7 @@ public class RacingScreen extends Screen {
                     rowT(left, pos, x.optString("name"), x.optString("flag"), String.format(Locale.ITALY, "%,d", x.optInt("pts")), mv, mv.startsWith("▲") ? Ui.GREEN : mv.startsWith("▼") ? Ui.RED : Ui.FAINT);
                 }
                 right.addView(SportViews.section(a, "🏆 Tornei in corso e prossimi"));
+                right.addView(Ui.text(a, "📺 In Italia: Sky Sport Tennis e NOW (ATP, WTA, Wimbledon) · Australian Open e Roland Garros su Eurosport, Discovery+ e HBO Max · Coppa Davis anche in chiaro", 11, Ui.MUTED));
                 JSONArray ev = tour.optJSONArray("events");
                 if (ev == null || ev.length() == 0) right.addView(Ui.text(a, "Nessun torneo in calendario in questi giorni (pausa di fine stagione)", 11, Ui.FAINT));
                 for (int i = 0; ev != null && i < ev.length(); i++) {

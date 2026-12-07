@@ -198,6 +198,7 @@ public class HomeScreen extends Screen {
         addChip(sc, "Meteo", () -> a.open(new WeatherScreen(a)));
         addChip(sc, "Guida TV", () -> a.open(new TvGuideScreen(a)));
         addChip(sc, "Cucina", () -> a.open(new KitchenScreen(a)));
+        addChip(sc, "Film e musica", () -> a.open(new FunScreen(a)));
         addChip(sc, Config.GENITORI ? "Calendario e turni" : "Calendario", () -> a.open(new CalendarScreen(a)));
         addChip(sc, "Webcam", () -> a.open(new WebcamScreen(a)));
         addChip(sc, "Sito", () -> a.open(new SiteScreen(a)));
