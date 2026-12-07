@@ -214,6 +214,7 @@ public class ShiftsScreen extends Screen {
         int cmp = Integer.compare(month.get(Calendar.YEAR) * 12 + month.get(Calendar.MONTH), now.get(Calendar.YEAR) * 12 + now.get(Calendar.MONTH));
         java.util.Map<String, String> hol = CalendarScreen.holidays(month.get(Calendar.YEAR));
         int work = 0, rest = 0, empty = 0, tot = 0, festive = 0, festDays = 0, morning = 0, afternoon = 0, split = 0, longest = 0, ferialiLs = 0;
+        int sats = 0, freeWeekends = 0, streak = 0, maxStreak = 0, earliest = 24 * 60, latest = 0, evening = 0;
         // ore per settimana (lunedì–domenica), solo i giorni del mese
         java.util.List<int[]> weeks = new java.util.ArrayList<>(); // {primo giorno, ultimo giorno, minuti}
         Calendar c = (Calendar) month.clone();
@@ -226,8 +227,25 @@ public class ShiftsScreen extends Screen {
             int[] wk = weeks.get(weeks.size() - 1);
             wk[1] = d;
             String v = shift(c);
+            boolean off0 = v == null || v.equalsIgnoreCase("R") || v.equalsIgnoreCase("F");
+            if (dow == Calendar.SUNDAY && d >= 2) {
+                Calendar sat = (Calendar) c.clone(); sat.add(Calendar.DAY_OF_MONTH, -1);
+                String sv = shift(sat);
+                boolean satOff = sv != null && (sv.equalsIgnoreCase("R") || sv.equalsIgnoreCase("F"));
+                if (satOff && v != null && off0) freeWeekends++;
+            }
+            if (v != null && !off0) { streak++; maxStreak = Math.max(maxStreak, streak); } else streak = 0;
             if (v == null) { empty++; continue; }
             if (v.equalsIgnoreCase("R")) { rest++; continue; }
+            if (v.equalsIgnoreCase("F")) continue;
+            if (dow == Calendar.SATURDAY) sats++;
+            for (String part : v.split(",")) {
+                String[] ab = part.split("-");
+                if (ab.length != 2) continue;
+                int s0 = toMin(ab[0]), e0 = toMin(ab[1]);
+                earliest = Math.min(earliest, s0); latest = Math.max(latest, e0);
+                if (e0 > 20 * 60) evening += e0 - Math.max(s0, 20 * 60);
+            }
             int mi = minutes(v);
             work++; tot += mi; wk[2] += mi;
             longest = Math.max(longest, mi);
@@ -267,6 +285,20 @@ public class ShiftsScreen extends Screen {
         if (empty > 0) line("Non inseriti", String.valueOf(empty), Ui.FAINT);
         line("Media per turno", h(tot / 60.0 / work), Ui.TEXT);
         line("Turno più lungo", h(longest / 60.0), Ui.TEXT);
+
+        section("RITMO DEL MESE");
+        line("Giorni di lavoro di fila (max)", String.valueOf(maxStreak), maxStreak >= 6 ? Ui.ORANGE : Ui.TEXT);
+        line("Sabati lavorati", String.valueOf(sats), Ui.TEXT);
+        line("Weekend liberi (sab + dom)", String.valueOf(freeWeekends), Ui.GREEN);
+        if (earliest < 24 * 60) line("Inizio più presto", String.format(Locale.ITALY, "%02d:%02d", earliest / 60, earliest % 60), Ui.TEXT);
+        if (latest > 0) line("Fine più tardi", String.format(Locale.ITALY, "%02d:%02d", latest / 60, latest % 60), Ui.TEXT);
+        if (evening > 0) line("Ore serali (dopo le 20)", h(evening / 60.0), Ui.TEXT);
+        JSONObject shx = data.optJSONObject("shifts");
+        if (shx != null && !shx.optString("place").isEmpty()) {
+            TextView pl = Ui.text(a, "🏥 " + shx.optString("place"), 11, Ui.MUTED);
+            pl.setPadding(0, dp(4), 0, 0);
+            report.addView(pl);
+        }
 
         section("TIPI DI TURNO");
         if (morning > 0) line("☀️ Mattina", morning + " turni", Ui.TEXT);
