@@ -13,6 +13,8 @@ res = {"at": int(datetime.datetime.now().timestamp() * 1000), "matches": []}
 try:
     j = json.loads(get("https://liquipedia.net/counterstrike/api.php?action=parse&page=Liquipedia:Matches&format=json&prop=text"))
     page = j["parse"]["text"]["*"]
+    i0 = page.find('data-timestamp')
+    print("SNIPPET", re.sub(r"\s+", " ", page[max(0, i0 - 2500):i0 + 2500]))
     print("::notice title=Esports debug::len", len(page), "ts", page.count("data-timestamp"), "tt", page.count("team-template-text"), "wikitable", page.count("infobox_matches_content"), "match-info", page.count("match-info"), "classes", sorted(set(re.findall(r'class="(match[\w-]*)', page)))[:15])
     seen = set()
     for blk in re.split(r'<table class="wikitable wikitable-striped infobox_matches_content"', page)[1:]:
