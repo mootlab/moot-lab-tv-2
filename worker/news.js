@@ -11,7 +11,7 @@ export const TOPICS = [
   { name: "Trail & run", color: "#fc4c02", feeds: ["https://thesingletracks.com/feed/", b("trail running"), b("ultra trail"), b("UTMB"), b("skyrunning"), b("corsa in montagna"), b("maratona Verona"), b("trail Lessinia"), b("mezza maratona"), g('(UTMB OR "UTMB World Series" OR ITRA OR "Western States" OR Lavaredo OR "Tor des Geants") when:7d')] },
   { name: "Tech", color: "#22d3ee", it: true, feeds: [b("NVIDIA"), b("schede video"), b("processori AMD Intel"), b("schede madri"), b("PC gaming"), b("cybersecurity"), b("attacco informatico"), b("antivirus"), b("ransomware"), b("Windows aggiornamento"), b("iPhone"), b("DJI drone"), b("nuova scheda video"), b("nuovo processore"), b("RTX GeForce"), b("Radeon"), b("vulnerabilità sicurezza"), "https://www.hwupgrade.it/rss_hwup.xml", "https://www.tomshw.it/feed/", "https://www.ansa.it/sito/notizie/tecnologia/tecnologia_rss.xml"] },
   { name: "Libri", color: "#c084fc", it: true, need: "books", feeds: ["https://www.illibraio.it/feed/", b("libri in uscita"), b("classifica libri più venduti"), b("romanzo in libreria"), b("nuovo libro"), b("Premio Strega"), b("libreria Verona"), b("presentazione libro Verona"), b("libro montagna"), b("libro corsa running"), g("(libro OR romanzo OR libreria OR scrittore OR scrittrice) Verona when:21d"), g("(\"libri più venduti\" OR \"classifica dei libri\" OR \"in libreria\") when:7d")] },
-  { name: "Fake news", color: "#f43f5e", feeds: ["https://www.bufale.net/feed/", "https://www.butac.it/feed/", "https://facta.news/feed/", b("bufala smentita"), b("fake news fact checking"), b("notizia falsa"), g("(bufala OR \"fact checking\" OR \"notizia falsa\") when:7d")] },
+  { name: "Fake news", color: "#f43f5e", tr: true, feeds: ["https://www.bufale.net/feed/", "https://www.butac.it/feed/", "https://facta.news/feed/", b("bufala smentita"), b("fake news fact checking"), b("notizia falsa"), g("(bufala OR \"fact checking\" OR \"notizia falsa\") when:7d")] },
   { name: "Cinema & serie", color: "#e50914", rw: true, feeds: [b("film al cinema questa settimana"), b("box office Italia"), b("uscite cinema"), b("Netflix uscite"), b("Prime Video novità"), b("Disney+ novità"), b("Apple TV+ novità"), b("NOW Sky serie"), b("serie tv più viste"), g("(Netflix OR \"Prime Video\" OR \"Disney+\" OR NOW OR \"Apple TV\") (uscite OR novità OR arriva OR debutta) when:7d"), g("(\"al cinema\" OR \"box office\") when:7d")] },
   { name: "Foto: corpi macchina", color: "#38bdf8", tr: true, hidden: true, feeds: [b("Sony Alpha nuova fotocamera"), b("Sony A7 V"), b("nuova mirrorless"), b("Canon EOS R nuova"), b("Nikon Z nuova"), b("Fujifilm X nuova"), "https://www.sonyalpharumors.com/feed/", g("(\"new camera\" OR mirrorless) (Sony OR Canon OR Nikon OR Fujifilm OR Panasonic OR Leica) announced when:14d")] },
   { name: "Foto: obiettivi", color: "#38bdf8", tr: true, hidden: true, feeds: [b("nuovo obiettivo Sony FE"), b("obiettivo mirrorless"), b("Sigma obiettivo"), b("Tamron obiettivo"), b("Viltrox obiettivo"), g("(lens OR obiettivo) (\"Sony FE\" OR \"E-mount\" OR Sigma OR Tamron OR Viltrox) when:14d")] },
@@ -31,7 +31,7 @@ const FOR_YOU = ["Verona", "Hellas", "Lavoro AOUI", "Trail & run", "Tech", "Mont
 
 const PLACES = ["verona", "veronese", "lessinia", "valpolicella", "bardolino", "peschiera", "lazise", "malcesine", "lago di garda", "soave", "villafranca", "legnago", "bussolengo", "san bonifacio", "gardaland", "negrar", "bosco chiesanuova", "sommacampagna", "pescantina", "san giovanni lupatoto", "caldiero", "zevio", "valeggio", "castelnuovo del garda", "brenzone", "torri del benaco", "caprino", "affi", "cavaion", "arena"];
 const FAR = ["desenzano", "salò", "sirmione", "limone", "gardone", "toscolano", "riva del garda", "brescia", "trento", "rovereto", "mantova", "vicenza", "padova"];
-const CRONACA = ["incidente", "morto", "morta", "morti", "muore", "deced", "arrest", "rapina", "furto", "ladri", "aggredit", "aggression", "violenz", "accoltell", "indagat", "denunciat", "droga", "spaccio", "carabinier", "polizia", "schianto", "ferit", "omicid", "tragedia", "lutto", "sequestr", "truffa", "incendio", "processo", "condann", "abus", "molest", "scompars", "hellas", "serie a", "serie b"];
+const CRONACA = ["investit", "travolt", "gravissim", "gravi condizioni", "soccors", "ambulanz", "schiant", "scontro", "rianimazion", "prognosi", "investimento pedon", "incidente", "morto", "morta", "morti", "muore", "deced", "arrest", "rapina", "furto", "ladri", "aggredit", "aggression", "violenz", "accoltell", "indagat", "denunciat", "droga", "spaccio", "carabinier", "polizia", "schianto", "ferit", "omicid", "tragedia", "lutto", "sequestr", "truffa", "incendio", "processo", "condann", "abus", "molest", "scompars", "hellas", "serie a", "serie b"];
 
 const ent = (s) => String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&#039;|&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&nbsp;/g, " ");
 const tag = (x, t) => { const m = x.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`, "i")); return m ? ent(m[1]).trim() : ""; };
@@ -126,8 +126,11 @@ async function topicItems(env, tp) {
   topicItems.diag[tp.name] = diag;
   const seen = new Set();
   const dedupe = (arr) => arr.filter((i) => { const k = i.title.toLowerCase().replace(/[^a-z0-9àèéìòù]/g, "").slice(0, 40); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+  const crimeFree = (i) => !CRONACA.filter((c) => !["hellas", "serie a", "serie b"].includes(c)).some((c) => (i.title + " " + i.summary).toLowerCase().includes(c));
   let pinned = [];
-  if (tp.pin) pinned = dedupe(lists.slice(0, tp.pin).flat().sort((a, b) => b.time - a.time)).slice(0, 8).map((i) => ({ ...i, pinned: true }));
+  if (tp.pin) pinned = dedupe(lists.slice(0, tp.pin).flat().sort((a, b) => b.time - a.time))
+    .filter((i) => (!tp.noCrime || crimeFree(i)) && (!tp.need || NEED[tp.need].test((i.title + " " + i.summary).toLowerCase())))
+    .slice(0, 8).map((i) => ({ ...i, pinned: true }));
   let all = dedupe(lists.flat().sort((a, b) => b.time - a.time));
   if (tp.local) all = all.filter((i) => {
     const t = (i.title + " " + i.summary + " " + i.source).toLowerCase();
@@ -137,7 +140,7 @@ async function topicItems(env, tp) {
     return PLACES.some((p) => t.includes(p));
   });
   if (tp.it) all = all.filter((i) => isItalian(i.title + " " + i.summary));
-  if (tp.noCrime) all = all.filter((i) => !CRONACA.filter((c) => !["hellas", "serie a", "serie b"].includes(c)).some((c) => (i.title + " " + i.summary).toLowerCase().includes(c)));
+  if (tp.noCrime) all = all.filter(crimeFree);
   if (tp.need) all = all.filter((i) => NEED[tp.need].test((i.title + " " + i.summary).toLowerCase()));
   if (tp.boost) { const bo = all.filter((i) => tp.boost.test((i.title + " " + i.summary).toLowerCase())); all = [...bo, ...all.filter((i) => !bo.includes(i))]; }
   const res = [...pinned, ...all].slice(0, 60);
@@ -248,7 +251,7 @@ export async function newsApi(env, topic, force) {
     if (!tp) return { at: Date.now(), items: [] };
     items = (await topicItems(env, tp)).map((i) => ({ ...i, topic: tp.name, color: tp.color }));
   }
-  const res = { at: Date.now(), items, diag: topicItems.diag[topic] };
+  const res = { at: Date.now(), items, diag: topicItems.diag[topic], ai: topicItems.diag.ai || (env.AI ? "pronta" : "assente") };
   if (items.length) await env.KV.put(key, JSON.stringify(res), { expirationTtl: 86400 });
   return res;
 }
