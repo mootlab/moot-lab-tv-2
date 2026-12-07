@@ -358,6 +358,12 @@ public class CalendarScreen extends Screen {
             r.addView(Ui.oneLine(Ui.bold(a, shiftText(v), 11, v == null ? Ui.FAINT : "R".equalsIgnoreCase(v) ? Ui.GREEN : Ui.TEXT)), Ui.weightW(1));
             g.addView(r);
         }
+        TextView more = Ui.bold(a, "Tutto il mese ›", 11, SHIFT);
+        more.setPadding(0, dp(6), 0, 0);
+        g.addView(more);
+        // OK sul riquadro: turni di tutto il mese
+        Ui.focusable(g, 14, Ui.SURFACE);
+        g.setOnClickListener(v -> a.open(new ShiftsScreen(a, data)));
         side.addView(g);
         side.addView(Ui.space(a, 1, 8));
 
