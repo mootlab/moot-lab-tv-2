@@ -61,7 +61,12 @@ public class SportScreen extends Screen {
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         matchesCol = Ui.col(a);
-        cols.addView(matchesCol, Ui.weight(1.25f));
+        android.widget.ScrollView ms = new android.widget.ScrollView(a);
+        ms.setVerticalScrollBarEnabled(false);
+        ms.setClipToPadding(false);
+        ms.setFocusable(false);
+        ms.addView(matchesCol);
+        cols.addView(ms, Ui.weight(1.25f));
         cols.addView(Ui.space(a, 12, 1));
         tableCol = Ui.panel(a);
         cols.addView(tableCol, Ui.weight(1));
@@ -89,23 +94,31 @@ public class SportScreen extends Screen {
         final int my = ++token;
         final Espn.League l = Espn.LEAGUES[league];
         Net.POOL.execute(() -> {
-            Calendar c = Calendar.getInstance();
-            c.add(Calendar.DAY_OF_MONTH, -1);
+            // tutta la finestra in una sola richiesta: 3 giorni fa → 10 giorni avanti, divisa per giorno
+            Calendar from = Calendar.getInstance();
+            from.add(Calendar.DAY_OF_MONTH, -3);
+            Calendar to = Calendar.getInstance();
+            to.add(Calendar.DAY_OF_MONTH, 10);
+            String range = Espn.ymd(from) + "-" + Espn.ymd(to);
+            Calendar now = Calendar.getInstance();
+            String today = Espn.ymd(now);
+            List<Espn.Match> all = Espn.parseScoreboard(Net.sync("sbr-" + l.code + "-" + range, Espn.scoreboardUrl(l, range), null, anyLive ? 30_000 : 3 * 60_000), l.name);
+            java.util.Collections.sort(all, (x, y) -> Long.compare(x.time, y.time));
             List<String> labels = new ArrayList<>();
             List<List<Espn.Match>> days = new ArrayList<>();
             boolean live = false;
-            int total = 0;
-            for (int i = -1; i <= 6 && total < 16; i++) {
-                String day = Espn.ymd(c);
-                long maxAge = i == 0 ? 60_000 : i < 0 ? 30 * 60_000 : 60 * 60_000;
-                List<Espn.Match> ms = Espn.parseScoreboard(Net.sync("sb-" + l.code + "-" + day, Espn.scoreboardUrl(l, day), null, maxAge), l.name);
-                if (!ms.isEmpty()) {
-                    labels.add(Espn.date(c) + (i == 0 ? " (oggi)" : ""));
-                    days.add(ms);
-                    total += ms.size();
-                    for (Espn.Match m : ms) if (m.live()) live = true;
+            String cur = null;
+            Calendar c = Calendar.getInstance();
+            for (Espn.Match m : all) {
+                c.setTimeInMillis(m.time);
+                String d = Espn.ymd(c);
+                if (!d.equals(cur)) {
+                    cur = d;
+                    labels.add(Espn.date(c) + (d.equals(today) ? " (oggi)" : ""));
+                    days.add(new ArrayList<>());
                 }
-                c.add(Calendar.DAY_OF_MONTH, 1);
+                days.get(days.size() - 1).add(m);
+                if (m.live()) live = true;
             }
             List<Espn.Row> rows = l.soccer() || l.code.equals("nba")
                     ? Espn.parseStandings(Net.sync("st-" + l.code, Espn.standingsUrl(l), null, 20 * 60_000))
@@ -123,14 +136,13 @@ public class SportScreen extends Screen {
     private void show(Espn.League l, List<String> labels, List<List<Espn.Match>> days, List<Espn.Row> rows) {
         matchesCol.removeAllViews();
         if (days.isEmpty()) {
-            matchesCol.addView(empty("Nessuna partita tra ieri e i prossimi 7 giorni"));
+            matchesCol.addView(empty("Nessuna partita tra 3 giorni fa e i prossimi 10"));
         }
         int shown = 0;
         String hl = HellasData.cached() != null && HellasData.cached().me != null ? HellasData.cached().me.teamId : null;
-        for (int d = 0; d < days.size() && shown < 11; d++) {
+        for (int d = 0; d < days.size(); d++) {
             matchesCol.addView(SportViews.section(a, labels.get(d)));
             for (Espn.Match m : days.get(d)) {
-                if (shown >= 11) break;
                 if (l.soccer()) {
                     matchesCol.addView(SportViews.matchRow(a, m, hl));
                 } else {

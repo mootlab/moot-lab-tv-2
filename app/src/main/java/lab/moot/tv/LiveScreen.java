@@ -72,7 +72,7 @@ public class LiveScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Live · oggi nello sport", "Tutte le partite di oggi · si aggiorna da solo · OK su una partita per la diretta", Ui.RED));
+        main.addView(header("Live · " + Espn.date(Calendar.getInstance()) + " · oggi nello sport", "Tutte le partite di oggi · ogni 20 s se c'è una partita in corso · OK per la diretta", Ui.RED));
         LinearLayout bar = Ui.row(a);
         filter = Ui.chip(a, "Mostra: tutte", v -> { onlyLive = !onlyLive; filter.setText(onlyLive ? "Mostra: solo in corso" : "Mostra: tutte"); loadedAt = 0; refresh(); });
         bar.addView(filter);
@@ -210,7 +210,7 @@ public class LiveScreen extends Screen {
                 r.setPadding(dp(4), dp(4), dp(4), dp(4));
                 Ui.focusable(r, 6, Ui.SURFACE);
                 r.addView(Ui.oneLine(Ui.text(a, m.eventName, 12, Ui.TEXT)), Ui.weight(1));
-                r.addView(Ui.text(a, m.live() ? "● LIVE" : m.done() ? "Concluso" : Espn.hour(m.time), 11, m.live() ? Ui.RED : Ui.MUTED));
+                r.addView(Ui.text(a, m.live() ? "● LIVE" : m.done() ? "Concluso" : Espn.when(m.time), 11, m.live() ? Ui.RED : Ui.MUTED));
                 p.addView(r);
                 continue;
             }
@@ -243,10 +243,13 @@ public class LiveScreen extends Screen {
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(4), dp(4), dp(4), dp(4));
         Ui.focusable(r, 6, flash ? 0xFF4A3A10 : m.live() ? 0xFF2A1A1C : Ui.SURFACE);
-        String st = m.live() ? SportViews.shortStatus(m.detail) : m.done() ? "FIN" : m.stale() ? m.staleLabel() : Espn.hour(m.time);
+        Calendar dc = Calendar.getInstance();
+        dc.setTimeInMillis(m.time);
+        String dd = Espn.date(dc);
+        String st = m.live() ? SportViews.shortStatus(m.detail) : m.done() ? "FIN\n" + dd : m.stale() ? m.staleLabel() : dd + "\n" + Espn.hour(m.time);
         TextView s = Ui.lines(Ui.bold(a, st, m.stale() ? 8 : 10, m.live() ? Ui.RED : m.stale() ? Ui.ORANGE : Ui.FAINT), 2);
         s.setGravity(Gravity.CENTER);
-        r.addView(s, new LinearLayout.LayoutParams(dp(40), ViewGroup.LayoutParams.WRAP_CONTENT));
+        r.addView(s, new LinearLayout.LayoutParams(dp(54), ViewGroup.LayoutParams.WRAP_CONTENT));
         r.addView(side(m.home, hl, m, true), Ui.weightW(1));
         String score = (m.live() || m.done()) ? m.home.score + " - " + m.away.score : "–";
         TextView sc = Ui.bold(a, score, 13, flash ? 0xFF000000 : m.live() ? 0xFFFFFFFF : Ui.TEXT);

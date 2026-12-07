@@ -1,16 +1,17 @@
 // MOOT LAB News: web app per iPhone (si installa sulla schermata Home) con le stesse fonti della TV.
 const g = (q) => "https://news.google.com/rss/search?q=" + encodeURIComponent(q) + "&hl=it&gl=IT&ceid=IT:it";
 
+const b = (q) => "bing:" + q;
 export const TOPICS = [
   { name: "Verona", color: "#ffd23f", feeds: [g("site:larena.it when:2d"), g("site:veronasera.it when:2d"), g("(site:daily.verona.network OR site:telenuovo.it OR site:veronaoggi.it OR site:verona-in.it) when:3d"), g("Verona (comune OR Tommasi OR traffico OR cantiere OR filobus OR quartiere) when:3d"), "https://www.ansa.it/veneto/notizie/veneto_rss.xml"] },
   { name: "Hellas", color: "#4f8bff", feeds: ["https://www.hellas1903.it/feed/", "https://www.calciohellas.it/feed/", g("Hellas Verona when:7d"), g("Verona (site:hellaslive.it OR site:hellasverona.it OR site:sport.sky.it) when:14d")] },
-  { name: "Lavoro AOUI", color: "#4fd1c5", pin: 2, feeds: [g('("AOUI Verona" OR "Azienda ospedaliera universitaria integrata" OR "ospedale Borgo Trento" OR "Borgo Trento" OR "Polo Confortini") when:21d'), g('("comparto sanità" OR "CCNL sanità" OR "contratto sanità") (rinnovo OR firma OR aumenti OR arretrati OR Aran OR trattativa) when:30d'), g('sciopero (sanità OR ospedali OR "personale sanitario") (nazionale OR Veneto OR Verona) when:14d'), g('("operatore tecnico" OR "operatori tecnici" OR magazziniere OR "personale tecnico") (sanità OR ospedale OR Ulss OR AOUI) when:60d'), g('(AOUI OR "ospedale di Verona") (sindacati OR Fials OR Nursind OR "Fp Cgil" OR "Cisl Fp" OR "Uil Fpl") when:30d')] },
-  { name: "Trail & run", color: "#fc4c02", feeds: ["https://thesingletracks.com/feed/", g('(UTMB OR "UTMB World Series" OR ITRA OR "Western States" OR Hardrock OR Lavaredo OR "Tor des Geants") when:7d'), g('("trail running" OR "ultra trail" OR ultratrail OR skyrunning OR "Golden Trail") when:3d'), g('(maratona OR "mezza maratona" OR podismo OR atletica) (Verona OR Veneto OR Italia) when:3d'), g('(trail OR "corsa in montagna") (Lessinia OR Baldo OR Garda OR Valpolicella OR Verona OR Veneto) when:21d')] },
-  { name: "Tech", color: "#22d3ee", feeds: ["https://www.ansa.it/sito/notizie/tecnologia/tecnologia_rss.xml", g("(site:hwupgrade.it OR site:tomshw.it) when:2d"), g("(NVIDIA OR AMD OR Intel OR Apple OR iPhone OR DJI OR Sony) when:2d"), g("(videogiochi OR gaming OR PlayStation OR Nintendo OR Steam) when:2d")] },
-  { name: "Crypto & borsa", color: "#2ecc71", feeds: [g("(bitcoin OR ethereum OR crypto) when:1d"), g("(Borsa OR Wall Street OR \"Piazza Affari\" OR Nasdaq) when:1d")] },
-  { name: "Montagna", color: "#2ecc71", feeds: [g('("soccorso alpino" OR CNSAS OR elisoccorso) (Veneto OR Verona OR Lessinia OR Baldo OR Trentino OR Dolomiti) when:7d'), g('(valanga OR valanghe OR "bollettino valanghe") when:4d'), g("(rifugio OR rifugi) (Lessinia OR Baldo OR Carega OR Fraccaroli OR Dolomiti OR Veneto) when:14d"), g('(CAI OR sentiero OR sentieri OR ferrata) (Verona OR Lessinia OR Baldo OR Carega OR "Piccole Dolomiti") when:14d'), g("neve (Lessinia OR Baldo OR Dolomiti OR Veneto OR Trentino) when:3d")] },
-  { name: "Eventi & bimbi", color: "#ff7ab6", local: true, feeds: [g("eventi Verona weekend when:14d"), g('(eventi OR mercatini OR sagra OR festa OR spettacolo) (Verona OR Lessinia OR Valpolicella OR Bardolino OR Peschiera OR Lazise OR Malcesine OR Soave OR Villafranca OR Legnago OR "San Bonifacio" OR Bussolengo) when:14d'), g("Gardaland when:21d"), g("(bambini OR famiglie) Verona (eventi OR laboratori OR spettacolo) when:21d")] },
-  { name: "Sanità", color: "#ff6b6b", feeds: [g('(stipendi OR aumenti OR indennità OR "buste paga") (infermieri OR "personale sanitario" OR OSS OR medici) when:14d'), g('(sanità OR ospedali OR "Azienda Zero") "Regione Veneto" when:7d'), g("site:quotidianosanita.it when:2d")] },
+  { name: "Lavoro AOUI", color: "#4fd1c5", pin: 3, feeds: [b("AOUI Verona"), b("ospedale Borgo Trento Verona"), b("Azienda ospedaliera universitaria Verona"), b("contratto sanità rinnovo"), b("CCNL comparto sanità"), b("sciopero sanità"), b("Ulss 9 Scaligera"), g('("AOUI Verona" OR "Azienda ospedaliera universitaria integrata" OR "ospedale Borgo Trento" OR "Polo Confortini") when:21d'), g('("comparto sanità" OR "CCNL sanità" OR "contratto sanità") (rinnovo OR firma OR aumenti OR arretrati OR Aran OR trattativa) when:30d'), g('("operatore tecnico" OR "operatori tecnici" OR magazziniere OR "personale tecnico") (sanità OR ospedale OR Ulss OR AOUI) when:60d')] },
+  { name: "Trail & run", color: "#fc4c02", feeds: ["https://thesingletracks.com/feed/", b("trail running"), b("ultra trail"), b("UTMB"), b("skyrunning"), b("corsa in montagna"), b("maratona Verona"), b("trail Lessinia"), b("mezza maratona"), g('(UTMB OR "UTMB World Series" OR ITRA OR "Western States" OR Lavaredo OR "Tor des Geants") when:7d')] },
+  { name: "Tech", color: "#22d3ee", feeds: [b("NVIDIA"), b("schede video"), b("processori AMD Intel"), b("schede madri"), b("PC gaming"), b("cybersecurity"), b("attacco informatico"), b("antivirus"), b("ransomware"), b("Windows aggiornamento"), b("iPhone"), b("DJI drone"), "https://www.ansa.it/sito/notizie/tecnologia/tecnologia_rss.xml"] },
+  { name: "Crypto & borsa", color: "#2ecc71", feeds: [b("bitcoin"), b("ethereum"), b("criptovalute"), b("Wall Street"), b("Piazza Affari"), b("Nasdaq"), b("Borsa Milano")] },
+  { name: "Montagna", color: "#2ecc71", pin: 3, feeds: [b("Lessinia"), b("Monte Baldo"), b("Trentino montagna"), b("Dolomiti"), b("soccorso alpino Veneto"), b("montagna.tv"), b("Chamonix Monte Bianco"), b("Cervinia"), b("Everest"), b("K2 alpinismo"), b("alpinismo"), b("valanghe"), b("rifugi montagna"), "https://www.montagna.tv/feed/"] },
+  { name: "Eventi & bimbi", color: "#ff7ab6", local: true, feeds: [b("eventi Verona"), b("eventi Verona weekend"), b("bambini Verona"), b("mercatini Natale Verona"), b("Verona spettacolo"), b("Lessinia eventi"), b("Valpolicella eventi"), b("Lago di Garda eventi"), b("Gardaland"), g('(eventi OR mercatini OR sagra OR festa OR spettacolo) (Verona OR Lessinia OR Valpolicella OR Bardolino OR Peschiera OR Lazise OR Malcesine OR Soave OR Villafranca) when:14d')] },
+  { name: "Sanità", color: "#ff6b6b", feeds: [b("sanità Veneto"), b("infermieri stipendi"), b("personale sanitario"), b("ospedali Veneto"), b("Azienda Zero Veneto"), b("Servizio sanitario nazionale"), g("site:quotidianosanita.it when:2d")] },
   { name: "Italia", color: "#4fa3ff", feeds: ["https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml", "https://news.google.com/rss?hl=it&gl=IT&ceid=IT:it"] },
   { name: "Mondo", color: "#8e7cff", feeds: ["https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml", g("esteri when:1d")] },
 ];
@@ -68,7 +69,13 @@ async function topicItems(env, tp) {
       const UA = { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", accept: "application/rss+xml, application/xml, text/xml, */*" };
       let items = [];
       const isG = f.includes("news.google.com/rss/search");
-      if (isG) {
+      if (f.startsWith("bing:")) {
+        const bq = f.slice(5);
+        const r = await fetch("https://www.bing.com/news/search?format=rss&setlang=it&cc=IT&qft=" + encodeURIComponent('sortbydate="1"') + "&q=" + encodeURIComponent(bq), { headers: UA });
+        const since = Date.now() - 21 * 86400000;
+        items = r.ok ? parse(await r.text(), "bing").filter((i) => !i.time || i.time >= since) : [];
+        diag.push("b" + r.status + ":" + items.length);
+      } else if (isG) {
         // prima Bing News: dà foto, anteprima del testo e link diretto all'articolo
         const q = new URL(f).searchParams.get("q") || "";
         const days = +(q.match(/when:(\d+)d/) || [])[1] || 3;
@@ -80,7 +87,7 @@ async function topicItems(env, tp) {
           diag.push("bing" + b.status + ":" + items.length);
         } catch (e) { diag.push("bing-err"); }
       }
-      if (items.length < 3) {
+      if (items.length < 3 && !f.startsWith("bing:")) {
         const r = await fetch(f, { headers: UA });
         const more = r.ok ? parse(await r.text(), f) : [];
         diag.push(r.status + ":" + more.length);
@@ -103,7 +110,30 @@ async function topicItems(env, tp) {
     if (!vr && FAR.some((f) => t.includes(f))) return false;
     return PLACES.some((p) => t.includes(p));
   });
-  return [...pinned, ...all].slice(0, 60);
+  const res = [...pinned, ...all].slice(0, 60);
+  await addImages(env, res);
+  return res;
+}
+
+/** Foto mancanti: leggo l'og:image dall'articolo (link diretti, non Google News), con cache 7 giorni. */
+async function addImages(env, items) {
+  let fetches = 0;
+  for (const it of items.slice(0, 24)) {
+    if (it.img || !it.link || it.link.includes("news.google.com")) continue;
+    const k = "og:" + hash(it.link);
+    const c = await env.KV.get(k);
+    if (c !== null) { if (c) it.img = c; continue; }
+    if (fetches >= 8) continue;
+    fetches++;
+    try {
+      const r = await fetch(it.link, { headers: { "user-agent": "Mozilla/5.0 (compatible; MootLabTV/2)" }, signal: AbortSignal.timeout(3500) });
+      const h = r.ok ? (await r.text()).slice(0, 150000) : "";
+      const m = h.match(/<meta[^>]+property=["']og:image(?::url)?["'][^>]*content=["']([^"']+)["']/i) || h.match(/<meta[^>]+content=["']([^"']+)["'][^>]*property=["']og:image(?::url)?["']/i) || h.match(/<meta[^>]+name=["']twitter:image["'][^>]*content=["']([^"']+)["']/i);
+      const u = m ? ent(m[1]) : "";
+      it.img = u.startsWith("http") ? u : "";
+      await env.KV.put(k, it.img, { expirationTtl: 7 * 86400 });
+    } catch (e) {}
+  }
 }
 
 export async function newsApi(env, topic, force) {
@@ -338,15 +368,28 @@ async function utmbJson(path) {
 const runner = (x, i) => ({ rank: i + 1, name: x.fullname, uri: x.uri, index: x.ip, nat: x.nationality, age: x.ageGroup, sex: x.sex });
 
 export async function utmbApi(env) {
-  const ranking = await kvCached(env, "utmb:ranking50", 6 * 3600000, async () => {
+  // il codice del sesso femminile cambia tra le versioni dell'API: provo F, W, female e tengo quello che dà una lista diversa dagli uomini
+  const women = async (q, men) => {
+    for (const code of ["F", "W", "female", "woman"]) {
+      try {
+        const j = await utmbJson(q.replace("{g}", code));
+        const l = (j.runners || []).map(runner);
+        if (l.length && (!men.length || l[0].name !== men[0].name)) { l.code = code; return l; }
+      } catch (e) {}
+    }
+    return [];
+  };
+  const ranking = await kvCached(env, "utmb:ranking50b", 6 * 3600000, async () => {
     const out = {};
-    for (const cat of UTMB_CATS) for (const sex of ["H", "F"]) {
-      const j = await utmbJson(`/search/runners?category=${cat}&gender=${sex}&ageGroup=&nationality=&limit=50&offset=0`);
-      out[cat + "_" + sex] = (j.runners || []).map(runner);
+    for (const cat of UTMB_CATS) {
+      const q = `/search/runners?category=${cat}&gender={g}&ageGroup=&nationality=&limit=50&offset=0`;
+      out[cat + "_H"] = ((await utmbJson(q.replace("{g}", "H"))).runners || []).map(runner);
+      out[cat + "_F"] = await women(q, out[cat + "_H"]);
     }
-    for (const sex of ["H", "F"]) {
-      try { const j = await utmbJson(`/search/runners?category=general&gender=${sex}&ageGroup=&nationality=IT&limit=50&offset=0`); out["it_" + sex] = (j.runners || []).filter((r) => !r.nationality || /^it/i.test(r.nationality)).map(runner); } catch (e) {}
-    }
+    const qi = `/search/runners?category=general&gender={g}&ageGroup=&nationality=IT&limit=50&offset=0`;
+    const itf = (l) => l.filter((r) => !r.nationality || /^it/i.test(r.nationality));
+    try { out.it_H = itf(((await utmbJson(qi.replace("{g}", "H"))).runners || []).map(runner)); } catch (e) {}
+    try { out.it_F = itf(await women(qi, out.it_H || [])); } catch (e) {}
     return out;
   });
   const me = await kvCached(env, "utmb:me", 6 * 3600000, async () => {
@@ -369,11 +412,16 @@ export async function utmbApi(env) {
     } catch (e) {}
     return res;
   });
-  const races = await kvCached(env, "utmb:races", 6 * 3600000, async () => {
-    const j = await utmbJson("/search/races?lang=it&limit=100&offset=0");
+  const races = await kvCached(env, "utmb:races:all", 6 * 3600000, async () => {
+    let list = [];
+    for (let off = 0; off < 400; off += 100) {
+      const j = await utmbJson("/search/races?lang=it&limit=100&offset=" + off);
+      list = list.concat(j.races || []);
+      if ((j.races || []).length < 100) break;
+    }
     const now = Date.now() - 2 * 86400000;
-    return (j.races || []).map((r) => ({ name: r.name, date: r.startDate, place: r.startLocation, slug: r.slug, status: r.raceStatus?.type || r.raceStatus?.name || "", km: r.details?.statsUp?.find?.((x) => /distance/i.test(x.name))?.value || r.details?.distance || null, elev: r.details?.statsUp?.find?.((x) => /elevation/i.test(x.name))?.value || r.details?.elevationGain || null }))
-      .filter((r) => r.date && Date.parse(r.date) >= now).sort((a, b) => Date.parse(a.date) - Date.parse(b.date)).slice(0, 12);
+    return list.map((r) => ({ name: r.name, date: r.startDate, place: r.startLocation, slug: r.slug, status: r.raceStatus?.type || r.raceStatus?.name || "", km: r.details?.statsUp?.find?.((x) => /distance/i.test(x.name))?.value || r.details?.distance || null, elev: r.details?.statsUp?.find?.((x) => /elevation/i.test(x.name))?.value || r.details?.elevationGain || null }))
+      .filter((r) => r.date && Date.parse(r.date) >= now).sort((a, b) => Date.parse(a.date) - Date.parse(b.date)).slice(0, 200);
   });
   const news = (await topicItems(env, { name: "UTMB", feeds: UTMB_NEWS }))
     .filter((i) => i.source !== "The Singletracks" || /utmb|itra|ultra|trail/i.test(i.title)).slice(0, 25);

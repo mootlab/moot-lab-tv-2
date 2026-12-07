@@ -92,6 +92,7 @@ public class MarketsScreen extends Screen {
         // ---- colonna destra
         block("₿ Crypto (in euro)", of(items, "crypto"));
         block("🪙 Materie prime", of(items, "materia"));
+        block("🌾 Alimenti di base", of(items, "cibo"));
         block("📈 Indici e valute", of(items, "indice", "valuta"));
         ipos(o.optJSONArray("ipos"));
     }

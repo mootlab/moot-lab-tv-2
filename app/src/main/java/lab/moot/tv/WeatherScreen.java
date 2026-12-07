@@ -45,7 +45,22 @@ public class WeatherScreen extends Screen {
         top.addView(Ui.space(a, 12, 1));
         alerts = Ui.panel(a);
         top.addView(alerts, new LinearLayout.LayoutParams(dp(250), ViewGroup.LayoutParams.MATCH_PARENT));
-        main.addView(top, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)));
+        main.addView(top, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(140)));
+        // nastro scorrevole: oggi e domani su Verona 37132, eventi estremi in evidenza
+        ticker = new TextView(a);
+        ticker.setTextSize(13);
+        ticker.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        ticker.setTextColor(Ui.TEXT);
+        ticker.setSingleLine(true);
+        ticker.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
+        ticker.setMarqueeRepeatLimit(-1);
+        ticker.setHorizontallyScrolling(true);
+        ticker.setPadding(dp(12), dp(7), dp(12), dp(7));
+        ticker.setBackground(Ui.round(Ui.SURFACE, dp(10)));
+        ticker.setText("Carico gli avvisi di oggi e domani…");
+        LinearLayout.LayoutParams tp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tp.setMargins(0, dp(8), 0, 0);
+        main.addView(ticker, tp);
 
         main.addView(SportViews.section(a, "Prossime 24 ore"));
         hourly = Ui.row(a);
@@ -77,7 +92,16 @@ public class WeatherScreen extends Screen {
         Backend.state((o, saved) -> { lastState = o; renderAlerts(o); });
     }
 
+    private TextView ticker;
+
     private void render(Weather w) {
+        if (ticker != null) {
+            boolean sev = w.severe();
+            ticker.setText("📍 Verona 37131/37132   " + w.ticker());
+            ticker.setTextColor(sev ? 0xFFFFFFFF : Ui.TEXT);
+            ticker.setBackground(Ui.round(sev ? 0xFF8A1C1C : Ui.SURFACE, dp(10)));
+            ticker.setSelected(true);
+        }
         rides.removeAllViews();
         List<Weather.Ride> list = w.nextRides(4);
         for (int i = 0; i < list.size(); i++) {

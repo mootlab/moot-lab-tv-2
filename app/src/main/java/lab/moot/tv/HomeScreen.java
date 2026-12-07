@@ -193,6 +193,7 @@ public class HomeScreen extends Screen {
         addChip(sc, "Corsa", () -> a.open(new RunScreen(a)));
         addChip(sc, "UTMB", () -> a.open(new UtmbScreen(a)));
         addChip(sc, "Bici", () -> a.open(new BikeScreen(a)));
+        addChip(sc, "Garage", () -> a.open(new GarageScreen(a)));
         addChip(sc, "Cam", () -> a.open(new CamerasScreen(a)));
         addChip(sc, "Nerd", () -> a.open(new NerdScreen(a)));
         addChip(sc, "Gaming", () -> a.open(new GamingScreen(a)));

@@ -115,14 +115,46 @@ public class UtmbScreen extends Screen {
         prof.setOnClickListener(v -> openLink("Il mio profilo UTMB", "Tutti i risultati e i punteggi UTMB Index gara per gara (serve l'accesso al tuo account UTMB).", me != null ? me.optString("link") : "https://utmb.world"));
         left.addView(prof);
 
-        // gare in arrivo + diretta
+        // diretta e video, poi tutto il calendario (scorre col telecomando)
         JSONArray races = data.optJSONArray("races");
-        left.addView(SportViews.section(a, "📅 Prossime gare UTMB World Series"));
         long now = System.currentTimeMillis();
-        boolean liveShown = false;
-        for (int i = 0; races != null && i < Math.min(5, races.length()); i++) {
+        boolean liveNow = false;
+        for (int i = 0; races != null && i < races.length(); i++) {
+            long t = parse(races.optJSONObject(i).optString("date"));
+            if (t > 0 && now >= t - 6 * 3600_000L && now <= t + 48 * 3600_000L) liveNow = true;
+        }
+        TextView liveBtn = Ui.oneLine(Ui.bold(a, (liveNow ? "🔴 " : "📺 ") + "Risultati in diretta: UTMB Live ›", 11, liveNow ? Ui.RED : Ui.ACCENT));
+        liveBtn.setPadding(dp(6), dp(6), dp(6), dp(2));
+        Ui.focusable(liveBtn, 6, Ui.BG);
+        liveBtn.setOnClickListener(v -> openLink("UTMB Live", "Classifiche, passaggi e video in diretta delle gare UTMB World Series.", data.optString("live", "https://live.utmb.world")));
+        left.addView(liveBtn);
+        TextView play = Ui.oneLine(Ui.bold(a, "🎬 UTMB Play: video e documentari ›", 11, Ui.ACCENT));
+        play.setPadding(dp(6), dp(2), dp(6), dp(2));
+        Ui.focusable(play, 6, Ui.BG);
+        play.setOnClickListener(v -> openLink("UTMB Play", "La piattaforma video gratuita di UTMB: imprese storiche, documentari e gare. Inquadra il QR per guardarla sul telefono.", data.optString("play", "https://utmb.world")));
+        left.addView(play);
+        left.addView(SportViews.section(a, "📅 Calendario UTMB World Series" + (races != null && races.length() > 0 ? " · " + races.length() + " gare" : "")));
+        LinearLayout list = Ui.col(a);
+        ScrollView rs = new ScrollView(a);
+        rs.setFocusable(false);
+        rs.setVerticalScrollBarEnabled(false);
+        rs.addView(list);
+        left.addView(rs, Ui.weightV(1));
+        String lastMonth = "";
+        for (int i = 0; races != null && i < races.length(); i++) {
             JSONObject r = races.optJSONObject(i);
             long t = parse(r.optString("date"));
+            if (t > 0) {
+                java.util.Calendar mc = java.util.Calendar.getInstance();
+                mc.setTimeInMillis(t);
+                String month = new java.text.SimpleDateFormat("MMMM yyyy", java.util.Locale.ITALY).format(mc.getTime());
+                if (!month.equals(lastMonth)) {
+                    lastMonth = month;
+                    TextView mh = Ui.bold(a, month.substring(0, 1).toUpperCase(java.util.Locale.ITALY) + month.substring(1), 10, Ui.FAINT);
+                    mh.setPadding(dp(6), dp(6), 0, dp(2));
+                    list.addView(mh);
+                }
+            }
             boolean live = t > 0 && now >= t - 6 * 3600_000L && now <= t + 48 * 3600_000L;
             LinearLayout row = Ui.row(a);
             row.setPadding(dp(6), dp(3), dp(6), dp(3));
@@ -131,24 +163,14 @@ public class UtmbScreen extends Screen {
             LinearLayout tx = Ui.col(a);
             tx.addView(Ui.oneLine(Ui.bold(a, r.optString("name"), 11, Ui.TEXT)));
             String place = r.optString("place");
-            if (!place.isEmpty() && !place.equals("null")) tx.addView(Ui.oneLine(Ui.text(a, place, 9, Ui.FAINT)));
+            String extra = (r.optDouble("km", 0) > 0 ? " · " + Math.round(r.optDouble("km")) + " km" : "") + (r.optDouble("elev", 0) > 0 ? " · D+ " + Math.round(r.optDouble("elev")) : "");
+            if ((!place.isEmpty() && !place.equals("null")) || !extra.isEmpty()) tx.addView(Ui.oneLine(Ui.text(a, (place.equals("null") ? "" : place) + extra, 9, Ui.FAINT)));
             row.addView(tx, Ui.weightW(1));
             final String nm = r.optString("name");
             row.setOnClickListener(v -> openLink(nm, (live ? "In corso: classifica e passaggi in diretta su UTMB Live." : "Gara del circuito UTMB World Series. Risultati in diretta su UTMB Live il giorno della gara."), data.optString("live", "https://live.utmb.world")));
-            left.addView(row);
-            if (live) liveShown = true;
+            list.addView(row);
         }
-        if (races == null || races.length() == 0) left.addView(Ui.text(a, "Calendario non disponibile ora", 11, Ui.FAINT));
-        TextView liveBtn = Ui.oneLine(Ui.bold(a, (liveShown ? "🔴 " : "📺 ") + "Risultati in diretta: UTMB Live ›", 11, liveShown ? Ui.RED : Ui.ACCENT));
-        liveBtn.setPadding(dp(6), dp(6), dp(6), dp(4));
-        Ui.focusable(liveBtn, 6, Ui.BG);
-        liveBtn.setOnClickListener(v -> openLink("UTMB Live", "Classifiche, passaggi e video in diretta delle gare UTMB World Series.", data.optString("live", "https://live.utmb.world")));
-        left.addView(liveBtn);
-        TextView play = Ui.oneLine(Ui.bold(a, "🎬 UTMB Play: video e documentari ›", 11, Ui.ACCENT));
-        play.setPadding(dp(6), dp(2), dp(6), dp(4));
-        Ui.focusable(play, 6, Ui.BG);
-        play.setOnClickListener(v -> openLink("UTMB Play", "La piattaforma video gratuita di UTMB: imprese storiche, documentari e gare. Inquadra il QR per guardarla sul telefono.", data.optString("play", "https://utmb.world")));
-        left.addView(play);
+        if (races == null || races.length() == 0) list.addView(Ui.text(a, "Calendario non disponibile ora", 11, Ui.FAINT));
     }
 
     // ------------------------------------------------------------------ classifica

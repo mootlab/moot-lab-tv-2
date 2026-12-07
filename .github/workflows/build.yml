@@ -117,6 +117,19 @@ jobs:
           rm -f state.json
 
       # ---------- 2. App Android
+      - name: Verifica notizie per tema (quante e con foto)
+        env:
+          APP_KEY: ${{ secrets.APP_KEY }}
+        run: |
+          WORKER_URL="https://mootlab-tv.mootlab.workers.dev"
+          for t in "Lavoro AOUI" "Trail & run" "Tech" "Crypto & borsa" "Montagna" "Eventi & bimbi" "Sanità"; do
+            q=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$t")
+            curl -s --max-time 100 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/news?topic=$q&fresh=1" -o tp.json || true
+            python3 -c "import json,sys;d=json.load(open('tp.json'));it=d.get('items',[]);print('::notice title=Notizie '+sys.argv[1]+'::',len(it),'notizie, con foto',sum(1 for i in it if i.get('img')),'(prime 12:',sum(1 for i in it[:12] if i.get('img')),') fonti',len(set(i.get('source') for i in it)),'diag',d.get('diag'))" "$t" || echo "::notice title=Notizie $t::errore"
+          done
+          curl -s --max-time 60 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/state" -o st3.json || true
+          python3 -c "import json;d=json.load(open('st3.json'));b=((d.get('strava') or {}).get('bike') or {});print('::notice title=Garage::bici nel garage',len(d.get('garage') or []),'bici su Strava',len(b.get('bikes') or []),'uscite in registro',len(b.get('rideLog') or []))" || echo "::notice title=Garage::errore"
+          curl -s -o /dev/null -w "::notice title=Pagina garage::HTTP %{http_code}\n" "$WORKER_URL/impostazioni/garage?key=$APP_KEY" || true
       - name: Verifica contenuti (notizie, traffico, gaming, calcio)
         if: env.CF_TOKEN != '' && env.APP_KEY != '' && env.WORKER_URL != ''
         continue-on-error: true

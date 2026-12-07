@@ -147,7 +147,13 @@ public class BikeScreen extends Screen {
             break;
         }
         // manutenzione
-        right.addView(SportViews.section(a, "🔧 Manutenzione (sui km di Strava)"));
+        right.addView(SportViews.section(a, "🔧 Manutenzione"));
+        TextView gar = Ui.oneLine(Ui.bold(a, "🚲 Apri il mio garage: bici, km e lavori ›", 12, Ui.ACCENT));
+        gar.setPadding(dp(8), dp(6), dp(8), dp(6));
+        Ui.focusable(gar, 8, Ui.SURFACE_2);
+        gar.setOnClickListener(v -> a.open(new GarageScreen(a)));
+        right.addView(gar);
+        if (first == null) first = gar;
         JSONArray bikes = b.optJSONArray("bikes");
         if (bikes == null || bikes.length() == 0) right.addView(Ui.text(a, "Aggiungi la bici su Strava per i promemoria di manutenzione.", 11, Ui.MUTED));
         for (int i = 0; bikes != null && i < bikes.length(); i++) {

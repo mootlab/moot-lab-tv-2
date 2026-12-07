@@ -42,6 +42,7 @@ export default {
       const dl = (await env.KV.get("deadlines", "json")) || [];
       const manual = (await env.KV.get("manual", "json")) || { vo2max: 51, vo2maxDate: "2026-12-06" };
       const out = { ...publicState(state), deadlines: enrichDeadlines(dl), manual };
+      out.garage = buildGarage((await env.KV.get("garage", "json")) || {}, state.strava && state.strava.bike);
       // VO2max: se Garmin non lo fornisce via API, uso quello inserito a mano (dalla pagina Impostazioni)
       if (manual.vo2max && !(out.garmin && out.garmin.vo2max)) out.garmin = { ...(out.garmin || {}), vo2max: manual.vo2max, vo2maxDate: manual.vo2maxDate, vo2maxManual: true };
       return json(out);
@@ -95,6 +96,7 @@ export default {
       if (url.pathname === "/app/manifest.webmanifest") return new Response(manifest(key), { headers: { "content-type": "application/manifest+json" } });
       // risposta immediata con l'ultima versione salvata; se è vecchia la aggiorno in sottofondo
       const topic = url.searchParams.get("topic") || "Per te";
+      if (url.searchParams.get("fresh") === "1") return json(await newsApi(env, topic, true));
       const saved = await env.KV.get("news:" + topic, "json");
       if (saved && saved.items && saved.items.length) {
         if (Date.now() - saved.at > 6 * 60000) ctx.waitUntil(newsApi(env, topic, true).catch(() => {}));
@@ -117,6 +119,39 @@ export default {
         return json(saved);
       }
       try { return json(await refreshSave()); } catch (e) { return saved ? json(saved) : json({ error: String(e.message || e) }, 500); }
+    }
+
+    // ---- Garage: bici, km e manutenzione (pagina dal telefono)
+    if (url.pathname.startsWith("/impostazioni/garage")) {
+      const key = req.headers.get("X-App-Key") || url.searchParams.get("key");
+      if (!env.APP_KEY || key !== env.APP_KEY) return new Response("Non autorizzato", { status: 401 });
+      const g = (await env.KV.get("garage", "json")) || { bikes: [] };
+      const st = (await env.KV.get("state", "json")) || {};
+      const bk = st.strava && st.strava.bike;
+      if (url.pathname === "/impostazioni/garage/api" && req.method === "POST") {
+        const b = await req.json().catch(() => ({}));
+        const today = new Date().toISOString().slice(0, 10);
+        const cur = buildGarage(g, bk);
+        if (b.action === "save") {
+          let x = g.bikes.find((y) => y.id === b.id);
+          if (!x) { x = { id: crypto.randomUUID().slice(0, 8), log: [], since: today }; g.bikes.push(x); }
+          for (const f of ["name", "model", "year", "size", "notes", "stravaId", "type"]) if (b[f] !== undefined) x[f] = String(b[f]).slice(0, 200);
+          if (b.km !== undefined && b.km !== "") { x.baseKm = Math.max(0, parseFloat(String(b.km).replace(",", ".")) || 0); x.baseDate = today; }
+        } else if (b.action === "done") {
+          const x = g.bikes.find((y) => y.id === b.id);
+          const c = cur.find((y) => y.id === b.id);
+          if (x) { x.log = x.log || []; x.log.push({ k: String(b.k).slice(0, 30), what: String(b.what || "").slice(0, 120), km: c ? c.km : 0, date: b.date && /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : today, note: String(b.note || "").slice(0, 200) }); }
+        } else if (b.action === "dellog") {
+          const x = g.bikes.find((y) => y.id === b.id);
+          if (x && x.log) { const i = x.log.findIndex((l) => l.k === b.k && l.date === b.date && l.km === +b.km); if (i >= 0) x.log.splice(i, 1); }
+        } else if (b.action === "delete") {
+          g.bikes = g.bikes.filter((y) => y.id !== b.id);
+        }
+        await env.KV.put("garage", JSON.stringify(g));
+        return json({ ok: true, garage: buildGarage(g, bk) });
+      }
+      const data = { garage: buildGarage(g, bk), raw: g.bikes, strava: ((bk && bk.bikes) || []).map((x) => ({ id: x.id, name: x.name, km: x.km })), service: SERVICE };
+      return new Response(garageHtml(key, data), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
 
     // ---- Impostazioni dal telefono: VO2max a mano, foto per lo sfondo della TV
@@ -154,6 +189,7 @@ export default {
 input{background:#0f1115;color:#fff;border:1px solid #333;border-radius:8px;padding:10px;font-size:16px;width:100%;box-sizing:border-box}
 button{background:#ffd23f;color:#000;border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:700;margin-top:8px}#m{color:#2ecc71}</style></head><body>
 <h1>⚙️ Impostazioni MOOT LAB</h1><div id="m"></div>
+<div class="c"><h2>🚲 Il mio garage</h2><p>Bici, km e manutenzione (catena, freni, copertoni, tagliando).</p><a href="/impostazioni/garage?key=${encodeURIComponent(key)}"><button>Apri il garage</button></a></div>
 <div class="c"><h2>🫁 VO₂max</h2><p>${gv ? "Da Garmin (automatico): <b>" + esc(gv) + "</b>. Il valore a mano serve solo se Garmin non lo manda." : "Garmin non lo sta mandando in automatico: inserisci qui quello che vedi in Garmin Connect → Report → VO₂ Max."}</p>
 <input id="v" inputmode="decimal" value="${esc(manual.vo2max ?? "")}" placeholder="es. 51"><p>Ultimo inserito: ${esc(manual.vo2maxDate || "-")}</p><button onclick="sv()">Salva VO₂max</button></div>
 <div class="c"><h2>🖼 Sfondo della TV</h2><p>Scegli una foto: sulla TV seleziona poi lo sfondo <b>"Foto mia"</b> (⚙️ Impostazioni). Max 8 MB.</p>
@@ -563,7 +599,7 @@ function buildRunProfile(me, stats, list, now) {
   const bikes = (me.bikes || []).filter((b) => !b.retired).map((b) => {
     const km = Math.round((b.distance || 0) / 1000);
     const next = (every) => Math.ceil((km + 1) / every) * every;
-    return { name: b.name || "Bici", km, primary: !!b.primary, service: [
+    return { id: b.id, name: b.name || "Bici", km, primary: !!b.primary, service: [
       { what: "Pulire e lubrificare la catena", every: 250, next: next(250) },
       { what: "Controllare usura catena (calibro)", every: 1500, next: next(1500) },
       { what: "Controllare pastiglie freni", every: 1000, next: next(1000) },
@@ -575,6 +611,7 @@ function buildRunProfile(me, stats, list, now) {
     total: bsum(bikeList), last30: bsum(last30), prev30: bsum(prev30), week: bsum(bikeList.filter((a) => bAge(a) <= 7)),
     indoor30: bsum(last30.filter(indoor)), outdoor30: bsum(last30.filter((a) => !indoor(a))), speed30: spd(last30), speedPrev: spd(prev30),
     weeks: bWeeks, bikes,
+    rideLog: bikeList.map((a) => [a.start_date.slice(0, 10), Math.round((a.distance || 0) / 100) / 10, a.gear_id || ""]),
     types: (() => {
       const t = {};
       last30.forEach((a) => {
@@ -1113,6 +1150,9 @@ const MARKETS = [
   // materie prime
   ["GC=F", "Oro", "materia", "xauusd"], ["SI=F", "Argento", "materia", "xagusd"], ["HG=F", "Rame", "materia", ""],
   ["PL=F", "Platino", "materia", ""], ["BZ=F", "Petrolio Brent", "materia", ""], ["NG=F", "Gas naturale", "materia", ""],
+  // alimenti di base (future USA: prezzi in dollari, unità di borsa)
+  ["ZW=F", "Grano", "cibo", ""], ["ZC=F", "Mais", "cibo", ""], ["ZS=F", "Soia", "cibo", ""], ["ZR=F", "Riso", "cibo", ""],
+  ["KC=F", "Caffè", "cibo", ""], ["CC=F", "Cacao", "cibo", ""], ["SB=F", "Zucchero", "cibo", ""], ["LE=F", "Bovini", "cibo", ""],
 ];
 
 async function markets() {
@@ -1240,4 +1280,85 @@ async function editorial(env) {
     if (r.ok) { const pl = await r.json(); out.plugins = { total: pl.length, active: pl.filter((p) => p.status === "active").length }; }
   } catch (e) {}
   return out;
+}
+
+
+// ------------------------------------------------------------------ Garage bici
+
+const SERVICE = [
+  { k: "lube", what: "Pulizia e lubrificazione catena", km: 250 },
+  { k: "pads", what: "Pastiglie freni", km: 1500 },
+  { k: "chain", what: "Catena (controllo usura / cambio)", km: 3000 },
+  { k: "tyres", what: "Copertoni", km: 4000 },
+  { k: "sealant", what: "Lattice tubeless", days: 120 },
+  { k: "service", what: "Tagliando completo", km: 5000, days: 365 },
+  { k: "cassette", what: "Pacco pignoni e corone", km: 9000 },
+  { k: "cables", what: "Cavi e guaine / spurgo freni", km: 6000, days: 365 },
+];
+
+function buildGarage(g, bk) {
+  const rides = (bk && bk.rideLog) || [], sb = (bk && bk.bikes) || [];
+  const linked = new Set((g.bikes || []).map((b) => b.stravaId).filter(Boolean));
+  const dayMs = 86400000;
+  return (g.bikes || []).map((b) => {
+    const s = b.stravaId ? sb.find((x) => x.id === b.stravaId) : null;
+    let km;
+    if (s) km = s.km;
+    else {
+      const from = b.baseDate || b.since || "9999";
+      km = Math.round((+b.baseKm || 0) + rides.filter((r) => r[0] > from && !linked.has(r[2])).reduce((t, r) => t + r[1], 0));
+    }
+    const log = (b.log || []).slice().sort((x, y) => x.date.localeCompare(y.date));
+    const items = SERVICE.map((sv) => {
+      const last = log.filter((l) => l.k === sv.k).pop();
+      const lastKm = last ? last.km : 0;
+      const lastDate = last ? last.date : (b.since || "");
+      const sinceKm = Math.max(0, km - lastKm);
+      const days = lastDate ? Math.floor((Date.now() - Date.parse(lastDate)) / dayMs) : 0;
+      const pct = Math.max(sv.km ? sinceKm / sv.km : 0, sv.days && last ? days / sv.days : 0);
+      return { k: sv.k, what: sv.what, every: sv.km || 0, everyDays: sv.days || 0, done: !!last, lastKm, lastDate: last ? last.date : "", sinceKm, days,
+        leftKm: sv.km ? sv.km - sinceKm : null, leftDays: sv.days && last ? sv.days - days : null, pct: Math.round(pct * 100), status: pct >= 1 ? "due" : pct >= 0.85 ? "soon" : "ok" };
+    }).sort((x, y) => y.pct - x.pct);
+    return { id: b.id, name: b.name || "Bici", model: b.model || "", year: b.year || "", size: b.size || "", type: b.type || "", notes: b.notes || "", km, linked: !!s, stravaName: s ? s.name : "",
+      items, log: log.slice(-8).reverse(), due: items.filter((i) => i.status === "due").length, soon: items.filter((i) => i.status === "soon").length };
+  });
+}
+
+function garageHtml(key, data) {
+  const K = JSON.stringify(key), D = JSON.stringify(data).replace(/</g, "\\u003c");
+  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Garage · MOOT LAB</title><style>body{font-family:-apple-system,system-ui,sans-serif;background:#0f1115;color:#eef;margin:0 auto;padding:16px;max-width:620px}
+.c{background:#1a1d23;border-radius:14px;padding:14px;margin:12px 0}h1{font-size:22px}h2{font-size:17px;margin:0 0 6px}p,.mu{color:#9aa;font-size:13px}
+input,select,textarea{background:#0f1115;color:#fff;border:1px solid #333;border-radius:8px;padding:9px;font-size:16px;width:100%;box-sizing:border-box;margin:3px 0}
+label{font-size:12px;color:#9aa}button{background:#ffd23f;color:#000;border:0;border-radius:10px;padding:9px 12px;font-size:14px;font-weight:700;margin:6px 6px 0 0}
+button.s{background:#2a2f38;color:#eef}.it{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #252a33}.it .t{flex:1;font-size:14px}
+.bar{height:6px;border-radius:3px;background:#2a2f38;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%}#m{color:#2ecc71;position:sticky;top:0}</style></head><body>
+<h1>🚲 Il mio garage</h1><div id="m"></div><div id="g"></div>
+<div class="c"><h2>➕ Aggiungi una bici</h2><div id="new"></div></div>
+<script>const K=${K};let D=${D};
+const e=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const m=t=>{document.getElementById("m").textContent=t;setTimeout(()=>document.getElementById("m").textContent="",2500)};
+async function api(b){const r=await fetch("/impostazioni/garage/api?key="+encodeURIComponent(K),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});const j=await r.json();if(j.garage){D.garage=j.garage;}return j}
+function form(b){const raw=(D.raw||[]).find(x=>x.id===(b&&b.id))||{};const id=b?b.id:"";
+const opts='<option value="">— non collegata (km a mano + uscite Strava) —</option>'+D.strava.map(s=>'<option value="'+e(s.id)+'"'+(raw.stravaId===s.id?" selected":"")+'>'+e(s.name)+' · '+s.km+' km (Strava)</option>').join("");
+return '<label>Nome</label><input id="n'+id+'" value="'+e(raw.name||"")+'" placeholder="es. La gravel">'+
+'<label>Modello</label><input id="mo'+id+'" value="'+e(raw.model||"")+'" placeholder="es. Specialized Diverge E5">'+
+'<label>Tipo</label><select id="ty'+id+'">'+["Gravel","Strada","MTB","E-bike","Rulli","Città"].map(t=>'<option'+(raw.type===t?" selected":"")+'>'+t+'</option>').join("")+'</select>'+
+'<label>Anno · Taglia</label><div style="display:flex;gap:6px"><input id="y'+id+'" value="'+e(raw.year||"")+'" placeholder="2026"><input id="sz'+id+'" value="'+e(raw.size||"")+'" placeholder="M / 54"></div>'+
+'<label>Collega a una bici di Strava (i km si aggiornano da soli)</label><select id="sv'+id+'">'+opts+'</select>'+
+'<label>Km attuali (solo se non collegata a Strava)</label><input id="k'+id+'" inputmode="decimal" placeholder="'+(b?b.km:"0")+'">'+
+'<label>Note (gomme, rapporti, misure…)</label><textarea id="no'+id+'" rows="2">'+e(raw.notes||"")+'</textarea>'+
+'<button onclick="save(\\''+id+'\\')">Salva</button>'}
+async function save(id){const v=x=>document.getElementById(x+id).value;await api({action:"save",id,name:v("n"),model:v("mo"),type:v("ty"),year:v("y"),size:v("sz"),stravaId:v("sv"),km:v("k"),notes:v("no")});m("✓ Salvato");location.reload()}
+async function done(id,k,what){const d=prompt("Fatto quando? (AAAA-MM-GG, vuoto = oggi)","");if(d===null)return;await api({action:"done",id,k,what,date:d.trim()});m("✓ Segnato: "+what);render()}
+async function dellog(id,k,date,km){if(!confirm("Cancello questa voce?"))return;await api({action:"dellog",id,k,date,km});render()}
+async function del(id){if(!confirm("Elimino la bici dal garage?"))return;await api({action:"delete",id});location.reload()}
+function render(){document.getElementById("g").innerHTML=D.garage.map(b=>'<div class="c"><h2>'+e(b.name)+' <span class="mu">'+e(b.model)+'</span></h2>'+
+'<p><b style="color:#ffd23f;font-size:20px">'+b.km.toLocaleString("it-IT")+' km</b> '+(b.linked?"· da Strava ("+e(b.stravaName)+")":"· km a mano + uscite Strava")+'</p>'+
+b.items.map(i=>{const col=i.status==="due"?"#ff5a5a":i.status==="soon"?"#ffa23f":"#2ecc71";const left=i.leftKm!=null?(i.leftKm>0?"tra "+i.leftKm+" km":"da fare ("+(-i.leftKm)+" km oltre)"):(i.leftDays!=null?(i.leftDays>0?"tra "+i.leftDays+" gg":"da fare"):"mai segnato");
+return '<div class="it"><div class="t">'+e(i.what)+'<div class="mu">'+(i.done?"ultima: "+e(i.lastDate)+" a "+i.lastKm+" km · ":"")+left+'</div><div class="bar"><i style="width:'+Math.min(100,i.pct)+'%;background:'+col+'"></i></div></div><button class="s" onclick="done(\\''+b.id+'\\',\\''+i.k+'\\',\\''+e(i.what).replace(/'/g,"")+'\\')">✓ Fatto</button></div>'}).join("")+
+(b.log.length?'<h2 style="margin-top:12px">📒 Registro</h2>'+b.log.map((l,ix)=>'<div class="it"><div class="t">'+e(l.what)+'<div class="mu">'+e(l.date)+' · '+l.km+' km</div></div><button class="s" onclick="dellog(\\''+b.id+'\\',\\''+l.k+'\\',\\''+l.date+'\\','+l.km+')">✕</button></div>').join(""):"")+
+'<details style="margin-top:10px"><summary class="mu">Modifica dati bici</summary>'+form(b)+'<button class="s" onclick="del(\\''+b.id+'\\')">Elimina bici</button></details></div>').join("")||'<p>Ancora nessuna bici: aggiungila qui sotto.</p>';
+document.getElementById("new").innerHTML=form(null)}
+render();</script></body></html>`;
 }

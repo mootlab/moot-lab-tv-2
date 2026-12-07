@@ -183,10 +183,36 @@ public final class Weather {
     }
 
     /** Pericoli calcolati dalle previsioni ora per ora (non sono allerte ufficiali). */
-    public List<Hazard> hazards() {
+    public List<Hazard> hazards() { return hazards(3); }
+
+    /** Titoli per il nastro di oggi e domani: eventi estremi prima, poi il riassunto della giornata. */
+    public String ticker() {
+        StringBuilder sb = new StringBuilder();
+        List<Hazard> hz = hazards(2);
+        for (Hazard h : hz) if (h.level == RED) sb.append(h.icon).append(" ").append(h.text.toUpperCase(Locale.ITALY)).append("     •     ");
+        for (Hazard h : hz) if (h.level == YELLOW) sb.append(h.icon).append(" ").append(h.text).append("     •     ");
+        for (int i = 0; i < Math.min(2, days.size()); i++) {
+            Day d = days.get(i);
+            sb.append(i == 0 ? "Oggi " : "Domani ").append(dayName(d.date)).append(": ").append(desc(d.code).toLowerCase(Locale.ITALY))
+              .append(", ").append(fmt(d.min)).append("° / ").append(fmt(d.max)).append("°");
+            if (!Double.isNaN(d.gust)) sb.append(", raffiche ").append(Math.round(d.gust)).append(" km/h");
+            if (!Double.isNaN(d.prob) && d.prob >= 30) sb.append(", pioggia ").append(Math.round(d.prob)).append("%");
+            if (!Double.isNaN(d.max) && d.max >= 33) sb.append(" — 🥵 CALDO INTENSO");
+            if (!Double.isNaN(d.min) && d.min <= -3) sb.append(" — 🥶 GELO");
+            sb.append("     •     ");
+        }
+        return sb.toString().replaceAll("(\\s*•\\s*)$", "");
+    }
+
+    public boolean severe() {
+        for (Hazard h : hazards(2)) if (h.level == RED) return true;
+        return false;
+    }
+
+    public List<Hazard> hazards(int nDays) {
         List<Hazard> out = new ArrayList<>();
         Calendar day = Calendar.getInstance();
-        for (int d = 0; d < 3; d++) {
+        for (int d = 0; d < nDays; d++) {
             String date = String.format(Locale.ROOT, "%04d-%02d-%02d", day.get(Calendar.YEAR), day.get(Calendar.MONTH) + 1, day.get(Calendar.DAY_OF_MONTH));
             String name = dayName(day, true);
             double minT = 99, maxGust = 0, rain = 0, snow = 0;
@@ -223,7 +249,7 @@ public final class Weather {
             if (fog) out.add(new Hazard(YELLOW, "🌫️", "Nebbia " + name + " mattina"));
             day.add(Calendar.DAY_OF_MONTH, 1);
         }
-        if (out.isEmpty()) out.add(new Hazard(GREEN, "✅", "Nessun pericolo nei prossimi 3 giorni"));
+        if (out.isEmpty()) out.add(new Hazard(GREEN, "✅", nDays == 2 ? "Nessun evento estremo oggi e domani" : "Nessun pericolo nei prossimi 3 giorni"));
         return out;
     }
 

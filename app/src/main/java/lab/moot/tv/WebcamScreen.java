@@ -28,7 +28,7 @@ public class WebcamScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Webcam", "Verona · Lessinia · Carega · Monte Baldo · Garda — immagini dirette, OK per ingrandire", 0xFF22D3EE));
+        main.addView(header("Webcam", "Verona · Lessinia · Carega · Monte Baldo · Garda — anteprime aggiornate da sole · OK per ingrandire", 0xFF22D3EE));
         LinearLayout grid = Ui.col(a);
         int cols = 5;
         LinearLayout row = null;
@@ -104,7 +104,10 @@ public class WebcamScreen extends Screen {
     }
 
     static String age(long lm) {
-        if (lm <= 0) return "";
+        if (lm <= 0) {
+            Calendar n = Calendar.getInstance();
+            return String.format(Locale.ROOT, " · agg. %02d:%02d", n.get(Calendar.HOUR_OF_DAY), n.get(Calendar.MINUTE));
+        }
         long min = (System.currentTimeMillis() - lm) / 60000;
         if (min > 48 * 60) return " · foto vecchia (" + (min / 1440) + " gg)";
         if (min > 180) return " · foto di " + (min / 60) + " h fa";

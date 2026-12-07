@@ -43,11 +43,11 @@ public final class Cams {
 
     private static final Pattern ID = Pattern.compile("cdn\\.skylinewebcams\\.com/(?:social|_)(\\d+)\\.jpg");
 
-    /** URL dell'immagine da mostrare: diretta per i JPG, anteprima live per Skyline (pagina letta 1 volta al giorno). */
+    /** URL dell'immagine da mostrare: diretta per i JPG, anteprima live per Skyline (pagina riletta ogni ora). */
     public static void imageUrl(Cam c, UrlCb cb) {
         if (c.type == JPG) { cb.done(c.url); return; }
         Net.POOL.execute(() -> {
-            String html = Net.sync("cam-" + c.url, c.url, null, 24 * 3600_000L);
+            String html = Net.sync("cam-" + c.url, c.url, null, 3600_000L);
             String out = null;
             if (html != null) {
                 Matcher m = ID.matcher(html);
