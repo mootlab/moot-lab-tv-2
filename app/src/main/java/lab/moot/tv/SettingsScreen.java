@@ -77,6 +77,11 @@ public class SettingsScreen extends Screen {
     }
 
     private void buildRight(LinearLayout r) {
+        if (!Config.GENITORI) phone(r);
+        boot(r);
+    }
+
+    private void phone(LinearLayout r) {
         r.addView(Ui.bold(a, "📱 Dal telefono", 13, Ui.TEXT));
         TextView t = Ui.text(a, "Carica una tua foto come sfondo e aggiorna il VO₂max se Garmin non lo manda.", 10, Ui.MUTED);
         t.setPadding(0, dp(4), 0, dp(6));
@@ -85,6 +90,9 @@ public class SettingsScreen extends Screen {
         try { qr.setImageBitmap(Ui.qr(Config.WORKER_URL.replaceAll("/+$", "") + "/impostazioni?key=" + Config.WORKER_KEY, dp(130))); } catch (Exception ignored) { }
         r.addView(qr, new LinearLayout.LayoutParams(dp(130), dp(130)));
         r.addView(Ui.space(a, 1, 10));
+    }
+
+    private void boot(LinearLayout r) {
         bootChip = Ui.chip(a, "", v -> {
             BootReceiver.set(a, !BootReceiver.enabled(a));
             if (BootReceiver.enabled(a) && !BootReceiver.canStart(a)) {

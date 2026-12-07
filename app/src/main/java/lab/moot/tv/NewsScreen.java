@@ -22,7 +22,7 @@ public class NewsScreen extends Screen {
         Topic(String name, int color, String... feeds) { this.name = name; this.color = color; this.feeds = feeds; }
     }
 
-    static final Topic[] TOPICS = {
+    private static final Topic[] ALL_TOPICS = {
             new Topic("Verona", Ui.ACCENT,
                     Rss.googleNews("site:larena.it when:2d"),
                     Rss.googleNews("site:veronasera.it when:2d"),
@@ -79,6 +79,10 @@ public class NewsScreen extends Screen {
                     Rss.googleNews("(Nursind OR \"Nursing Up\" OR \"Fp Cgil\" OR \"Cisl Fp\") (Verona OR Veneto) sanità when:30d"),
                     Rss.googleNews("site:quotidianosanita.it when:2d")),
     };
+    /** Nella versione dei genitori niente "Lavoro AOUI" (è il lavoro di Cri). */
+    static final Topic[] TOPICS = Config.GENITORI
+            ? java.util.Arrays.stream(ALL_TOPICS).filter(t -> !t.name.equals("Lavoro AOUI")).toArray(Topic[]::new)
+            : ALL_TOPICS;
 
     private int topic = 0, page = 0;
     private List<Rss.Item> items = new ArrayList<>();

@@ -66,7 +66,11 @@ public class SiteControlScreen extends Screen {
             Backend.api("/api/sitehealth", 30 * 60_000, (h, s2) -> renderHealth(o, h));
             renderTraffic(o != null ? o.optJSONObject("analytics") : null);
         });
-        Backend.api("/api/editorial", 5 * 60_000, (e, s3) -> renderDesk(e));
+        if (Config.GENITORI) {
+            desk.removeAllViews();
+            desk.addView(SportViews.section(a, "📝 Redazione"));
+            desk.addView(Ui.text(a, "Bozze, articoli programmati e commenti si vedono solo sulla TV di Cri. Qui trovi lo stato del sito e le visite.", 11, Ui.MUTED));
+        } else Backend.api("/api/editorial", 5 * 60_000, (e, s3) -> renderDesk(e));
     }
 
     // ------------------------------------------------------------------ salute tecnica

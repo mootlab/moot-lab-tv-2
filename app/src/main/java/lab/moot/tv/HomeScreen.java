@@ -101,7 +101,7 @@ public class HomeScreen extends Screen {
         Ui.focusable(dlLine, 6, Ui.BG);
         dlLine.setFocusable(false);
         dlLine.setOnClickListener(v -> a.open(new DeadlinesScreen(a)));
-        right.addView(dlLine);
+        if (!Config.GENITORI) right.addView(dlLine); // le scadenze sono solo nostre
 
         // semaforo scooter
         LinearLayout ride = Ui.row(a);
@@ -110,7 +110,7 @@ public class HomeScreen extends Screen {
         rideDot = Ui.bold(a, "●", 16, Ui.GREEN);
         ride.addView(rideDot);
         ride.addView(Ui.space(a, 8, 1));
-        rideText = Ui.lines(Ui.text(a, "Scooter: carico previsioni…", 13, Ui.TEXT), 2);
+        rideText = Ui.lines(Ui.text(a, Config.RIDE_NAME + ": carico previsioni…", 13, Ui.TEXT), 2);
         rideText.setMaxWidth(dp(300));
         ride.addView(rideText);
         ride.setOnClickListener(v -> a.open(new WeatherScreen(a)));
@@ -190,18 +190,26 @@ public class HomeScreen extends Screen {
         addChip(sc, "Meteo", () -> a.open(new WeatherScreen(a)));
         addChip(sc, "Webcam", () -> a.open(new WebcamScreen(a)));
         addChip(sc, "Sito", () -> a.open(new SiteScreen(a)));
-        addChip(sc, "Corsa", () -> a.open(new RunScreen(a)));
-        addChip(sc, "UTMB", () -> a.open(new UtmbScreen(a)));
-        addChip(sc, "Bici", () -> a.open(new BikeScreen(a)));
-        addChip(sc, "Garage", () -> a.open(new GarageScreen(a)));
-        addChip(sc, "Cam", () -> a.open(new CamerasScreen(a)));
-        addChip(sc, "Nerd", () -> a.open(new NerdScreen(a)));
-        addChip(sc, "Gaming", () -> a.open(new GamingScreen(a)));
-        addChip(sc, "Terremoti", () -> a.open(new QuakeScreen(a)));
-        addChip(sc, "Down?", () -> a.open(new DownScreen(a)));
-        addChip(sc, "Scadenze", () -> a.open(new DeadlinesScreen(a)));
-        addChip(sc, "Borsa", () -> a.open(new MarketsScreen(a)));
-        addChip(sc, "Casa", () -> a.open(new HouseScreen(a)));
+        if (Config.GENITORI) {
+            // versione mamma e papà: niente pagine con i nostri dati personali
+            addChip(sc, "Il mio sport", () -> a.open(new FamilySportScreen(a)));
+            addChip(sc, "Terremoti", () -> a.open(new QuakeScreen(a)));
+            addChip(sc, "Down?", () -> a.open(new DownScreen(a)));
+            addChip(sc, "Borsa", () -> a.open(new MarketsScreen(a)));
+        } else {
+            addChip(sc, "Corsa", () -> a.open(new RunScreen(a)));
+            addChip(sc, "UTMB", () -> a.open(new UtmbScreen(a)));
+            addChip(sc, "Bici", () -> a.open(new BikeScreen(a)));
+            addChip(sc, "Garage", () -> a.open(new GarageScreen(a)));
+            addChip(sc, "Cam", () -> a.open(new CamerasScreen(a)));
+            addChip(sc, "Nerd", () -> a.open(new NerdScreen(a)));
+            addChip(sc, "Gaming", () -> a.open(new GamingScreen(a)));
+            addChip(sc, "Terremoti", () -> a.open(new QuakeScreen(a)));
+            addChip(sc, "Down?", () -> a.open(new DownScreen(a)));
+            addChip(sc, "Scadenze", () -> a.open(new DeadlinesScreen(a)));
+            addChip(sc, "Borsa", () -> a.open(new MarketsScreen(a)));
+            addChip(sc, "Casa", () -> a.open(new HouseScreen(a)));
+        }
         addChip(sc, "⚙️", () -> a.open(new SettingsScreen(a)));
         android.widget.HorizontalScrollView hsc = new android.widget.HorizontalScrollView(a);
         hsc.setHorizontalScrollBarEnabled(false);
@@ -373,7 +381,7 @@ public class HomeScreen extends Screen {
             if (!rides.isEmpty()) {
                 Weather.Ride r = rides.get(0);
                 rideDot.setTextColor(Weather.color(r.level));
-                rideText.setText("Scooter " + r.label + " " + r.window + "\n" + Weather.verdict(r.level) + " · " + r.reasons.get(0));
+                rideText.setText(Config.RIDE_NAME + " " + r.label + " " + r.window + "\n" + Weather.verdict(r.level) + " · " + r.reasons.get(0));
             }
         });
         Backend.state((o, saved) -> {

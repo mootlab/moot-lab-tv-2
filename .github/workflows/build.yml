@@ -130,6 +130,11 @@ jobs:
           curl -s --max-time 60 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/state" -o st3.json || true
           python3 -c "import json;d=json.load(open('st3.json'));b=((d.get('strava') or {}).get('bike') or {});print('::notice title=Garage::bici nel garage',len(d.get('garage') or []),'bici su Strava',len(b.get('bikes') or []),'uscite in registro',len(b.get('rideLog') or []))" || echo "::notice title=Garage::errore"
           curl -s -o /dev/null -w "::notice title=Pagina garage::HTTP %{http_code}\n" "$WORKER_URL/impostazioni/garage?key=$APP_KEY" || true
+          FAM=$(python3 -c "import hashlib,os;print('g'+hashlib.sha256((os.environ['APP_KEY'].strip()+':genitori').encode()).hexdigest()[:23])")
+          echo "::add-mask::$FAM"
+          curl -s --max-time 60 -H "X-App-Key: $FAM" "$WORKER_URL/api/state" -o fs.json || true
+          python3 -c "import json;d=json.load(open('fs.json'));print('::notice title=Genitori stato::campi',sorted(d.keys()),'dati personali presenti',any(k in d for k in ('garmin','deadlines','manual','netatmo','garage')))" || echo "::notice title=Genitori stato::errore"
+          echo "::notice title=Genitori accessi::utmb $(curl -s -o /dev/null -w '%{http_code}' -H "X-App-Key: $FAM" "$WORKER_URL/api/utmb") · scadenze $(curl -s -o /dev/null -w '%{http_code}' "$WORKER_URL/scadenze?key=$FAM") · notizie sport $(curl -s --max-time 90 -H "X-App-Key: $FAM" "$WORKER_URL/api/news?topic=Sport&fresh=1" | python3 -c "import sys,json;it=json.load(sys.stdin).get('items',[]);print(len(it),'con foto',sum(1 for i in it if i.get('img')))")"
       - name: Verifica contenuti (notizie, traffico, gaming, calcio)
         if: env.CF_TOKEN != '' && env.APP_KEY != '' && env.WORKER_URL != ''
         continue-on-error: true
@@ -193,6 +198,17 @@ jobs:
           fi
           cp app/build/outputs/apk/release/app-release.apk "MOOT-LAB-TV-2.0.${{ github.run_number }}.apk"
           cp app/build/outputs/apk/release/app-release.apk "MOOT-LAB-TV.apk"
+          # versione per i genitori: stessa base, chiave propria (derivata da APP_KEY) e niente pagine personali
+          if [ -n "$WORKER_KEY" ]; then
+            FAM=$(python3 -c "import hashlib,os;print('g'+hashlib.sha256((os.environ['WORKER_KEY'].strip()+':genitori').encode()).hexdigest()[:23])")
+            echo "::add-mask::$FAM"
+            if ! EDITION=genitori WORKER_KEY="$FAM" gradle --no-daemon assembleRelease 2>&1 | tee build2.log; then
+              echo "::error title=Compilazione genitori fallita::$(grep -E 'error:|e: |FAILURE|What went wrong' -A2 build2.log | head -n 25 | tr '\n' ' ' | cut -c1-2000)"
+              exit 1
+            fi
+            cp app/build/outputs/apk/release/app-release.apk "MOOT-LAB-TV-genitori.apk"
+            echo "::notice title=APK genitori::pronto, $(stat -c %s MOOT-LAB-TV-genitori.apk) byte"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: MOOT-LAB-TV-2.0.${{ github.run_number }}
@@ -207,6 +223,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           cd worker && npx -y wrangler@4 kv key put apk --path=../MOOT-LAB-TV.apk --namespace-id=f517dc9b19c04c59ae0622f534029ba1 --remote
+          if [ -f ../MOOT-LAB-TV-genitori.apk ]; then npx -y wrangler@4 kv key put apk_genitori --path=../MOOT-LAB-TV-genitori.apk --namespace-id=f517dc9b19c04c59ae0622f534029ba1 --remote; fi
           echo "Scarica sulla TV: $WORKER_URL/tv/<APP_KEY>.apk"
       # Senza backend (APK senza chiavi): release pubblica con link fisso.
       - name: Pubblica come release "latest"

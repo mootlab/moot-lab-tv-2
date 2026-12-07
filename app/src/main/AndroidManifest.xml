@@ -31,7 +31,7 @@
         android:allowBackup="false"
         android:banner="@drawable/banner"
         android:icon="@drawable/logo"
-        android:label="MOOT LAB"
+        android:label="${appLabel}"
         android:supportsRtl="false"
         android:theme="@style/MootTheme"
         android:usesCleartextTraffic="false">

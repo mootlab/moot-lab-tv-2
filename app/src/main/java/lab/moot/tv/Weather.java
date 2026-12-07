@@ -299,7 +299,7 @@ public final class Weather {
     }
 
     public static String verdict(int level) {
-        return level == RED ? "Meglio evitare lo scooter" : level == YELLOW ? "Attenzione" : "Via libera";
+        return level == RED ? (Config.GENITORI ? "Meglio evitare la bici" : "Meglio evitare lo scooter") : level == YELLOW ? "Attenzione" : "Via libera";
     }
 
     public static String fmt(double v) {

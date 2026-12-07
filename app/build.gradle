@@ -3,13 +3,17 @@ plugins {
 }
 
 def run = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInteger()
+// "casa" = la nostra versione · "genitori" = versione per mamma e papà (stessa base, niente dati personali)
+def edition = (System.getenv("EDITION") ?: "casa")
 
 android {
     namespace 'lab.moot.tv'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'lab.moot.tv'
+        applicationId edition == "genitori" ? 'lab.moot.tv.genitori' : 'lab.moot.tv'
+        manifestPlaceholders = [appLabel: edition == "genitori" ? "MOOT LAB Casa" : "MOOT LAB"]
+        buildConfigField "String", "EDITION", '"' + edition + '"'
         minSdk 23
         targetSdk 35
         // sempre crescente: ogni build di GitHub aggiorna la precedente senza disinstallare

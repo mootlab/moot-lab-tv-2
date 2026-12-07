@@ -7,20 +7,24 @@ package lab.moot.tv;
 public final class Config {
     private Config() {}
 
+    // ---- Versione: "casa" (la nostra) o "genitori" (mamma e papà) ----
+    public static final boolean GENITORI = "genitori".equals(BuildConfig.EDITION);
+
     // ---- Identità ----
-    public static final String OWNER_NAME = "Cri";              // nome mostrato nella sezione Corsa (metti nome e cognome)
+    public static final String OWNER_NAME = GENITORI ? "Papà" : "Cri";              // nome mostrato nella sezione Corsa (metti nome e cognome)
     public static final String APP_NAME = "MOOT LAB";
 
     // ---- Posizione (casa / percorso scooter verso Borgo Trento) ----
-    public static final double LAT = 45.429;   // CAP 37132 (San Michele Extra / Borgo Venezia)
-    public static final double LON = 11.043;
-    public static final String CITY = "Verona 37132";
+    public static final double LAT = GENITORI ? 45.441 : 45.429;   // genitori: CAP 37131 (Borgo Venezia) · noi: CAP 37132
+    public static final double LON = GENITORI ? 11.020 : 11.043;
+    public static final String CITY = GENITORI ? "Verona 37131" : "Verona 37132";
 
-    // ---- Orari scooter (lunedì-venerdì) ----
-    public static final int GO_FROM = 7 * 60;        // 07:00
-    public static final int GO_TO = 8 * 60;          // 08:00
-    public static final int BACK_FROM = 15 * 60 + 30;// 15:30
-    public static final int BACK_TO = 16 * 60 + 30;  // 16:30
+    // ---- Tragitto casa-lavoro (lunedì-venerdì): noi in scooter, la mamma in bici verso Borgo Venezia (~2 km) ----
+    public static final String RIDE_NAME = GENITORI ? "Bici mamma" : "Scooter";
+    public static final int GO_FROM = GENITORI ? 5 * 60 + 45 : 7 * 60;          // mamma 05:45–06:30 · noi 07:00–08:00
+    public static final int GO_TO = GENITORI ? 6 * 60 + 30 : 8 * 60;
+    public static final int BACK_FROM = GENITORI ? 15 * 60 : 15 * 60 + 30;     // mamma 15:00–16:00 · noi 15:30–16:30
+    public static final int BACK_TO = GENITORI ? 16 * 60 : 16 * 60 + 30;
     public static final boolean WORK_ON_WEEKEND = false;
 
     // ---- Backend Cloudflare Worker (statistiche sito, uptime 24/7, Strava, avvisi meteo) ----

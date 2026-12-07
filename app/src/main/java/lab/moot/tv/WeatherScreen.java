@@ -35,7 +35,7 @@ public class WeatherScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Meteo · " + Config.CITY, "Scooter: andata " + Weather.hm(Config.GO_FROM) + "–" + Weather.hm(Config.GO_TO)
+        main.addView(header("Meteo · " + Config.CITY, Config.RIDE_NAME + ": andata " + Weather.hm(Config.GO_FROM) + "–" + Weather.hm(Config.GO_TO)
                 + " · ritorno " + Weather.hm(Config.BACK_FROM) + "–" + Weather.hm(Config.BACK_TO), 0xFF4FA3FF));
 
         LinearLayout top = Ui.row(a);

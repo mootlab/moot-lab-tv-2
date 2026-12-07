@@ -32,6 +32,15 @@ const ssec = (env) => String(env.STRAVA_CLIENT_SECRET || "").trim();
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    // versione dei genitori: chiave propria (derivata da APP_KEY), solo le pagine consentite, nessun dato personale
+    const famKey = await familyKey(env);
+    const reqKey = req.headers.get("X-App-Key") || url.searchParams.get("key") || url.searchParams.get("state") || decodeURIComponent((url.pathname.match(/^\/tv\/(.+)\.apk$/) || [])[1] || "");
+    const family = !!famKey && reqKey === famKey;
+    if (family) {
+      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
+      if (!ok) return new Response("Non disponibile in questa versione", { status: 404 });
+      env = new Proxy(env, { get: (t, p) => (p === "APP_KEY" ? famKey : p === "FAMILY" ? true : t[p]) });
+    }
     const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
     if (url.pathname === "/api/state") {
@@ -41,6 +50,10 @@ export default {
       if (!state.updatedAt || Date.now() - state.updatedAt > 15 * 60000) ctx.waitUntil(run(env, true));
       const dl = (await env.KV.get("deadlines", "json")) || [];
       const manual = (await env.KV.get("manual", "json")) || { vo2max: 51, vo2maxDate: "2026-12-06" };
+      if (env.FAMILY) {
+        const { site, analytics, alerts, wordpress, updatedAt } = publicState(state);
+        return json({ site, analytics, alerts, wordpress, updatedAt, strava: state.stravaFamily || null, family: true });
+      }
       const out = { ...publicState(state), deadlines: enrichDeadlines(dl), manual };
       out.garage = buildGarage((await env.KV.get("garage", "json")) || {}, state.strava && state.strava.bike);
       // VO2max: se Garmin non lo fornisce via API, uso quello inserito a mano (dalla pagina Impostazioni)
@@ -255,9 +268,9 @@ const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));const r=await fetch(
     if (url.pathname.startsWith("/tv/") && url.pathname.endsWith(".apk")) {
       const k = decodeURIComponent(url.pathname.slice(4, -4));
       if (!env.APP_KEY || k !== env.APP_KEY) return new Response("Non trovato", { status: 404 });
-      const apk = await env.KV.get("apk", "arrayBuffer");
+      const apk = await env.KV.get(env.FAMILY ? "apk_genitori" : "apk", "arrayBuffer");
       if (!apk) return new Response("APK non ancora caricato", { status: 404 });
-      return new Response(apk, { headers: { "content-type": "application/vnd.android.package-archive", "content-disposition": 'attachment; filename="MOOT-LAB-TV.apk"', "cache-control": "no-store" } });
+      return new Response(apk, { headers: { "content-type": "application/vnd.android.package-archive", "content-disposition": 'attachment; filename="MOOT-LAB-TV' + (env.FAMILY ? "-genitori" : "") + '.apk"', "cache-control": "no-store" } });
     }
 
     if (url.pathname === "/strava/connect") {
@@ -277,9 +290,11 @@ const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));const r=await fetch(
       });
       const t = await r.json();
       if (!t.refresh_token) return new Response("Errore Strava: " + JSON.stringify(t), { status: 500 });
-      await env.KV.put("strava_refresh", t.refresh_token);
+      const sk = env.FAMILY ? "strava_refresh_family" : "strava_refresh";
+      await env.KV.put(sk, t.refresh_token);
       const state = (await env.KV.get("state", "json")) || {};
-      state.strava = await strava(env).catch((e) => ({ error: String(e) }));
+      if (env.FAMILY) state.stravaFamily = await strava(env, sk).catch((e) => ({ error: String(e) }));
+      else state.strava = await strava(env).catch((e) => ({ error: String(e) }));
       await env.KV.put("state", JSON.stringify(state));
       return new Response("<h2>Strava collegato ✔</h2><p>Puoi chiudere questa pagina: la TV mostrerà le tue corse.</p>", { headers: { "content-type": "text/html; charset=utf-8" } });
     }
@@ -293,8 +308,15 @@ const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));const r=await fetch(
 };
 
 function publicState(s) {
-  const { gaToken, garminToken, netatmoToken, ...rest } = s || {};
+  const { gaToken, garminToken, netatmoToken, stravaFamily, ...rest } = s || {};
   return rest;
+}
+
+/** Chiave della versione genitori: derivata da APP_KEY (stessa formula in GitHub Actions), così non serve un altro secret. */
+async function familyKey(env) {
+  if (!env.APP_KEY) return "";
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(env.APP_KEY).trim() + ":genitori"));
+  return "g" + [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 23);
 }
 
 async function run(env, all) {
@@ -312,7 +334,11 @@ async function run(env, all) {
       try { state.analytics = { ...(await gaReports(env, state)), realtime: state.analytics?.realtime }; }
       catch (e) { state.analytics = { ...(state.analytics || {}), error: String(e.message || e) }; }
     },
-    async () => { if (env.STRAVA_CLIENT_ID) { const s = await strava(env); if (s) state.strava = s; } },
+    async () => {
+      if (!env.STRAVA_CLIENT_ID) return;
+      const s = await strava(env); if (s) state.strava = s;
+      const f = await strava(env, "strava_refresh_family").catch((e) => ({ error: String(e.message || e) })); if (f) state.stravaFamily = f;
+    },
     async () => { state.alerts = await alerts(); },
     async () => { state.wordpress = await wordpress(); },
     async () => { if (env.GARMIN_API_KEY) state.garmin = await garmin(env, state).catch((e) => ({ ...(state.garmin || {}), error: String(e.message || e) })); },
@@ -539,8 +565,8 @@ async function searchConsole(env, state) {
 
 // ------------------------------------------------------------------ Strava
 
-async function strava(env) {
-  const refresh = await env.KV.get("strava_refresh");
+async function strava(env, kvKey = "strava_refresh") {
+  const refresh = await env.KV.get(kvKey);
   if (!refresh) return null;
   const tr = await fetch("https://www.strava.com/oauth/token", {
     method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -548,7 +574,7 @@ async function strava(env) {
   });
   const t = await tr.json();
   if (!t.access_token) throw new Error("Strava token: " + JSON.stringify(t));
-  if (t.refresh_token && t.refresh_token !== refresh) await env.KV.put("strava_refresh", t.refresh_token);
+  if (t.refresh_token && t.refresh_token !== refresh) await env.KV.put(kvKey, t.refresh_token);
   const H = { authorization: "Bearer " + t.access_token };
   const api = (p) => fetch("https://www.strava.com/api/v3" + p, { headers: H }).then((r) => r.json());
   const me = await api("/athlete");
@@ -790,6 +816,26 @@ function buildRunProfile(me, stats, list, now) {
       distance: a.distance, moving: a.moving_time, elev: a.total_elevation_gain, hr: Math.round(a.average_heartrate || 0),
       kind: isRun(a) ? runKind(a) : "",
     })),
+    // tutte le attività insieme (camminata, bici, palestra, corsa…): per la pagina "Il mio sport" dei genitori
+    allSports: (() => {
+      const name = (a) => ({ Run: "Corsa", TrailRun: "Trail", Walk: "Camminata", Hike: "Escursione", Ride: "Bici", GravelRide: "Bici", MountainBikeRide: "MTB", EBikeRide: "E-bike", EMountainBikeRide: "E-bike", VirtualRide: "Rulli", WeightTraining: "Palestra", Workout: "Allenamento", Crossfit: "Palestra", Elliptical: "Ellittica", Swim: "Nuoto", Yoga: "Yoga", Pilates: "Pilates", StairStepper: "Palestra", Rowing: "Vogatore" }[a.sport_type || a.type] || "Altro");
+      const icon = { Corsa: "🏃", Trail: "⛰", Camminata: "🚶", Escursione: "🥾", Bici: "🚲", MTB: "🚵", "E-bike": "🔋", Rulli: "🚴", Palestra: "🏋", Allenamento: "💪", Ellittica: "🏃", Nuoto: "🏊", Yoga: "🧘", Pilates: "🧘", Vogatore: "🚣", Altro: "✨" };
+      const age = (a) => (Date.now() - new Date(a.start_date).getTime()) / 86400000;
+      const sum = (arr) => ({ n: arr.length, km: Math.round(arr.reduce((t, a) => t + (a.distance || 0), 0) / 100) / 10, min: Math.round(arr.reduce((t, a) => t + (a.moving_time || a.elapsed_time || 0), 0) / 60), elev: Math.round(arr.reduce((t, a) => t + (a.total_elevation_gain || 0), 0)), kcal: Math.round(arr.reduce((t, a) => t + (a.kilojoules || a.calories || 0), 0)) });
+      const l30 = list.filter((a) => age(a) <= 30), p30 = list.filter((a) => age(a) > 30 && age(a) <= 60);
+      const per = {};
+      l30.forEach((a) => { const k = name(a); (per[k] = per[k] || []).push(a); });
+      const weeks = [];
+      for (let i = 7; i >= 0; i--) weeks.push(Math.round(list.filter((a) => age(a) > i * 7 && age(a) <= (i + 1) * 7).reduce((t, a) => t + (a.moving_time || a.elapsed_time || 0), 0) / 60));
+      const week = weeks[7], avg4 = Math.round((weeks[3] + weeks[4] + weeks[5] + weeks[6]) / 4);
+      // stato di forma semplice: minuti attivi della settimana contro i 150 consigliati dall'OMS e contro le settimane prima
+      const status = week >= 150 && week >= avg4 * 0.8 ? "In forma" : week >= 150 ? "Attivo, settimana più leggera" : week >= 75 ? "Abbastanza attivo" : week > 0 ? "Poco movimento" : "Fermo questa settimana";
+      const daysSince = list.length ? Math.floor(Math.min(...list.map(age))) : null;
+      const yr = list.filter((a) => new Date(a.start_date).getUTCFullYear() === new Date().getUTCFullYear());
+      return { last30: sum(l30), prev30: sum(p30), year: sum(yr), weeks, week, avg4, status, daysSince,
+        per: Object.entries(per).map(([k, v]) => ({ name: k, icon: icon[k] || "✨", ...sum(v) })).sort((x, y) => y.min - x.min),
+        last: list.slice().sort((a, b) => b.start_date.localeCompare(a.start_date)).slice(0, 10).map((a) => ({ name: a.name, type: name(a), icon: icon[name(a)] || "✨", date: a.start_date, km: Math.round((a.distance || 0) / 100) / 10, min: Math.round((a.moving_time || a.elapsed_time || 0) / 60), elev: Math.round(a.total_elevation_gain || 0), hr: Math.round(a.average_heartrate || 0) })) };
+    })(),
     runMix: (() => {
       // tipo di allenamento delle ultime 4 settimane (corsa): per capire se c'è equilibrio tra lento e qualità
       const mix = {};
