@@ -122,7 +122,7 @@ public class MarketsScreen extends Screen {
         name.addView(Ui.oneLine(Ui.bold(a, (mine ? "★ " : "") + it.optString("name"), big ? 13 : 12, Ui.TEXT)));
         if (it.optBoolean("live")) { name.addView(Ui.space(a, 6, 1)); name.addView(Ui.text(a, "●", 9, Ui.GREEN)); }
         r.addView(name, Ui.weightW(1));
-        r.addView(Ui.oneLine(Ui.bold(a, has ? price(it) : "–", big ? 13 : 12, Ui.TEXT)), new LinearLayout.LayoutParams(dp(78), ViewGroup.LayoutParams.WRAP_CONTENT));
+        r.addView(Ui.oneLine(Ui.bold(a, has ? price(it) : "–", big ? 13 : 12, Ui.TEXT)), new LinearLayout.LayoutParams(dp(104), ViewGroup.LayoutParams.WRAP_CONTENT));
         r.addView(Ui.oneLine(Ui.bold(a, has ? (ch >= 0 ? "▲ " : "▼ ") + String.format(Locale.ITALY, "%.1f%%", Math.abs(ch)) : "", 12, col)), new LinearLayout.LayoutParams(dp(70), ViewGroup.LayoutParams.WRAP_CONTENT));
         JSONArray sp = it.optJSONArray("spark");
         LinearLayout m = Ui.row(a);
@@ -193,6 +193,9 @@ public class MarketsScreen extends Screen {
         String sym = cur.equals("EUR") ? "€" : cur.equals("USD") ? "$" : "";
         if (it.optString("sym").equals("EURUSD=X")) return String.format(Locale.ITALY, "%.4f", p);
         if (it.optString("cat").equals("indice")) return String.format(Locale.ITALY, "%,.0f", p);
-        return sym + String.format(Locale.ITALY, p >= 1000 ? "%,.0f" : "%,.2f", p);
+        String u = it.optString("unit");
+        String num = String.format(Locale.ITALY, p >= 1000 ? "%,.0f" : p < 1 ? "%,.3f" : "%,.2f", p);
+        if (!u.isEmpty()) return num + " €/" + (u.startsWith("kg ") ? "kg" : u);
+        return sym + num;
     }
 }

@@ -37,5 +37,7 @@ public final class Prefs {
     public static List<String> list(String... s) { return new ArrayList<>(Arrays.asList(s)); }
 
     public static String str(String k, String def) { return sp.getString(k, def); }
+    public static boolean bool(String k, boolean def) { return sp == null ? def : sp.getBoolean(k, def); }
+    public static void putBool(String k, boolean v) { sp.edit().putBoolean(k, v).apply(); }
     public static void put(String k, String v) { sp.edit().putString(k, v).apply(); }
 }

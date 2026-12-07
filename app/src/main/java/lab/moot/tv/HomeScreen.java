@@ -38,6 +38,7 @@ public class HomeScreen extends Screen {
     @Override public boolean isHome() { return true; }
 
     private Wallpaper wallpaper;
+    private WeatherFx fx;
     private TextView airLine;
     private long lastAir;
 
@@ -47,6 +48,8 @@ public class HomeScreen extends Screen {
         outer.setBackgroundColor(Ui.BG);
         wallpaper = new Wallpaper(a);
         outer.addView(wallpaper, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        fx = new WeatherFx(a);
+        outer.addView(fx, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         FrameLayout root = Ui.safeRoot(a);
         outer.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         LinearLayout main = Ui.col(a);
@@ -202,7 +205,6 @@ public class HomeScreen extends Screen {
             addChip(sc, "Corsa", () -> a.open(new RunScreen(a)));
             addChip(sc, "UTMB", () -> a.open(new UtmbScreen(a)));
             addChip(sc, "Bici", () -> a.open(new BikeScreen(a)));
-            addChip(sc, "Garage", () -> a.open(new GarageScreen(a)));
             addChip(sc, "Cam", () -> a.open(new CamerasScreen(a)));
             addChip(sc, "Nerd", () -> a.open(new NerdScreen(a)));
             addChip(sc, "Gaming", () -> a.open(new GamingScreen(a)));
@@ -224,14 +226,14 @@ public class HomeScreen extends Screen {
         hsc.addView(sc, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         main.addView(hsc, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // ---------- ultim'ora (una notizia alla volta, cambia ogni 15 secondi)
+        // ---------- ultim'ora (una notizia alla volta, cambia ogni 7 secondi: prima cronaca di Verona, poi mondo)
         ticker = Ui.oneLine(Ui.text(a, "", 13, Ui.MUTED));
         ticker.setGravity(Gravity.CENTER);
         Ui.focusable(ticker, 8, Ui.BG);
         ticker.setPadding(dp(40), dp(10), dp(40), 0);
         ticker.setOnClickListener(v -> { if (!headlines.isEmpty()) a.open(new ArticleScreen(a, headlines.get(headIdx % headlines.size()))); });
         main.addView(ticker, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        Net.MAIN.postDelayed(rotate, 15_000);
+        Net.MAIN.postDelayed(rotate, 7_000);
         return outer;
     }
 
@@ -241,7 +243,7 @@ public class HomeScreen extends Screen {
                 headIdx = (headIdx + 1) % headlines.size();
                 showHeadline();
             }
-            Net.MAIN.postDelayed(this, 15_000);
+            Net.MAIN.postDelayed(this, 7_000);
         }
     };
 
@@ -256,11 +258,19 @@ public class HomeScreen extends Screen {
 
     private void loadHeadlines() {
         Net.POOL.execute(() -> {
-            java.util.List<java.util.List<Rss.Item>> lists = new java.util.ArrayList<>();
-            for (String f : new String[]{"https://www.ansa.it/veneto/notizie/veneto_rss.xml", "https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml", Rss.googleNews("Verona when:1d")}) {
-                lists.add(Rss.parse(Net.sync("news-" + f, f, null, 10 * 60_000), f.contains("ansa") ? "ANSA" : ""));
+            // Verona prima (cronaca), poi mondo (cronaca, guerre): si alternano, 2 di Verona e 1 dal mondo
+            java.util.List<java.util.List<Rss.Item>> vr = new java.util.ArrayList<>(), wo = new java.util.ArrayList<>();
+            for (String f : new String[]{Rss.googleNews("Verona cronaca when:1d"), "https://www.ansa.it/veneto/notizie/veneto_rss.xml", Rss.googleNews("Verona when:1d")})
+                vr.add(Rss.parse(Net.sync("news-" + f, f, null, 5 * 60_000), f.contains("ansa") ? "ANSA" : ""));
+            for (String f : new String[]{"https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml", "https://www.ansa.it/sito/notizie/cronaca/cronaca_rss.xml", "https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml"})
+                wo.add(Rss.parse(Net.sync("news-" + f, f, null, 5 * 60_000), "ANSA"));
+            java.util.List<Rss.Item> v = Rss.merge(vr, 16), w = Rss.merge(wo, 8);
+            java.util.List<Rss.Item> m = new java.util.ArrayList<>();
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (int i = 0, j = 0; i < v.size() || j < w.size(); ) {
+                for (int k = 0; k < 2 && i < v.size(); k++, i++) if (seen.add(v.get(i).title)) m.add(v.get(i));
+                if (j < w.size()) { if (seen.add(w.get(j).title)) m.add(w.get(j)); j++; }
             }
-            java.util.List<Rss.Item> m = Rss.merge(lists, 15);
             Net.MAIN.post(() -> { headlines = m; headIdx = 0; showHeadline(); });
         });
     }
@@ -362,7 +372,7 @@ public class HomeScreen extends Screen {
         boolean matchSoon = HellasData.cached() != null && HellasData.cached().live != null;
         if (now - lastHellas > (matchSoon ? 60_000 : 15 * 60_000)) { lastHellas = now; loadHellas(); }
         if (now - lastSite > 60_000) { lastSite = now; loadSite(); }
-        if (now - lastNews > 10 * 60_000) { lastNews = now; loadHeadlines(); }
+        if (now - lastNews > 5 * 60_000) { lastNews = now; loadHeadlines(); }
         if (now - lastAir > 20 * 60_000) { lastAir = now; loadAir(); }
     }
 
@@ -372,6 +382,7 @@ public class HomeScreen extends Screen {
             if (w == null) return;
             temp.setText(Weather.icon(w.curCode, w.isDay) + " " + Weather.fmt(w.curTemp) + "°");
             wDesc.setText(Config.CITY + " · " + Weather.desc(w.curCode));
+            if (fx != null) fx.set(w.curCode, w.isDay, w.curTemp);
             if (!w.days.isEmpty()) {
                 Weather.Day today = w.days.size() > 1 ? w.days.get(1) : w.days.get(0); // past_days=1 → indice 1 = oggi
                 Weather.Day tom = w.days.size() > 2 ? w.days.get(2) : null;

@@ -41,13 +41,22 @@ public class BikeScreen extends Screen {
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Bici · " + Config.OWNER_NAME, "Gravel · strada · rulli — da Strava", BLUE));
+        // il garage sta qui dentro: riguarda le bici
+        LinearLayout bar = Ui.row(a);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        garageChip = Ui.chip(a, "⚙️  Garage · bici, km e manutenzione", v -> a.open(new GarageScreen(a)));
+        bar.addView(garageChip);
+        main.addView(bar);
+        main.addView(Ui.space(a, 1, 8));
         body = Ui.col(a);
         main.addView(body, Ui.weightV(1));
         body.addView(empty("Carico la bici…"));
         return root;
     }
 
-    @Override public View firstFocus() { return first; }
+    private TextView garageChip;
+
+    @Override public View firstFocus() { return first != null ? first : garageChip; }
     @Override public void tick() { super.tick(); refresh(); }
 
     @Override

@@ -34,7 +34,16 @@ public class HouseScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Casa", "Riscaldamento · rete · sicurezza", 0xFFFF8A3D));
+        main.addView(header("Casa", "Telecamere · riscaldamento · luci · allarme · rete", 0xFFFF8A3D));
+        // riquadri pronti per la casa (luci e allarme si accendono appena colleghiamo i dispositivi)
+        LinearLayout tiles = Ui.row(a);
+        tiles.addView(tile("📹", "Telecamere", "Tapo e webcam di casa", v -> a.open(new CamerasScreen(a))), tileLp(0));
+        heatSub = Ui.oneLine(Ui.text(a, "Netatmo · carico…", 12, Ui.MUTED));
+        tiles.addView(tile("🌡", "Riscaldamento", heatSub, v -> { if (first != null) first.requestFocus(); }), tileLp(1));
+        tiles.addView(tile("💡", "Luci", "Da collegare · pronte per Home Assistant", v -> a.toast("Luci: le colleghiamo appena scegli le lampadine smart (Tapo, Hue, Shelly…)")), tileLp(1));
+        tiles.addView(tile("🚨", "Allarme", "Da collegare", v -> a.toast("Allarme: lo colleghiamo quando lo installi (Ajax, Tapo, Ring…)")), tileLp(1));
+        main.addView(tiles);
+        main.addView(Ui.space(a, 1, 10));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         rooms = Ui.panel(a);
@@ -47,7 +56,32 @@ public class HouseScreen extends Screen {
         return root;
     }
 
-    @Override public View firstFocus() { return first; }
+    private TextView heatSub;
+    private View firstTile;
+
+    @Override public View firstFocus() { return firstTile != null ? firstTile : first; }
+
+    private LinearLayout.LayoutParams tileLp(int i) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(78), 1);
+        if (i > 0) p.setMargins(dp(10), 0, 0, 0);
+        return p;
+    }
+
+    private View tile(String icon, String title, Object sub, View.OnClickListener click) {
+        LinearLayout t = Ui.row(a);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setPadding(dp(14), dp(8), dp(14), dp(8));
+        Ui.focusable(t, 14, Ui.SURFACE);
+        t.addView(Ui.text(a, icon, 28, Ui.TEXT));
+        t.addView(Ui.space(a, 12, 1));
+        LinearLayout c = Ui.col(a);
+        c.addView(Ui.bold(a, title, 16, Ui.TEXT));
+        c.addView(sub instanceof TextView ? (TextView) sub : Ui.oneLine(Ui.text(a, String.valueOf(sub), 12, Ui.MUTED)));
+        t.addView(c, Ui.weightW(1));
+        t.setOnClickListener(click);
+        if (firstTile == null) firstTile = t;
+        return t;
+    }
     @Override public void tick() { super.tick(); refresh(); }
 
     @Override
@@ -57,7 +91,10 @@ public class HouseScreen extends Screen {
         long t0 = System.currentTimeMillis();
         Backend.state((o, saved) -> {
             setUpdated(saved, o != null);
-            renderRooms(o != null ? o.optJSONObject("netatmo") : null);
+            JSONObject nt = o != null ? o.optJSONObject("netatmo") : null;
+            renderRooms(nt);
+            JSONArray rr = nt != null ? nt.optJSONArray("rooms") : null;
+            if (heatSub != null) heatSub.setText(rr == null || rr.length() == 0 ? "Netatmo da collegare" : (nt.optBoolean("boilerOn") ? "🔥 Caldaia accesa · " : "Caldaia spenta · ") + rr.length() + " stanze");
             renderNet(o != null, System.currentTimeMillis() - t0, o);
         });
     }

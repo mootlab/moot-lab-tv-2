@@ -77,6 +77,14 @@ public class SettingsScreen extends Screen {
     }
 
     private void buildRight(LinearLayout r) {
+        TextView fx = Ui.chip(a, (Prefs.bool("weatherFx", true) ? "✓ " : "") + "Sfondo vivo col meteo (pioggia, neve, sole, stelle)", null);
+        fx.setOnClickListener(v -> {
+            boolean on = !Prefs.bool("weatherFx", true);
+            Prefs.putBool("weatherFx", on);
+            ((TextView) v).setText((on ? "✓ " : "") + "Sfondo vivo col meteo (pioggia, neve, sole, stelle)");
+        });
+        r.addView(fx);
+        r.addView(Ui.space(a, 1, 10));
         if (!Config.GENITORI) phone(r);
         boot(r);
     }
