@@ -107,6 +107,13 @@ jobs:
           rm -f state.json
 
       # ---------- 2. App Android
+      - name: Sonda Bing News
+        continue-on-error: true
+        run: |
+          for q in "Verona incidente" "Verona (incidente OR traffico)" "Verona incidente OR traffico OR cantiere" "site:larena.it Verona" "\"Hellas Verona\"" "(UTMB OR ITRA) trail" "UTMB" "sciopero sanità Veneto"; do
+            n=$(curl -s --max-time 15 -A "Mozilla/5.0" "https://www.bing.com/news/search?format=rss&setlang=it&cc=IT&q=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$q")" | grep -o "<item>" | wc -l)
+            echo "::notice title=Bing $n::$q"
+          done
       - name: Verifica contenuti (notizie, traffico, gaming, calcio)
         if: env.CF_TOKEN != '' && env.APP_KEY != '' && env.WORKER_URL != ''
         continue-on-error: true
