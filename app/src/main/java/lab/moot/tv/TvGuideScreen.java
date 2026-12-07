@@ -25,6 +25,57 @@ public class TvGuideScreen extends Screen {
     private final java.util.List<TextView> modeChips = new java.util.ArrayList<>();
     private int mode = 0; // 0 stasera, 1 adesso
     private int filter = 0; // 0 tutti, 1 chiaro, 2 Sky, 3 film, 4 sport
+
+    /** I programmi di punta di Sky (e TV8) da mettere in evidenza: inizio del titolo, minuscolo. */
+    private static final String[] SKY_SHOWS = {"masterchef", "pechino express", "x factor", "hell's kitchen", "italia's got talent", "alessandro borghese",
+            "4 ristoranti", "cucine da incubo", "gomorra", "the white lotus", "the last of us", "house of the dragon", "call my agent",
+            "a casa tutti bene", "e poi c'è cattelan", "bake off", "celebrity chef", "masterchef all stars", "pechino express"};
+
+    /** Prima Fila non ha una guida pubblica: mostro le prime TV di Sky Cinema dalla guida e le uscite annunciate. */
+    private void primaFila() {
+        right.removeAllViews();
+        right.addView(SportViews.section(a, "🎟 Prima Fila e prime visioni"));
+        right.addView(Ui.text(a, "Sky non pubblica il palinsesto di Prima Fila (i film a noleggio cambiano ogni settimana): qui trovi le prime TV di Sky Cinema delle prossime 36 ore e le novità annunciate.", 11, Ui.MUTED));
+        JSONArray ch = data != null ? data.optJSONArray("channels") : null;
+        int n = 0;
+        long now = System.currentTimeMillis();
+        for (int i = 0; ch != null && i < ch.length(); i++) {
+            JSONObject c = ch.optJSONObject(i);
+            if (!c.optString("g").equals("Sky Cinema")) continue;
+            JSONArray p = c.optJSONArray("p");
+            for (int k = 0; p != null && k < p.length(); k++) {
+                JSONArray x = p.optJSONArray(k);
+                String d = (x.optString(4) + " " + x.optString(2)).toLowerCase(Locale.ITALY);
+                if (x.optLong(1) < now || !(d.contains("prima tv") || d.contains("prima visione") || d.contains("in prima"))) continue;
+                LinearLayout r = Ui.col(a);
+                r.setPadding(dp(8), dp(5), dp(8), dp(5));
+                Ui.focusable(r, 8, Ui.SURFACE);
+                r.addView(Ui.oneLine(Ui.bold(a, x.optString(2), 13, Ui.TEXT)));
+                r.addView(Ui.oneLine(Ui.text(a, Espn.when(x.optLong(0)) + " · " + c.optInt("n") + " " + c.optString("name"), 11, GOLD)));
+                right.addView(r);
+                right.addView(Ui.space(a, 1, 4));
+                n++;
+            }
+        }
+        if (n == 0) right.addView(Ui.text(a, "Nessuna prima TV segnalata nella guida delle prossime 36 ore.", 11, Ui.FAINT));
+        final LinearLayout box = Ui.col(a);
+        right.addView(box);
+        Net.POOL.execute(() -> {
+            String f = Rss.googleNews("(\"Prima Fila\" OR \"Sky Cinema\" OR \"Sky Primafila\") (film OR prima visione OR novità) when:14d");
+            java.util.List<Rss.Item> it = Rss.parse(Net.sync("news-" + f, f, null, 30 * 60_000), "");
+            Net.MAIN.post(() -> {
+                box.addView(SportViews.section(a, "📰 Novità Sky Cinema e Prima Fila"));
+                for (int i = 0; i < Math.min(8, it.size()); i++) {
+                    Rss.Item x = it.get(i);
+                    TextView t = Ui.lines(Ui.text(a, "• " + x.title, 12, Ui.TEXT), 2);
+                    t.setPadding(0, dp(3), 0, dp(3));
+                    Ui.focusable(t, 6, Ui.BG);
+                    t.setOnClickListener(v -> a.open(new ArticleScreen(a, x)));
+                    box.addView(t);
+                }
+            });
+        });
+    }
     private final java.util.List<TextView> filterChips = new java.util.ArrayList<>();
 
     private boolean keep(String g) {
@@ -70,7 +121,7 @@ public class TvGuideScreen extends Screen {
             bar.addView(t, p);
             filterChips.add(t);
         }
-        bar.addView(Ui.chip(a, "🎟 Prima Fila", v -> a.open(new WebScreen(a, "Sky Prima Fila", "https://www.sky.it/prima-fila"))));
+        bar.addView(Ui.chip(a, "🎟 Prima Fila e prime TV", v -> primaFila()));
         android.widget.HorizontalScrollView hb = new android.widget.HorizontalScrollView(a);
         hb.setHorizontalScrollBarEnabled(false);
         hb.setFocusable(false);
@@ -171,6 +222,42 @@ public class TvGuideScreen extends Screen {
         if (ch == null || ch.length() == 0) {
             list.addView(empty("Guida TV in preparazione: si aggiorna da GitHub ogni 3 ore"));
             return;
+        }
+        // ---- in primo piano su Sky: i programmi da seguire nelle prossime 36 ore, in ordine di orario
+        if (filter == 0 || filter == 2) {
+            java.util.List<Object[]> hl = new java.util.ArrayList<>();
+            long now = System.currentTimeMillis();
+            for (int i = 0; i < ch.length(); i++) {
+                JSONObject c = ch.optJSONObject(i);
+                JSONArray p = c.optJSONArray("p");
+                for (int k = 0; p != null && k < p.length(); k++) {
+                    JSONArray x = p.optJSONArray(k);
+                    if (x.optLong(1) < now) continue;
+                    String t = x.optString(2).toLowerCase(Locale.ITALY);
+                    for (String show : SKY_SHOWS) if (t.startsWith(show)) { hl.add(new Object[]{x.optLong(0), x.optString(2), c.optInt("n"), c.optString("name"), x.optLong(0) <= now}); break; }
+                }
+            }
+            java.util.Collections.sort(hl, (q, w) -> Long.compare((Long) q[0], (Long) w[0]));
+            if (!hl.isEmpty()) {
+                list.addView(SportViews.section(a, "⭐ In primo piano su Sky e TV8"));
+                java.util.Set<String> seen = new java.util.HashSet<>();
+                int n = 0;
+                for (Object[] h : hl) {
+                    if (!seen.add(h[1] + "|" + h[2]) || n >= 8) continue;
+                    n++;
+                    LinearLayout r = Ui.row(a);
+                    r.setGravity(Gravity.CENTER_VERTICAL);
+                    r.setPadding(dp(8), dp(5), dp(8), dp(5));
+                    Ui.focusable(r, 8, 0xFF2A2412);
+                    if (first == null) first = r;
+                    boolean on = (Boolean) h[4];
+                    r.addView(Ui.bold(a, on ? "● ORA" : Espn.when((Long) h[0]), 12, on ? Ui.RED : GOLD), new LinearLayout.LayoutParams(dp(120), ViewGroup.LayoutParams.WRAP_CONTENT));
+                    r.addView(Ui.oneLine(Ui.bold(a, (String) h[1], 13, Ui.TEXT)), Ui.weightW(1));
+                    r.addView(Ui.text(a, "canale " + h[2] + " · " + h[3], 11, Ui.MUTED));
+                    list.addView(r);
+                    list.addView(Ui.space(a, 1, 3));
+                }
+            }
         }
         String lastGroup = "";
         for (int i = 0; i < ch.length(); i++) {

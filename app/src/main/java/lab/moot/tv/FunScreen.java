@@ -136,6 +136,8 @@ public class FunScreen extends Screen {
     private void top() {
         List<View> ps = new java.util.ArrayList<>();
         JSONObject nf = fun != null ? fun.optJSONObject("netflix") : null;
+        JSONObject pl0 = fun != null ? fun.optJSONObject("platforms") : null;
+        if (pl0 != null && pl0.has("Netflix")) nf = null; // c'è la classifica con i titoli italiani: uso quella
         if (nf != null) {
             for (String[] k : new String[][]{{"series", "Serie più viste in Italia"}, {"films", "Film più visti in Italia"}}) {
                 LinearLayout p = panel(k[1], "Netflix");
@@ -153,10 +155,13 @@ public class FunScreen extends Screen {
             for (Iterator<String> it = pl.keys(); it.hasNext(); ) {
                 String k = it.next();
                 if (k.equals("Netflix") && nf != null) continue;
-                LinearLayout p = panel("Top 10 di oggi", k);
+                LinearLayout p = panel("Più visti in Italia", k);
                 JSONArray l = pl.optJSONArray(k);
-                for (int i = 0; l != null && i < l.length(); i++) p.addView(item(i + 1, l.optString(i), null));
-                p.addView(Ui.text(a, "Fonte: FlixPatrol", 10, Ui.FAINT));
+                for (int i = 0; l != null && i < l.length(); i++) {
+                    String[] t = l.optString(i).split(" · ", 2);
+                    p.addView(item(i + 1, t[0], t.length > 1 ? t[1] : null));
+                }
+                p.addView(Ui.text(a, "Popolarità in Italia (JustWatch), titoli italiani", 10, Ui.FAINT));
                 ps.add(p);
             }
         }

@@ -16,7 +16,32 @@ try:
 except Exception as e:
     print("::warning title=Netflix top 10::", e)
 
+# JustWatch: i titoli più popolari in Italia per piattaforma, con il titolo italiano
+JW_Q = """query P($country: Country!, $language: Language!, $first: Int!, $filter: TitleFilter, $sortBy: PopularTitlesSorting!) {
+  popularTitles(country: $country, first: $first, filter: $filter, sortBy: $sortBy) {
+    edges { node { objectType content(country: $country, language: $language) { title originalReleaseYear } } } } }"""
+def jw(pkg, kind=None):
+    flt = {"packages": [pkg]}
+    if kind: flt["objectTypes"] = [kind]
+    body = json.dumps({"query": JW_Q, "variables": {"country": "IT", "language": "it", "first": 10, "filter": flt, "sortBy": "POPULAR"}}).encode()
+    req = urllib.request.Request("https://apis.justwatch.com/graphql", data=body, headers={**UA, "content-type": "application/json"})
+    j = json.loads(urllib.request.urlopen(req, timeout=60).read())
+    out = []
+    for e in j["data"]["popularTitles"]["edges"]:
+        n = e["node"]; c = n.get("content") or {}
+        out.append(c.get("title", "") + " · " + ("serie" if n.get("objectType") == "SHOW" else "film") + (f" ({c['originalReleaseYear']})" if c.get("originalReleaseYear") else ""))
+    return out
+jwp = {}
+for name, pkg in (("Netflix", "nfx"), ("Prime Video", "prv"), ("Disney+", "dnp"), ("Apple TV+", "atp")):
+    try:
+        l = jw(pkg)
+        if l: jwp[name] = l
+    except Exception as e:
+        print(f"::warning title=JustWatch {name}::", str(e)[:200])
+if jwp: res["platforms"] = jwp
+
 try:
+    if jwp: raise RuntimeError("già da JustWatch")
     page = get("https://flixpatrol.com/top10/streaming/italy/")
     plats = {}
     # ogni piattaforma ha un titolo h2/h3 con il nome e una tabella di titoli
