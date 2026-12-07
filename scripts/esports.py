@@ -13,28 +13,24 @@ res = {"at": int(datetime.datetime.now().timestamp() * 1000), "matches": []}
 try:
     j = json.loads(get("https://liquipedia.net/counterstrike/api.php?action=parse&page=Liquipedia:Matches&format=json&prop=text"))
     page = j["parse"]["text"]["*"]
-    i0 = page.find('data-timestamp')
-    print("SNIPPET", re.sub(r"\s+", " ", page[max(0, i0 - 2500):i0 + 2500]))
-    print("::notice title=Esports debug::len", len(page), "ts", page.count("data-timestamp"), "tt", page.count("team-template-text"), "wikitable", page.count("infobox_matches_content"), "match-info", page.count("match-info"), "classes", sorted(set(re.findall(r'class="(match[\w-]*)', page)))[:15])
     seen = set()
-    for blk in re.split(r'<table class="wikitable wikitable-striped infobox_matches_content"', page)[1:]:
-        ts = re.search(r'data-timestamp="(\d+)"', blk)
-        teams = re.findall(r'class="team-template-text"><a[^>]*title="([^"]+)"', blk)
-        if len(teams) < 2:
-            teams = re.findall(r'<span class="team-template-text">(?:<a[^>]*>)?([^<]+)', blk)
-        tour = re.search(r'<div class="tournament-text(?:-flex)?">\s*<a[^>]*title="([^"]+)"[^>]*>([^<]*)</a>', blk)
-        score = re.search(r'<td class="versus"[^>]*>\s*<div[^>]*>\s*([0-9]+\s*:\s*[0-9]+)', blk)
-        bo = re.search(r'<abbr title="Best of (\d+)"', blk)
-        twitch = re.findall(r'data-stream-twitch="([^"]+)"', blk)
-        if not ts or len(teams) < 2: continue
-        t = int(ts.group(1)) * 1000
+    for m in re.finditer(r'<div class="match-ticker-card" data-match-timestamp="(\d+)"', page):
+        blk = page[m.end():m.end() + 9000]
+        nxt = blk.find('<div class="match-ticker-card" data-match-timestamp=')
+        if nxt > 0: blk = blk[:nxt]
+        teams = [html.unescape(t) for t in re.findall(r'<div class="team-name">([^<]+)</div>', blk)]
+        if len(teams) < 2: continue
+        t = int(m.group(1)) * 1000
+        head = re.search(r'match-ticker-card&#95;&#95;header">.*?</span>\s*<div>([^<]*)</div>', blk, re.S)
+        tour = re.search(r'match-ticker-card-tournament.*?title="([^"]+)"', blk, re.S)
+        scores = re.findall(r'opponent-score">\s*(?:<[^>]+>\s*)*(\d+)', blk)
+        bo = re.search(r'Bo(\d)', head.group(1)) if head else None
         key = (teams[0], teams[1], t)
         if key in seen: continue
         seen.add(key)
-        res["matches"].append({"time": t, "a": html.unescape(teams[0]), "b": html.unescape(teams[1]),
-                               "event": html.unescape(tour.group(2) or tour.group(1)) if tour else "",
-                               "score": score.group(1).replace(" ", "") if score else "", "bo": int(bo.group(1)) if bo else 0,
-                               "streams": sorted(set(twitch))[:3]})
+        res["matches"].append({"time": t, "a": teams[0], "b": teams[1], "event": html.unescape(tour.group(1)) if tour else "",
+                               "stage": html.unescape(head.group(1)).strip() if head else "", "score": ":".join(scores[:2]) if len(scores) >= 2 else "",
+                               "bo": int(bo.group(1)) if bo else 0, "streams": []})
     res["matches"].sort(key=lambda m: m["time"])
     res["matches"] = res["matches"][:40]
 except Exception as e:
