@@ -110,7 +110,7 @@ jobs:
       - name: Sonda UTMB (solo struttura dati)
         continue-on-error: true
         run: |
-          for u in "https://api.utmb.world/search/runners?category=general&gender=H&ageGroup=&nationality=&limit=3&offset=0" "https://api.utmb.world/runners/5501305.cristian.soave" "https://api.utmb.world/runners/5501305.cristian.soave/results?lang=it&offset=0&limit=5" "https://api.utmb.world/search/runners?category=general&gender=F&limit=2&offset=0" "https://api.utmb.world/events?lang=it" "https://api.utmb.world/world-series/events?lang=it"; do
+          for u in "https://api.utmb.world/runners/5501305" "https://api.utmb.world/runners/5501305/results?lang=en&offset=0&limit=5" "https://api.utmb.world/search/runners?category=general&search=soave&limit=5&offset=0" "https://api.utmb.world/search/runners?category=20k&search=cristian%20soave&limit=3&offset=0" "https://api.utmb.world/runners/5501305.cristian.soave/results" "https://api.utmb.world/races?lang=en&limit=3" "https://api.utmb.world/search/races?lang=en&limit=3"; do
             code=$(curl -s -o p.json -w "%{http_code}" --max-time 20 -H "accept: application/json" -H "user-agent: Mozilla/5.0" "$u" || echo 000)
             python3 - "$u" "$code" <<'PY' || echo "::notice title=UTMB probe::$code non JSON $u"
           import json,sys
