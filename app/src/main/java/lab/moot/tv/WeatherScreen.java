@@ -65,6 +65,8 @@ public class WeatherScreen extends Screen {
         tickRow.addView(Ui.space(a, 8, 1));
         TextView world = Ui.chip(a, "🌍 Altre città", v -> a.open(new WorldWeatherScreen(a)));
         tickRow.addView(world);
+        tickRow.addView(Ui.space(a, 8, 1));
+        tickRow.addView(Ui.chip(a, "🌞 Sole e pollini", v -> a.open(new SunPollenScreen(a))));
         LinearLayout.LayoutParams tp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tp.setMargins(0, dp(8), 0, 0);
         main.addView(tickRow, tp);

@@ -38,6 +38,8 @@ public class HomeScreen extends Screen {
     @Override public boolean isHome() { return true; }
 
     private Wallpaper wallpaper;
+    private TextView fuelLine;
+    private long lastFuel;
     private WeatherFx fx;
     private TextView airLine;
     private long lastAir;
@@ -145,7 +147,7 @@ public class HomeScreen extends Screen {
             HellasData.Data d = HellasData.cached();
             if (d != null && d.live != null) a.open(new MatchScreen(a, d.live)); else a.open(new HellasScreen(a));
         });
-        info.addView(hellas, new LinearLayout.LayoutParams(dp(280), dp(62)));
+        info.addView(hellas, new LinearLayout.LayoutParams(dp(280), dp(74)));
         info.addView(Ui.space(a, 12, 1));
 
         LinearLayout site = infoCard();
@@ -160,7 +162,7 @@ public class HomeScreen extends Screen {
         siteSub.setPadding(0, dp(4), 0, 0);
         site.addView(siteSub);
         site.setOnClickListener(v -> a.open(new SiteScreen(a)));
-        info.addView(site, new LinearLayout.LayoutParams(dp(260), dp(62)));
+        info.addView(site, new LinearLayout.LayoutParams(dp(260), dp(74)));
         info.addView(Ui.space(a, 12, 1));
 
         LinearLayout crypto = infoCard();
@@ -169,8 +171,11 @@ public class HomeScreen extends Screen {
         cryptoSub = Ui.oneLine(Ui.text(a, "Ξ —", 12, Ui.MUTED));
         cryptoSub.setPadding(0, dp(4), 0, 0);
         crypto.addView(cryptoSub);
-        crypto.setOnClickListener(v -> a.open(new WebScreen(a, "Mercati", "https://www.coingecko.com/it")));
-        info.addView(crypto, new LinearLayout.LayoutParams(dp(250), dp(62)));
+        fuelLine = Ui.oneLine(Ui.text(a, "⛽ —", 11, Ui.FAINT));
+        fuelLine.setPadding(0, dp(2), 0, 0);
+        crypto.addView(fuelLine);
+        crypto.setOnClickListener(v -> a.open(new PricesScreen(a)));
+        info.addView(crypto, new LinearLayout.LayoutParams(dp(260), dp(74)));
         main.addView(info, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         main.addView(Ui.space(a, 1, 12));
@@ -374,6 +379,15 @@ public class HomeScreen extends Screen {
         if (now - lastHellas > (matchSoon ? 60_000 : 15 * 60_000)) { lastHellas = now; loadHellas(); }
         if (now - lastSite > 60_000) { lastSite = now; loadSite(); }
         if (now - lastNews > 5 * 60_000) { lastNews = now; loadHeadlines(); }
+        if (now - lastFuel > 60 * 60_000) {
+            lastFuel = now;
+            Backend.api("/api/data?name=prices", 60 * 60_000, (o, saved) -> {
+                JSONObject f = o != null ? o.optJSONObject("fuel") : null;
+                if (f == null || fuelLine == null) return;
+                JSONObject b = f.optJSONObject("benzina"), d = f.optJSONObject("diesel");
+                fuelLine.setText(String.format(Locale.ITALY, "⛽ Benzina %.3f · Diesel %.3f", b != null ? b.optDouble("self") : 0, d != null ? d.optDouble("self") : 0));
+            });
+        }
         if (now - lastAir > 20 * 60_000) { lastAir = now; loadAir(); }
     }
 

@@ -42,6 +42,7 @@ public class QuakeScreen extends Screen {
     private LinearLayout near, latest, strong;
     private long loadedAt;
     private View first;
+    private View worldChip;
 
     public QuakeScreen(MainActivity a) { super(a); }
 
@@ -52,6 +53,11 @@ public class QuakeScreen extends Screen {
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Terremoti · INGV", "Dati ufficiali INGV in diretta · aggiornati ogni 5 minuti · OK per la scheda dell'evento", 0xFFFF8A3D));
+        LinearLayout qbar = Ui.row(a);
+        worldChip = Ui.chip(a, "🌍 Nel mondo · mappa e danni", v -> a.open(new WorldQuakeScreen(a)));
+        qbar.addView(worldChip);
+        main.addView(qbar);
+        main.addView(Ui.space(a, 1, 8));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         near = Ui.panel(a);
@@ -67,7 +73,7 @@ public class QuakeScreen extends Screen {
         return root;
     }
 
-    @Override public View firstFocus() { return first; }
+    @Override public View firstFocus() { return first != null ? first : worldChip; }
     @Override public void tick() { super.tick(); refresh(); }
 
     @Override

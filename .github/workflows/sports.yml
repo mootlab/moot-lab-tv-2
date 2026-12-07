@@ -34,3 +34,24 @@ jobs:
         run: |
           python3 scripts/epg_feed.py epg.json
           python3 scripts/d1_put.py epg_ext epg.json
+
+      - name: Siti più visitati al mondo (Tranco)
+        if: env.APP_KEY != ''
+        continue-on-error: true
+        run: |
+          python3 scripts/top_sites.py top.json
+          python3 scripts/d1_put.py topsites_ext top.json
+
+      - name: Carburanti Verona e costi della vita
+        if: env.APP_KEY != ''
+        continue-on-error: true
+        run: |
+          python3 scripts/fuel_costs.py fuel.json
+          python3 scripts/d1_put.py prices_ext fuel.json
+
+      - name: Svago (Netflix, piattaforme, Spotify)
+        if: env.APP_KEY != ''
+        continue-on-error: true
+        run: |
+          python3 scripts/entertainment.py fun.json
+          python3 scripts/d1_put.py fun_ext fun.json

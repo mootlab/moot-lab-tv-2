@@ -29,7 +29,12 @@ public class NerdScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Nerd", "Giochi gratis · hardware & gaming · prossimi lanci spaziali", 0xFF8E7CFF));
+        main.addView(header("Nerd", "Giochi gratis · hardware, software e cybersecurity (ogni 10 minuti) · lanci spaziali", 0xFF8E7CFF));
+        LinearLayout nbar = Ui.row(a);
+        topChip = Ui.chip(a, "🌐 Siti più visitati al mondo", v -> a.open(new TopSitesScreen(a)));
+        nbar.addView(topChip);
+        main.addView(nbar);
+        main.addView(Ui.space(a, 1, 8));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         LinearLayout left = Ui.panel(a);
@@ -48,7 +53,8 @@ public class NerdScreen extends Screen {
         return root;
     }
 
-    @Override public View firstFocus() { return first; }
+    private View topChip;
+    @Override public View firstFocus() { return first != null ? first : topChip; }
     @Override public void tick() { super.tick(); refresh(); }
 
     @Override
@@ -155,7 +161,12 @@ public class NerdScreen extends Screen {
     // ------------------------------------------------------------------ hardware & gaming news
 
     private static final String[] HW_FEEDS = {
+            "https://www.hwupgrade.it/rss_hwup.xml",
+            "https://www.tomshw.it/feed/",
             Rss.googleNews("(site:hwupgrade.it OR site:tomshw.it) when:2d"),
+            Rss.googleNews("(\"scheda madre\" OR motherboard OR chipset OR \"nuova GPU\" OR \"nuovo processore\" OR RTX OR \"Arc\" OR \"Snapdragon\") when:2d"),
+            Rss.googleNews("(cybersecurity OR ransomware OR vulnerabilità OR \"attacco hacker\" OR \"aggiornamento di sicurezza\" OR malware) when:2d"),
+            Rss.googleNews("(Windows OR Linux OR macOS OR driver OR software) (aggiornamento OR rilascio OR novità) when:2d"),
             Rss.googleNews("(NVIDIA OR GeForce OR AMD OR Radeon OR Ryzen OR Intel) (GPU OR CPU OR \"scheda video\" OR processore OR driver) when:2d"),
             Rss.googleNews("(Steam OR \"Steam Deck\" OR Valve OR \"saldi Steam\") when:3d"),
             Rss.googleNews("(site:multiplayer.it OR site:everyeye.it OR site:spaziogames.it) when:1d"),
@@ -165,7 +176,7 @@ public class NerdScreen extends Screen {
         Net.POOL.execute(() -> {
             java.util.List<java.util.List<Rss.Item>> lists = new java.util.ArrayList<>();
             for (String f : HW_FEEDS) lists.add(Rss.parse(Net.sync("news-" + f, f, null, 9 * 60_000), ""));
-            final java.util.List<Rss.Item> items = Rss.merge(lists, 8);
+            final java.util.List<Rss.Item> items = Rss.merge(lists, 12);
             Net.MAIN.post(() -> renderHw(items));
         });
     }

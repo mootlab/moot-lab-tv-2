@@ -29,6 +29,18 @@ CHANNELS = [
     (52, "DMAX", ["dmax"], "Lifestyle"), (54, "Rai Storia", ["rai storia"], "Cultura"), (55, "Mediaset Extra", ["mediaset extra"], "Film e serie"),
     (56, "HGTV", ["hgtv"], "Lifestyle"), (57, "Rai Scuola", ["rai scuola"], "Cultura"), (58, "Rai Sport", ["rai sport"], "Sport"),
     (59, "Motor Trend", ["motor trend"], "Lifestyle"),
+    # Sky, Eurosport e DAZN (a pagamento): riconosciuti dall'id del file XMLTV
+    (108, "Sky Uno", ["id:Sky.Uno.it"], "Sky"), (110, "Sky Atlantic", ["id:Sky.Atlantic.it"], "Sky"), (112, "Sky Serie", ["id:Sky.Serie.it"], "Sky"),
+    (114, "Sky Investigation", ["id:Sky.Investigation.it"], "Sky"), (116, "Sky Crime", ["id:Sky.Crime.it"], "Sky"), (118, "Sky Collection", ["id:Sky.Collection.it"], "Sky"),
+    (120, "Sky Arte", ["id:Sky.Arte.it"], "Sky"), (122, "Sky Documentaries", ["id:Sky.Documentaries.it"], "Sky"), (124, "Sky Nature", ["id:Sky.Nature.it"], "Sky"), (125, "Sky Adventure", ["id:Sky.Adventure.it"], "Sky"),
+    (301, "Sky Cinema Uno", ["id:Sky.Cinema.Uno.it"], "Sky Cinema"), (302, "Sky Cinema Due", ["id:Sky.Cinema.Due.it"], "Sky Cinema"), (303, "Sky Cinema Collection", ["id:Sky.Cinema.Collection.it"], "Sky Cinema"),
+    (304, "Sky Cinema Family", ["id:Sky.Cinema.Family.it"], "Sky Cinema"), (305, "Sky Cinema Action", ["id:Sky.Cinema.Action.it"], "Sky Cinema"), (306, "Sky Cinema Suspense", ["id:Sky.Cinema.Suspense.it"], "Sky Cinema"),
+    (307, "Sky Cinema Romance", ["id:Sky.Cinema.Romance.it"], "Sky Cinema"), (308, "Sky Cinema Drama", ["id:Sky.Cinema.Drama.it"], "Sky Cinema"), (309, "Sky Cinema Comedy", ["id:Sky.Cinema.Comedy.it"], "Sky Cinema"),
+    (200, "Sky Sport 24", ["id:Sky.Sport.24.it"], "Sky Sport"), (201, "Sky Sport Uno", ["id:Sky.Sport.Uno.it"], "Sky Sport"), (202, "Sky Sport Calcio", ["id:Sky.Sport.Calcio.it"], "Sky Sport"),
+    (203, "Sky Sport Tennis", ["id:Sky.Sport.Tennis.it"], "Sky Sport"), (204, "Sky Sport Arena", ["id:Sky.Sport.Arena.it"], "Sky Sport"), (205, "Sky Sport Max", ["id:Sky.Sport.Max.it"], "Sky Sport"),
+    (206, "Sky Sport Mix", ["id:Sky.Sport.Mix.it"], "Sky Sport"), (207, "Sky Sport F1", ["id:Sky.Sport.F1.it"], "Sky Sport"), (208, "Sky Sport MotoGP", ["id:Sky.Sport.MotoGP.it"], "Sky Sport"),
+    (209, "Sky Sport NBA", ["id:Sky.Sport.NBA.it"], "Sky Sport"), (210, "Eurosport", ["id:Eurosport.Italia.it", "eurosport 1", "eurosport"], "Eurosport e DAZN"),
+    (211, "Eurosport 2", ["id:Eurosport.2.Italia.it", "eurosport 2"], "Eurosport e DAZN"), (214, "DAZN 1", ["id:DAZN.1.it.it", "dazn 1"], "Eurosport e DAZN"), (215, "DAZN 2", ["id:DAZN.2.it.it", "dazn 2"], "Eurosport e DAZN"),
 ]
 norm = lambda s: re.sub(r"\s+", " ", re.sub(r"[^a-z0-9!.,+ ]", " ", s.lower().replace("hd", " "))).strip()
 
@@ -58,9 +70,12 @@ def main(out_path):
         print("::warning title=Guida TV::nessuna fonte raggiungibile", err); sys.exit(1)
     # 1) canali: id nel file → nostro canale
     ids = {}
-    want = {n: (num, name, grp) for num, name, alts, grp in CHANNELS for n in alts}
+    want = {n: (num, name, grp) for num, name, alts, grp in CHANNELS for n in alts if not n.startswith("id:")}
+    want_id = {n[3:]: num for num, name, alts, grp in CHANNELS for n in alts if n.startswith("id:")}
     for ev, el in ET.iterparse(io.BytesIO(data), events=("end",)):
         if el.tag == "channel":
+            if el.get("id") in want_id and want_id[el.get("id")] not in ids.values():
+                ids[el.get("id")] = want_id[el.get("id")]; el.clear(); continue
             for dn in el.findall("display-name"):
                 k = norm(dn.text or "")
                 k = re.sub(r"\b(it|italia|\.it)$", "", k).strip() if k not in want else k
@@ -86,7 +101,7 @@ def main(out_path):
                 t = (el.findtext("title") or "").strip()
                 d = (el.findtext("desc") or "").strip()
                 c = (el.findtext("category") or "").strip()
-                progs.setdefault(num, []).append([a, b, t[:90], c[:30], d[:220]])
+                progs.setdefault(num, []).append([a, b, t[:90], c[:30], d[:220] if num < 100 else d[:120]])
         el.clear()
     chans = []
     for num, name, alts, grp in CHANNELS:

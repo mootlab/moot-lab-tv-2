@@ -24,6 +24,19 @@ public class TvGuideScreen extends Screen {
     private LinearLayout list, right;
     private final java.util.List<TextView> modeChips = new java.util.ArrayList<>();
     private int mode = 0; // 0 stasera, 1 adesso
+    private int filter = 0; // 0 tutti, 1 chiaro, 2 Sky, 3 film, 4 sport
+    private final java.util.List<TextView> filterChips = new java.util.ArrayList<>();
+
+    private boolean keep(String g) {
+        boolean pay = g.startsWith("Sky") || g.startsWith("Eurosport");
+        switch (filter) {
+            case 1: return !pay;
+            case 2: return g.startsWith("Sky");
+            case 3: return g.equals("Film e serie") || g.equals("Sky Cinema");
+            case 4: return g.equals("Sport") || g.equals("Sky Sport") || g.startsWith("Eurosport");
+            default: return true;
+        }
+    }
     private JSONObject data;
     private long loadedAt;
     private View first;
@@ -36,7 +49,7 @@ public class TvGuideScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Guida TV", "Canali in chiaro · OK su un canale per la programmazione di tutta la giornata", GOLD));
+        main.addView(header("Guida TV", "In chiaro, Sky, Sky Cinema, Sky Sport, Eurosport e DAZN · OK su un canale per tutta la giornata", GOLD));
         LinearLayout bar = Ui.row(a);
         String[] modes = {"🌙 Stasera in TV", "▶ In onda adesso"};
         for (int i = 0; i < modes.length; i++) {
@@ -47,7 +60,22 @@ public class TvGuideScreen extends Screen {
             bar.addView(t, p);
             modeChips.add(t);
         }
-        main.addView(bar);
+        bar.addView(Ui.space(a, 12, 1));
+        String[] fl = {"Tutti", "📺 In chiaro", "Sky", "🎬 Film (Sky Cinema e chiaro)", "⚽ Sport (Sky, Eurosport, DAZN)"};
+        for (int i = 0; i < fl.length; i++) {
+            final int f = i;
+            TextView t = Ui.chip(a, fl[i], v -> { filter = f; paintModes(); render(); });
+            LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            p.setMargins(0, 0, dp(6), 0);
+            bar.addView(t, p);
+            filterChips.add(t);
+        }
+        bar.addView(Ui.chip(a, "🎟 Prima Fila", v -> a.open(new WebScreen(a, "Sky Prima Fila", "https://www.sky.it/prima-fila"))));
+        android.widget.HorizontalScrollView hb = new android.widget.HorizontalScrollView(a);
+        hb.setHorizontalScrollBarEnabled(false);
+        hb.setFocusable(false);
+        hb.addView(bar);
+        main.addView(hb);
         main.addView(Ui.space(a, 1, 8));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
@@ -92,6 +120,11 @@ public class TvGuideScreen extends Screen {
             TextView t = modeChips.get(i);
             t.setTextColor(i == mode ? 0xFF000000 : Ui.TEXT);
             Ui.focusable(t, 18, i == mode ? GOLD : Ui.SURFACE_2);
+        }
+        for (int i = 0; i < filterChips.size(); i++) {
+            TextView t = filterChips.get(i);
+            t.setTextColor(i == filter ? 0xFF000000 : Ui.TEXT);
+            Ui.focusable(t, 18, i == filter ? 0xFF4FA3FF : Ui.SURFACE_2);
         }
     }
 
@@ -145,6 +178,7 @@ public class TvGuideScreen extends Screen {
             JSONArray p = c.optJSONArray("p");
             if (p == null || p.length() == 0) continue;
             String g = c.optString("g");
+            if (!keep(g)) continue;
             if (!g.equals(lastGroup)) { lastGroup = g; list.addView(SportViews.section(a, g)); }
             list.addView(row(c, p));
             list.addView(Ui.space(a, 1, 3));
