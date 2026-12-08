@@ -193,8 +193,10 @@ public class CalendarScreen extends Screen {
         for (int i = 0; b != null && i < b.length(); i++) {
             JSONObject x = b.optJSONObject(i);
             if (md.equals(x.optString("md"))) {
-                int yr = x.optInt("year");
-                out.add(x.optString("name") + (yr > 0 ? " (" + (c.get(Calendar.YEAR) - yr) + " anni)" : ""));
+                int yr = x.optInt("year"), n = c.get(Calendar.YEAR) - yr;
+                if ("anniversary".equals(x.optString("kind")))   // anniversario di matrimonio: "💍 Anniversario di matrimonio di … · 6 anni"
+                    out.add("💍 Anniversario di matrimonio di " + x.optString("name") + (yr > 0 ? " · " + n + (n == 1 ? " anno" : " anni") : ""));
+                else out.add("🎂 Compleanno di " + x.optString("name") + (yr > 0 ? " (" + n + " anni)" : ""));
             }
         }
         return out;
@@ -381,7 +383,7 @@ public class CalendarScreen extends Screen {
         today.addView(Ui.bold(a, DOW_LONG[now.get(Calendar.DAY_OF_WEEK)] + " " + now.get(Calendar.DAY_OF_MONTH) + " " + MONTHS[now.get(Calendar.MONTH)].toLowerCase(Locale.ITALY), 18, Ui.TEXT));
         String hol = holiday(now);
         if (hol != null) today.addView(Ui.text(a, "🎉 " + hol, 12, HOLIDAY));
-        for (String b : birthdays(now)) today.addView(Ui.text(a, "🎂 Compleanno di " + b, 12, PINK));
+        for (String b : birthdays(now)) today.addView(Ui.text(a, b, 12, PINK));
         side.addView(today);
         side.addView(Ui.space(a, 1, 8));
 
@@ -441,7 +443,7 @@ public class CalendarScreen extends Screen {
             List<String> items = new ArrayList<>();
             String h = holiday(x);
             if (h != null) items.add("🎉 " + h);
-            for (String b : birthdays(x)) items.add("🎂 " + b);
+            for (String b : birthdays(x)) items.add(b.replace("Compleanno di ", ""));
             for (String e : events(x)) items.add("📌 " + e);
             for (String e : deadlines(x)) items.add("⏰ " + e);
             for (String it : items) {
@@ -465,7 +467,7 @@ public class CalendarScreen extends Screen {
         int lines = 0;
         String h = holiday(c);
         if (h != null) { detail.addView(Ui.text(a, "🎉 " + h, 12, HOLIDAY)); lines++; }
-        for (String b : birthdays(c)) { detail.addView(Ui.text(a, "🎂 Compleanno di " + b, 12, PINK)); lines++; }
+        for (String b : birthdays(c)) { detail.addView(Ui.text(a, b, 12, PINK)); lines++; }
         for (String e : events(c)) { detail.addView(Ui.text(a, "📌 " + e, 12, Ui.BLUE)); lines++; }
         for (String e : deadlines(c)) { detail.addView(Ui.text(a, "⏰ Scadenza: " + e, 12, Ui.ORANGE)); lines++; }
         String s = shift(c);

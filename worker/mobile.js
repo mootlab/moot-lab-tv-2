@@ -356,6 +356,7 @@ export async function newsAlerts(env, state) {
       const k = ymd(d), md = k.slice(5);
       for (const b of cal.birthdays || []) if (b.md === md) {
         const age = b.year ? ` (${d.getFullYear() - b.year} anni)` : "";
+        if (b.kind === "anniversary") { await alert(env, "an:" + k + ":" + b.name + ":" + off, `💍 <b>${word}</b> è l'anniversario di matrimonio di <b>${h(b.name)}</b>${age}`, { title: "💍 Anniversario", body: `${word}: ${b.name}${age}`, tag: "an" + k }, 48); continue; }
         await alert(env, "bd:" + k + ":" + b.name + ":" + off, `🎂 <b>${word}</b> è il compleanno di <b>${h(b.name)}</b>${age}`, { title: "🎂 Compleanno", body: `${word}: ${b.name}${age}`, tag: "bd" + k }, 48);
       }
       for (const e of cal.events || []) if (e.date === k) {
