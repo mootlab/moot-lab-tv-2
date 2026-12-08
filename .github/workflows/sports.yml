@@ -68,3 +68,11 @@ jobs:
         run: |
           python3 scripts/serie_c.py seriec.json
           python3 scripts/d1_put.py seriec_ext seriec.json
+      - name: Cyber sicurezza (siti, vulnerabilità, Cloudflare Radar)
+        if: env.APP_KEY != ''
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 scripts/cyber.py cyber.json
+          python3 scripts/d1_put.py cyber_ext cyber.json

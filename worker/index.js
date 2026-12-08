@@ -138,7 +138,7 @@ export default {
     if (url.pathname === "/api/ext" && req.method === "POST") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
       const name = url.searchParams.get("name") || "";
-      if (!["sports_ext", "speed_ext", "epg_ext", "topsites_ext", "prices_ext", "fun_ext", "esports_ext", "wp_ext", "seriec_ext"].includes(name)) return json({ error: "nome non valido" }, 400);
+      if (!["sports_ext", "speed_ext", "epg_ext", "topsites_ext", "prices_ext", "fun_ext", "esports_ext", "wp_ext", "seriec_ext", "cyber_ext"].includes(name)) return json({ error: "nome non valido" }, 400);
       const body = await req.text();
       try { JSON.parse(body); } catch (e) { return json({ error: "JSON non valido" }, 400); }
       await env.KV.put(name, body);
@@ -150,10 +150,17 @@ export default {
     if (url.pathname === "/api/data") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       const name = url.searchParams.get("name") || "";
-      if (!["topsites", "prices", "fun", "esports", "wp", "seriec"].includes(name)) return json({ error: "nome non valido" }, 400);
+      if (!["topsites", "prices", "fun", "esports", "wp", "seriec", "cyber"].includes(name)) return json({ error: "nome non valido" }, 400);
       // WordPress (programmati, bozze): solo per Cri, non nell'app dei genitori
-      if (name === "wp" && env.FAMILY) return json({ error: "non disponibile" }, 404);
+      if ((name === "wp" || name === "cyber") && env.FAMILY) return json({ error: "non disponibile" }, 404);
       return json((await env.KV.get(name + "_ext", "json")) || {});
+    }
+
+    // chi sono su internet: IP pubblico, operatore e città visti da Cloudflare (per la scheda Cyber sicurezza; solo mia)
+    if (url.pathname === "/api/whoami") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      const cf = req.cf || {};
+      return json({ ip: req.headers.get("cf-connecting-ip") || "", isp: cf.asOrganization || "", asn: cf.asn || 0, city: cf.city || "", country: cf.country || "", colo: cf.colo || "", tls: cf.tlsVersion || "", http: cf.httpProtocol || "" });
     }
 
     if (url.pathname === "/api/air") {
