@@ -242,7 +242,29 @@ public class FlightsScreen extends Screen {
         } catch (Exception ignored) { }
         if (n == 0) side.addView(Ui.bold(a, "✅ Nessun aereo in emergenza in questo momento", 12, Ui.GREEN));
         // elisoccorso di Verona (base all'ospedale di Borgo Trento) ed elicotteri in volo adesso
-        side.addView(SportViews.section(a, "🚑 Elisoccorso Verona oggi: " + up + " decolli · " + down + " rientri"));
+        side.addView(SportViews.section(a, "🚑 Elisoccorso Verona (base Borgo Trento)"));
+        // missioni: una missione = decollo + rientro alla base
+        JSONArray hd = board != null ? board.optJSONArray("heliDays") : null;
+        int today = Math.max(up, down), yest = 0, week = 0;
+        for (int i = 0; hd != null && i < hd.length(); i++) {
+            JSONObject d = hd.optJSONObject(i);
+            if (i == 1) yest = d.optInt("trips");
+            week += i == 0 ? today : d.optInt("trips");
+        }
+        LinearLayout kp = Ui.row(a);
+        for (Object[] k : new Object[][]{{"Oggi", today}, {"Ieri", yest}, {"7 giorni", week}}) {
+            LinearLayout c = Ui.col(a);
+            c.setGravity(Gravity.CENTER_HORIZONTAL);
+            c.setPadding(dp(6), dp(6), dp(6), dp(6));
+            Ui.focusable(c, 10, Ui.SURFACE);
+            c.addView(Ui.bold(a, String.valueOf(k[1]), 22, 0xFFFFD23F));
+            c.addView(Ui.text(a, (String) k[0], 11, Ui.MUTED));
+            LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            kl.setMargins(0, 0, dp(6), 0);
+            kp.addView(c, kl);
+        }
+        side.addView(kp);
+        side.addView(Ui.text(a, "Missioni (decollo e rientro a Borgo Trento) · oggi " + up + " decolli e " + down + " rientri visti", 10, Ui.FAINT));
         for (int i = he == null ? -1 : he.length() - 1, k = 0; i >= 0 && k < 6; i--) {
             JSONObject h = he.optJSONObject(i);
             String kd = h.optString("kind");
@@ -278,7 +300,8 @@ public class FlightsScreen extends Screen {
         String name = Ui.or(cs, x.optString("r"));
         LinearLayout top = Ui.row(a);
         top.addView(Ui.oneLine(Ui.bold(a, (h ? "🚁 " : "✈️ ") + name + (x.optString("r").isEmpty() || name.equals(x.optString("r")) ? "" : " · " + x.optString("r")), 13, emerg ? Ui.RED : h ? Ui.ACCENT : Ui.TEXT)), Ui.weightW(1));
-        top.addView(Ui.text(a, String.format(Locale.ITALY, "%.0f km", dist(x)), 11, Ui.MUTED));
+        double[] fh = fromHome(x.optDouble("lat"), x.optDouble("lon"));
+        top.addView(Ui.text(a, String.format(Locale.ITALY, "guarda a %s (%.0f°) · %.0f km", compass(fh[1]), fh[1], fh[0]), 11, Ui.ACCENT));
         r.addView(top);
         String route = cs.isEmpty() ? "" : routes.get(cs);
         String alt = "ground".equals(x.optString("alt_baro")) ? "a terra" : x.optInt("alt_baro") > 0 ? String.format(Locale.ITALY, "%,d m", Math.round(x.optInt("alt_baro") * 0.3048)) : "";
@@ -294,37 +317,85 @@ public class FlightsScreen extends Screen {
         return r;
     }
 
-    /** Radar: Verona al centro, cerchi ogni 20 km, aerei orientati secondo la rotta. */
+    /** Distanza (km) e direzione di bussola (gradi) da casa a un punto. */
+    static double[] fromHome(double lat, double lon) {
+        double dy = (lat - Config.LAT) * 111.0, dx = (lon - Config.LON) * Math.cos(Math.toRadians(Config.LAT)) * 111.0;
+        double brg = (Math.toDegrees(Math.atan2(dx, dy)) + 360) % 360;
+        return new double[]{Math.hypot(dx, dy), brg};
+    }
+
+    static String compass(double brg) {
+        String[] d = {"N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"};
+        return d[(int) Math.round(brg / 22.5) % 16];
+    }
+
+    /**
+     * Radar con casa al centro, girato come la TV: in alto c'è la direzione verso cui guardi quando sei davanti allo schermo
+     * (Config.TV_FACING, es. 90° = est). Così un aereo in alto a destra lo trovi guardando fuori in quella direzione.
+     */
     static final class Radar extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final List<JSONObject> ac = new ArrayList<>();
+        // {nome, lat, lon}
+        private static final Object[][] PLACES = {
+                {"✈ Catullo", 45.3957, 10.8885}, {"Verona centro", 45.4384, 10.9916}, {"🚑 Borgo Trento", 45.4487, 10.9862},
+                {"Villafranca", 45.3537, 10.8441}, {"Lago di Garda", 45.60, 10.66}, {"Monte Baldo", 45.73, 10.85},
+                {"Lessinia", 45.62, 11.03}, {"San Bonifacio", 45.3960, 11.2730}, {"Vicenza", 45.5455, 11.5354},
+                {"Legnago", 45.1929, 11.3110}, {"Mantova", 45.1564, 10.7914}, {"Rovereto", 45.8904, 11.0400},
+                {"Trento", 46.0679, 11.1211}, {"Brescia", 45.5416, 10.2118}, {"Padova", 45.4064, 11.8768},
+        };
         Radar(Context c) { super(c); }
         void set(List<JSONObject> l) { ac.clear(); ac.addAll(l); invalidate(); }
 
         @Override
         protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 * 0.92f;
+            float w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 * 0.86f;
             float kmPx = R / 60f;
+            double up = Config.TV_FACING;
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(Math.max(1, w / 600));
             p.setColor(0xFF1E3A5F);
             for (int k = 1; k <= 3; k++) c.drawCircle(cx, cy, kmPx * 20 * k, p);
-            c.drawLine(cx - R, cy, cx + R, cy, p);
-            c.drawLine(cx, cy - R, cx, cy + R, p);
             p.setStyle(Paint.Style.FILL);
-            p.setTextSize(Math.max(18, w / 40));
-            p.setColor(0xFF4FA3FF);
-            c.drawCircle(cx, cy, Math.max(4, w / 120), p);
-            c.drawText("Verona ✈ Catullo", cx + w / 80, cy - w / 80, p);
+            float ts = Math.max(16, w / 48);
+            // punti cardinali sul bordo
+            for (int k = 0; k < 8; k++) {
+                double b = k * 45, a = Math.toRadians(b - up);
+                String lab = new String[]{"N", "NE", "E", "SE", "S", "SO", "O", "NO"}[k];
+                p.setTextSize(k % 2 == 0 ? ts * 1.25f : ts);
+                p.setColor(k % 2 == 0 ? 0xFF8FB8E8 : 0xFF4A6A90);
+                float tx = cx + (float) Math.sin(a) * (R + ts * 1.1f), ty = cy - (float) Math.cos(a) * (R + ts * 1.1f);
+                c.drawText(lab, tx - p.measureText(lab) / 2, ty + p.getTextSize() / 3, p);
+            }
+            p.setTextSize(ts * 0.85f);
             p.setColor(0xFF2B4A70);
             for (int k = 1; k <= 3; k++) c.drawText((20 * k) + " km", cx + 4, cy - kmPx * 20 * k + p.getTextSize(), p);
-            p.setColor(0xFF556B8A);
-            c.drawText("Lago di Garda", cx - kmPx * 32, cy - kmPx * 4, p);
-            c.drawText("Lessinia", cx + kmPx * 8, cy - kmPx * 26, p);
+            // città e riferimenti (quelli lontani restano sul bordo con la distanza)
+            p.setTextSize(ts * 0.9f);
+            for (Object[] pl : PLACES) {
+                double[] fh = fromHome((Double) pl[1], (Double) pl[2]);
+                double a = Math.toRadians(fh[1] - up), d = Math.min(fh[0], 60) * kmPx;
+                float px = cx + (float) (Math.sin(a) * d), py = cy - (float) (Math.cos(a) * d);
+                boolean far = fh[0] > 60;
+                p.setColor(far ? 0xFF3E5878 : 0xFF6A86A8);
+                c.drawCircle(px, py, Math.max(2.5f, w / 300), p);
+                String t = pl[0] + (far ? " " + Math.round(fh[0]) + " km" : "");
+                c.drawText(t, px + 6, py - 4, p);
+            }
+            // casa
+            p.setColor(0xFF4FA3FF);
+            c.drawCircle(cx, cy, Math.max(5, w / 110), p);
+            p.setTextSize(ts);
+            c.drawText("🏠 casa", cx + w / 90, cy + ts * 1.3f, p);
+            p.setTextSize(ts * 0.85f);
+            p.setColor(0xFF8FB8E8);
+            String top = "⬆ davanti a te: " + compass(up);
+            c.drawText(top, 6, ts, p);
             for (JSONObject x : ac) {
-                double dx = (x.optDouble("lon") - VRN_LON) * Math.cos(Math.toRadians(VRN_LAT)) * 111.0, dy = (x.optDouble("lat") - VRN_LAT) * 111.0;
-                float px = cx + (float) dx * kmPx, py = cy - (float) dy * kmPx;
-                if (Math.hypot(px - cx, py - cy) > R) continue;
+                double[] fh = fromHome(x.optDouble("lat"), x.optDouble("lon"));
+                if (fh[0] > 60) continue;
+                double a = Math.toRadians(fh[1] - up);
+                float px = cx + (float) (Math.sin(a) * fh[0] * kmPx), py = cy - (float) (Math.cos(a) * fh[0] * kmPx);
                 String sq = x.optString("squawk");
                 boolean em = sq.equals("7700") || sq.equals("7600") || sq.equals("7500");
                 boolean hel = heli(x);
@@ -332,7 +403,7 @@ public class FlightsScreen extends Screen {
                 float s = Math.max(9, w / 70);
                 c.save();
                 c.translate(px, py);
-                c.rotate((float) x.optDouble("track", 0));
+                c.rotate((float) (x.optDouble("track", 0) - up));
                 Path pa = new Path();
                 pa.moveTo(0, -s); pa.lineTo(s * 0.6f, s * 0.8f); pa.lineTo(0, s * 0.4f); pa.lineTo(-s * 0.6f, s * 0.8f); pa.close();
                 c.drawPath(pa, p);

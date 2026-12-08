@@ -17,6 +17,8 @@ public final class Config {
     // ---- Posizione (casa / percorso scooter verso Borgo Trento) ----
     public static final double LAT = GENITORI ? 45.44 : 45.43;    // genitori: CAP 37131 (Borgo Venezia) · noi: CAP 37132
     public static final double LON = GENITORI ? 11.02 : 11.04;
+    /** Dove guardi quando sei davanti alla TV (gradi di bussola): da noi la TV è sulla parete est, quindi 90. Genitori: nord in alto. */
+    public static final double TV_FACING = GENITORI ? 0 : 90;
     public static final String CITY = GENITORI ? "Verona 37131" : "Verona 37132";
 
     // ---- Tragitto casa-lavoro (lunedì-venerdì): noi in scooter, la mamma in bici verso Borgo Venezia (~2 km) ----

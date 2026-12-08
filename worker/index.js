@@ -1547,6 +1547,8 @@ const SERVICE = [
   { k: "service", what: "Tagliando completo", km: 5000, days: 365 },
   { k: "cassette", what: "Pacco pignoni e corone", km: 9000 },
   { k: "cables", what: "Cavi e guaine / spurgo freni", km: 6000, days: 365 },
+  { k: "bolts", what: "Controllo serraggi e ruote", km: 1000, days: 90 },
+  { k: "fit", what: "Messa in sella (bike fit)", days: 730 },
 ];
 
 function buildGarage(g, bk) {
@@ -1573,6 +1575,7 @@ function buildGarage(g, bk) {
         leftKm: sv.km ? sv.km - sinceKm : null, leftDays: sv.days && last ? sv.days - days : null, pct: Math.round(pct * 100), status: pct >= 1 ? "due" : pct >= 0.85 ? "soon" : "ok" };
     }).sort((x, y) => y.pct - x.pct);
     return { id: b.id, name: b.name || "Bici", model: b.model || "", year: b.year || "", size: b.size || "", type: b.type || "", notes: b.notes || "", km, linked: !!s, stravaName: s ? s.name : "",
+      dream: !!b.dream, since: b.since || "",
       items, log: log.slice(-8).reverse(), due: items.filter((i) => i.status === "due").length, soon: items.filter((i) => i.status === "soon").length };
   });
 }

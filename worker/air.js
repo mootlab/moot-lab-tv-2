@@ -78,5 +78,15 @@ export async function airWatch(env) {
 
 export async function airLog(env) {
   const log = (await env.KV.get("airlog:" + today(), "json")) || { flights: [], heli: [] };
-  return { at: Date.now(), flights: log.flights, heli: log.heli };
+  // elisoccorso: missioni degli ultimi 7 giorni. La base è Borgo Trento: una missione = decollo + rientro,
+  // quindi conto il massimo tra decolli e rientri (se un passaggio non viene visto, la missione conta lo stesso)
+  const heliDays = [];
+  const base = new Date(today() + "T12:00:00Z");
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(base.getTime() - i * 86400000).toISOString().slice(0, 10);
+    const l = i === 0 ? log : (await env.KV.get("airlog:" + d, "json")) || { heli: [] };
+    const up = (l.heli || []).filter((h) => h.kind === "decollo").length, down = (l.heli || []).filter((h) => h.kind === "atterraggio").length;
+    heliDays.push({ d, up, down, trips: Math.max(up, down) });
+  }
+  return { at: Date.now(), flights: log.flights, heli: log.heli, heliDays };
 }
