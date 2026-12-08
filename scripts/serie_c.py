@@ -61,6 +61,11 @@ for k, (pos, letter) in enumerate(heads):
         n = [int(x) for x in re.findall(r">\s*(-?\d+)\s*<", m.group(4))]
         rows.append({"pos": int(m.group(1)), "team": html.unescape(m.group(2)), "pts": int(m.group(3)), "g": n[0], "w": n[1], "d": n[2], "l": n[3], "gf": n[4], "ga": n[5], "gd": n[6]})
     if len(rows) >= 15:
+        have = {r["pos"] for r in rows}
+        miss = [x for x in range(1, max(have) + 2) if x not in have and x <= 20]
+        if miss:
+            j = seg.find(f'>{miss[0]}</div>', seg.find(rows[min(len(rows), miss[0]) - 2]["team"]) if miss[0] > 1 else 0)
+            print(f"::warning title=Serie C girone {letter}::manca la posizione {miss} · " + re.sub(r"\s+", " ", seg[max(0, j - 200):j + 700]))
         groups.append(rows)
         letters.append(letter)
 out = {"at": int(datetime.datetime.now().timestamp() * 1000), "season": season, "source": URL,
