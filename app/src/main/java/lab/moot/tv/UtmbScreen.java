@@ -136,7 +136,7 @@ public class UtmbScreen extends Screen {
         LinearLayout ct = Ui.col(a);
         ct.setPadding(dp(10), 0, 0, 0);
         ct.addView(Ui.oneLine(Ui.bold(a, "giorni a Chamonix · UTMB 22–28 ago 2027", 11, Ui.TEXT)));
-        ct.addView(Ui.oneLine(Ui.text(a, "Sorteggio: OCC " + (ok[0] ? "✅" : "⛔") + "  CCC " + (ok[1] ? "✅" : "⛔") + "  UTMB " + (ok[2] ? "✅" : "⛔") + " · iscrizioni a gennaio", 10, Ui.MUTED)));
+        ct.addView(Ui.oneLine(Ui.text(a, "Sorteggio: OCC " + (ok[0] ? "✅" : "⛔") + "  CCC " + (ok[1] ? "✅" : "⛔") + "  UTMB " + (ok[2] ? "✅" : "⛔") + " · 💎 " + UtmbMeScreen.stones(me) + " · iscrizioni a gennaio", 10, Ui.MUTED)));
         cham.addView(ct, Ui.weightW(1));
         cham.setOnClickListener(v -> a.open(new UtmbMeScreen(a, me(), data)));
         left.addView(Ui.space(a, 1, 6));

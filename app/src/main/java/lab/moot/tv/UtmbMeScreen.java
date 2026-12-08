@@ -109,7 +109,9 @@ public class UtmbMeScreen extends Screen {
         String valid = validity(me);
         c2.addView(Ui.text(a, valid, 10, valid.startsWith("⚠") ? Ui.YELLOW : Ui.MUTED));
         c2.addView(Ui.space(a, 1, 6));
-        c2.addView(Ui.text(a, "Per entrare nel sorteggio serve anche almeno 1 Running Stone attiva: si prende finendo una gara UTMB World Series (20K = 1, 50K = 2, 100K = 3, 100M = 4; il doppio nelle Major) negli ultimi 24 mesi. Le pietre aumentano le probabilità di essere estratto. Controlla quante ne hai su MyUTMB.", 10, Ui.MUTED));
+        int stones = stones(me);
+        c2.addView(Ui.bold(a, stones > 0 ? "💎 Running Stones stimate: " + stones + " → puoi entrare nel sorteggio" : "💎 Nessuna Running Stone trovata negli ultimi 24 mesi", 12, stones > 0 ? Ui.GREEN : Ui.YELLOW));
+        c2.addView(Ui.text(a, "Serve almeno 1 Running Stone: si prende finendo una gara \"by UTMB\" del circuito World Series (20K = 1, 50K = 2, 100K = 3, 100M = 4; il doppio nelle Major) negli ultimi 24 mesi. Più pietre = più probabilità di essere estratto. Conto stimato dalle tue gare: il numero ufficiale è su MyUTMB.", 10, Ui.MUTED));
         c2.addView(SportViews.section(a, "⛰ Chamonix 2027"));
         long d = daysTo(WEEK), u = daysTo(UTMB_START);
         LinearLayout cd = Ui.row(a);
@@ -195,6 +197,22 @@ public class UtmbMeScreen extends Screen {
         JSONObject idx = me != null ? me.optJSONObject("index") : null;
         boolean k20 = has(idx, "20k"), k50 = has(idx, "50k"), k100 = has(idx, "100k"), m100 = has(idx, "100m");
         return new boolean[]{k20 || k50 || k100 || m100, k50 || k100 || m100, k100 || m100};
+    }
+
+    /** Stima delle Running Stones: gare "by UTMB" finite negli ultimi 24 mesi (le Major valgono doppio, qui non distinte). */
+    static int stones(JSONObject me) {
+        JSONArray res = me != null ? me.optJSONArray("results") : null;
+        Calendar lim = Calendar.getInstance();
+        lim.add(Calendar.MONTH, -24);
+        int n = 0;
+        for (int i = 0; res != null && i < res.length(); i++) {
+            JSONObject r = res.optJSONObject(i);
+            if (r.optBoolean("dnf") || parse(r.optString("date")) < lim.getTimeInMillis()) continue;
+            if (!r.optString("event").matches("(?is).*(by utmb|utmb world series|world series major|utmb mont-blanc).*")) continue;
+            String c = r.optString("cat");
+            n += c.equals("20k") ? 1 : c.equals("50k") ? 2 : c.equals("100k") ? 3 : c.equals("100m") ? 4 : 0;
+        }
+        return n;
     }
 
     private static boolean has(JSONObject idx, String k) { return idx != null && idx.optInt(k) > 0; }
