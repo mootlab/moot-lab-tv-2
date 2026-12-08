@@ -199,7 +199,9 @@ public class FlightsScreen extends Screen {
             rw.addView(Ui.bold(a, (d ? "🛫 " : "🛬 ") + hm.format(new java.util.Date(f.optLong("t"))), 12, d ? Ui.ACCENT : Ui.GREEN), new LinearLayout.LayoutParams(dp(78), ViewGroup.LayoutParams.WRAP_CONTENT));
             LinearLayout c = Ui.col(a);
             String al = airline(f.optString("cs"));
-            c.addView(Ui.oneLine(Ui.bold(a, f.optString("cs") + (al.isEmpty() ? "" : " · " + al) + (f.optString("route").isEmpty() ? "" : " · " + f.optString("route")), 12, Ui.TEXT)));
+            c.addView(Ui.oneLine(Ui.bold(a, f.optString("cs") + (al.isEmpty() ? "" : " · " + al), 12, Ui.TEXT)));
+            String rt = f.optString("route");
+            c.addView(Ui.oneLine(Ui.bold(a, rt.isEmpty() ? (d ? "🛫 Verona → destinazione non nota" : "🛬 provenienza non nota → Verona") : "📍 " + rt, 12, rt.isEmpty() ? Ui.FAINT : Ui.ACCENT)));
             c.addView(Ui.oneLine(Ui.text(a, typeName(f.optString("type")), 10, Ui.MUTED)));
             rw.addView(c, Ui.weightW(1));
             list.addView(rw);
@@ -207,11 +209,6 @@ public class FlightsScreen extends Screen {
         }
         int up = 0, down = 0;
         for (int i = 0; he != null && i < he.length(); i++) { String k = he.optJSONObject(i).optString("kind"); if (k.equals("decollo")) up++; else if (k.equals("atterraggio")) down++; }
-        list.addView(SportViews.section(a, "🚑 Elisoccorso Borgo Trento oggi: " + up + " decolli · " + down + " rientri"));
-        list.addView(Ui.text(a, "Conto stimato dai passaggi ADS-B vicino all'ospedale (se il transponder è acceso).", 10, Ui.FAINT));
-        list.addView(SportViews.section(a, "🚁 Elicotteri in zona (" + hs.size() + ")"));
-        if (hs.isEmpty()) list.addView(Ui.text(a, "Nessun elicottero in volo vicino a Verona adesso. L'elisoccorso compare qui quando decolla (se ha il transponder ADS-B acceso).", 11, Ui.FAINT));
-        for (JSONObject x : hs) list.addView(row(x, true));
         list.addView(SportViews.section(a, "✈️ Aerei in zona (" + pl.size() + ")"));
         if (pl.isEmpty()) list.addView(Ui.text(a, "Nessun aereo nel raggio di 60 km in questo momento.", 11, Ui.FAINT));
         for (JSONObject x : pl) list.addView(row(x, false));
@@ -244,6 +241,21 @@ public class FlightsScreen extends Screen {
             }
         } catch (Exception ignored) { }
         if (n == 0) side.addView(Ui.bold(a, "✅ Nessun aereo in emergenza in questo momento", 12, Ui.GREEN));
+        // elisoccorso di Verona (base all'ospedale di Borgo Trento) ed elicotteri in volo adesso
+        side.addView(SportViews.section(a, "🚑 Elisoccorso Verona oggi: " + up + " decolli · " + down + " rientri"));
+        for (int i = he == null ? -1 : he.length() - 1, k = 0; i >= 0 && k < 6; i--) {
+            JSONObject h = he.optJSONObject(i);
+            String kd = h.optString("kind");
+            if (!kd.equals("decollo") && !kd.equals("atterraggio")) continue;
+            k++;
+            side.addView(Ui.oneLine(Ui.text(a, (kd.equals("decollo") ? "🛫 " : "🛬 ") + hm.format(new java.util.Date(h.optLong("t"))) + " · " + (kd.equals("decollo") ? "decollo" : "rientro")
+                    + " · " + typeName(h.optString("type")) + (h.optString("reg").isEmpty() ? "" : " " + h.optString("reg")), 11, Ui.TEXT)));
+        }
+        if (up + down == 0) side.addView(Ui.text(a, "Nessun movimento registrato oggi all'ospedale di Borgo Trento.", 11, Ui.FAINT));
+        side.addView(Ui.space(a, 1, 6));
+        side.addView(Ui.bold(a, "🚁 Elicotteri in volo adesso (" + hs.size() + ")", 12, Ui.ACCENT));
+        if (hs.isEmpty()) side.addView(Ui.text(a, "Nessuno vicino a Verona. Compaiono qui appena decollano (se hanno il transponder acceso).", 11, Ui.FAINT));
+        for (JSONObject x : hs) side.addView(row(x, true));
         side.addView(Ui.space(a, 1, 10));
         side.addView(Ui.bold(a, "Codici squawk", 13, Ui.TEXT));
         side.addView(Ui.text(a, "7700 emergenza generale · 7600 radio guasta · 7500 dirottamento · 2000/7000 volo normale senza codice assegnato.", 11, Ui.MUTED));
@@ -268,13 +280,14 @@ public class FlightsScreen extends Screen {
         top.addView(Ui.oneLine(Ui.bold(a, (h ? "🚁 " : "✈️ ") + name + (x.optString("r").isEmpty() || name.equals(x.optString("r")) ? "" : " · " + x.optString("r")), 13, emerg ? Ui.RED : h ? Ui.ACCENT : Ui.TEXT)), Ui.weightW(1));
         top.addView(Ui.text(a, String.format(Locale.ITALY, "%.0f km", dist(x)), 11, Ui.MUTED));
         r.addView(top);
-        String route = routes.get(cs);
+        String route = cs.isEmpty() ? "" : routes.get(cs);
         String alt = "ground".equals(x.optString("alt_baro")) ? "a terra" : x.optInt("alt_baro") > 0 ? String.format(Locale.ITALY, "%,d m", Math.round(x.optInt("alt_baro") * 0.3048)) : "";
         String vs = x.optInt("baro_rate") > 500 ? " ↗ sale" : x.optInt("baro_rate") < -500 ? " ↘ scende" : "";
         String al = airline(cs);
-        r.addView(Ui.oneLine(Ui.bold(a, typeName(x.optString("t")) + (al.isEmpty() ? "" : " · " + al), 11, Ui.ACCENT)));
-        r.addView(Ui.oneLine(Ui.text(a, (route != null && !route.isEmpty() ? route + " · " : "") + alt + vs
-                + (x.has("gs") ? String.format(Locale.ITALY, " · %.0f km/h", x.optDouble("gs") * 1.852) : "") + (sq.isEmpty() ? "" : " · " + squawkText(sq)), 11, emerg ? Ui.RED : Ui.MUTED)));
+        r.addView(Ui.oneLine(Ui.text(a, typeName(x.optString("t")) + (al.isEmpty() ? "" : " · " + al), 11, Ui.MUTED)));
+        if (!h) r.addView(Ui.oneLine(Ui.bold(a, route == null ? "📍 cerco partenza e destinazione…" : route.isEmpty() ? "📍 partenza e destinazione non note" : "📍 " + route, 12, route != null && !route.isEmpty() ? Ui.ACCENT : Ui.FAINT)));
+        r.addView(Ui.oneLine(Ui.text(a, alt + vs
+                + (x.has("gs") ? String.format(Locale.ITALY, (alt + vs).isEmpty() ? "%.0f km/h" : " · %.0f km/h", x.optDouble("gs") * 1.852) : "") + (sq.isEmpty() ? "" : " · " + squawkText(sq)), 11, emerg ? Ui.RED : Ui.MUTED)));
         LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, 0, 0, dp(4));
         r.setLayoutParams(lp);

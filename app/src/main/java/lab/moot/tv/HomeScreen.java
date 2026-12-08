@@ -112,6 +112,7 @@ public class HomeScreen extends Screen {
         dlLine.setPadding(0, 0, 0, dp(8));
         Ui.focusable(dlLine, 6, Ui.BG);
         dlLine.setFocusable(false);
+        dlLine.setVisibility(View.GONE); // compare solo con una scadenza entro 30 giorni (prima restava un riquadro nero vuoto)
         dlLine.setOnClickListener(v -> a.open(new DeadlinesScreen(a)));
         if (!Config.GENITORI) right.addView(dlLine); // le scadenze sono solo nostre
 
@@ -438,7 +439,8 @@ public class HomeScreen extends Screen {
                         + (dl.length() > 1 && dl.optJSONObject(1).optInt("days") <= 30 ? "  (+altre)" : ""));
                 dlLine.setTextColor(DeadlinesScreen.COLORS[lv]);
                 dlLine.setFocusable(true);
-            } else { dlLine.setText(""); dlLine.setFocusable(false); }
+                dlLine.setVisibility(View.VISIBLE);
+            } else { dlLine.setText(""); dlLine.setFocusable(false); dlLine.setVisibility(View.GONE); }
             JSONObject al = o != null ? o.optJSONObject("alerts") : null;
             if (al == null) { alertLine.setText(o == null ? "" : "Allerta meteo: dato non disponibile"); return; }
             org.json.JSONArray items = al.optJSONArray("items");

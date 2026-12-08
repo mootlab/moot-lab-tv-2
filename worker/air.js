@@ -50,6 +50,14 @@ export async function airWatch(env) {
     fresh.push({ f, x });
     changed = true;
   }
+  // rotte non trovate al primo colpo: riprovo (max 3 volte) per i voli delle ultime 3 ore
+  for (const f of log.flights) {
+    if (fresh.length >= 15) break;
+    if (f.route || (f.tries || 0) >= 3 || now - f.t > 3 * 3600000 || fresh.some((y) => y.f === f)) continue;
+    f.tries = (f.tries || 0) + 1;
+    fresh.push({ f, x: { lat: VRN[0], lon: VRN[1] } });
+    changed = true;
+  }
   if (fresh.length) {
     try {
       const r = await fetch("https://api.adsb.lol/api/0/routeset", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ planes: fresh.map(({ f, x }) => ({ callsign: f.cs, lat: x.lat, lng: x.lon })) }) });

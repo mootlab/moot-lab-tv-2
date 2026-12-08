@@ -62,3 +62,9 @@ jobs:
         run: |
           python3 scripts/esports.py esports.json
           python3 scripts/d1_put.py esports_ext esports.json
+      - name: Serie C (classifiche dei tre gironi)
+        if: env.APP_KEY != ''
+        continue-on-error: true
+        run: |
+          python3 scripts/serie_c.py seriec.json
+          python3 scripts/d1_put.py seriec_ext seriec.json
