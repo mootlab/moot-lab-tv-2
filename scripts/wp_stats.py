@@ -12,18 +12,28 @@ if not user or not pwd:
 AUTH = "Basic " + base64.b64encode(f"{user}:{pwd}".encode()).decode()
 
 
+LAST_ERR = ""
+
+
 def get(path, auth=True):
-    h = {"user-agent": "MootLab-GitHub", "accept": "application/json"}
+    """Fino a 4 tentativi: se il sito è lento o chiude la connessione riprovo (errori di rete = codice 0)."""
+    global LAST_ERR
+    h = {"user-agent": "Mozilla/5.0 (MootLab-GitHub)", "accept": "application/json"}
     if auth:
         h["authorization"] = AUTH
-    req = urllib.request.Request(API + path, headers=h)
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return json.load(r), int(r.headers.get("X-WP-Total") or 0), 200
-    except urllib.error.HTTPError as e:
-        return None, 0, e.code
-    except Exception:
-        return None, 0, 0
+    for attempt in range(4):
+        req = urllib.request.Request(API + path, headers=h)
+        try:
+            with urllib.request.urlopen(req, timeout=45) as r:
+                return json.load(r), int(r.headers.get("X-WP-Total") or 0), 200
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403, 404):
+                return None, 0, e.code
+            LAST_ERR = f"HTTP {e.code}"
+        except Exception as e:
+            LAST_ERR = type(e).__name__
+        time.sleep(5 * (attempt + 1))
+    return None, 0, 0
 
 
 def clean(t):
@@ -36,8 +46,13 @@ out = {"at": int(time.time() * 1000), "site": SITE, "counts": {}, "scheduled": [
 
 me, _, code = get("/users/me?_fields=name")
 out["auth"] = code == 200
+out["code"] = code
 if code != 200:
-    print(f"::error title=WordPress::accesso non riuscito (HTTP {code}). Controlla utente e password applicativa.")
+    if code == 0:
+        # sito non raggiungibile: non sovrascrivo i dati buoni già salvati sul backend
+        print(f"::warning title=WordPress::sito non raggiungibile da GitHub ({LAST_ERR}), riprovo al prossimo giro")
+        sys.exit(1)
+    print(f"::error title=WordPress::accesso rifiutato (HTTP {code}). Controlla utente e password applicativa.")
     json.dump(out, open(sys.argv[1], "w"))
     sys.exit(0)
 out["user"] = (me or {}).get("name", "")

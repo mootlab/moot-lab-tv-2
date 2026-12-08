@@ -77,7 +77,8 @@ public class WpScreen extends Screen {
             return;
         }
         if (!o.optBoolean("auth")) {
-            left.addView(empty("WordPress ha rifiutato l'accesso: controlla il nome utente e la password applicativa nei secret di GitHub."));
+            left.addView(empty(o.optInt("code") == 0 ? "Il sito non ha risposto all'ultimo controllo: riprovo da solo tra poco."
+                    : "WordPress ha rifiutato l'accesso (errore " + o.optInt("code") + "): controlla il nome utente e la password applicativa nei secret di GitHub."));
             return;
         }
         JSONObject c = o.optJSONObject("counts");
