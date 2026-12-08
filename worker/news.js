@@ -256,7 +256,7 @@ export async function newsApi(env, topic, force) {
     if (!tp) return { at: Date.now(), items: [] };
     items = (await topicItems(env, tp)).map((i) => ({ ...i, topic: tp.name, color: tp.color }));
   }
-  const res = { at: Date.now(), items, diag: topicItems.diag[topic], ai: topicItems.diag.ai || (env.AI ? "pronta" : "assente") };
+  const res = { at: Date.now(), items };
   if (items.length) await env.KV.put(key, JSON.stringify(res), { expirationTtl: 86400 });
   return res;
 }
@@ -428,7 +428,7 @@ export async function trafficApi(env, force) {
       });
     }
   } catch (e) {}
-  const res = { at: Date.now(), items, quakes, diag: topicItems.diag["Verona Live"] };
+  const res = { at: Date.now(), items, quakes };
   if (items.length) await env.KV.put("traffic", JSON.stringify(res), { expirationTtl: 86400 });
   return res;
 }

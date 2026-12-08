@@ -4,3 +4,10 @@ app/build/
 local.properties
 .idea/
 *.iml
+__pycache__/
+*.pyc
+node_modules/
+.wrangler/
+*.keystore
+*.jks
+.env*

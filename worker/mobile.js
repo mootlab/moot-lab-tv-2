@@ -310,7 +310,7 @@ export async function telegramUpdate(env, upd) {
     const top = (a.topToday || []).slice(0, 3).map((x) => `• ${h(x.title)} (${x.views})`).join("\n");
     await tg(env, `🌲 <b>The Singletracks</b>\n${s.up === false ? "🔴 OFFLINE" : "🟢 Online"}${s.ms ? " · " + s.ms + " ms" : ""}${s.uptime24h ? " · uptime 24h " + s.uptime24h + "%" : ""}\n👀 In questo momento: <b>${a.realtime ?? "–"}</b>\n📅 Oggi: ${a.today?.users ?? "–"} utenti · ${a.today?.views ?? "–"} visualizzazioni\n📆 30 giorni: ${a.d30?.users ?? "–"} utenti${a.d30?.prevUsers ? " (prima " + a.d30.prevUsers + ")" : ""}\n${top ? "\n🔥 Più letti oggi\n" + top : ""}`);
   } else if (cmd === "/meteo") {
-    const w = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=45.429&longitude=11.043&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_gusts_10m_max&timezone=Europe%2FRome&forecast_days=2")).json();
+    const w = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=45.43&longitude=11.04&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_gusts_10m_max&timezone=Europe%2FRome&forecast_days=2")).json();
     const d = w.daily || {};
     const line = (i, n) => `${n}: ${Math.round(d.temperature_2m_min[i])}° / ${Math.round(d.temperature_2m_max[i])}°, pioggia ${d.precipitation_probability_max[i]}%, raffiche ${Math.round(d.wind_gusts_10m_max[i])} km/h`;
     await tg(env, `🌤 <b>Meteo Verona</b>\n${line(0, "Oggi")}\n${line(1, "Domani")}`);

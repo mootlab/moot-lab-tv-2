@@ -95,24 +95,6 @@ jobs:
           g = s.get("garmin") or {}
           note("Garmin", ("OK" if g.get("endpoints") else "non attivo") + " " + str(g.get("error", "")) + " endpoint=" + json.dumps(g.get("endpoints", {})) + " campi=" + ",".join(k for k, v in g.items() if v not in (None, [], {}) and k not in ("endpoints", "updatedAt", "hrvTrend")))
           PY
-          # diagnostica link Strava (solo esito)
-          python3 - <<'PY'
-          import os, re, urllib.request, urllib.parse
-          key = os.environ.get("APP_KEY", "")
-          cid = os.environ.get("STRAVA_CLIENT_ID", ""); sec = os.environ.get("STRAVA_CLIENT_SECRET", "")
-          print(f"::notice title=Strava chiavi::ID: {len(cid.strip())} caratteri, solo cifre: {'si' if cid.strip().isdigit() else 'NO'}, spazi: {'SI' if cid != cid.strip() else 'no'} · SECRET: {len(sec.strip())} caratteri (atteso 40), esadecimale: {'si' if all(c in '0123456789abcdef' for c in sec.strip()) and sec.strip() else 'NO'}, spazi: {'SI' if sec != sec.strip() else 'no'}")
-          print(f"::notice title=APP_KEY::lunghezza {len(key)}, spazi o a capo: {'SI' if key != key.strip() or ' ' in key else 'no'}")
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self, *a, **k): return None
-          op = urllib.request.build_opener(NoRedirect)
-          url = os.environ["WORKER_URL"] + "/strava/connect?key=" + urllib.parse.quote(key.strip())
-          try:
-              r = op.open(url, timeout=20); print(f"::notice title=Strava connect::HTTP {r.status} (nessun rimando)")
-          except urllib.error.HTTPError as e:
-              loc = e.headers.get("Location", "")
-              q = urllib.parse.parse_qs(urllib.parse.urlparse(loc).query)
-              print(f"::notice title=Strava connect::HTTP {e.code} -> {urllib.parse.urlparse(loc).netloc} client_id={q.get('client_id',['?'])[0]} redirect_uri={q.get('redirect_uri',['?'])[0]}")
-          PY
           rm -f state.json
 
       # ---------- 2. App Android
@@ -125,7 +107,7 @@ jobs:
           for t in "Lavoro AOUI" "Trail & run" "Tech" "Crypto & borsa" "Montagna" "Eventi & bimbi" "Sanità"; do
             q=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$t")
             curl -s --max-time 100 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/news?topic=$q&fresh=1" -o tp.json || true
-            python3 -c "import json,sys;d=json.load(open('tp.json'));it=d.get('items',[]);print('::notice title=Notizie '+sys.argv[1]+'::',len(it),'notizie, con foto',sum(1 for i in it if i.get('img')),'(prime 12:',sum(1 for i in it[:12] if i.get('img')),') fonti',len(set(i.get('source') for i in it)),'diag',d.get('diag'))" "$t" || echo "::notice title=Notizie $t::errore"
+            python3 -c "import json,sys;d=json.load(open('tp.json'));it=d.get('items',[]);print('::notice title=Notizie '+sys.argv[1]+'::',len(it),'notizie, con foto',sum(1 for i in it if i.get('img')),'(prime 12:',sum(1 for i in it[:12] if i.get('img')),') fonti',len(set(i.get('source') for i in it)))" "$t" || echo "::notice title=Notizie $t::errore"
           done
           curl -s --max-time 60 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/state" -o st3.json || true
           python3 -c "import json;d=json.load(open('st3.json'));b=((d.get('strava') or {}).get('bike') or {});print('::notice title=Garage::bici nel garage',len(d.get('garage') or []),'bici su Strava',len(b.get('bikes') or []),'uscite in registro',len(b.get('rideLog') or []))" || echo "::notice title=Garage::errore"
@@ -146,7 +128,7 @@ jobs:
           FAM=$(python3 -c "import hashlib,os;print('g'+hashlib.sha256((os.environ['APP_KEY'].strip()+':genitori').encode()).hexdigest()[:23])")
           echo "::notice title=Genitori nuove pagine::cucina $(curl -s -o /dev/null -w '%{http_code}' -H "X-App-Key: $FAM" "$WORKER_URL/api/kitchen") vino $(curl -s -o /dev/null -w '%{http_code}' -H "X-App-Key: $FAM" "$WORKER_URL/api/wine") calendario $(curl -s -H "X-App-Key: $FAM" "$WORKER_URL/api/calendar" | python3 -c "import sys,json;d=json.load(sys.stdin);print('turni',len((d.get('shifts') or {}).get('days',{})),'scadenze',len(d.get('deadlines',[])))")"
           for n in topsites prices fun; do curl -s -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/data?name=$n" | python3 -c "import sys,json;d=json.load(sys.stdin);print('::notice title=Dati $n::',{k:(len(v) if isinstance(v,(list,dict)) else v) for k,v in d.items() if k!='at'})" || true; done
-          for t in "Vino" "Libri" "Fake%20news" "Cinema%20%26%20serie" "Foto%3A%20rumors" "Foto%3A%20corpi%20macchina" "Eventi%20%26%20bimbi" "Lavoro%20AOUI"; do curl -s --max-time 120 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/news?topic=$t&fresh=1" | python3 -c "import sys,json;d=json.load(sys.stdin);it=d.get('items',[]);print('::notice title=Notizie $t::',len(it),'con foto',sum(1 for i in it if i.get('img')),'tradotte',sum(1 for i in it if i.get('translated')),'| primi titoli:',' / '.join(i['title'][:70] for i in it[:3]),'| ai:',d.get('ai'))" || true; done
+          for t in "Vino" "Libri" "Fake%20news" "Cinema%20%26%20serie" "Foto%3A%20rumors" "Foto%3A%20corpi%20macchina" "Eventi%20%26%20bimbi" "Lavoro%20AOUI"; do curl -s --max-time 120 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/news?topic=$t&fresh=1" | python3 -c "import sys,json;d=json.load(sys.stdin);it=d.get('items',[]);print('::notice title=Notizie $t::',len(it),'con foto',sum(1 for i in it if i.get('img')),'tradotte',sum(1 for i in it if i.get('translated')),'| primi titoli:',' / '.join(i['title'][:70] for i in it[:3]))" || true; done
 
       - name: Verifica app iPhone (lettore, notifiche, bot)
         env:
@@ -168,7 +150,7 @@ jobs:
           python3 -c "import json,collections;d=json.load(open('nw.json'));it=d.get('items',[]);print('::notice title=News iPhone::Per te',len(it),dict(collections.Counter(i['topic'] for i in it)),'con immagine',sum(1 for i in it if i.get('img')))" || echo "::notice title=News iPhone::errore"
           curl -s -o /dev/null -w "::notice title=App iPhone::HTTP %{http_code}\n" "$WORKER_URL/app?key=$APP_KEY" || true
           curl -s --max-time 90 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/traffic?fresh=1" -o tr.json || true
-          python3 -c "import json,collections;d=json.load(open('tr.json'));it=d.get('items',[]);print('::notice title=Verona Live::',len(it),'eventi',dict(collections.Counter(i['kind'] for i in it)),'tragitto',sum(1 for i in it if i.get('route')),'terremoti',len(d.get('quakes') or []),'campo terremoti',('quakes' in d),'diag',d.get('diag'))" || echo "::notice title=Verona Live::errore"
+          python3 -c "import json,collections;d=json.load(open('tr.json'));it=d.get('items',[]);print('::notice title=Verona Live::',len(it),'eventi',dict(collections.Counter(i['kind'] for i in it)),'tragitto',sum(1 for i in it if i.get('route')),'terremoti',len(d.get('quakes') or []),'campo terremoti',('quakes' in d))" || echo "::notice title=Verona Live::errore"
           curl -s --max-time 120 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/utmb?fresh=1" -o ut.json || true
           python3 -c "import json;d=json.load(open('ut.json'));r=d.get('ranking',{});m=d.get('me',{});print('::notice title=UTMB::classifiche',{k:len(v) for k,v in r.items()},'mio index categorie',sorted(k for k,v in (m.get('index') or {}).items() if v),'risultati',len(m.get('results') or []),'gare',len(d.get('races',[])),'prima gara campi',sorted((d.get('races') or [{}])[0].keys()),'notizie',len(d.get('news',[])),'primo uomo ok',bool(r.get('general_H')),'sesso campo',[x.get('sex') for x in (r.get('general_H') or [])[:3]],'donne diverse',(r.get('general_H') or [{}])[0].get('name')!=(r.get('general_F') or [{}])[0].get('name'))" || echo "::notice title=UTMB::errore"
           curl -s --max-time 120 -H "X-App-Key: $APP_KEY" "$WORKER_URL/api/sports" -o spx.json || true

@@ -15,8 +15,8 @@ public final class Config {
     public static final String APP_NAME = "MOOT LAB";
 
     // ---- Posizione (casa / percorso scooter verso Borgo Trento) ----
-    public static final double LAT = GENITORI ? 45.441 : 45.429;   // genitori: CAP 37131 (Borgo Venezia) · noi: CAP 37132
-    public static final double LON = GENITORI ? 11.020 : 11.043;
+    public static final double LAT = GENITORI ? 45.44 : 45.43;    // genitori: CAP 37131 (Borgo Venezia) · noi: CAP 37132
+    public static final double LON = GENITORI ? 11.02 : 11.04;
     public static final String CITY = GENITORI ? "Verona 37131" : "Verona 37132";
 
     // ---- Tragitto casa-lavoro (lunedì-venerdì): noi in scooter, la mamma in bici verso Borgo Venezia (~2 km) ----
