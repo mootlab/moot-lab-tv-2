@@ -46,6 +46,13 @@ public class BikeScreen extends Screen {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         garageChip = Ui.chip(a, "⚙️  Garage · bici, km e manutenzione", v -> a.open(new GarageScreen(a)));
         bar.addView(garageChip);
+        bar.addView(Ui.space(a, 8, 1));
+        bar.addView(Ui.chip(a, "📰 Mondo gravel, Canyon e Zwift", v -> a.open(new TopicTabsScreen(a, "🚴 Mondo bici", "Gravel · percorsi ed eventi · Canyon · Zwift e rulli — tutto in italiano", 0xFF84CC16, new String[][]{
+                {"🪨 Gravel", "Bici: gravel", "Novità, prove e consigli sul mondo gravel, da siti italiani."},
+                {"🗺 Percorsi ed eventi", "Bici: percorsi ed eventi", "Itinerari, anelli e granfondo gravel in Italia, con occhio a Veneto, Lessinia, Garda e Valpolicella."},
+                {"📣 Canyon", "Bici: Canyon", "Novità Canyon (Grizl, Grail…) e soprattutto eventuali richiami di sicurezza, tradotti.\n\nI richiami ufficiali sono anche su canyon.com, nella pagina Sicurezza / Richiami."},
+                {"🖥 Zwift e rulli", "Bici: Zwift e rulli", "Zwift non permette ad altre app di collegarsi direttamente. Però funziona così: in Zwift vai su Impostazioni → Connessioni → Strava. Da lì ogni sessione sui rulli arriva su Strava e quindi qui, nella pagina Bici, contata come “Zwift” (ore, km, fuori contro rulli).\n\nQui intanto le novità di Zwift e dei rulli smart, tradotte."},
+        }))));
         main.addView(bar);
         main.addView(Ui.space(a, 1, 8));
         body = Ui.col(a);

@@ -20,7 +20,7 @@ import java.util.Locale;
 public class SunPollenScreen extends Screen {
 
     private static final int SUN = 0xFFFFB020;
-    private LinearLayout uvBox, pollenBox;
+    private LinearLayout uvBox, pollenBox, hazBox;
     private View first;
     private long loadedAt;
 
@@ -32,16 +32,22 @@ public class SunPollenScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("🌞 Sole e pollini · Verona", "Indice UV ora per ora · pollini prossimi 4 giorni (graminacee e olivo in evidenza)", SUN));
+        main.addView(header("🌞 Sole, pollini e pericoli · Verona", "Indice UV · pollini 4 giorni · valanghe, zecche e caldo", SUN));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         uvBox = Ui.panel(a);
         pollenBox = Ui.panel(a);
         Ui.focusable(uvBox, 14, Ui.SURFACE);
         first = uvBox;
-        cols.addView(uvBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
-        cols.addView(Ui.space(a, 12, 1));
-        cols.addView(pollenBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.25f));
+        cols.addView(uvBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.72f));
+        cols.addView(Ui.space(a, 10, 1));
+        cols.addView(pollenBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.15f));
+        cols.addView(Ui.space(a, 10, 1));
+        android.widget.ScrollView hs = new android.widget.ScrollView(a);
+        hs.setFocusable(false);
+        hazBox = Ui.col(a);
+        hs.addView(hazBox);
+        cols.addView(hs, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         main.addView(cols, Ui.weightV(1));
         uvBox.addView(empty("Carico l'indice UV…"));
         return root;
@@ -63,6 +69,7 @@ public class SunPollenScreen extends Screen {
                 catch (Exception e) { uvBox.removeAllViews(); uvBox.addView(empty("Dati non disponibili ora, riprovo tra poco.")); }
             });
         });
+        Hazards.load(a, hazBox);
     }
 
     // ------------------------------------------------------------------ UV
@@ -86,7 +93,7 @@ public class SunPollenScreen extends Screen {
         String today = String.format(Locale.ROOT, "%04d-%02d-%02d", now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1, now.get(Calendar.DAY_OF_MONTH));
         // --- UV di oggi
         uvBox.removeAllViews();
-        uvBox.addView(Ui.bold(a, "☀️ Indice UV di oggi", 16, Ui.TEXT));
+        uvBox.addView(Ui.bold(a, "☀️ Indice UV oggi", 14, Ui.TEXT));
         double max = 0; int maxH = 0, from = -1, to = -1;
         for (int i = 0; i < time.length(); i++) {
             String t = time.optString(i);
@@ -96,18 +103,18 @@ public class SunPollenScreen extends Screen {
             if (v > max) { max = v; maxH = hr; }
             if (v >= 3) { if (from < 0) from = hr; to = hr; }
         }
-        TextView big = Ui.light(a, String.format(Locale.ITALY, "%.0f", max), 64, uvColor(max));
+        TextView big = Ui.light(a, String.format(Locale.ITALY, "%.0f", max), 40, uvColor(max));
         LinearLayout r = Ui.row(a);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.addView(big);
-        r.addView(Ui.space(a, 14, 1));
+        r.addView(Ui.space(a, 10, 1));
         LinearLayout c = Ui.col(a);
-        c.addView(Ui.bold(a, uvLevel(max) + " · massimo alle " + maxH + ":00", 18, uvColor(max)));
-        c.addView(Ui.text(a, from < 0 ? "Oggi il sole non brucia: UV sempre sotto 3." : "Attenzione dalle " + from + ":00 alle " + (to + 1) + ":00 (UV 3 o più)", 13, Ui.TEXT));
+        c.addView(Ui.bold(a, uvLevel(max) + " · max alle " + maxH + ":00", 13, uvColor(max)));
+        c.addView(Ui.text(a, from < 0 ? "UV sempre sotto 3" : "Attenzione " + from + "–" + (to + 1), 11, Ui.TEXT));
         r.addView(c, Ui.weightW(1));
         uvBox.addView(r);
-        TextView adv = Ui.text(a, uvAdvice(max), 14, Ui.TEXT);
-        adv.setPadding(0, dp(6), 0, dp(10));
+        TextView adv = Ui.text(a, uvAdvice(max), 11, Ui.MUTED);
+        adv.setPadding(0, dp(4), 0, dp(6));
         uvBox.addView(adv);
         // barre orarie 7–20
         LinearLayout bars = Ui.row(a);
@@ -123,21 +130,21 @@ public class SunPollenScreen extends Screen {
             col.addView(Ui.text(a, String.format(Locale.ITALY, "%.0f", v), 10, Ui.MUTED));
             View b = new View(a);
             b.setBackground(Ui.round(uvColor(v), dp(3)));
-            col.addView(b, new LinearLayout.LayoutParams(dp(14), dp(4 + (int) Math.min(110, v * 11))));
+            col.addView(b, new LinearLayout.LayoutParams(dp(9), dp(3 + (int) Math.min(70, v * 7))));
             col.addView(Ui.text(a, String.valueOf(hr), 10, hr == now.get(Calendar.HOUR_OF_DAY) ? Ui.ACCENT : Ui.FAINT));
             bars.addView(col, Ui.weightW(1));
         }
-        uvBox.addView(bars, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)));
+        uvBox.addView(bars, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(105)));
         // prossimi giorni
-        uvBox.addView(Ui.space(a, 1, 10));
-        uvBox.addView(Ui.text(a, "Prossimi giorni (UV massimo)", 12, Ui.MUTED));
+        uvBox.addView(Ui.space(a, 1, 6));
+        uvBox.addView(Ui.text(a, "Prossimi giorni", 10, Ui.FAINT));
         String[] days = new String[4]; double[] dmax = new double[4]; int nd = 0;
         for (int i = 0; i < time.length(); i++) {
             String d = time.optString(i).substring(0, 10);
             if (nd == 0 || !days[nd - 1].equals(d)) { if (nd == 4) break; days[nd++] = d; }
             dmax[nd - 1] = Math.max(dmax[nd - 1], uv != null ? uv.optDouble(i, 0) : 0);
         }
-        for (int k = 1; k < nd; k++) uvBox.addView(Ui.bold(a, Espn.date(parse(days[k])) + ":  UV " + String.format(Locale.ITALY, "%.0f", dmax[k]) + " · " + uvLevel(dmax[k]), 13, uvColor(dmax[k])));
+        for (int k = 1; k < nd; k++) uvBox.addView(Ui.bold(a, Espn.date(parse(days[k])) + ":  UV " + String.format(Locale.ITALY, "%.0f", dmax[k]) + " · " + uvLevel(dmax[k]), 11, uvColor(dmax[k])));
 
         // --- pollini
         pollenBox.removeAllViews();

@@ -56,6 +56,8 @@ public class QuakeScreen extends Screen {
         LinearLayout qbar = Ui.row(a);
         worldChip = Ui.chip(a, "🌍 Nel mondo · mappa e danni", v -> a.open(new WorldQuakeScreen(a)));
         qbar.addView(worldChip);
+        qbar.addView(Ui.space(a, 8, 1));
+        qbar.addView(Ui.chip(a, "🌊 Tsunami, alluvioni e fiumi", v -> a.open(new WaterHazardScreen(a))));
         main.addView(qbar);
         main.addView(Ui.space(a, 1, 8));
         LinearLayout cols = Ui.row(a);

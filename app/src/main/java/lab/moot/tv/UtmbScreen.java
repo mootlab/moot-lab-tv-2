@@ -36,7 +36,7 @@ public class UtmbScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("UTMB", "Classifica mondiale UTMB Index · il tuo profilo · gare e diretta · notizie", ORANGE));
+        main.addView(header("UTMB", "Il mio profilo e Chamonix 2027 · classifica mondiale UTMB Index · notizie", ORANGE));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         left = Ui.panel(a);
@@ -67,6 +67,11 @@ public class UtmbScreen extends Screen {
             data = o;
             setUpdated(o.optLong("at", saved), true);
             renderLeft();
+            Backend.api("/api/data?name=utmbme", 3 * 3600_000L, (m, s2) -> {
+                if (m == null || m.optJSONObject("index") == null) return;
+                mine = m;
+                renderLeft();
+            });
             renderCenter();
             renderRight();
         });
@@ -74,62 +79,73 @@ public class UtmbScreen extends Screen {
 
     // ------------------------------------------------------------------ io + gare
 
+    private JSONObject mine;
+
+    private JSONObject me() {
+        if (mine != null && mine.optJSONObject("index") != null) return mine;
+        return data != null ? data.optJSONObject("me") : null;
+    }
+
     private void renderLeft() {
         left.removeAllViews();
-        JSONObject me = data.optJSONObject("me");
+        JSONObject me = me();
         JSONObject idx = me != null ? me.optJSONObject("index") : null;
         left.addView(SportViews.section(a, "🏅 Il mio UTMB Index"));
+        // nome cliccabile: apre gare per categoria, sorteggi e Chamonix
         LinearLayout top = Ui.row(a);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        int gen = idx != null ? idx.optInt("general") : 0;
-        TextView big = Ui.light(a, gen > 0 ? String.valueOf(gen) : "–", 44, ORANGE);
-        top.addView(big);
+        top.setPadding(dp(6), dp(4), dp(6), dp(4));
+        Ui.focusable(top, 10, Ui.BG);
+        first = top;
+        int gen = idx != null ? Math.max(idx.optInt("general"), max(idx)) : 0;
+        top.addView(Ui.light(a, gen > 0 ? String.valueOf(gen) : "–", 40, ORANGE));
         LinearLayout who = Ui.col(a);
         who.setPadding(dp(12), 0, 0, 0);
-        who.addView(Ui.bold(a, me != null ? Ui.or(me.optString("name"), "Cristian Soave") : "Cristian Soave", 14, Ui.TEXT));
-        who.addView(Ui.text(a, "Index generale" + (me != null && !me.optString("age").isEmpty() ? " · categoria " + me.optString("age") : ""), 10, Ui.MUTED));
+        who.addView(Ui.bold(a, (me != null ? Ui.or(me.optString("name"), "Cristian Soave") : "Cristian Soave") + " ›", 14, Ui.ACCENT));
+        who.addView(Ui.text(a, "Le mie gare per categoria e i sorteggi" + (me != null && !me.optString("age").isEmpty() ? " · " + me.optString("age") : ""), 10, Ui.MUTED));
         top.addView(who, Ui.weightW(1));
+        top.setOnClickListener(v -> a.open(new UtmbMeScreen(a, me(), data)));
         left.addView(top);
         LinearLayout chips = Ui.row(a);
         for (int i = 1; i < 5; i++) {
             int v = idx != null ? idx.optInt(CATS[i][0]) : 0;
             TextView t = Ui.badge(a, CATS[i][1] + " " + (v > 0 ? v : "–"), v > 0 ? 0xFF3A2A16 : Ui.SURFACE_2, v > 0 ? ORANGE : Ui.FAINT);
             LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            p.setMargins(0, dp(6), dp(6), 0);
+            p.setMargins(0, dp(4), dp(6), 0);
             chips.addView(t, p);
         }
         left.addView(chips);
         JSONArray res = me != null ? me.optJSONArray("results") : null;
         if (res != null && res.length() > 0) {
-            left.addView(SportViews.section(a, "Le mie gare"));
-            for (int i = 0; i < Math.min(3, res.length()); i++) {
+            left.addView(SportViews.section(a, "Le mie ultime gare"));
+            for (int i = 0; i < Math.min(4, res.length()); i++) {
                 JSONObject r = res.optJSONObject(i);
-                left.addView(Ui.oneLine(Ui.bold(a, r.optString("race"), 11, Ui.TEXT)));
-                left.addView(Ui.oneLine(Ui.text(a, dateStr(r.optString("date")) + " · " + r.optString("time") + (r.optInt("rank") > 0 ? " · " + r.optInt("rank") + "°" + (r.optInt("total") > 0 ? " su " + r.optInt("total") : "") : ""), 10, Ui.MUTED)));
+                String cat = r.optString("cat").toUpperCase(Locale.ROOT);
+                left.addView(Ui.oneLine(Ui.bold(a, (cat.isEmpty() ? "" : cat + " · ") + r.optString("race"), 11, Ui.TEXT)));
+                left.addView(Ui.oneLine(Ui.text(a, dateStr(r.optString("date")) + (r.optBoolean("dnf") ? " · ritirato" : " · " + r.optString("time") + (r.optInt("rank") > 0 ? " · " + r.optInt("rank") + "°" + (r.optInt("total") > 0 ? " su " + r.optInt("total") : "") : "")), 10, Ui.MUTED)));
             }
         }
-        TextView prof = Ui.oneLine(Ui.bold(a, "Profilo completo e punteggi gara ›", 11, Ui.ACCENT));
-        prof.setPadding(dp(6), dp(4), dp(6), dp(4));
-        Ui.focusable(prof, 6, Ui.BG);
-        first = prof;
-        prof.setOnClickListener(v -> openLink("Il mio profilo UTMB", "Tutti i risultati e i punteggi UTMB Index gara per gara (serve l'accesso al tuo account UTMB).", me != null ? me.optString("link") : "https://utmb.world"));
-        left.addView(prof);
+        // Chamonix: countdown e idoneità in breve
+        boolean[] ok = UtmbMeScreen.eligibility(me);
+        long d = UtmbMeScreen.daysTo(UtmbMeScreen.WEEK);
+        LinearLayout cham = Ui.row(a);
+        cham.setGravity(Gravity.CENTER_VERTICAL);
+        cham.setPadding(dp(8), dp(6), dp(8), dp(6));
+        Ui.focusable(cham, 10, 0xFF2A2016);
+        cham.addView(Ui.bold(a, d > 0 ? String.valueOf(d) : "🏁", 22, ORANGE));
+        LinearLayout ct = Ui.col(a);
+        ct.setPadding(dp(10), 0, 0, 0);
+        ct.addView(Ui.oneLine(Ui.bold(a, "giorni a Chamonix · UTMB 22–28 ago 2027", 11, Ui.TEXT)));
+        ct.addView(Ui.oneLine(Ui.text(a, "Sorteggio: OCC " + (ok[0] ? "✅" : "⛔") + "  CCC " + (ok[1] ? "✅" : "⛔") + "  UTMB " + (ok[2] ? "✅" : "⛔") + " · iscrizioni a gennaio", 10, Ui.MUTED)));
+        cham.addView(ct, Ui.weightW(1));
+        cham.setOnClickListener(v -> a.open(new UtmbMeScreen(a, me(), data)));
+        left.addView(Ui.space(a, 1, 6));
+        left.addView(cham);
 
-        // diretta e video, poi tutto il calendario (scorre col telecomando)
         JSONArray races = data.optJSONArray("races");
         long now = System.currentTimeMillis();
-        boolean liveNow = false;
-        for (int i = 0; races != null && i < races.length(); i++) {
-            long t = parse(races.optJSONObject(i).optString("date"));
-            if (t > 0 && now >= t - 6 * 3600_000L && now <= t + 48 * 3600_000L) liveNow = true;
-        }
-        TextView liveBtn = Ui.oneLine(Ui.bold(a, (liveNow ? "🔴 " : "📺 ") + "Risultati in diretta: UTMB Live ›", 11, liveNow ? Ui.RED : Ui.ACCENT));
-        liveBtn.setPadding(dp(6), dp(6), dp(6), dp(2));
-        Ui.focusable(liveBtn, 6, Ui.BG);
-        liveBtn.setOnClickListener(v -> openLink("UTMB Live", "Classifiche, passaggi e video in diretta delle gare UTMB World Series.", data.optString("live", "https://live.utmb.world")));
-        left.addView(liveBtn);
         TextView play = Ui.oneLine(Ui.bold(a, "🎬 UTMB Play: video e documentari ›", 11, Ui.ACCENT));
-        play.setPadding(dp(6), dp(2), dp(6), dp(2));
+        play.setPadding(dp(6), dp(4), dp(6), dp(2));
         Ui.focusable(play, 6, Ui.BG);
         play.setOnClickListener(v -> openLink("UTMB Play", "La piattaforma video gratuita di UTMB: imprese storiche, documentari e gare. Inquadra il QR per guardarla sul telefono.", data.optString("play", "https://utmb.world")));
         left.addView(play);
@@ -212,6 +228,12 @@ public class UtmbScreen extends Screen {
             row.addView(Ui.bold(a, String.valueOf(r.optInt("index")), 13, ORANGE));
             table.addView(row);
         }
+    }
+
+    private static int max(JSONObject idx) {
+        int m = 0;
+        for (int i = 1; i < CATS.length - 1; i++) m = Math.max(m, idx.optInt(CATS[i][0]));
+        return m;
     }
 
     private String refocus;

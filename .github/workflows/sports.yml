@@ -35,6 +35,13 @@ jobs:
           python3 scripts/epg_feed.py epg.json
           python3 scripts/d1_put.py epg_ext epg.json
 
+      - name: Il mio profilo UTMB (indici e gare)
+        if: env.APP_KEY != ''
+        continue-on-error: true
+        run: |
+          python3 scripts/utmb_me.py utmbme.json
+          python3 scripts/d1_put.py utmbme_ext utmbme.json
+
       - name: Siti più visitati al mondo (Tranco)
         if: env.APP_KEY != ''
         continue-on-error: true

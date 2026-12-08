@@ -179,8 +179,6 @@ public class NerdExtraScreen extends Screen {
         Net.POOL.execute(() -> {
             String css = Net.sync("cs-pl-240", "https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=240", null, 5 * 60_000);
             String cs2 = Net.sync("cs-pl-730", "https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=730", null, 5 * 60_000);
-            String n240 = Net.sync("cs-news-240", "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=240&count=5&maxlength=220", null, 60 * 60_000);
-            String n730 = Net.sync("cs-news-730", "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=730&count=6&maxlength=220&feeds=steam_community_announcements", null, 60 * 60_000);
             String st = Net.sync("steamstat", "https://crowbar.steamstat.us/gravity.json", null, 5 * 60_000);
             Net.MAIN.post(() -> {
                 pl.removeAllViews();
@@ -199,25 +197,53 @@ public class NerdExtraScreen extends Screen {
                     }
                     pl.addView(card(bad == 0 ? "✅ Server Steam regolari" : "⚠️ " + bad + " servizi Steam con problemi", cm.isEmpty() ? "" : "Server di connessione: " + cm, bad == 0 ? Ui.GREEN : Ui.ORANGE, Ui.SURFACE));
                 } catch (Exception e) { pl.addView(Ui.text(a, "Stato server Steam non disponibile ora", 11, Ui.FAINT)); }
-                up.removeAllViews();
-                for (String body : new String[]{n240, n730}) {
-                    try {
-                        JSONArray it = new JSONObject(body).getJSONObject("appnews").getJSONArray("newsitems");
-                        for (int i = 0; i < it.length(); i++) {
-                            JSONObject x = it.getJSONObject(i);
-                            String date = new SimpleDateFormat("d MMM yyyy", Locale.ITALY).format(new Date(x.optLong("date") * 1000));
-                            View c = card((x.optInt("appid") == 240 ? "CS:Source · " : "CS2 · ") + x.optString("title"), date + " · " + x.optString("contents").replaceAll("\\[[^\\]]+\\]|<[^>]+>", " ").replaceAll("\\s+", " "), Ui.TEXT, Ui.SURFACE);
-                            Rss.Item ri = new Rss.Item();
-                            ri.title = x.optString("title"); ri.link = x.optString("url"); ri.source = "Steam";
-                            c.setOnClickListener(v -> a.open(new ArticleScreen(a, ri)));
-                            up.addView(c);
-                        }
-                    } catch (Exception ignored) { }
-                }
                 setUpdated(System.currentTimeMillis(), true);
             });
         });
-        news(right, "📰 Notizie Counter-Strike", "(\"Counter-Strike\" OR CS2) when:7d", "(\"Counter-Strike\" OR CS2) (aggiornamento OR patch OR mappa OR Major) when:14d");
+        gaming(up, null, "CS: aggiornamenti", 8);
+        gaming(right, "📰 Notizie Counter-Strike (in italiano)", "Counter-Strike", 12);
+    }
+
+    /** Notizie tradotte in italiano dal server (titoli riscritti), dalla sezione Gaming. */
+    private void gaming(LinearLayout p, String title, String key, int max) {
+        Backend.api("/api/gaming", 15 * 60_000, (o, s) -> {
+            JSONObject n = o != null ? o.optJSONObject("news") : null;
+            JSONArray arr = n != null ? n.optJSONArray(key) : null;
+            if (title != null) p.addView(SportViews.section(a, title));
+            if (arr == null || arr.length() == 0) { p.addView(Ui.text(a, "Notizie non disponibili ora", 11, Ui.FAINT)); return; }
+            for (int i = 0; i < Math.min(max, arr.length()); i++) {
+                JSONObject x = arr.optJSONObject(i);
+                Rss.Item it = new Rss.Item();
+                it.title = x.optString("title"); it.link = x.optString("link"); it.source = x.optString("source"); it.time = x.optLong("time");
+                View c = card(it.title, Ui.or(it.source, "") + " · " + Rss.ago(it.time), Ui.TEXT, Ui.SURFACE);
+                c.setOnClickListener(v -> a.open(new ArticleScreen(a, it)));
+                p.addView(c);
+            }
+            setUpdated(System.currentTimeMillis(), true);
+        });
+    }
+
+    /** I giochi dei tornei ESL (ESL FACEIT Group) con i giocatori online adesso su Steam. */
+    private void eslGames(LinearLayout p) {
+        p.addView(SportViews.section(a, "🎮 I giochi dei tornei ESL · giocatori online adesso"));
+        final LinearLayout box = Ui.col(a);
+        p.addView(box);
+        final String[][] g = {{"730", "Counter-Strike 2", "ESL Pro League, IEM Katowice e Colonia"}, {"570", "Dota 2", "ESL One"},
+                {"359550", "Rainbow Six Siege", "tornei ESL e FACEIT"}, {"578080", "PUBG: Battlegrounds", "tornei FACEIT"}};
+        Net.POOL.execute(() -> {
+            final int[] n = new int[g.length];
+            for (int i = 0; i < g.length; i++) {
+                try { n[i] = new JSONObject(Net.sync("pl-" + g[i][0], "https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=" + g[i][0], null, 5 * 60_000)).getJSONObject("response").optInt("player_count", -1); }
+                catch (Exception e) { n[i] = -1; }
+            }
+            Net.MAIN.post(() -> {
+                Integer[] ord = {0, 1, 2, 3};
+                java.util.Arrays.sort(ord, (x, y) -> Integer.compare(n[y], n[x]));
+                int rank = 1;
+                for (int i : ord) box.addView(card((rank++) + ". " + g[i][1] + (n[i] >= 0 ? String.format(Locale.ITALY, " · %,d online", n[i]) : ""), g[i][2], Ui.ACCENT, Ui.SURFACE));
+                box.addView(Ui.text(a, "Anche StarCraft II (ESL SC2 Masters), che non è su Steam.", 10, Ui.FAINT));
+            });
+        });
     }
 
     private View players(String name, String body) {
@@ -256,6 +282,7 @@ public class NerdExtraScreen extends Screen {
                         live ? Ui.RED : Ui.TEXT, live ? 0xFF2A1A1C : Ui.SURFACE));
             }
         });
-        news(right, "📰 ESL, IEM e Major", "(ESL OR IEM OR \"Pro League\" OR BLAST OR Major) (\"Counter-Strike\" OR CS2) when:7d");
+        eslGames(right);
+        gaming(right, "📰 ESL, IEM e Major (in italiano)", "ESL e tornei", 12);
     }
 }

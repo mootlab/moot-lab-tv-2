@@ -21,7 +21,7 @@ public class PhotoScreen extends Screen {
     private static final String[][] SECTIONS = {
             {"Foto: corpi macchina", "📷 Corpi macchina"}, {"Foto: obiettivi", "🔭 Obiettivi"},
             {"Foto: rumors", "🔮 Rumors · cosa sta per uscire"}, {"Foto: news", "📰 News, firmware e prove"},
-            {"Foto: eventi", "📅 Mostre, festival e concorsi"},
+            {"Foto: eventi", "📅 Mostre, festival e concorsi"}, {"Foto: droni e action cam", "🚁 Droni e action cam (DJI, GoPro, Insta360)"},
     };
     private final LinearLayout[] boxes = new LinearLayout[SECTIONS.length];
     private View first;
@@ -35,10 +35,10 @@ public class PhotoScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("📸 Fotografia", "Corpi macchina · obiettivi · rumors · news · eventi — tutto in italiano, Sony Alpha in evidenza", SKY));
+        main.addView(header("📸 Fotografia", "Corpi macchina · obiettivi · rumors · news · droni e action cam · eventi — tutto in italiano, Sony Alpha in evidenza", SKY));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
-        int[][] layout = {{0, 1}, {2, 3}, {4}};
+        int[][] layout = {{0, 1}, {2, 3}, {5, 4}};
         for (int c = 0; c < layout.length; c++) {
             LinearLayout col = Ui.col(a);
             for (int idx : layout[c]) {

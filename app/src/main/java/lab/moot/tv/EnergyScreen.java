@@ -30,6 +30,10 @@ public class EnergyScreen extends Screen {
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("💡 Luce, gas e acqua", "Le mie tariffe bloccate confrontate con il mercato di oggi", 0xFFF5C542));
+        LinearLayout ebar = Ui.row(a);
+        ebar.addView(Ui.chip(a, "🚧 Lavori e interruzioni vicino a casa (Acque Veronesi, Megareti, AGSM AIM)", v -> a.open(new UtilityWorksScreen(a))));
+        main.addView(ebar);
+        main.addView(Ui.space(a, 1, 8));
         box = Ui.row(a);
         box.setGravity(Gravity.TOP);
         main.addView(box, Ui.weightV(1));
