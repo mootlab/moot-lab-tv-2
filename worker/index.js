@@ -175,7 +175,7 @@ export default {
       if (url.pathname === "/api/wine") { const w = await wineApi(env); return json(env.FAMILY ? { at: w.at, cellar: [], guide: w.guide } : w); } // genitori: niente la mia cantina
       const k = await kitchenApi(env, url.searchParams.get("fresh") === "1");
       // genitori: niente segni sugli allergeni (sono miei) e niente le mie ricette
-      if (env.FAMILY) return json({ at: k.at, daily: k.daily.map(({ egg, milk, ...r }) => ({ ...r, ingredients: (r.ingredients || []).map((i) => ({ t: i.t })) })), mine: [], safe: [] });
+      if (env.FAMILY) return json({ at: k.at, daily: k.daily.map(({ egg, milk, ...r }) => ({ ...r, ingredients: (r.ingredients || []).map((i) => ({ t: i.t })) })), mine: [], safe: k.safe || [] }); // la sezione senza uova e lattosio serve per cucinare per Cri
       return json(k);
     }
 

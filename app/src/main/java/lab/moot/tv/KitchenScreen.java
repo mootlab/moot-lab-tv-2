@@ -47,9 +47,9 @@ public class KitchenScreen extends Screen {
         first = season;
         bar.addView(Ui.chip(a, "🍽 Ricette del giorno", v -> { showMine = false; listKey = "daily"; render(); }));
         bar.addView(Ui.space(a, 8, 1));
+        bar.addView(Ui.chip(a, Config.GENITORI ? "✅ Per Cri: senza uova e lattosio" : "✅ Per me: senza uova e lattosio", v -> { showMine = false; listKey = "safe"; render(); }));
+        bar.addView(Ui.space(a, 8, 1));
         if (!Config.GENITORI) {
-            bar.addView(Ui.chip(a, "✅ Per me: senza uova e lattosio", v -> { showMine = false; listKey = "safe"; render(); }));
-            bar.addView(Ui.space(a, 8, 1));
             mineChip = Ui.chip(a, "📖 Le mie ricette", v -> { showMine = true; listKey = "mine"; render(); });
             bar.addView(mineChip);
             bar.addView(Ui.space(a, 8, 1));
@@ -95,7 +95,7 @@ public class KitchenScreen extends Screen {
             return;
         }
         if (listKey.equals("safe")) {
-            TextView t = Ui.bold(a, "Ricette pensate per te: niente uova e niente latte. Ogni ricetta ha la lista della spesa e i passaggi spiegati uno alla volta, con i trucchi per non sbagliare.", 12, Ui.GREEN);
+            TextView t = Ui.bold(a, (Config.GENITORI ? "Ricette da cucinare per Cri: niente uova e niente latte." : "Ricette pensate per te: niente uova e niente latte.") + " Ogni ricetta ha la lista della spesa e i passaggi spiegati uno alla volta, con i trucchi per non sbagliare.", 12, Ui.GREEN);
             t.setPadding(dp(4), 0, 0, dp(8));
             grid.addView(t);
         } else if (!Config.GENITORI && !showMine) {

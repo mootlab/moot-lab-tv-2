@@ -208,6 +208,7 @@ public class HomeScreen extends Screen {
             addChip(sc, "UTMB", () -> a.open(new UtmbScreen(a)));
         }
         addChip(sc, "Notizie", () -> a.open(new NewsScreen(a)));
+        addChip(sc, "🛡 Truffe", () -> a.open(new ScamScreen(a)));
         addChip(sc, "Verona Live", () -> a.open(new TrafficScreen(a)));
         addChip(sc, "Meteo", () -> a.open(new WeatherScreen(a)));
         addChip(sc, "Voli e treni", () -> a.open(new FlightsScreen(a)));
