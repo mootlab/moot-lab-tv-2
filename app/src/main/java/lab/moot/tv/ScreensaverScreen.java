@@ -1,0 +1,151 @@
+package lab.moot.tv;
+
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Salvaschermo: sfondo (quello della Home, la foto mia o nero), ora grande, meteo e i prossimi impegni.
+ * Il blocco si sposta piano ogni minuto per non segnare lo schermo; di notte si abbassa la luce. Qualsiasi tasto lo chiude.
+ */
+public class ScreensaverScreen extends Screen {
+
+    static final int[] MINUTES = {0, 5, 10, 15, 30, 60};
+
+    static int minutes() { try { return Integer.parseInt(Prefs.str("saverMin", "10")); } catch (Exception e) { return 10; } }
+    static String bg() { return Prefs.str("saverBg", "home"); }
+
+    private FrameLayout root;
+    private LinearLayout box;
+    private TextView clock, date, weather, agenda;
+    private View dim;
+    private int pos;
+
+    public ScreensaverScreen(MainActivity a) { super(a); }
+
+    @Override
+    protected View build() {
+        root = new FrameLayout(a);
+        root.setBackgroundColor(0xFF000000);
+        String b = bg();
+        if (!"black".equals(b)) {
+            Wallpaper w = "photo".equals(b) ? new Wallpaper(a, Wallpaper.PHOTO) : new Wallpaper(a);
+            root.addView(w, new FrameLayout.LayoutParams(-1, -1));
+            View shade = new View(a);
+            shade.setBackgroundColor(0x55000000);
+            root.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+        }
+        box = Ui.col(a);
+        box.setPadding(dp(28), dp(20), dp(28), dp(20));
+        box.setBackground(Ui.round(0x66000000, dp(22)));
+        clock = Ui.light(a, "", 96, 0xFFFFFFFF);
+        date = Ui.text(a, "", 22, 0xFFE0E4EA);
+        weather = Ui.bold(a, "", 20, 0xFFFFFFFF);
+        weather.setPadding(0, dp(10), 0, 0);
+        agenda = Ui.text(a, "", 16, 0xFFD0D6DE);
+        agenda.setPadding(0, dp(10), 0, 0);
+        box.addView(clock);
+        box.addView(date);
+        box.addView(weather);
+        box.addView(agenda);
+        root.addView(box, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
+        dim = new View(a);
+        dim.setBackgroundColor(0xFF000000);
+        dim.setAlpha(0f);
+        root.addView(dim, new FrameLayout.LayoutParams(-1, -1));
+        root.setFocusable(true);
+        return root;
+    }
+
+    @Override public View firstFocus() { return root; }
+
+    @Override
+    public void tick() {
+        Calendar c = Calendar.getInstance();
+        clock.setText(new SimpleDateFormat("HH:mm", Locale.ITALY).format(c.getTime()));
+        String d = new SimpleDateFormat("EEEE d MMMM", Locale.ITALY).format(c.getTime());
+        date.setText(d.substring(0, 1).toUpperCase(Locale.ITALY) + d.substring(1));
+        int h = c.get(Calendar.HOUR_OF_DAY);
+        boolean night = Prefs.bool("saverNight", true) && (h >= 23 || h < 7);
+        dim.setAlpha(night ? 0.55f : 0f);
+        weather.setVisibility(Prefs.bool("saverWeather", true) && !night ? View.VISIBLE : View.GONE);
+        agenda.setVisibility(Prefs.bool("saverAgenda", true) && !night ? View.VISIBLE : View.GONE);
+        // il blocco cambia angolo ogni minuto (niente segni sullo schermo)
+        int[] g = {Gravity.BOTTOM | Gravity.START, Gravity.TOP | Gravity.END, Gravity.BOTTOM | Gravity.END, Gravity.TOP | Gravity.START, Gravity.CENTER};
+        pos = (c.get(Calendar.MINUTE) / 2) % g.length;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) box.getLayoutParams();
+        lp.gravity = g[pos];
+        int m = dp(40);
+        lp.setMargins(m, m, m, m);
+        box.setLayoutParams(lp);
+        refresh();
+    }
+
+    private long loadedAt;
+
+    @Override
+    public void refresh() {
+        if (System.currentTimeMillis() - loadedAt < 10 * 60_000) return;
+        loadedAt = System.currentTimeMillis();
+        Net.cached("weather", Weather.url(), null, 15 * 60_000, (body, fresh, saved) -> {
+            Weather w = Weather.parse(body);
+            if (w == null) return;
+            String t = Weather.icon(w.curCode, w.isDay) + "  " + Math.round(w.curTemp) + "°  " + Weather.desc(w.curCode);
+            if (!w.days.isEmpty()) {
+                Calendar now = Calendar.getInstance();
+                String today = String.format(Locale.ROOT, "%04d-%02d-%02d", now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1, now.get(Calendar.DAY_OF_MONTH));
+                for (Weather.Day d : w.days) if (d.date.equals(today)) { t += "   ↑" + Math.round(d.max) + "° ↓" + Math.round(d.min) + "°" + (d.prob >= 40 ? "  ☔ " + Math.round(d.prob) + "%" : ""); break; }
+            }
+            weather.setText(t);
+        });
+        Backend.api("/api/calendar", 30 * 60_000, (o, s) -> { if (o != null) agenda.setText(agenda(o)); });
+    }
+
+    /** I prossimi 4 impegni entro 7 giorni: compleanni, eventi, turni di oggi e domani, scadenze vicine. */
+    static String agenda(JSONObject o) {
+        List<String[]> out = new ArrayList<>();
+        Calendar c = Calendar.getInstance();
+        SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
+        for (int i = 0; i < 7; i++) {
+            String day = iso.format(c.getTime());
+            String md = day.substring(5);
+            String when = i == 0 ? "Oggi" : i == 1 ? "Domani" : new SimpleDateFormat("EEE d", Locale.ITALY).format(c.getTime());
+            JSONArray b = o.optJSONArray("birthdays");
+            for (int k = 0; b != null && k < b.length(); k++) {
+                JSONObject x = b.optJSONObject(k);
+                if (!md.equals(x.optString("md"))) continue;
+                int y = x.optInt("year");
+                boolean ann = "anniversary".equals(x.optString("kind"));
+                out.add(new String[]{day, when + " · " + (ann ? "💍 " : "🎂 ") + x.optString("name") + (y > 0 ? " (" + (c.get(Calendar.YEAR) - y) + ")" : "")});
+            }
+            JSONArray e = o.optJSONArray("events");
+            for (int k = 0; e != null && k < e.length(); k++) if (day.equals(e.optJSONObject(k).optString("date"))) out.add(new String[]{day, when + " · " + e.optJSONObject(k).optString("title")});
+            JSONObject sh = o.optJSONObject("shifts");
+            JSONObject days = sh != null ? sh.optJSONObject("days") : null;
+            if (i < 2 && days != null && !days.optString(day).isEmpty()) out.add(new String[]{day, when + " · 👩‍⚕️ " + sh.optString("who", "Giulia") + " " + days.optString(day)});
+            c.add(Calendar.DAY_OF_MONTH, 1);
+        }
+        JSONArray dl = o.optJSONArray("deadlines");
+        for (int k = 0; dl != null && k < dl.length(); k++) {
+            JSONObject x = dl.optJSONObject(k);
+            int days = x.optInt("days", 999);
+            if (days >= 0 && days <= 14) out.add(new String[]{x.optString("next"), "⏰ " + x.optString("title") + (days == 0 ? " · oggi" : " · tra " + days + " giorni")});
+        }
+        java.util.Collections.sort(out, (p, q) -> p[0].compareTo(q[0]));
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < Math.min(4, out.size()); i++) sb.append(i > 0 ? "\n" : "").append(out.get(i)[1]);
+        return sb.toString();
+    }
+}

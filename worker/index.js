@@ -1,7 +1,7 @@
 import { kitchenApi, wineApi } from "./life.js";
 import { airWatch, airLog } from "./air.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
-import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo } from "./mobile.js";
+import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend } from "./mobile.js";
 /**
  * MOOT LAB TV — Worker Cloudflare (piano gratuito)
  *
@@ -69,7 +69,7 @@ export default {
       if (reqKey && reqKey !== env.APP_KEY && !family && !url.pathname.startsWith("/tg/")) await env.KV.put(badKey, String(n + 1), { expirationTtl: 3700 });
     }
     if (family) {
-      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/api/games", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
+      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/api/games", "/api/version", "/api/status", "/impostazioni/calendario", "/impostazioni/calendario/api", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
       if (!ok) return new Response("Non disponibile in questa versione", { status: 404 });
       env = new Proxy(env, { get: (t, p) => (p === "APP_KEY" ? famKey : p === "FAMILY" ? true : p === "__realKey" ? t.APP_KEY : t[p]) });
     }
@@ -138,10 +138,13 @@ export default {
     if (url.pathname === "/api/ext" && req.method === "POST") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
       const name = url.searchParams.get("name") || "";
-      if (!["sports_ext", "speed_ext", "epg_ext", "topsites_ext", "prices_ext", "fun_ext", "esports_ext", "wp_ext", "seriec_ext", "cyber_ext", "utmbme_ext"].includes(name)) return json({ error: "nome non valido" }, 400);
+      if (!["sports_ext", "speed_ext", "epg_ext", "topsites_ext", "prices_ext", "fun_ext", "esports_ext", "wp_ext", "seriec_ext", "cyber_ext", "utmbme_ext", "apkver_ext", "backup_ext"].includes(name)) return json({ error: "nome non valido" }, 400);
       const body = await req.text();
       try { JSON.parse(body); } catch (e) { return json({ error: "JSON non valido" }, 400); }
       await env.KV.put(name, body);
+      const meta = (await env.KV.get("extmeta", "json")) || {};
+      meta[name] = Date.now();
+      await env.KV.put("extmeta", JSON.stringify(meta));
       return json({ ok: true, bytes: body.length });
     }
 
@@ -161,6 +164,27 @@ export default {
     if (url.pathname === "/api/steam") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
       return json(await steamApi(env));
+    }
+
+    // ---- versione dell'app sul server (per l'aggiornamento dalla TV)
+    if (url.pathname === "/api/version") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      const v = (await env.KV.get("apkver_ext", "json")) || {};
+      return json({ code: v.code || 0, at: v.at || 0, notes: v.notes || "" });
+    }
+
+    // ---- stato dei dati: quando si è aggiornata ogni fonte, e i lavori automatici su GitHub
+    if (url.pathname === "/api/status") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      return json(await dataStatus(env, url.searchParams.get("fresh") === "1"));
+    }
+
+    // ---- backup dei miei dati (lo scarica GitHub una volta a settimana e lo salva cifrato)
+    if (url.pathname === "/api/backup") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      const out = { at: Date.now(), data: {} };
+      for (const k of BACKUP_KEYS) { const v = await env.KV.get(k, "json"); if (v != null) out.data[k] = v; }
+      return json(out);
     }
 
     if (url.pathname === "/api/whoami") {
@@ -312,6 +336,45 @@ export default {
       return new Response(garageHtml(key, data), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
 
+    // ---- Dal telefono: calendario, turni di Giulia, compleanni (anche i genitori, solo i loro eventi) e cantina (solo mia)
+    if (url.pathname.startsWith("/impostazioni/calendario") || url.pathname.startsWith("/impostazioni/cantina")) {
+      const key = req.headers.get("X-App-Key") || url.searchParams.get("key");
+      if (!env.APP_KEY || key !== env.APP_KEY) return new Response("Non autorizzato", { status: 401 });
+      const fam = !!env.FAMILY;
+      if (url.pathname.startsWith("/impostazioni/cantina") && fam) return new Response("Non disponibile", { status: 404 });
+      if (url.pathname.endsWith("/api") && req.method === "POST") {
+        const b = await req.json().catch(() => ({}));
+        const str = (v, n = 120) => String(v ?? "").trim().slice(0, n);
+        const isDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+        if (url.pathname.startsWith("/impostazioni/cantina")) {
+          const cel = (await env.KV.get("cellar", "json")) || [];
+          if (b.op === "qty") { const w = cel.find((x) => x.id === b.id); if (w) w.qty = Math.max(0, Math.min(999, (+w.qty || 0) + (+b.d || 0))); }
+          if (b.op === "del") { const i = cel.findIndex((x) => x.id === b.id); if (i >= 0) cel.splice(i, 1); }
+          if (b.op === "add" && str(b.name)) cel.push({ id: "w" + Date.now().toString(36), name: str(b.name), producer: str(b.producer), year: +b.year || 0, region: str(b.region), value: str(b.value, 40), qty: Math.max(1, +b.qty || 1), drink: str(b.drink, 80) });
+          await env.KV.put("cellar", JSON.stringify(cel));
+          return json({ ok: true, cellar: cel });
+        }
+        const cal = (await env.KV.get("calendar", "json")) || {};
+        cal.events = cal.events || []; cal.birthdays = cal.birthdays || []; cal.shifts = cal.shifts || { who: "Giulia", days: {} }; cal.shifts.days = cal.shifts.days || {};
+        if (b.op === "addEvent" && isDate(b.date) && str(b.title)) cal.events.push({ date: b.date, title: str(b.title), ...(fam ? { by: "genitori" } : b.family === false ? { family: false } : {}) });
+        if (b.op === "delEvent") {
+          const i = cal.events.findIndex((e) => e.date === b.date && e.title === b.title && (!fam || e.by === "genitori"));
+          if (i >= 0) cal.events.splice(i, 1);
+        }
+        if (!fam && b.op === "setShift" && isDate(b.date)) { if (str(b.text, 40)) cal.shifts.days[b.date] = str(b.text, 40); else delete cal.shifts.days[b.date]; }
+        if (!fam && b.op === "addBday" && /^\d{2}-\d{2}$/.test(b.md) && str(b.name)) cal.birthdays.push({ md: b.md, name: str(b.name), ...(+b.year ? { year: +b.year } : {}), ...(b.kind === "anniversary" ? { kind: "anniversary" } : {}) });
+        if (!fam && b.op === "delBday") { const i = cal.birthdays.findIndex((x) => x.md === b.md && x.name === b.name); if (i >= 0) cal.birthdays.splice(i, 1); }
+        cal.birthdays.sort((x, y) => x.md.localeCompare(y.md));
+        cal.events.sort((x, y) => x.date.localeCompare(y.date));
+        await env.KV.put("calendar", JSON.stringify(cal));
+        return json({ ok: true });
+      }
+      const page = url.pathname.startsWith("/impostazioni/cantina") ? "cantina" : "calendario";
+      const data = page === "cantina" ? { cellar: (await env.KV.get("cellar", "json")) || [] } : (await env.KV.get("calendar", "json")) || {};
+      if (fam && page === "calendario") { data.birthdays = data.birthdays || []; data.shifts = { days: {} }; }
+      return new Response(phoneEditHtml(page, key, data, fam), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    }
+
     // ---- Impostazioni dal telefono: VO2max a mano, foto per lo sfondo della TV
     if (url.pathname === "/sfondo" || url.pathname.startsWith("/impostazioni")) {
       const key = req.headers.get("X-App-Key") || url.searchParams.get("key");
@@ -359,6 +422,8 @@ button{background:#ffd23f;color:#000;border:0;border-radius:10px;padding:11px 14
 <button onclick="cod('genitori')">Versione genitori</button> <button onclick="cod('casa')" style="background:#2a2f38;color:#eef">Versione nostra</button><p id="cd" style="word-break:break-all;color:#eef"></p></div>
 <script>let LU="";async function cod(p){const r=await fetch("/impostazioni/codice?key="+encodeURIComponent(${JSON.stringify(key)}),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({per:p})});const j=await r.json();LU=j.url;document.getElementById("cd").innerHTML="Link ("+j.per+", valido fino a "+new Date(j.exp).toLocaleString("it-IT")+"):<br><b>"+j.url+"</b>";document.getElementById("cp").style.display="inline-block"}
 function cpy(b){navigator.clipboard.writeText(LU);b.textContent="✓ Copiato"}</script><button id="cp" style="display:none" onclick="cpy(this)">Copia link</button>
+<div class="c"><h2>📅 Calendario e turni</h2><p>Eventi, turni di Giulia, compleanni e anniversari: si vedono subito sulla TV.</p><a href="/impostazioni/calendario?key=${encodeURIComponent(key)}"><button>Apri il calendario</button></a></div>
+<div class="c"><h2>🍷 La mia cantina</h2><p>Aggiungi bottiglie, cambia le quantità quando ne apri una.</p><a href="/impostazioni/cantina?key=${encodeURIComponent(key)}"><button>Apri la cantina</button></a></div>
 <div class="c"><h2>🚲 Il mio garage</h2><p>Bici, km e manutenzione (catena, freni, copertoni, tagliando).</p><a href="/impostazioni/garage?key=${encodeURIComponent(key)}"><button>Apri il garage</button></a></div>
 <div class="c"><h2>🫁 VO₂max</h2><p>${gv ? "Da Garmin (automatico): <b>" + esc(gv) + "</b>. Il valore a mano serve solo se Garmin non lo manda." : "Garmin non lo sta mandando in automatico: inserisci qui quello che vedi in Garmin Connect → Report → VO₂ Max."}</p>
 <input id="v" inputmode="decimal" value="${esc(manual.vo2max ?? "")}" placeholder="es. 51"><p>Ultimo inserito: ${esc(manual.vo2maxDate || "-")}</p><button onclick="sv()">Salva VO₂max</button></div>
@@ -569,6 +634,7 @@ async function run(env, all) {
   await commentAlerts(env, state).catch((e) => console.log("commenti", e));
   await newsAlerts(env, state).catch((e) => console.log("avvisi", e));
   await ensureWebhook(env).catch((e) => console.log("webhook", e));
+  await statusAlerts(env).catch((e) => console.log("stato", e));
   state.updatedAt = Date.now();
   await env.KV.put("state", JSON.stringify(state));
   return state;
@@ -1693,4 +1759,123 @@ async function steamApi(env) {
   };
   await env.KV.put("steam_cache", JSON.stringify(out));
   return out;
+}
+
+
+// ------------------------------------------------------------------ stato dei dati e backup
+const BACKUP_KEYS = ["calendar", "cellar", "garage", "deadlines", "games", "manual", "recipes", "energy", "extmeta"];
+
+/** {nome, dove si legge il momento dell'aggiornamento, ore oltre le quali è "fermo", solo mio} */
+const SOURCES = [
+  ["Backend (sito, avvisi, notizie)", "state:updatedAt", 0.5],
+  ["Strava", "state:strava.updatedAt", 6, true],
+  ["Garmin", "state:garmin.updatedAt", 12, true],
+  ["Netatmo", "state:netatmo.updatedAt", 3, true],
+  ["Notizie Verona", "kv:news:Verona.at", 2],
+  ["F1 e MotoGP", "ext:sports_ext", 8],
+  ["Velocità del sito", "ext:speed_ext", 8, true],
+  ["Guida TV", "ext:epg_ext", 8],
+  ["Carburanti e prezzi", "ext:prices_ext", 8],
+  ["Siti più visitati", "ext:topsites_ext", 8],
+  ["Film, serie e Spotify", "ext:fun_ext", 8],
+  ["Esports CS", "ext:esports_ext", 8],
+  ["Serie C", "ext:seriec_ext", 8],
+  ["Cyber sicurezza", "ext:cyber_ext", 8, true],
+  ["WordPress", "ext:wp_ext", 3, true],
+  ["Il mio profilo UTMB", "ext:utmbme_ext", 8, true],
+  ["Steam", "kv:steam_cache.at", 0, true],
+  ["Versione app sul server", "ext:apkver_ext", 0],
+  ["Copia di sicurezza", "ext:backup_ext", 24 * 8, true],
+];
+
+async function dataStatus(env, fresh) {
+  const state = (await env.KV.get("state", "json")) || {};
+  const meta = (await env.KV.get("extmeta", "json")) || {};
+  const pick = (o, path) => path.split(".").reduce((x, k) => (x == null ? x : x[k]), o);
+  const items = [];
+  for (const [name, src, maxH, mine] of SOURCES) {
+    if (mine && env.FAMILY) continue;
+    let at = 0;
+    const [kind, rest] = [src.slice(0, src.indexOf(":")), src.slice(src.indexOf(":") + 1)];
+    if (kind === "state") at = +pick(state, rest) || 0;
+    else if (kind === "ext") at = +meta[rest] || 0;
+    else { const i = rest.lastIndexOf("."); at = +pick((await env.KV.get(rest.slice(0, i), "json")) || {}, rest.slice(i + 1)) || 0; }
+    if (name === "Strava" && !env.STRAVA_CLIENT_ID) continue;
+    if (name === "Garmin" && !env.GARMIN_API_KEY) continue;
+    if (name === "Netatmo" && !env.NETATMO_CLIENT_ID) continue;
+    if (name === "Steam" && !env.STEAM_KEY) continue;
+    const age = at ? (Date.now() - at) / 3600000 : null;
+    items.push({ name, at, maxH, ok: !maxH || (at > 0 && age <= maxH), never: !at });
+  }
+  // lavori automatici su GitHub (repo pubblico: nessuna chiave)
+  let runs = (await env.KV.get("gh_runs", "json")) || null;
+  if (fresh || !runs || Date.now() - runs.at > 10 * 60000) {
+    try {
+      const r = await fetch("https://api.github.com/repos/mootlab/moot-lab-tv-2/actions/runs?per_page=40", { headers: { "user-agent": "MootLab", accept: "application/vnd.github+json" } });
+      const j = await r.json();
+      const seen = {}, list = [];
+      for (const x of j.workflow_runs || []) {
+        if (seen[x.name]) continue;
+        seen[x.name] = 1;
+        list.push({ name: x.name, ok: x.conclusion === "success", running: x.status !== "completed", conclusion: x.conclusion || x.status, at: Date.parse(x.updated_at) || 0 });
+      }
+      runs = { at: Date.now(), list };
+      await env.KV.put("gh_runs", JSON.stringify(runs));
+    } catch (e) { runs = runs || { at: 0, list: [] }; }
+  }
+  const bad = items.filter((i) => !i.ok).length + runs.list.filter((r) => !r.ok && !r.running).length;
+  return { at: Date.now(), items, runs: runs.list, bad };
+}
+
+/** Una volta all'ora: se una fonte si ferma (o un lavoro su GitHub fallisce) avviso su Telegram, una volta sola. */
+async function statusAlerts(env) {
+  const last = +(await env.KV.get("status_check_at")) || 0;
+  if (Date.now() - last < 3600000) return;
+  await env.KV.put("status_check_at", String(Date.now()));
+  const st = await dataStatus(env, true);
+  const stale = st.items.filter((i) => !i.ok && !i.never).map((i) => "📡 " + i.name).concat(st.runs.filter((r) => !r.ok && !r.running).map((r) => "⚙️ " + r.name));
+  const prev = (await env.KV.get("status_stale", "json")) || [];
+  const fresh = stale.filter((x) => !prev.includes(x));
+  const fixed = prev.filter((x) => !stale.includes(x));
+  await env.KV.put("status_stale", JSON.stringify(stale));
+  if (fresh.length) await tgSend(env, "⚠️ <b>MOOT LAB · dati fermi</b>\n" + fresh.join("\n") + "\n\nDettagli sulla TV: ⚙️ Impostazioni → Stato dei dati.");
+  if (fixed.length && !stale.length) await tgSend(env, "✅ <b>MOOT LAB</b>: tutte le fonti sono tornate a posto.");
+}
+
+
+/** Paginetta per il telefono: calendario (eventi, turni, compleanni) o cantina. */
+function phoneEditHtml(page, key, d, fam) {
+  const E = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const J = (o) => JSON.stringify(o).replace(/</g, "\\u003c");
+  const today = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
+  const head = `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MOOT LAB · ${page}</title>
+<style>body{font-family:-apple-system,system-ui,sans-serif;background:#0f1115;color:#eef;margin:0 auto;padding:16px;max-width:560px}.c{background:#1a1d23;border-radius:14px;padding:14px;margin:12px 0}
+h1{font-size:22px}h2{font-size:16px;margin:0 0 8px}p,small{color:#9aa;font-size:14px}input,select{background:#0f1115;color:#fff;border:1px solid #333;border-radius:8px;padding:10px;font-size:16px;width:100%;box-sizing:border-box;margin:4px 0}
+button{background:#ffd23f;color:#000;border:0;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:700;margin-top:6px}.x{background:#2a2f38;color:#eef;padding:6px 10px;margin:0 0 0 6px}
+.r{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #262a31;padding:8px 0}.r b{font-weight:600}#m{position:sticky;top:0;color:#2ecc71;background:#0f1115;padding:4px 0}a{color:#ffd23f}</style></head><body>
+<a href="/impostazioni?key=${encodeURIComponent(key)}">‹ Impostazioni</a><div id="m"></div>`;
+  const js = `<script>const K=${J(key)};const m=t=>document.getElementById("m").textContent=t;
+async function api(b){const r=await fetch(location.pathname.replace(/\\/$/,"")+"/api?key="+encodeURIComponent(K),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});if(!r.ok){m("Errore");return}m("✓ Salvato");setTimeout(()=>location.reload(),500)}
+const v=id=>document.getElementById(id).value;</script>`;
+  if (page === "cantina") {
+    const rows = (d.cellar || []).map((w) => `<div class="r"><span><b>${E(w.year || "")} ${E(w.name)}</b><br><small>${E(w.producer)} · ${E(w.value || "")}</small></span><span><button class="x" onclick='api({op:"qty",id:${J(w.id)},d:-1})'>−</button> <b>${E(w.qty ?? 1)}</b> <button class="x" onclick='api({op:"qty",id:${J(w.id)},d:1})'>+</button><button class="x" onclick='confirm("Togliere questa bottiglia?")&&api({op:"del",id:${J(w.id)}})'>🗑</button></span></div>`).join("");
+    return head + `<h1>🍷 La mia cantina</h1><div class="c">${rows || "<p>Nessuna bottiglia.</p>"}</div>
+<div class="c"><h2>Aggiungi una bottiglia</h2><input id="n" placeholder="Nome del vino (es. Amarone Classico)"><input id="p" placeholder="Produttore"><input id="y" inputmode="numeric" placeholder="Annata (es. 2015)"><input id="g" placeholder="Zona (es. Valpolicella)"><input id="val" placeholder="Valore indicativo (es. 80–120 €)"><input id="q" inputmode="numeric" value="1" placeholder="Quante bottiglie">
+<button onclick='api({op:"add",name:v("n"),producer:v("p"),year:v("y"),region:v("g"),value:v("val"),qty:v("q")})'>Aggiungi</button><p>Storia, abbinamenti e quando berla li aggiungo io quando me lo chiedi in chat.</p></div>` + js + "</body></html>";
+  }
+  const ev = (d.events || []).filter((e) => e.date >= new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10) && (!fam || e.family !== false));
+  const evRows = ev.map((e) => `<div class="r"><span><b>${E(e.date.split("-").reverse().join("/"))}</b> ${E(e.title)}${e.family === false ? " <small>(solo nostra TV)</small>" : ""}${e.by === "genitori" ? " <small>(dai genitori)</small>" : ""}</span>${!fam || e.by === "genitori" ? `<button class="x" onclick='confirm("Cancellare?")&&api({op:"delEvent",date:${J(e.date)},title:${J(e.title)}})'>🗑</button>` : ""}</div>`).join("");
+  let out = head + `<h1>📅 Calendario</h1>
+<div class="c"><h2>Aggiungi un evento</h2><input id="d" type="date" value="${today}"><input id="t" placeholder="Cosa (es. 🎂 Festa di Edoardo, 🏥 Visita, ✈️ Partenza)">${fam ? "" : `<label><input id="f" type="checkbox" checked style="width:auto"> Visibile anche sulla TV dei genitori</label>`}
+<button onclick='api({op:"addEvent",date:v("d"),title:v("t")${fam ? "" : ',family:document.getElementById("f").checked'}})'>Aggiungi</button></div>
+<div class="c"><h2>Eventi</h2>${evRows || "<p>Nessun evento in programma.</p>"}</div>`;
+  if (!fam) {
+    const days = Object.entries((d.shifts || {}).days || {}).filter(([k]) => k >= today).sort().slice(0, 60);
+    out += `<div class="c"><h2>👩‍⚕️ Turni di ${E((d.shifts || {}).who || "Giulia")}</h2><input id="sd" type="date" value="${today}"><input id="st" placeholder="es. 14:00-18:00, riposo, notte"><button onclick='api({op:"setShift",date:v("sd"),text:v("st")})'>Salva turno</button><p>Per cancellare un turno: scegli il giorno e salva con il campo vuoto.</p>
+${days.map(([k, t]) => `<div class="r"><span><b>${E(k.split("-").reverse().join("/"))}</b> ${E(t)}</span><button class="x" onclick='api({op:"setShift",date:${J(k)},text:""})'>🗑</button></div>`).join("") || "<p>Nessun turno inserito.</p>"}</div>
+<div class="c"><h2>🎂 Compleanni e anniversari</h2><input id="bd" type="date"><input id="bn" placeholder="Nome (es. Zio Fausto)"><select id="bk"><option value="birthday">Compleanno</option><option value="anniversary">Anniversario di matrimonio</option></select><label><input id="by" type="checkbox" style="width:auto"> Conosco l'anno (per contare gli anni)</label>
+<button onclick='const x=v("bd");if(!x)return m("Scegli la data");api({op:"addBday",md:x.slice(5),name:v("bn"),year:document.getElementById("by").checked?x.slice(0,4):0,kind:v("bk")})'>Aggiungi</button>
+${(d.birthdays || []).map((b) => `<div class="r"><span><b>${E(b.md.split("-").reverse().join("/"))}</b> ${b.kind === "anniversary" ? "💍 " : "🎂 "}${E(b.name)}${b.year ? " <small>(" + E(b.year) + ")</small>" : ""}</span><button class="x" onclick='confirm("Cancellare?")&&api({op:"delBday",md:${J(b.md)},name:${J(b.name)}})'>🗑</button></div>`).join("")}</div>`;
+  } else out += `<p>Gli eventi che aggiungete voi compaiono anche sulla TV di Cri. Potete cancellare solo i vostri.</p>`;
+  return out + js + "</body></html>";
 }

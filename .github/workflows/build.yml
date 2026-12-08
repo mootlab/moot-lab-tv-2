@@ -225,6 +225,7 @@ jobs:
       - name: Carica l'APK sul backend
         if: env.CF_TOKEN != '' && env.APP_KEY != '' && env.WORKER_URL != ''
         env:
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -242,6 +243,9 @@ jobs:
           gh release view apk-store >/dev/null 2>&1 || gh release create apk-store --title "APK cifrati (solo per il backend)" --notes "File cifrati: si scaricano solo dal link privato del backend." --prerelease
           gh release upload apk-store apk.bin $( [ -f apk_genitori.bin ] && echo apk_genitori.bin ) --clobber && echo "::notice title=APK pubblicati::cifrati su GitHub" || echo "::warning title=APK su GitHub::caricamento non riuscito"
           echo "Scarica sulla TV: $WORKER_URL/tv/<APP_KEY>.apk"
+          # versione disponibile: le TV la confrontano con la propria e propongono "Aggiorna"
+          RUN_NO=${{ github.run_number }} python3 -c "import json,os,time;n=int(os.environ['RUN_NO']);msg=(os.environ.get('COMMIT_MSG') or '').splitlines();json.dump({'code':100+n,'name':'2.0.%d'%n,'at':int(time.time()*1000),'notes':(msg[0][:160] if msg else '')},open('ver.json','w'))"
+          python3 scripts/d1_put.py apkver_ext ver.json || true
           # verifica: i link privati devono restituire un APK vero (inizia con "PK"), stampo solo esito e dimensione
           FAM=$(python3 -c "import hashlib,os;print('g'+hashlib.sha256((os.environ['APP_KEY'].strip()+':genitori').encode()).hexdigest()[:23])")
           echo "::add-mask::$FAM"

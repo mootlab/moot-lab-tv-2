@@ -230,6 +230,8 @@ export async function tgInfo(env) {
   return { configured: true, linked: !!(await tgChat(env)), bot: user || "", link: user ? `https://t.me/${user}?start=${await pairCode(env)}` : "" };
 }
 
+export async function tgSend(env, text) { return tg(env, text); }
+
 async function tg(env, text, preview = false, chat) {
   chat = chat || await tgChat(env);
   if (!env.TELEGRAM_BOT_TOKEN || !chat) return;

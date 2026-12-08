@@ -21,7 +21,7 @@ import java.util.Locale;
  */
 public class HomeScreen extends Screen {
 
-    private TextView clock, date, temp, wDesc, wMinMax, alertBar, alertLine, ticker, dlLine;
+    private TextView clock, date, temp, wDesc, wMinMax, alertBar, alertLine, ticker, dlLine, updLine;
     private java.util.List<Rss.Item> headlines = new java.util.ArrayList<>();
     private int headIdx;
     private long lastNews;
@@ -115,6 +115,16 @@ public class HomeScreen extends Screen {
         dlLine.setVisibility(View.GONE); // compare solo con una scadenza entro 30 giorni (prima restava un riquadro nero vuoto)
         dlLine.setOnClickListener(v -> a.open(new DeadlinesScreen(a)));
         if (!Config.GENITORI) right.addView(dlLine); // le scadenze sono solo nostre
+        // c'è una versione nuova dell'app: un tasto porta ad Impostazioni → Aggiornamento
+        updLine = Ui.oneLine(Ui.bold(a, "⬆  Nuova versione dell'app: premi per aggiornare", 13, 0xFF000000));
+        updLine.setPadding(dp(12), dp(6), dp(12), dp(6));
+        Ui.focusable(updLine, 14, Ui.GREEN);
+        updLine.setVisibility(View.GONE);
+        updLine.setOnClickListener(v -> a.open(new SettingsScreen(a)));
+        LinearLayout.LayoutParams ulp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ulp.gravity = Gravity.END;
+        ulp.setMargins(0, 0, 0, dp(8));
+        right.addView(updLine, ulp);
 
         // semaforo scooter
         LinearLayout ride = Ui.row(a);
@@ -302,6 +312,10 @@ public class HomeScreen extends Screen {
         return c;
     }
 
+    private void updBanner() {
+        if (updLine != null) updLine.setVisibility(Prefs.bool("updBanner", true) && Updater.available(a) ? View.VISIBLE : View.GONE);
+    }
+
     private void addChip(LinearLayout parent, String label, Runnable r) {
         TextView t = Ui.chip(a, label, v -> r.run());
         LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -380,6 +394,10 @@ public class HomeScreen extends Screen {
         String[] months = {"gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"};
         String d = days[c.get(Calendar.DAY_OF_WEEK)];
         date.setText(Character.toUpperCase(d.charAt(0)) + d.substring(1) + " " + c.get(Calendar.DAY_OF_MONTH) + " " + months[c.get(Calendar.MONTH)] + " " + c.get(Calendar.YEAR));
+        long checked = 0;
+        try { checked = Long.parseLong(Prefs.str("upd_checked", "0")); } catch (Exception ignored) { }
+        if (System.currentTimeMillis() - checked > 6 * 3600_000L) { Prefs.put("upd_checked", String.valueOf(System.currentTimeMillis())); Updater.check((o, s2) -> updBanner()); }
+        updBanner();
         refresh();
     }
 

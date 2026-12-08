@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
         @Override public void run() {
             Screen s = stack.peek();
             if (s != null) s.tick();
+            maybeScreensaver();
             // allinea il tick al cambio di minuto per l'orologio
             long now = System.currentTimeMillis();
             long next = 30_000 - (now % 30_000) + 50;
@@ -66,6 +67,29 @@ public class MainActivity extends Activity {
         if (f != null) f.post(f::requestFocus);
     }
 
+    private long lastInput = System.currentTimeMillis(), saverAt;
+
+    /** Ogni tasto conta come "attività"; se è acceso il salvaschermo, il primo tasto lo chiude e basta. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        lastInput = System.currentTimeMillis();
+        if (stack.peek() instanceof ScreensaverScreen) {
+            if (e.getAction() == KeyEvent.ACTION_UP && System.currentTimeMillis() - saverAt > 800) back();
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    private void maybeScreensaver() {
+        int min = ScreensaverScreen.minutes();
+        Screen s = stack.peek();
+        if (min <= 0 || s == null || s instanceof ScreensaverScreen || s instanceof GamePlayScreen || s instanceof CamerasScreen) return;
+        if (System.currentTimeMillis() - lastInput >= min * 60_000L) { saverAt = System.currentTimeMillis(); open(new ScreensaverScreen(this)); }
+    }
+
+    /** "Prova adesso" dalle Impostazioni. */
+    public void startScreensaver() { lastInput = saverAt = System.currentTimeMillis(); open(new ScreensaverScreen(this)); }
+
     public void back() {
         if (stack.size() <= 1) return;
         Screen top = stack.pop();
@@ -93,6 +117,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        lastInput = System.currentTimeMillis();
         Net.MAIN.removeCallbacks(ticker);
         Net.MAIN.post(ticker);
         Screen s = stack.peek();

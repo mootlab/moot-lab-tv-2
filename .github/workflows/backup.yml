@@ -1,0 +1,27 @@
+name: Copia di sicurezza dei dati
+
+on:
+  schedule:
+    - cron: "17 3 * * 0"   # ogni domenica notte
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      APP_KEY: ${{ secrets.APP_KEY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scarica, cifra e salva (calendario, cantina, garage, scadenze, classifiche…)
+        if: env.APP_KEY != ''
+        run: |
+          pip install -q cryptography >/dev/null 2>&1 || true
+          python3 scripts/backup.py
+          gh release view backup-store >/dev/null 2>&1 || gh release create backup-store --title "Copie di sicurezza cifrate" --notes "File cifrati: si aprono solo con la chiave del backend (scripts/backup.py restore)." --prerelease
+          gh release upload backup-store backup-*.bin --clobber
+          # tengo le ultime 12 copie (circa 3 mesi)
+          gh release view backup-store --json assets --jq '.assets[].name' | sort | head -n -12 | while read n; do gh release delete-asset backup-store "$n" --yes; done
+          python3 scripts/d1_put.py backup_ext backup_info.json
