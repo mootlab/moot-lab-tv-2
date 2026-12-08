@@ -36,6 +36,8 @@ jobs:
           NETATMO_CLIENT_SECRET: ${{ secrets.NETATMO_CLIENT_SECRET }}
           WP_USER: ${{ secrets.WP_USER }}
           WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+          STEAM_KEY: ${{ secrets.STEAM_KEY }}
+          STEAM_ID: ${{ secrets.STEAM_ID }}
         run: |
           set -o pipefail
           echo "::notice::APP_KEY presente: $([ -n "$APP_KEY" ] && echo si || echo NO) · STRAVA: $([ -n "$STRAVA_CLIENT_ID" ] && echo si || echo NO)"
@@ -49,7 +51,7 @@ jobs:
           echo "::notice title=Backend::$URL"
           echo "Backend: $URL"
           echo "WORKER_URL=$URL" >> "$GITHUB_ENV"
-          for n in APP_KEY STRAVA_CLIENT_ID STRAVA_CLIENT_SECRET GA_SA_JSON SITE_SINCE TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID GARMIN_API_KEY NETATMO_CLIENT_ID NETATMO_CLIENT_SECRET WP_USER WP_APP_PASSWORD; do
+          for n in APP_KEY STRAVA_CLIENT_ID STRAVA_CLIENT_SECRET GA_SA_JSON SITE_SINCE TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID GARMIN_API_KEY NETATMO_CLIENT_ID NETATMO_CLIENT_SECRET WP_USER WP_APP_PASSWORD STEAM_KEY STEAM_ID; do
             v="${!n}"
             if [ -n "$v" ]; then printf '%s' "$v" | npx -y wrangler@4 secret put "$n" >/dev/null && echo "secret $n ok"; fi
           done

@@ -157,6 +157,12 @@ export default {
     }
 
     // chi sono su internet: IP pubblico, operatore e città visti da Cloudflare (per la scheda Cyber sicurezza; solo mia)
+    // ---- Steam: il mio profilo, giochi recenti e più giocati (solo mio; la chiave sta nei secret)
+    if (url.pathname === "/api/steam") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      return json(await steamApi(env));
+    }
+
     if (url.pathname === "/api/whoami") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
       const cf = req.cf || {};
@@ -1646,4 +1652,45 @@ return '<div class="it"><div class="t">'+e(i.what)+'<div class="mu">'+(i.done?"u
 '<details style="margin-top:10px"><summary class="mu">Modifica dati bici</summary>'+form(b)+'<button class="s" onclick="del(\\''+b.id+'\\')">Elimina bici</button></details></div>').join("")||'<p>Ancora nessuna bici: aggiungila qui sotto.</p>';
 document.getElementById("new").innerHTML=form(null)}
 render();</script></body></html>`;
+}
+
+
+// ------------------------------------------------------------------ Steam
+async function steamApi(env) {
+  if (!env.STEAM_KEY) return { at: Date.now(), error: "chiave Steam non configurata" };
+  const cached = await env.KV.get("steam_cache", "json");
+  if (cached && Date.now() - cached.at < 15 * 60_000) return cached;
+  const k = encodeURIComponent(env.STEAM_KEY);
+  const get = async (u) => { try { const r = await fetch(u, { headers: { "user-agent": "MootLab" } }); return r.ok ? await r.json() : null; } catch { return null; } };
+  let id = (env.STEAM_ID || "").trim();
+  if (!/^\d{17}$/.test(id)) {
+    const v = await get(`https://api.steampowered.com/ISteamUser/ResolveVanityURL/v1/?key=${k}&vanityurl=${encodeURIComponent(id || "ku84")}`);
+    id = v?.response?.steamid || "";
+  }
+  if (!id) return { at: Date.now(), error: "profilo Steam non trovato" };
+  const [sum, recent, owned, lvl, friends] = await Promise.all([
+    get(`https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${k}&steamids=${id}`),
+    get(`https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v1/?key=${k}&steamid=${id}&count=8`),
+    get(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${k}&steamid=${id}&include_appinfo=1&include_played_free_games=1`),
+    get(`https://api.steampowered.com/IPlayerService/GetSteamLevel/v1/?key=${k}&steamid=${id}`),
+    get(`https://api.steampowered.com/ISteamUser/GetFriendList/v1/?key=${k}&steamid=${id}&relationship=friend`),
+  ]);
+  const p = sum?.response?.players?.[0] || {};
+  const img = (g) => `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg`;
+  const games = owned?.response?.games || [];
+  const out = {
+    at: Date.now(),
+    name: p.personaname || "", avatar: p.avatarfull || "", state: p.personastate ?? 0, playing: p.gameextrainfo || "",
+    country: p.loccountrycode || "", created: (p.timecreated || 0) * 1000, lastOff: (p.lastlogoff || 0) * 1000,
+    private: p.communityvisibilitystate !== 3,
+    level: lvl?.response?.player_level ?? null,
+    friends: friends?.friendslist?.friends?.length ?? null,
+    count: owned?.response?.game_count ?? games.length,
+    totalHours: Math.round(games.reduce((s, g) => s + (g.playtime_forever || 0), 0) / 60),
+    recent: (recent?.response?.games || []).map((g) => ({ id: g.appid, name: g.name, h2w: Math.round((g.playtime_2weeks || 0) / 6) / 10, h: Math.round((g.playtime_forever || 0) / 60), img: img(g) })),
+    top: games.slice().sort((a, b) => (b.playtime_forever || 0) - (a.playtime_forever || 0)).slice(0, 12).map((g) => ({ id: g.appid, name: g.name, h: Math.round((g.playtime_forever || 0) / 60), last: (g.rtime_last_played || 0) * 1000, img: img(g) })),
+    never: games.filter((g) => !g.playtime_forever).length,
+  };
+  await env.KV.put("steam_cache", JSON.stringify(out));
+  return out;
 }
