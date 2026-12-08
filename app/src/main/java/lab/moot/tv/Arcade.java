@@ -21,6 +21,8 @@ abstract class Arcade extends View {
             {"blocks", "🟦 Blocchi", "← → sposta · ↑ ruota · ↓ scende · OK giù di colpo"},
             {"snake", "🐍 Serpente", "frecce per girare · OK pausa"},
             {"g2048", "🔢 2048", "frecce per unire i numeri uguali"},
+            {"astro", "🚀 Astro", "frecce per muovere la navicella · spara da sola · OK super colpo"},
+            {"mancala", "🫘 Mancala", "← → scegli la buca · OK semina · contro il computer"},
     };
 
     static Arcade create(Context c, String id) {
@@ -28,6 +30,8 @@ abstract class Arcade extends View {
             case "blocks": return new Blocks(c);
             case "snake": return new Snake(c);
             case "g2048": return new G2048(c);
+            case "astro": return new Astro(c);
+            case "mancala": return new Mancala(c);
             default: return new Breakout(c);
         }
     }
@@ -512,6 +516,314 @@ abstract class Arcade extends View {
                 case 1024: return 0xFFEDC53F;
                 default: return 0xFFEDC22E;
             }
+        }
+    }
+
+    // ================================================================== Astro (sparatutto a scorrimento)
+
+    static final class Astro extends Arcade {
+        private static final class Ob { float x, y, vx, vy, r, t; int hp, kind; }
+        private final List<Ob> foes = new ArrayList<>(), shots = new ArrayList<>(), bombs = new ArrayList<>(), stars = new ArrayList<>();
+        private float sx, sy, fire, spawn, inv, time;
+        private boolean up, down, left, right;
+        private int lives, supers, kills, wave;
+        private Ob boss;
+
+        Astro(Context c) { super(c); reset(); }
+
+        @Override
+        void reset() {
+            foes.clear(); shots.clear(); bombs.clear(); stars.clear(); boss = null;
+            sx = 0.12f; sy = 0.5f; lives = 3; supers = 3; kills = 0; wave = 1; inv = 2; time = 0;
+            for (int i = 0; i < 60; i++) { Ob st = new Ob(); st.x = rnd.nextFloat(); st.y = rnd.nextFloat(); st.vx = -(0.05f + rnd.nextFloat() * 0.25f); stars.add(st); }
+        }
+
+        @Override
+        boolean key(int code, boolean d) {
+            switch (code) {
+                case KeyEvent.KEYCODE_DPAD_UP: up = d; return true;
+                case KeyEvent.KEYCODE_DPAD_DOWN: down = d; return true;
+                case KeyEvent.KEYCODE_DPAD_LEFT: left = d; return true;
+                case KeyEvent.KEYCODE_DPAD_RIGHT: right = d; return true;
+                default:
+                    if (d && isOk(code)) {
+                        if (supers > 0) { supers--; for (int i = -3; i <= 3; i++) shot(sx + 0.04f, sy, 1.2f, i * 0.18f); }
+                        return true;
+                    }
+                    return false;
+            }
+        }
+
+        private void shot(float x, float y, float vx, float vy) { Ob o = new Ob(); o.x = x; o.y = y; o.vx = vx; o.vy = vy; o.r = 0.008f; shots.add(o); }
+
+        private void enemy() {
+            Ob o = new Ob();
+            o.kind = rnd.nextInt(10) < 3 ? 1 : 0;           // 0 navicella che ondeggia, 1 asteroide
+            o.x = 1.05f; o.y = 0.08f + rnd.nextFloat() * 0.84f;
+            o.vx = -(0.18f + wave * 0.03f + rnd.nextFloat() * 0.1f);
+            o.r = o.kind == 1 ? 0.03f + rnd.nextFloat() * 0.025f : 0.028f;
+            o.hp = o.kind == 1 ? 3 : 1;
+            o.t = rnd.nextFloat() * 6;
+            foes.add(o);
+        }
+
+        @Override
+        void step(float dt) {
+            time += dt;
+            float aspect = getHeight() / (float) getWidth();
+            for (Ob st : stars) { st.x += st.vx * dt; if (st.x < 0) { st.x = 1; st.y = rnd.nextFloat(); } }
+            float sp = 0.55f;
+            if (up) sy -= sp * dt / aspect * 0.6f;
+            if (down) sy += sp * dt / aspect * 0.6f;
+            if (left) sx -= sp * dt * 0.6f;
+            if (right) sx += sp * dt * 0.6f;
+            sx = Math.max(0.03f, Math.min(0.6f, sx)); sy = Math.max(0.05f, Math.min(0.95f, sy));
+            inv = Math.max(0, inv - dt);
+            fire -= dt;
+            if (fire <= 0) { fire = 0.22f; shot(sx + 0.04f, sy, 1.1f, 0); }
+            // nemici o boss
+            if (boss == null) {
+                spawn -= dt;
+                if (spawn <= 0) { spawn = Math.max(0.35f, 1.3f - wave * 0.12f); enemy(); }
+                if (kills >= wave * 25) {
+                    boss = new Ob(); boss.x = 1.2f; boss.y = 0.5f; boss.r = 0.09f; boss.hp = 30 + wave * 15; boss.t = boss.hp; boss.vx = -0.12f;
+                }
+            } else {
+                if (boss.x > 0.82f) boss.x += boss.vx * dt;
+                boss.y = 0.5f + 0.32f * (float) Math.sin(time * (0.8f + wave * 0.1f));
+                if (rnd.nextFloat() < dt * (1.2f + wave * 0.3f)) { Ob b = new Ob(); b.x = boss.x - boss.r; b.y = boss.y; b.vx = -0.5f; b.vy = (sy - boss.y) * 0.6f; b.r = 0.012f; bombs.add(b); }
+            }
+            for (int i = foes.size() - 1; i >= 0; i--) {
+                Ob o = foes.get(i);
+                o.t += dt; o.x += o.vx * dt;
+                if (o.kind == 0) { o.y += (float) Math.cos(o.t * 3) * 0.25f * dt; if (rnd.nextFloat() < dt * 0.25f * wave) { Ob b = new Ob(); b.x = o.x; b.y = o.y; b.vx = -0.45f; b.r = 0.009f; bombs.add(b); } }
+                if (o.x < -0.1f) foes.remove(i);
+                else if (inv <= 0 && hit(o, sx, sy, 0.025f, aspect)) { foes.remove(i); hurt(); }
+            }
+            for (int i = bombs.size() - 1; i >= 0; i--) {
+                Ob b = bombs.get(i);
+                b.x += b.vx * dt; b.y += b.vy * dt;
+                if (b.x < -0.05f || b.y < -0.05f || b.y > 1.05f) bombs.remove(i);
+                else if (inv <= 0 && hit(b, sx, sy, 0.02f, aspect)) { bombs.remove(i); hurt(); }
+            }
+            for (int i = shots.size() - 1; i >= 0; i--) {
+                Ob s = shots.get(i);
+                s.x += s.vx * dt; s.y += s.vy * dt / aspect * 0.6f;
+                boolean gone = s.x > 1.05f || s.y < 0 || s.y > 1;
+                for (int k = foes.size() - 1; k >= 0 && !gone; k--) {
+                    Ob o = foes.get(k);
+                    if (hit(o, s.x, s.y, s.r, aspect)) {
+                        gone = true;
+                        if (--o.hp <= 0) { foes.remove(k); kills++; addScore(o.kind == 1 ? 30 : 20); }
+                    }
+                }
+                if (!gone && boss != null && hit(boss, s.x, s.y, s.r, aspect)) {
+                    gone = true;
+                    if (--boss.hp <= 0) { addScore(1000 * wave); boss = null; wave++; kills = 0; supers = Math.min(5, supers + 1); lives = Math.min(5, lives + 1); }
+                }
+                if (gone) shots.remove(i);
+            }
+            if (boss != null && inv <= 0 && hit(boss, sx, sy, 0.025f, aspect)) hurt();
+        }
+
+        private boolean hit(Ob o, float x, float y, float r, float aspect) {
+            float dx = o.x - x, dy = (o.y - y) * aspect;
+            float rr = o.r + r;
+            return dx * dx + dy * dy < rr * rr;
+        }
+
+        private void hurt() {
+            lives--; inv = 2;
+            if (lives <= 0) gameOver();
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float W = getWidth(), H = getHeight();
+            p.setColor(0xFF05070D);
+            c.drawRect(0, 0, W, H, p);
+            for (Ob st : stars) { p.setColor(st.vx < -0.2f ? 0xFFFFFFFF : 0xFF5A6478); c.drawCircle(st.x * W, st.y * H, st.vx < -0.2f ? 2 : 1.2f, p); }
+            // navicella
+            if (inv <= 0 || ((int) (time * 10)) % 2 == 0) {
+                float x = sx * W, y = sy * H, s = W * 0.028f;
+                android.graphics.Path sh = new android.graphics.Path();
+                sh.moveTo(x + s * 1.3f, y); sh.lineTo(x - s, y - s * 0.7f); sh.lineTo(x - s * 0.5f, y); sh.lineTo(x - s, y + s * 0.7f); sh.close();
+                p.setColor(0xFF66E0FF); c.drawPath(sh, p);
+                p.setColor(0xFFFF8A3D); c.drawCircle(x - s * 0.8f, y, s * 0.25f + (float) Math.random() * s * 0.15f, p);
+            }
+            p.setColor(0xFFFFF27A);
+            for (Ob s : shots) c.drawRect(s.x * W - 7, s.y * H - 2, s.x * W + 7, s.y * H + 2, p);
+            for (Ob o : foes) {
+                float x = o.x * W, y = o.y * H, r = o.r * W;
+                if (o.kind == 1) { p.setColor(0xFF8A7F72); c.drawCircle(x, y, r, p); p.setColor(0xFF6B6157); c.drawCircle(x - r * 0.3f, y - r * 0.2f, r * 0.3f, p); }
+                else {
+                    p.setColor(0xFFE74C3C);
+                    android.graphics.Path e = new android.graphics.Path();
+                    e.moveTo(x - r, y); e.lineTo(x + r, y - r * 0.8f); e.lineTo(x + r * 0.5f, y); e.lineTo(x + r, y + r * 0.8f); e.close();
+                    c.drawPath(e, p);
+                }
+            }
+            p.setColor(0xFFFF5577);
+            for (Ob b : bombs) c.drawCircle(b.x * W, b.y * H, b.r * W, p);
+            if (boss != null) {
+                float x = boss.x * W, y = boss.y * H, r = boss.r * W;
+                p.setColor(0xFF9B59B6); c.drawOval(new RectF(x - r, y - r * 0.7f, x + r, y + r * 0.7f), p);
+                p.setColor(0xFFF5C542); c.drawCircle(x - r * 0.4f, y, r * 0.18f, p);
+                p.setColor(0xFF333333); c.drawRect(W * 0.3f, dp(12), W * 0.7f, dp(20), p);
+                p.setColor(0xFFE74C3C); c.drawRect(W * 0.3f, dp(12), W * 0.3f + W * 0.4f * boss.hp / boss.t, dp(20), p);
+            }
+            p.setTextAlign(Paint.Align.LEFT);
+            p.setTextSize(dp(14));
+            p.setColor(0xFFB8BEC8);
+            StringBuilder hb = new StringBuilder();
+            for (int i = 0; i < lives; i++) hb.append("❤");
+            c.drawText(hb + "   ⚡" + supers + "   Ondata " + wave + (boss != null ? " · BOSS" : ""), dp(10), H - dp(12), p);
+            overlay(c);
+        }
+    }
+
+    // ================================================================== Mancala (regole Kalah, contro il computer)
+
+    static final class Mancala extends Arcade {
+        // 0-5 le mie buche (in basso, da sinistra), 6 il mio granaio, 7-12 le sue (in alto, da destra), 13 il suo granaio
+        private int[] b = new int[14];
+        private int sel;
+        private boolean cpuTurn;
+        private float wait;
+        private String msg = "";
+
+        Mancala(Context c) { super(c); reset(); }
+
+        @Override
+        void reset() { b = new int[14]; for (int i = 0; i < 14; i++) b[i] = (i == 6 || i == 13) ? 0 : 4; sel = 0; cpuTurn = false; msg = "Tocca a te: scegli una buca"; }
+
+        /** Semina dalla buca i; ritorna true se l'ultimo seme finisce nel proprio granaio (si rigioca). */
+        private static boolean sow(int[] b, int i, boolean me) {
+            int n = b[i]; b[i] = 0; int k = i;
+            int skip = me ? 13 : 6;
+            while (n > 0) { k = (k + 1) % 14; if (k == skip) continue; b[k]++; n--; }
+            int store = me ? 6 : 13;
+            if (k == store) return true;
+            boolean mine = me ? k < 6 : k > 6 && k < 13;
+            if (mine && b[k] == 1 && b[12 - k] > 0) { b[store] += b[12 - k] + 1; b[k] = 0; b[12 - k] = 0; }
+            return false;
+        }
+
+        private static boolean sideEmpty(int[] b, boolean me) { int s = 0; for (int i = 0; i < 6; i++) s += b[me ? i : 7 + i]; return s == 0; }
+
+        private boolean finish() {
+            if (!sideEmpty(b, true) && !sideEmpty(b, false)) return false;
+            for (int i = 0; i < 6; i++) { b[6] += b[i]; b[i] = 0; b[13] += b[7 + i]; b[7 + i] = 0; }
+            int mine = b[6], his = b[13];
+            msg = mine > his ? "Hai vinto " + mine + " a " + his + "!" : mine < his ? "Ha vinto il computer " + his + " a " + mine : "Pareggio " + mine + " a " + his;
+            score = mine * 10 + (mine > his ? 500 : 0) + (mine > his ? (mine - his) * 20 : 0);
+            if (listener != null) listener.score(score);
+            gameOver();
+            return true;
+        }
+
+        @Override
+        boolean key(int code, boolean d) {
+            if (!d || cpuTurn) return false;
+            if (code == KeyEvent.KEYCODE_DPAD_LEFT) { sel = Math.max(0, sel - 1); return true; }
+            if (code == KeyEvent.KEYCODE_DPAD_RIGHT) { sel = Math.min(5, sel + 1); return true; }
+            if (isOk(code)) {
+                if (b[sel] == 0) { msg = "Quella buca è vuota"; return true; }
+                boolean again = sow(b, sel, true);
+                if (finish()) return true;
+                if (again) msg = "Ultimo seme nel granaio: rigiochi!";
+                else { cpuTurn = true; wait = 0.9f; msg = "Tocca al computer…"; }
+                return true;
+            }
+            return false;
+        }
+
+        /** Computer: guarda 5 mosse avanti (minimax) e sceglie la migliore. */
+        private int best(int[] s, int depth, boolean cpu, int[] out) {
+            if (depth == 0 || sideEmpty(s, true) || sideEmpty(s, false)) {
+                int a = s[13], m = s[6];
+                if (sideEmpty(s, true) || sideEmpty(s, false)) for (int i = 0; i < 6; i++) { m += s[i]; a += s[7 + i]; }
+                return a - m;
+            }
+            int bestV = cpu ? Integer.MIN_VALUE : Integer.MAX_VALUE, bestI = -1;
+            for (int j = 0; j < 6; j++) {
+                int i = cpu ? 7 + j : j;
+                if (s[i] == 0) continue;
+                int[] n = s.clone();
+                boolean again = sow(n, i, !cpu);
+                int v = best(n, depth - 1, again == cpu, null);
+                if (cpu ? v > bestV : v < bestV) { bestV = v; bestI = i; }
+            }
+            if (out != null) out[0] = bestI;
+            return bestV;
+        }
+
+        @Override
+        void step(float dt) {
+            if (!cpuTurn) return;
+            wait -= dt;
+            if (wait > 0) return;
+            int[] mv = {-1};
+            best(b, 5, true, mv);
+            if (mv[0] < 0) { cpuTurn = false; finish(); return; }
+            boolean again = sow(b, mv[0], false);
+            if (finish()) return;
+            if (again) { wait = 0.9f; msg = "Il computer rigioca…"; }
+            else { cpuTurn = false; msg = "Tocca a te"; }
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float W = getWidth(), H = getHeight();
+            p.setColor(0xFF0B0F16);
+            c.drawRect(0, 0, W, H, p);
+            float bw = W * 0.9f, bh = H * 0.55f, bx = (W - bw) / 2, by = (H - bh) / 2;
+            p.setColor(0xFF6B4423);
+            c.drawRoundRect(new RectF(bx, by, bx + bw, by + bh), dp(30), dp(30), p);
+            float cw = bw / 8, r = Math.min(cw, bh / 2) * 0.38f;
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setFakeBoldText(true);
+            for (int j = 0; j < 6; j++) {
+                float x = bx + cw * (j + 1.5f);
+                pit(c, x, by + bh * 0.72f, r, b[j], !cpuTurn && j == sel && !over);
+                pit(c, x, by + bh * 0.28f, r, b[12 - j], false);
+            }
+            store(c, bx + cw * 7.5f, by + bh / 2, cw * 0.38f, bh * 0.4f, b[6], "Tu");
+            store(c, bx + cw * 0.5f, by + bh / 2, cw * 0.38f, bh * 0.4f, b[13], "CPU");
+            p.setFakeBoldText(false);
+            p.setTextSize(dp(18));
+            p.setColor(0xFFFFFFFF);
+            c.drawText(msg, W / 2, by - dp(18), p);
+            p.setTextSize(dp(12));
+            p.setColor(0xFF8A94A6);
+            c.drawText("Semina in senso antiorario. Ultimo seme nel tuo granaio = rigiochi. Ultimo seme in una tua buca vuota = catturi quelli di fronte.", W / 2, by + bh + dp(26), p);
+            overlay(c);
+        }
+
+        private void pit(Canvas c, float x, float y, float r, int n, boolean selected) {
+            p.setColor(selected ? 0xFFF5C542 : 0xFF3E2714);
+            c.drawCircle(x, y, r + (selected ? dp(4) : 0), p);
+            p.setColor(0xFF4A2F18);
+            c.drawCircle(x, y, r, p);
+            p.setColor(0xFFE8D9B5);
+            for (int i = 0; i < Math.min(n, 14); i++) {
+                double a = i * 2.4, d = r * 0.18f * Math.sqrt(i);
+                c.drawCircle(x + (float) (Math.cos(a) * d), y + (float) (Math.sin(a) * d), r * 0.13f, p);
+            }
+            p.setTextSize(r * 0.6f);
+            p.setColor(0xFFFFFFFF);
+            c.drawText(String.valueOf(n), x, y + r + p.getTextSize(), p);
+        }
+
+        private void store(Canvas c, float x, float y, float rw, float rh, int n, String who) {
+            p.setColor(0xFF4A2F18);
+            c.drawRoundRect(new RectF(x - rw, y - rh, x + rw, y + rh), rw, rw, p);
+            p.setColor(0xFFFFFFFF);
+            p.setTextSize(rw * 0.9f);
+            c.drawText(String.valueOf(n), x, y + p.getTextSize() * 0.35f, p);
+            p.setTextSize(rw * 0.45f);
+            p.setColor(0xFFE8D9B5);
+            c.drawText(who, x, y + rh - dp(6), p);
         }
     }
 }

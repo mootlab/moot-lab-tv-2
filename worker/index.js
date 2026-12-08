@@ -219,7 +219,7 @@ export default {
     // ---- giochi della TV: giocatori e classifiche (condivise fra le due TV)
     if (url.pathname === "/api/games") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
-      const GAMES = ["breakout", "blocks", "snake", "g2048"];
+      const GAMES = ["breakout", "blocks", "snake", "g2048", "astro", "mancala"];
       const g = (await env.KV.get("games", "json")) || {};
       const players = Array.isArray(g.players) && g.players.length ? g.players : ["Ospite 1", "Ospite 2", "Ospite 3"];
       const top = g.top || {};
