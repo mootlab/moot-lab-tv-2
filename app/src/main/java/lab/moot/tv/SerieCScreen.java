@@ -98,7 +98,7 @@ public class SerieCScreen extends Screen {
                 Ui.focusable(row, 6, local(team) ? 0xFF2A2610 : Ui.SURFACE);
                 if (first == null) first = row;
                 row.addView(Ui.bold(a, String.valueOf(pos), 11, zone), new LinearLayout.LayoutParams(dp(20), ViewGroup.LayoutParams.WRAP_CONTENT));
-                TextView nm = Ui.oneLine(Ui.bold(a, team, 12, local(team) ? Ui.ACCENT : Ui.TEXT));
+                TextView nm = Ui.oneLine(Ui.bold(a, team + (r.optBoolean("pen") ? " *" : ""), 12, local(team) ? Ui.ACCENT : Ui.TEXT));
                 row.addView(nm, Ui.weightW(1));
                 row.addView(Ui.text(a, String.valueOf(r.optInt("g")), 11, Ui.MUTED), new LinearLayout.LayoutParams(dp(26), ViewGroup.LayoutParams.WRAP_CONTENT));
                 int gd = r.optInt("gd");
@@ -117,7 +117,7 @@ public class SerieCScreen extends Screen {
     private void renderNews(List<Rss.Item> items) {
         news.removeAllViews();
         news.addView(SportViews.section(a, "📰 Notizie"));
-        news.addView(Ui.text(a, "🟢 promossa · 🔵 playoff · 🟠 playout · 🔴 retrocessa", 10, Ui.FAINT));
+        news.addView(Ui.text(a, "Numero: 🟢 promossa · 🔵 playoff · 🟠 playout · 🔴 retrocessa · * penalizzazione", 10, Ui.FAINT));
         news.addView(Ui.space(a, 1, 6));
         if (items.isEmpty()) { news.addView(Ui.text(a, "Nessuna notizia al momento.", 11, Ui.FAINT)); return; }
         for (int i = 0; i < Math.min(items.size(), 15); i++) {
