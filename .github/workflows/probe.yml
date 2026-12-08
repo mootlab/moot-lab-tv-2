@@ -1,0 +1,29 @@
+name: probe utmb (temporaneo)
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import json, re, urllib.request
+          U="5501305.cristian.soave"
+          def get(u):
+              try:
+                  r=urllib.request.urlopen(urllib.request.Request(u,headers={"user-agent":"Mozilla/5.0","accept":"application/json"}),timeout=30); return r.status, r.read().decode("utf-8","replace")
+              except Exception as e: return getattr(e,"code",0), ""
+          def shape(o,d=0):
+              if d>3: return "…"
+              if isinstance(o,dict): return {k:shape(v,d+1) for k,v in list(o.items())[:25]}
+              if isinstance(o,list): return [len(o), shape(o[0],d+1) if o else None]
+              return type(o).__name__
+          for u in [f"https://api.utmb.world/runners/{U}?lang=en", f"https://api.utmb.world/runners/{U}/results?lang=en", f"https://api.utmb.world/search/runners/{U}/results", f"https://utmb.world/runner/{U}"]:
+              c,b=get(u)
+              print("URL",u,"HTTP",c,"len",len(b))
+              if not b: continue
+              m=re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>',b,re.S)
+              try:
+                  o=json.loads(m.group(1)) if m else json.loads(b)
+                  print(json.dumps(shape(o))[:2500])
+              except Exception as e: print("noparse", b[:300])
+          PY
