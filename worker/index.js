@@ -69,7 +69,7 @@ export default {
       if (reqKey && reqKey !== env.APP_KEY && !family && !url.pathname.startsWith("/tg/")) await env.KV.put(badKey, String(n + 1), { expirationTtl: 3700 });
     }
     if (family) {
-      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
+      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/api/games", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
       if (!ok) return new Response("Non disponibile in questa versione", { status: 404 });
       env = new Proxy(env, { get: (t, p) => (p === "APP_KEY" ? famKey : p === "FAMILY" ? true : p === "__realKey" ? t.APP_KEY : t[p]) });
     }
@@ -184,6 +184,28 @@ export default {
       // genitori: niente segni sugli allergeni (sono miei) e niente le mie ricette
       if (env.FAMILY) return json({ at: k.at, daily: k.daily.map(({ egg, milk, ...r }) => ({ ...r, ingredients: (r.ingredients || []).map((i) => ({ t: i.t })) })), mine: [], safe: k.safe || [] }); // la sezione senza uova e lattosio serve per cucinare per Cri
       return json(k);
+    }
+
+    // ---- giochi della TV: giocatori e classifiche (condivise fra le due TV)
+    if (url.pathname === "/api/games") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      const GAMES = ["breakout", "blocks", "snake", "g2048"];
+      const g = (await env.KV.get("games", "json")) || {};
+      const players = Array.isArray(g.players) && g.players.length ? g.players : ["Ospite 1", "Ospite 2", "Ospite 3"];
+      const top = g.top || {};
+      if (req.method === "POST") {
+        let b = {};
+        try { b = await req.json(); } catch { return json({ error: "json" }, 400); }
+        const score = Math.floor(+b.score || 0);
+        if (!GAMES.includes(b.game) || !players.includes(b.player) || !(score > 0) || score > 10000000) return json({ error: "dati non validi" }, 400);
+        const list = (top[b.game] || []).concat([{ p: b.player, s: score, at: Date.now(), tv: env.FAMILY ? "genitori" : "casa" }]);
+        list.sort((x, y) => y.s - x.s);
+        top[b.game] = list.slice(0, 40);
+        await env.KV.put("games", JSON.stringify({ ...g, players, top }));
+        const rank = top[b.game].findIndex((x) => x.p === b.player && x.s === score) + 1;
+        return json({ ok: true, rank, players, top });
+      }
+      return json({ at: Date.now(), players, top });
     }
 
     if (url.pathname === "/api/epg" || url.pathname === "/api/calendar") {

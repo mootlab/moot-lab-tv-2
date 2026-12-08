@@ -176,7 +176,9 @@ public final class Net {
     }
 
     /** POST JSON sincrono (da chiamare fuori dal thread principale); null se fallisce. */
-    public static String post(String url, String json) {
+    public static String post(String url, String json) { return post(url, json, null); }
+
+    public static String post(String url, String json, Map<String, String> headers) {
         try {
             java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
             c.setConnectTimeout(10000);
@@ -185,6 +187,7 @@ public final class Net {
             c.setDoOutput(true);
             c.setRequestProperty("content-type", "application/json");
             c.setRequestProperty("user-agent", "MootLabTV/2");
+            if (headers != null) for (Map.Entry<String, String> e : headers.entrySet()) c.setRequestProperty(e.getKey(), e.getValue());
             try (java.io.OutputStream o = c.getOutputStream()) { o.write(json.getBytes("UTF-8")); }
             if (c.getResponseCode() / 100 != 2) return null;
             return read(c.getInputStream(), Charset.forName("UTF-8"));

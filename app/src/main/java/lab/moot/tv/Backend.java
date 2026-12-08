@@ -52,6 +52,20 @@ public final class Backend {
         });
     }
 
+    /** POST JSON a un endpoint privato del Worker; risposta sul thread principale (null se fallisce). */
+    public static void post(String path, JSONObject body, JsonCb cb) {
+        if (!configured()) { cb.done(null, 0); return; }
+        Net.POOL.execute(() -> {
+            Map<String, String> h = new HashMap<>();
+            h.put("X-App-Key", Config.WORKER_KEY);
+            String r = Net.post(Config.WORKER_URL.replaceAll("/+$", "") + path, body.toString(), h);
+            JSONObject o = null;
+            try { if (r != null) o = new JSONObject(r); } catch (Exception ignored) { }
+            final JSONObject res = o;
+            Net.MAIN.post(() -> cb.done(res, System.currentTimeMillis()));
+        });
+    }
+
     /** Borsa (Worker, cache 5 minuti). */
     public static void markets(JsonCb cb) {
         if (!configured()) { cb.done(null, 0); return; }

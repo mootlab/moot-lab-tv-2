@@ -1,0 +1,162 @@
+package lab.moot.tv;
+
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+/** Giochi: scegli chi gioca, scegli il gioco, classifiche vere salvate sul server (uguali sulle due TV). */
+public class GamesScreen extends Screen {
+
+    static final int GAME = 0xFF8B5CF6;
+    private LinearLayout players, games, board;
+    private JSONObject data;
+    private String focusGame = Arcade.GAMES[0][0];
+    private View first;
+    private long loadedAt;
+
+    public GamesScreen(MainActivity a) { super(a); }
+
+    static String player(JSONObject data) {
+        String p = Prefs.str("gamePlayer", "");
+        JSONArray ps = data != null ? data.optJSONArray("players") : null;
+        if (ps != null) {
+            for (int i = 0; i < ps.length(); i++) if (ps.optString(i).equals(p)) return p;
+            if (ps.length() > 0) return ps.optString(0);
+        }
+        return p.isEmpty() ? "Ospite 1" : p;
+    }
+
+    @Override
+    protected View build() {
+        FrameLayout root = Ui.safeRoot(a);
+        root.setBackgroundColor(Ui.BG);
+        LinearLayout main = Ui.col(a);
+        root.addView(main);
+        main.addView(header("🎮 Giochi", "Scegli chi gioca, poi il gioco · le classifiche restano salvate", GAME));
+        players = Ui.row(a);
+        players.setPadding(0, 0, 0, dp(10));
+        main.addView(players);
+        LinearLayout cols = Ui.row(a);
+        cols.setGravity(Gravity.TOP);
+        main.addView(cols, Ui.weightV(1));
+        games = Ui.col(a);
+        cols.addView(games, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        cols.addView(Ui.space(a, 12, 1));
+        ScrollView sv = new ScrollView(a);
+        sv.setFocusable(false);
+        board = Ui.col(a);
+        sv.addView(board);
+        cols.addView(sv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.1f));
+        renderPlayers();
+        renderGames();
+        renderBoard();
+        return root;
+    }
+
+    @Override public View firstFocus() { return first; }
+
+    @Override
+    public void refresh() {
+        if (System.currentTimeMillis() - loadedAt < 20_000) return;
+        loadedAt = System.currentTimeMillis();
+        Backend.api("/api/games", 0, (o, s) -> {
+            if (o == null) return;
+            data = o;
+            renderPlayers();
+            renderBoard();
+        });
+    }
+
+    private void renderPlayers() {
+        players.removeAllViews();
+        players.addView(Ui.bold(a, "Chi gioca:  ", 13, Ui.MUTED));
+        JSONArray ps = data != null ? data.optJSONArray("players") : null;
+        String me = player(data);
+        for (int i = 0; ps != null && i < ps.length(); i++) {
+            final String n = ps.optString(i);
+            TextView t = Ui.chip(a, (n.equals(me) ? "✓ " : "") + n, v -> { Prefs.put("gamePlayer", n); renderPlayers(); renderBoard(); refocus(n); });
+            if (n.equals(me)) { t.setTextColor(0xFF000000); Ui.focusable(t, 18, GAME); }
+            t.setTag(n);
+            players.addView(t);
+            players.addView(Ui.space(a, 6, 1));
+        }
+        if (ps == null) players.addView(Ui.text(a, "carico i giocatori…", 12, Ui.FAINT));
+    }
+
+    private void refocus(String n) {
+        for (int i = 0; i < players.getChildCount(); i++) {
+            View v = players.getChildAt(i);
+            if (n.equals(v.getTag())) { v.post(v::requestFocus); return; }
+        }
+    }
+
+    private void renderGames() {
+        games.removeAllViews();
+        for (String[] g : Arcade.GAMES) {
+            LinearLayout card = Ui.col(a);
+            card.setPadding(dp(16), dp(12), dp(16), dp(12));
+            Ui.focusable(card, 14, Ui.SURFACE);
+            card.addView(Ui.bold(a, g[1], 20, Ui.TEXT));
+            card.addView(Ui.text(a, g[2], 11, Ui.MUTED));
+            card.setOnFocusChangeListener((v, has) -> { if (has) { focusGame = g[0]; renderBoard(); } });
+            card.setOnClickListener(v -> a.open(new GamePlayScreen(a, g[0], g[1], player(data))));
+            if (first == null) first = card;
+            LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            p.setMargins(0, 0, 0, dp(10));
+            games.addView(card, p);
+        }
+    }
+
+    private void renderBoard() {
+        board.removeAllViews();
+        String title = focusGame;
+        for (String[] g : Arcade.GAMES) if (g[0].equals(focusGame)) title = g[1];
+        board.addView(SportViews.section(a, "🏆 Classifica · " + title));
+        JSONArray top = data != null && data.optJSONObject("top") != null ? data.optJSONObject("top").optJSONArray(focusGame) : null;
+        String me = player(data);
+        if (top == null || top.length() == 0) board.addView(Ui.text(a, "Nessuna partita ancora: il primo record è tuo!", 12, Ui.FAINT));
+        for (int i = 0; top != null && i < Math.min(10, top.length()); i++) board.addView(row(i + 1, top.optJSONObject(i), me));
+        // record di ognuno
+        board.addView(SportViews.section(a, "👤 Il record di ognuno"));
+        JSONArray ps = data != null ? data.optJSONArray("players") : null;
+        for (int i = 0; ps != null && i < ps.length(); i++) {
+            String n = ps.optString(i);
+            JSONObject best = null;
+            int pos = 0;
+            for (int k = 0; top != null && k < top.length(); k++) if (top.optJSONObject(k).optString("p").equals(n)) { best = top.optJSONObject(k); pos = k + 1; break; }
+            LinearLayout r = Ui.row(a);
+            r.setPadding(dp(8), dp(3), dp(8), dp(3));
+            r.addView(Ui.bold(a, n, 13, n.equals(me) ? GAME : Ui.TEXT), Ui.weightW(1));
+            r.addView(Ui.text(a, best != null ? best.optInt("s") + "  (" + pos + "°)" : "–", 13, best != null ? Ui.TEXT : Ui.FAINT));
+            board.addView(r);
+        }
+    }
+
+    View row(int pos, JSONObject x, String me) { return row(a, pos, x, me); }
+
+    static View row(MainActivity a, int pos, JSONObject x, String me) {
+        LinearLayout r = Ui.row(a);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        int pad = Ui.dp(a, 8);
+        r.setPadding(pad, Ui.dp(a, 4), pad, Ui.dp(a, 4));
+        boolean mine = x.optString("p").equals(me);
+        if (mine) r.setBackground(Ui.round(0xFF241B3A, Ui.dp(a, 8)));
+        String medal = pos == 1 ? "🥇" : pos == 2 ? "🥈" : pos == 3 ? "🥉" : pos + "°";
+        r.addView(Ui.bold(a, medal, 14, Ui.TEXT), new LinearLayout.LayoutParams(Ui.dp(a, 40), ViewGroup.LayoutParams.WRAP_CONTENT));
+        r.addView(Ui.oneLine(Ui.bold(a, x.optString("p"), 14, mine ? GAME : Ui.TEXT)), Ui.weightW(1));
+        r.addView(Ui.text(a, new SimpleDateFormat("d MMM", Locale.ITALY).format(new Date(x.optLong("at"))), 10, Ui.FAINT), new LinearLayout.LayoutParams(Ui.dp(a, 56), ViewGroup.LayoutParams.WRAP_CONTENT));
+        r.addView(Ui.bold(a, String.valueOf(x.optInt("s")), 15, 0xFFF5C542));
+        return r;
+    }
+}
