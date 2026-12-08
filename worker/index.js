@@ -69,7 +69,7 @@ export default {
       if (reqKey && reqKey !== env.APP_KEY && !family && !url.pathname.startsWith("/tg/")) await env.KV.put(badKey, String(n + 1), { expirationTtl: 3700 });
     }
     if (family) {
-      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/api/games", "/api/version", "/api/status", "/impostazioni/calendario", "/impostazioni/calendario/api", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
+      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/api/games", "/api/version", "/api/status", "/api/visits", "/impostazioni/calendario", "/impostazioni/calendario/api", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
       if (!ok) return new Response("Non disponibile in questa versione", { status: 404 });
       env = new Proxy(env, { get: (t, p) => (p === "APP_KEY" ? famKey : p === "FAMILY" ? true : p === "__realKey" ? t.APP_KEY : t[p]) });
     }
@@ -164,6 +164,13 @@ export default {
     if (url.pathname === "/api/steam") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
       return json(await steamApi(env));
+    }
+
+    // ---- visitatori di thesingletracks.com giorno per giorno (archivio che non si perde)
+    if (url.pathname === "/api/visits") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      const log = (await env.KV.get("visits_log", "json")) || { days: {} };
+      return json({ at: log.at || 0, days: Object.entries(log.days || {}).sort().map(([d, v]) => ({ d, users: v[0], views: v[1] })) });
     }
 
     // ---- versione dell'app sul server (per l'aggiornamento dalla TV)
@@ -775,6 +782,7 @@ async function gaReports(env, state) {
     });
     const R2 = j2.reports || [];
     out.days = (R2[0]?.rows || []).map((r) => ({ d: r.dimensionValues[0].value, users: val(r, 0), views: val(r, 1) }));
+    await visitsLog(env, state, out.days).catch((e) => console.log("visite", e));
     const tr = { "Organic Search": "Google", "Direct": "Diretti", "Organic Social": "Social", "Referral": "Altri siti", "Unassigned": "Altro", "Email": "Email", "Paid Search": "Annunci" };
     out.channels = (R2[1]?.rows || []).map((r) => ({ name: tr[r.dimensionValues[0].value] || r.dimensionValues[0].value, sessions: val(r, 0) }));
     const fd = R2[2]?.rows?.[0]?.dimensionValues?.[0]?.value; // AAAAMMGG del primo giorno con visite
@@ -1763,7 +1771,7 @@ async function steamApi(env) {
 
 
 // ------------------------------------------------------------------ stato dei dati e backup
-const BACKUP_KEYS = ["calendar", "cellar", "garage", "deadlines", "games", "manual", "recipes", "energy", "extmeta"];
+const BACKUP_KEYS = ["visits_log", "calendar", "cellar", "garage", "deadlines", "games", "manual", "recipes", "energy", "extmeta"];
 
 /** {nome, dove si legge il momento dell'aggiornamento, ore oltre le quali è "fermo", solo mio} */
 const SOURCES = [
@@ -1878,4 +1886,21 @@ ${days.map(([k, t]) => `<div class="r"><span><b>${E(k.split("-").reverse().join(
 ${(d.birthdays || []).map((b) => `<div class="r"><span><b>${E(b.md.split("-").reverse().join("/"))}</b> ${b.kind === "anniversary" ? "💍 " : "🎂 "}${E(b.name)}${b.year ? " <small>(" + E(b.year) + ")</small>" : ""}</span><button class="x" onclick='confirm("Cancellare?")&&api({op:"delBday",md:${J(b.md)},name:${J(b.name)}})'>🗑</button></div>`).join("")}</div>`;
   } else out += `<p>Gli eventi che aggiungete voi compaiono anche sulla TV di Cri. Potete cancellare solo i vostri.</p>`;
   return out + js + "</body></html>";
+}
+
+
+/** Archivio dei visitatori giorno per giorno: unisco gli ultimi 30 giorni di GA a quello che c'è già; la prima volta recupero tutto lo storico. */
+async function visitsLog(env, state, recent) {
+  const log = (await env.KV.get("visits_log", "json")) || { days: {} };
+  log.days = log.days || {};
+  const key = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+  if (!log.full) {
+    const since = env.SITE_SINCE || "2020-01-01";
+    const j = await ga(env, state, "runReport", { dateRanges: [{ startDate: since, endDate: "today" }], dimensions: [{ name: "date" }], metrics: [{ name: "activeUsers" }, { name: "screenPageViews" }], orderBys: [{ dimension: { dimensionName: "date" } }], limit: 10000 });
+    for (const r of j.rows || []) log.days[key(r.dimensionValues[0].value)] = [Number(r.metricValues[0].value || 0), Number(r.metricValues[1].value || 0)];
+    log.full = true;
+  }
+  for (const r of recent || []) log.days[key(r.d)] = [r.users, r.views];
+  log.at = Date.now();
+  await env.KV.put("visits_log", JSON.stringify(log));
 }

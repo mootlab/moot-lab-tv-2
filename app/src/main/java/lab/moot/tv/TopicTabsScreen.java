@@ -122,6 +122,16 @@ public class TopicTabsScreen extends Screen {
         src.setPadding(0, dp(5), 0, 0);
         t.addView(src);
         r.addView(t, Ui.weightW(1));
+        if (it.image != null && it.image.startsWith("http")) {
+            android.widget.ImageView iv = new android.widget.ImageView(a);
+            iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            iv.setBackground(Ui.round(Ui.SURFACE_2, dp(8)));
+            iv.setClipToOutline(true);
+            Img.load(iv, it.image, 360);
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(150), dp(92));
+            ip.setMargins(dp(12), 0, 0, 0);
+            r.addView(iv, ip);
+        }
         r.setOnClickListener(v -> a.open(new ArticleScreen(a, it)));
         LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, 0, 0, dp(8));

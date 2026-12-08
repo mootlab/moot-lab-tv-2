@@ -38,6 +38,12 @@ public class SiteScreen extends Screen {
         LinearLayout sbar = Ui.row(a);
         rivalChip = Ui.chip(a, "🚀 Noi e la concorrenza: siti di trail e corsa più visitati", v -> a.open(new RivalsScreen(a)));
         sbar.addView(rivalChip);
+        sbar.addView(Ui.space(a, 8, 1));
+        sbar.addView(Ui.chip(a, "📰 Cosa pubblica la concorrenza", v -> a.open(new TopicTabsScreen(a, "📰 Cosa pubblica la concorrenza", "Gli ultimi articoli dei siti di trail e corsa, italiani e stranieri (tradotti), con anteprima e nome del sito", Ui.GREEN,
+                new String[][]{{"🇮🇹 Siti italiani", "Concorrenza: Italia", "Spirito Trail, Mountainblog, Running Passion, Sport Outdoor 24, Correre, Montagna.tv e altri: i titoli più recenti, così non ci scappa niente."},
+                        {"🌍 Siti stranieri", "Concorrenza: estero", "iRunFar, Trail Runner, UltraRunning, Runner's World e altri: titoli e anteprime tradotti in italiano."}}))));
+        sbar.addView(Ui.space(a, 8, 1));
+        sbar.addView(Ui.chip(a, "📈 Visitatori giorno per giorno", v -> a.open(new VisitorsScreen(a))));
         if (!Config.GENITORI) {
             sbar.addView(Ui.space(a, 8, 1));
             sbar.addView(Ui.chip(a, "📝 Programmati, bozze e commenti", v -> a.open(new WpScreen(a))));
