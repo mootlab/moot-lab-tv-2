@@ -1,3 +1,4 @@
+import { connect } from "cloudflare:sockets";
 import { kitchenApi, wineApi } from "./life.js";
 import { airWatch, airLog } from "./air.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
@@ -198,6 +199,15 @@ export default {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
       const cf = req.cf || {};
       return json({ ip: req.headers.get("cf-connecting-ip") || "", isp: cf.asOrganization || "", asn: cf.asn || 0, city: cf.city || "", country: cf.country || "", colo: cf.colo || "", tls: cf.tlsVersion || "", http: cf.httpProtocol || "" });
+    }
+
+    // controllo del firewall di casa: provo dall'esterno le porte più a rischio sul NOSTRO IP pubblico (solo il mio, solo chi chiama)
+    if (url.pathname === "/api/portscan") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      const ip = req.headers.get("cf-connecting-ip") || "";
+      const cached = await env.KV.get("portscan:" + ip, "json");
+      if (cached && Date.now() - cached.at < 30 * 60000) return json(cached);
+      return json(await portScan(ip, env));
     }
 
     if (url.pathname === "/api/air") {
@@ -1305,7 +1315,7 @@ const STATUSPAGES = [
   ["Cloudflare", "www.cloudflarestatus.com"], ["Discord", "discordstatus.com"], ["GitHub", "www.githubstatus.com"],
   ["Reddit", "www.redditstatus.com"], ["Epic Games", "status.epicgames.com"], ["Twitch", "status.twitch.com"],
   ["Strava", "status.strava.com"], ["Claude", "status.anthropic.com"], ["ChatGPT", "status.openai.com"],
-  ["Dropbox", "status.dropbox.com"], ["Zoom", "status.zoom.us"],
+  ["Dropbox", "status.dropbox.com"], ["Zoom", "status.zoom.us"], ["Signal", "status.signal.org"],
 ];
 const PINGS = [
   ["The Singletracks", "https://thesingletracks.com/", "web"],
@@ -1318,6 +1328,10 @@ const PINGS = [
   ["Garmin Connect", "https://connect.garmin.com/", "web"],
   ["Rockstar (GTA)", "https://www.rockstargames.com/", "gaming"], ["EA (Battlefield)", "https://www.ea.com/", "gaming"],
   ["Call of Duty", "https://www.callofduty.com/", "gaming"], ["Battle.net (Blizzard)", "https://www.blizzard.com/it-it/", "gaming"],
+  ["Signal", "https://signal.org/", "social"], ["Gmail", "https://mail.google.com/", "web"], ["Google Drive", "https://drive.google.com/", "web"],
+  ["Claude", "https://claude.ai/", "web"], ["ChatGPT", "https://chatgpt.com/", "web"], ["Gemini", "https://gemini.google.com/", "web"],
+  ["Disney+", "https://www.disneyplus.com/it-it", "video"], ["PayPal", "https://www.paypal.com/it/home", "web"], ["Poste Italiane", "https://www.poste.it/", "web"],
+  ["DJI", "https://www.dji.com/it", "web"], ["Booking", "https://www.booking.com/", "web"], ["Ryanair", "https://www.ryanair.com/it/it", "web"],
 ];
 
 async function downCheck() {
@@ -1903,4 +1917,34 @@ async function visitsLog(env, state, recent) {
   for (const r of recent || []) log.days[key(r.d)] = [r.users, r.views];
   log.at = Date.now();
   await env.KV.put("visits_log", JSON.stringify(log));
+}
+
+
+// ------------------------------------------------------------------ firewall di casa visto da fuori
+const PORTS = [
+  [21, "FTP", "trasferimento file senza cifratura"], [22, "SSH", "accesso remoto ai comandi"], [23, "Telnet", "accesso remoto vecchio e senza cifratura"],
+  [80, "HTTP", "pannello web del router o di un dispositivo"], [443, "HTTPS", "pannello web cifrato"], [445, "SMB", "cartelle condivise di Windows"],
+  [554, "RTSP", "video delle telecamere"], [1883, "MQTT", "domotica"], [3389, "Desktop remoto", "controllo a distanza di un PC Windows"],
+  [5900, "VNC", "controllo a distanza dello schermo"], [7547, "TR-069", "gestione del router da parte dell'operatore"], [8080, "HTTP alternativo", "pannelli web di dispositivi"],
+  [8443, "HTTPS alternativo", "pannelli web di dispositivi"], [32400, "Plex", "server multimediale"],
+];
+
+async function portScan(ip, env) {
+  const out = { at: Date.now(), ip, v6: ip.includes(":"), ports: [] };
+  if (!ip) return { ...out, error: "IP non rilevato" };
+  const host = out.v6 ? `[${ip}]` : ip;
+  const probe = async ([port, name, what]) => {
+    let state = "chiusa";
+    try {
+      const sock = connect({ hostname: host.replace(/^\[|\]$/g, ""), port });
+      const r = await Promise.race([sock.opened.then(() => "aperta"), new Promise((res) => setTimeout(() => res("filtrata"), 2500))]);
+      state = r;
+      try { sock.close(); } catch {}
+    } catch (e) { state = "chiusa"; }
+    return { port, name, what, state };
+  };
+  out.ports = await Promise.all(PORTS.map(probe));
+  out.open = out.ports.filter((p) => p.state === "aperta").length;
+  await env.KV.put("portscan:" + ip, JSON.stringify(out), { expirationTtl: 3600 });
+  return out;
 }

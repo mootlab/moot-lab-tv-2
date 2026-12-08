@@ -57,6 +57,11 @@ public class KitchenScreen extends Screen {
         bar.addView(season);
         bar.addView(Ui.space(a, 8, 1));
         bar.addView(Ui.chip(a, Config.GENITORI ? "🍷 Vino" : "🍷 Vino e la mia cantina", v -> a.open(new WineScreen(a))));
+        bar.addView(Ui.space(a, 8, 1));
+        bar.addView(Ui.chip(a, "📰 Notizie di cucina", v -> a.open(new TopicTabsScreen(a, "📰 Notizie di cucina", "Articoli, ricette e curiosità dai siti più famosi: da leggere per spunti e passatempo", 0xFFE67E22,
+                new String[][]{{"🟡 GialloZafferano", "Cucina: GialloZafferano", "Le ricette e gli articoli più recenti del sito di ricette più famoso d'Italia."},
+                        {"🦐 Gambero Rosso", "Cucina: Gambero Rosso", "Ristoranti, vino, chef, guide e tendenze dalla rivista storica della cucina italiana."},
+                        {"📖 Altre riviste", "Cucina: riviste e spunti", "La Cucina Italiana, Il Cucchiaio d'Argento, Dissapore, Agrodolce, Scatti di Gusto, Identità Golose, Cookist e Benedetta."}}))));
         main.addView(bar);
         main.addView(Ui.space(a, 1, 10));
         ScrollView sv = new ScrollView(a);

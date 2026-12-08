@@ -232,6 +232,7 @@ public class HomeScreen extends Screen {
         addChip(sc, "🎮 Giochi", () -> a.open(new GamesScreen(a)));
         addChip(sc, "Gaming", () -> a.open(new GamingScreen(a)));
         if (!Config.GENITORI) addChip(sc, "Nerd", () -> a.open(new NerdScreen(a)));
+        if (!Config.GENITORI) addChip(sc, "🛡 Cyber", () -> a.open(new CyberScreen(a)));
         addChip(sc, Config.GENITORI ? "Calendario e turni" : "Calendario", () -> a.open(new CalendarScreen(a)));
         if (!Config.GENITORI) {
             addChip(sc, "Scadenze", () -> a.open(new DeadlinesScreen(a)));

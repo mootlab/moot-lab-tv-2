@@ -21,7 +21,8 @@ public class PhotoScreen extends Screen {
     private static final String[][] SECTIONS = {
             {"Foto: corpi macchina", "📷 Corpi macchina"}, {"Foto: obiettivi", "🔭 Obiettivi"},
             {"Foto: rumors", "🔮 Rumors · cosa sta per uscire"}, {"Foto: news", "📰 News, firmware e prove"},
-            {"Foto: eventi", "📅 Mostre, festival e concorsi"}, {"Foto: droni e action cam", "🚁 Droni e action cam (DJI, GoPro, Insta360)"},
+            {"Foto: eventi", "📅 Mostre, festival e concorsi"}, {"Foto: droni e FPV", "🚁 Droni e FPV (DJI e altri) · anche rumors"},
+            {"Foto: action cam", "🎥 Action cam (GoPro, Insta360, DJI Osmo) · anche rumors"},
     };
     private final LinearLayout[] boxes = new LinearLayout[SECTIONS.length];
     private View first;
@@ -36,9 +37,15 @@ public class PhotoScreen extends Screen {
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("📸 Fotografia", "Corpi macchina · obiettivi · rumors · news · droni e action cam · eventi — tutto in italiano, Sony Alpha in evidenza", SKY));
+        LinearLayout pbar = Ui.row(a);
+        pbar.addView(Ui.chip(a, "🚁 Droni e action cam a tutto schermo", v -> a.open(new TopicTabsScreen(a, "🚁 Droni e action cam", "Novità, prove e rumors tradotti in italiano", SKY,
+                new String[][]{{"🚁 Droni e FPV", "Foto: droni e FPV", "DJI (Mini, Air, Mavic, Avata, Neo, Flip), FPV e gli altri marchi: novità, aggiornamenti e rumors su cosa sta per uscire."},
+                        {"🎥 Action cam", "Foto: action cam", "GoPro, Insta360, DJI Osmo Action e Osmo 360: novità, prove e rumors."}}))));
+        main.addView(pbar);
+        main.addView(Ui.space(a, 1, 6));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
-        int[][] layout = {{0, 1}, {2, 3}, {5, 4}};
+        int[][] layout = {{0, 1}, {2, 3}, {5, 6, 4}};
         for (int c = 0; c < layout.length; c++) {
             LinearLayout col = Ui.col(a);
             for (int idx : layout[c]) {
@@ -73,7 +80,7 @@ public class PhotoScreen extends Screen {
                 List<Rss.Item> items = NewsScreen.fromJson(o);
                 boxes[k].removeAllViews();
                 if (items.isEmpty()) { boxes[k].addView(Ui.text(a, "Niente di nuovo in questi giorni", 11, Ui.FAINT)); return; }
-                for (int n = 0; n < Math.min(k == 4 ? 10 : 6, items.size()); n++) boxes[k].addView(row(items.get(n)));
+                for (int n = 0; n < Math.min(k == 4 ? 8 : k >= 5 ? 7 : 6, items.size()); n++) boxes[k].addView(row(items.get(n)));
                 setUpdated(o.optLong("at", saved), true);
             });
         }

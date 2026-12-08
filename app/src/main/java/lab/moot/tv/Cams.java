@@ -20,6 +20,7 @@ public final class Cams {
     }
 
     private static final String SKY = "https://www.skylinewebcams.com/it/webcam/italia/veneto/verona/";
+    private static final String W = "https://www.skylinewebcams.com/it/webcam/";
 
     public static final Cam[] ALL = {
             new Cam(SKYLINE, "Arena di Verona", "Verona", SKY + "arena-di-verona.html", "SkylineWebcams"),
@@ -27,6 +28,7 @@ public final class Cams {
             new Cam(SKYLINE, "Piazza Erbe", "Verona", SKY + "piazza-erbe.html", "SkylineWebcams"),
             new Cam(SKYLINE, "Piazza dei Signori", "Verona", SKY + "piazza-dei-signori.html", "SkylineWebcams"),
             new Cam(SKYLINE, "Ponte di Castelvecchio", "Verona", SKY + "ponte-castelvecchio.html", "SkylineWebcams"),
+            new Cam(SKYLINE, "Caorle · spiaggia", "Caorle", W + "italia/veneto/venezia/pra-delle-torri.html", "SkylineWebcams"),
             new Cam(JPG, "Rifugio Fraccaroli 1", "Carega", "https://fraccaroli.venetorifugi.it/webcam01/image.jpg", "venetorifugi.it"),
             new Cam(JPG, "Rifugio Fraccaroli 2", "Carega", "https://fraccaroli.venetorifugi.it/webcam02/image.jpg", "venetorifugi.it"),
             new Cam(JPG, "Cima Telegrafo", "Monte Baldo", "https://stazioni.meteoproject.it/webcam/rifugiotelegrafo/puntatelegrafo.jpg", "MeteoProject / CAI Verona"),
@@ -37,6 +39,10 @@ public final class Cams {
             new Cam(SKYLINE, "Lungolago Cisano", "Lago di Garda", SKY + "lungolago-cisano-bardolino.html", "SkylineWebcams"),
             new Cam(JPG, "Malcesine · Val di Sogno", "Lago di Garda", "https://www.foto-webcam.eu/webcam/malcesine/current/720.jpg", "foto-webcam.eu"),
             new Cam(SKYLINE, "Malcesine", "Lago di Garda", SKY + "lago-di-garda-malcesine.html", "SkylineWebcams"),
+            new Cam(SKYLINE, "Times Square", "New York", W + "united-states/new-york/new-york/times-square.html", "SkylineWebcams"),
+            new Cam(SKYLINE, "Incrocio di Shibuya", "Tokyo", W + "japan/kanto/tokyo/tokyo-shibuya.html", "SkylineWebcams"),
+            new Cam(SKYLINE, "Kuredu Island", "Maldive", W + "maldives/lhaviyani-atoll/kurendhoo/maldives-kuredu.html", "SkylineWebcams"),
+            new Cam(SKYLINE, "West Bay", "Bahamas", W + "bahamas/grand-bahama/west-bay/west-bay.html", "SkylineWebcams"),
     };
 
     public interface UrlCb { void done(String imageUrl); }

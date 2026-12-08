@@ -53,7 +53,7 @@ public class CyberScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("🛡 Cyber sicurezza", "Casa nostra (fibra Sky) · i nostri siti · attacchi e vulnerabilità nel mondo", RED));
+        main.addView(header("🛡 Cyber sicurezza", "Rete di casa (disegno, segnale, firewall, ping, speed test) · i nostri siti · attacchi e notizie nel mondo", RED));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         home = Ui.col(a);
@@ -90,10 +90,12 @@ public class CyberScreen extends Screen {
             Net.MAIN.post(() -> { netInfo = info; latency = lat; renderHome(); });
         });
         Backend.api("/api/whoami", 10 * 60_000, (o, s) -> {
+            if (o != null) whoIp = Ui.or(o.optString("isp"), o.optString("ip"));
             if (o != null) whoami = "🌐 IP pubblico " + o.optString("ip") + "\n🏢 Operatore: " + Ui.or(o.optString("isp"), "?") + (o.optString("city").isEmpty() ? "" : " · uscita da " + o.optString("city"))
                     + "\n🔐 Connessione al nostro server: " + o.optString("tls") + " · " + o.optString("http");
             renderHome();
         });
+        Backend.api("/api/portscan", 30 * 60_000, (o, s2) -> { if (o != null && o.has("ports")) { scan = o; renderHome(); } });
         Backend.api("/api/data?name=cyber", 30 * 60_000, (o, s) -> { setUpdated(o != null ? o.optLong("at", s) : s, o != null); renderSites(o); renderWorld(o); });
         Backend.api("/api/news?topic=" + Net.enc("Sky Wifi: guasti"), 15 * 60_000, (o, s) -> { sky = NewsScreen.fromJson(o); renderHome(); });
         Backend.api("/api/news?topic=" + Net.enc("Cyber: Italia"), 15 * 60_000, (o, s) -> { itNews = NewsScreen.fromJson(o); renderWorld(lastCyber); });
@@ -115,10 +117,12 @@ public class CyberScreen extends Screen {
             LinkProperties lp = n != null ? cm.getLinkProperties(n) : null;
             boolean wifi = nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI), eth = nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
             sb.append(eth ? "🔌 Collegata via cavo" : wifi ? "📶 Collegata in Wi-Fi" : "Rete: sconosciuta");
+            nIsWifi = wifi; nIsEth = eth;
             if (wifi) {
                 WifiManager wm = (WifiManager) a.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
                 WifiInfo wi = wm.getConnectionInfo();
                 int rssi = wi.getRssi();
+                nRssi = rssi; nFreq = wi.getFrequency(); nLink = wi.getLinkSpeed();
                 String q = rssi >= -55 ? "ottimo" : rssi >= -67 ? "buono" : rssi >= -75 ? "discreto" : "debole";
                 sb.append(String.format(Locale.ITALY, "\nSegnale %d dBm (%s) · %s · collegamento %d Mbit/s", rssi, q, wi.getFrequency() > 4900 ? "5 GHz" : "2,4 GHz", wi.getLinkSpeed()));
             }
@@ -128,16 +132,30 @@ public class CyberScreen extends Screen {
                 StringBuilder dns = new StringBuilder();
                 for (InetAddress d : lp.getDnsServers()) { if (dns.length() > 0) dns.append(", "); dns.append(d.getHostAddress()); }
                 if (dns.length() > 0) sb.append("\n🧭 DNS: ").append(dns);
+                nV6 = false; nLocal = "";
+                for (android.net.LinkAddress la : lp.getLinkAddresses()) {
+                    InetAddress ad = la.getAddress();
+                    if (ad instanceof java.net.Inet4Address) nLocal = ad.getHostAddress();
+                    else if (!ad.isLinkLocalAddress()) nV6 = true;
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 28) { nPrivDns = lp.isPrivateDnsActive() ? 1 : 0; }
             }
         } catch (Exception e) { sb.append("Rete: non leggibile"); }
         return sb.toString();
     }
 
     private String gateway = "";
+    // dati per il disegno della rete
+    private boolean nIsWifi, nIsEth, nV6;
+    private int nRssi = 0, nFreq = 0, nLink = 0, nPrivDns = -1;
+    private String nLocal = "";
+    private double latRouter = -1, latNet = -1;
+    private JSONObject scan;
 
     /** Latenza media (connessione TCP) verso router, Cloudflare e Google, 4 tentativi ciascuno. */
     private String measureLatency() {
         StringBuilder sb = new StringBuilder();
+        latNet = -1; latRouter = -1;
         Object[][] t = {{"Router", gateway, 80}, {"Cloudflare 1.1.1.1", "1.1.1.1", 443}, {"Google DNS", "8.8.8.8", 443}};
         for (Object[] x : t) {
             if (((String) x[1]).isEmpty()) continue;
@@ -147,6 +165,8 @@ public class CyberScreen extends Screen {
                 try (Socket s = new Socket()) { s.connect(new InetSocketAddress((String) x[1], (Integer) x[2]), 1500); sum += System.nanoTime() - t0; ok++; } catch (Exception ignored) { }
             }
             if (sb.length() > 0) sb.append("\n");
+            double avg = ok == 0 ? -2 : sum / 1e6 / ok;
+            if ("Router".equals(x[0])) latRouter = avg; else if (latNet < 0 || (avg > 0 && avg < latNet)) latNet = avg;
             sb.append(ok == 0 ? "🔴 " + x[0] + ": non risponde" : String.format(Locale.ITALY, "%s %s: %.0f ms%s", ok < 4 ? "🟠" : "🟢", x[0], sum / 1e6 / ok, ok < 4 ? " (" + (4 - ok) + " persi su 4)" : ""));
         }
         long t0 = System.nanoTime();
@@ -209,6 +229,10 @@ public class CyberScreen extends Screen {
     private void renderHome() {
         home.removeAllViews();
         home.addView(SportViews.section(a, "🏠 Casa nostra · fibra Sky"));
+        NetMap map = new NetMap(a);
+        map.set(this);
+        home.addView(map, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(190)));
+        home.addView(Ui.space(a, 1, 8));
         home.addView(speedBtn);
         home.addView(Ui.space(a, 1, 8));
         JSONArray h;
@@ -249,12 +273,125 @@ public class CyberScreen extends Screen {
         if (!latency.isEmpty()) { home.addView(Ui.bold(a, "Latenza adesso", 12, Ui.TEXT)); home.addView(Ui.text(a, latency, 12, Ui.TEXT)); home.addView(Ui.space(a, 1, 6)); }
         if (!netInfo.isEmpty()) { home.addView(Ui.text(a, netInfo, 11, Ui.MUTED)); home.addView(Ui.space(a, 1, 6)); }
         if (!whoami.isEmpty()) { home.addView(Ui.text(a, whoami, 11, Ui.MUTED)); home.addView(Ui.space(a, 1, 6)); }
+        firewall();
         home.addView(Ui.text(a, "Il firewall del router Sky non manda i suoi registri all'esterno: gli attacchi bloccati si vedono solo nel pannello del router.", 10, Ui.FAINT));
         home.addView(SportViews.section(a, "📡 Guasti Sky e fibra"));
         if (sky == null) home.addView(Ui.text(a, "Carico…", 11, Ui.FAINT));
         else if (sky.isEmpty()) home.addView(Ui.bold(a, "✅ Nessuna segnalazione recente", 12, Ui.GREEN));
         else for (int i = 0; i < Math.min(5, sky.size()); i++) home.addView(news(sky.get(i), 0xFF0EA5E9));
     }
+
+    /** Le porte di casa provate da internet (dal nostro server): aperta = qualcuno da fuori può collegarsi. */
+    private void firewall() {
+        home.addView(SportViews.section(a, "🧱 Firewall visto da internet"));
+        if (scan == null) { home.addView(Ui.text(a, "Provo le porte più a rischio dall'esterno…", 11, Ui.FAINT)); return; }
+        int open = scan.optInt("open");
+        home.addView(Ui.bold(a, open == 0 ? "✅ Nessuna porta aperta verso internet: il firewall fa il suo lavoro" : "⚠️ " + open + (open == 1 ? " porta aperta" : " porte aperte") + " verso internet", 13, open == 0 ? Ui.GREEN : Ui.ORANGE));
+        if (scan.optBoolean("v6")) home.addView(Ui.text(a, "(controllo fatto in IPv6, sull'indirizzo di questa TV)", 10, Ui.FAINT));
+        JSONArray ps = scan.optJSONArray("ports");
+        LinearLayout grid = Ui.col(a);
+        LinearLayout row = null;
+        for (int i = 0; ps != null && i < ps.length(); i++) {
+            JSONObject p = ps.optJSONObject(i);
+            if (i % 2 == 0) { row = Ui.row(a); grid.addView(row); }
+            String st = p.optString("state");
+            boolean op = "aperta".equals(st);
+            TextView t = Ui.oneLine(Ui.text(a, (op ? "🔴 " : "🟢 ") + p.optInt("port") + " " + p.optString("name") + (op ? " · APERTA" : ""), 11, op ? Ui.ORANGE : Ui.MUTED));
+            t.setPadding(dp(4), dp(2), dp(4), dp(2));
+            row.addView(t, Ui.weightW(1));
+        }
+        home.addView(grid);
+        for (int i = 0; ps != null && i < ps.length(); i++) {
+            JSONObject p = ps.optJSONObject(i);
+            if ("aperta".equals(p.optString("state"))) home.addView(Ui.text(a, "• " + p.optInt("port") + " (" + p.optString("what") + "): se non la usi, chiudila dal pannello del router (port forwarding / UPnP).", 10, Ui.YELLOW));
+        }
+        home.addView(Ui.text(a, "🟢 = chiusa o bloccata dal firewall. Controllo ripetuto ogni 30 minuti.", 10, Ui.FAINT));
+        home.addView(Ui.space(a, 1, 6));
+    }
+
+    /** Disegno della rete di casa: internet → router Sky → questa TV, con ping, segnale e sicurezza. */
+    static final class NetMap extends View {
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private CyberScreen s;
+        NetMap(Context c) { super(c); }
+        void set(CyberScreen s) { this.s = s; invalidate(); }
+
+        private int latColor(double ms) { return ms == -1 ? 0xFF5A6478 : ms < 0 ? 0xFFEF4444 : ms < 20 ? 0xFF2ECC71 : ms < 60 ? 0xFFF5C542 : 0xFFF39C12; }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas c) {
+            if (s == null) return;
+            float d = getResources().getDisplayMetrics().density, W = getWidth(), H = getHeight();
+            float y = H * 0.40f, r = 26 * d;
+            float[] x = {W * 0.14f, W * 0.5f, W * 0.86f};
+            // collegamenti
+            p.setStrokeWidth(4 * d);
+            p.setColor(latColor(s.latNet));
+            c.drawLine(x[0] + r, y, x[1] - r, y, p);
+            p.setColor(s.nIsEth ? 0xFF2ECC71 : latColor(s.latRouter));
+            if (s.nIsWifi) p.setPathEffect(new android.graphics.DashPathEffect(new float[]{8 * d, 6 * d}, 0));
+            c.drawLine(x[1] + r, y, x[2] - r, y, p);
+            p.setPathEffect(null);
+            // etichette sui collegamenti
+            p.setTextAlign(android.graphics.Paint.Align.CENTER);
+            p.setTextSize(11 * d);
+            p.setColor(0xFFB8BEC8);
+            c.drawText(s.latNet > 0 ? String.format(Locale.ITALY, "ping %.0f ms", s.latNet) : s.latNet == -2 ? "internet giù!" : "…", (x[0] + x[1]) / 2, y - 8 * d, p);
+            String l2 = s.nIsEth ? "cavo" : s.nIsWifi ? (s.nFreq > 4900 ? "Wi-Fi 5 GHz" : "Wi-Fi 2,4 GHz") : "";
+            c.drawText(l2 + (s.latRouter > 0 ? String.format(Locale.ITALY, " · %.0f ms", s.latRouter) : ""), (x[1] + x[2]) / 2, y - 8 * d, p);
+            if (s.nIsWifi && s.nLink > 0) c.drawText(s.nLink + " Mbit/s", (x[1] + x[2]) / 2, y + 16 * d, p);
+            // nodi
+            node(c, x[0], y, r, "☁", "Internet", s.whoIsp(), d);
+            node(c, x[1], y, r, "📡", "Router Sky", s.gateway, d);
+            node(c, x[2], y, r, "📺", "Questa TV", s.nLocal, d);
+            // segnale Wi-Fi a barre sotto la TV
+            if (s.nIsWifi && s.nRssi != 0) {
+                int bars = s.nRssi >= -55 ? 4 : s.nRssi >= -67 ? 3 : s.nRssi >= -75 ? 2 : 1;
+                float bx = x[2] + r + 8 * d, by = y + r * 0.8f;
+                for (int i = 0; i < 4; i++) {
+                    p.setColor(i < bars ? (bars >= 3 ? 0xFF2ECC71 : bars == 2 ? 0xFFF5C542 : 0xFFEF4444) : 0xFF3A404A);
+                    c.drawRect(bx + i * 6 * d, by - (i + 1) * 5 * d, bx + i * 6 * d + 4 * d, by, p);
+                }
+                p.setColor(0xFFB8BEC8);
+                p.setTextAlign(android.graphics.Paint.Align.CENTER);
+                c.drawText(s.nRssi + " dBm" + (s.nFreq > 0 ? " · canale " + channel(s.nFreq) : ""), x[2], y + r + 44 * d, p);
+            }
+            // riga sicurezza
+            p.setTextAlign(android.graphics.Paint.Align.LEFT);
+            p.setTextSize(11 * d);
+            String sec = (s.scan != null ? (s.scan.optInt("open") == 0 ? "🧱 Firewall ok" : "🧱 " + s.scan.optInt("open") + " porte aperte") : "🧱 firewall: controllo…")
+                    + "   " + (s.nPrivDns == 1 ? "🔒 DNS cifrato" : s.nPrivDns == 0 ? "🔓 DNS non cifrato" : "")
+                    + "   " + (s.nV6 ? "IPv6 attivo" : "solo IPv4");
+            p.setColor(0xFFB8BEC8);
+            c.drawText(sec, 8 * d, H - 8 * d, p);
+        }
+
+        private void node(android.graphics.Canvas c, float x, float y, float r, String icon, String name, String sub, float d) {
+            p.setColor(0xFF1B2330);
+            c.drawCircle(x, y, r, p);
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setStrokeWidth(2 * d);
+            p.setColor(0xFF66E0FF);
+            c.drawCircle(x, y, r, p);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            p.setTextAlign(android.graphics.Paint.Align.CENTER);
+            p.setTextSize(r * 0.9f);
+            c.drawText(icon, x, y + r * 0.32f, p);
+            p.setTextSize(12 * d);
+            p.setColor(0xFFFFFFFF);
+            p.setFakeBoldText(true);
+            c.drawText(name, x, y + r + 16 * d, p);
+            p.setFakeBoldText(false);
+            p.setTextSize(10 * d);
+            p.setColor(0xFF8A94A6);
+            if (sub != null && !sub.isEmpty()) c.drawText(sub, x, y + r + 30 * d, p);
+        }
+
+        private static int channel(int f) { return f >= 5000 ? (f - 5000) / 5 : f == 2484 ? 14 : (f - 2407) / 5; }
+    }
+
+    String whoIsp() { return whoIp; }
+    private String whoIp = "";
 
     // ------------------------------------------------------------------ i nostri siti
 

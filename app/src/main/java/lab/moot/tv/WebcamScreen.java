@@ -12,7 +12,7 @@ import android.widget.TextView;
 import java.util.Calendar;
 import java.util.Locale;
 
-/** Griglia 5×3 di webcam che si aggiornano da sole ogni 2 minuti; OK = schermo intero. */
+/** Griglia 5×4 di webcam che si aggiornano da sole ogni 2 minuti; OK = schermo intero. */
 public class WebcamScreen extends Screen {
 
     private final ImageView[] imgs = new ImageView[Cams.ALL.length];
@@ -28,7 +28,7 @@ public class WebcamScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Webcam", "Verona · Lessinia · Carega · Monte Baldo · Garda — anteprime aggiornate da sole · OK per ingrandire", 0xFF22D3EE));
+        main.addView(header("Webcam", "Verona · Caorle · montagna · Garda · nel mondo — anteprime aggiornate ogni 2 minuti · OK per ingrandire", 0xFF22D3EE));
         LinearLayout grid = Ui.col(a);
         int cols = 5;
         LinearLayout row = null;
