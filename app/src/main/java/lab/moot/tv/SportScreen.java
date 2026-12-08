@@ -46,6 +46,12 @@ public class SportScreen extends Screen {
             bar.addView(t, p);
             tabs.add(t);
         }
+        {   // Serie C (ESPN non la copre: classifiche lette da GitHub)
+            TextView t = Ui.chip(a, "🇮🇹 Serie C", v -> a.open(new SerieCScreen(a)));
+            LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            p.setMargins(0, 0, dp(6), 0);
+            bar.addView(t, p);
+        }
         // classifiche generali e calendari di F1, MotoGP e tennis
         for (String[] x : new String[][]{{"f1", "🏎 Formula 1"}, {"motogp", "🏍 MotoGP"}, {"atp", "🎾 Tennis"}}) {
             TextView t = Ui.chip(a, x[1], v -> a.open(new RacingScreen(a, x[0])));
