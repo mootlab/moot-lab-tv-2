@@ -48,20 +48,23 @@ raw = urllib.request.urlopen(urllib.request.Request(URL, headers=UA), timeout=40
 p = Tables()
 p.feed(raw)
 
-# classifiche: righe "pos, squadra, pt, g, v, n, p, gf, gs, dr" (con eventuali celle vuote attorno)
-groups = []
-for t in p.tables:
+# classifiche: blocchi "Classifica Girone X" fatti di div (posizione, squadra, punti, poi G V N S GF GS +/-)
+ROW = re.compile(r'fw-bold"[^>]*>\s*(\d+)\s*</div>\s*<div class="col-sm-2 col-6">\s*([^<]+?)\s*</div>\s*<div class="col-sm-1 col-4 text-end">\s*(-?\d+)\s*</div>\s*<div class="col-8[^"]*">((?:\s*<div class="col text-end">\s*-?\d+\s*</div>){7})')
+heads = [(m.start(), m.group(1)) for m in re.finditer(r"Classifica Girone ([A-C])</a>", raw)]
+groups, letters = [], []
+for k, (pos, letter) in enumerate(heads):
+    if letter in letters:
+        continue
+    seg = raw[pos: heads[k + 1][0] if k + 1 < len(heads) else len(raw)]
     rows = []
-    for r in t:
-        c = [x for x in r if x != ""]
-        if len(c) >= 10 and num(c[0]) and not num(c[1]) and all(num(x) for x in c[2:10]):
-            rows.append({"pos": int(c[0]), "team": html.unescape(c[1]), "pts": int(c[2]), "g": int(c[3]), "w": int(c[4]), "d": int(c[5]),
-                         "l": int(c[6]), "gf": int(c[7]), "ga": int(c[8]), "gd": int(c[9])})
+    for m in ROW.finditer(seg):
+        n = [int(x) for x in re.findall(r">\s*(-?\d+)\s*<", m.group(4))]
+        rows.append({"pos": int(m.group(1)), "team": html.unescape(m.group(2)), "pts": int(m.group(3)), "g": n[0], "w": n[1], "d": n[2], "l": n[3], "gf": n[4], "ga": n[5], "gd": n[6]})
     if len(rows) >= 15:
         groups.append(rows)
-names = ["Girone A", "Girone B", "Girone C"]
+        letters.append(letter)
 out = {"at": int(datetime.datetime.now().timestamp() * 1000), "season": season, "source": URL,
-       "groups": [{"name": names[i] if i < 3 else f"Girone {i + 1}", "table": g} for i, g in enumerate(groups[:3])]}
+       "groups": [{"name": "Girone " + letters[i], "table": g} for i, g in enumerate(groups[:3])]}
 
 if len(out["groups"]) < 3:
     idx = [m.start() for m in re.finditer(r"(?i)classifica", raw)]
