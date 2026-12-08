@@ -173,6 +173,9 @@ public class NerdExtraScreen extends Screen {
         left.addView(SportViews.section(a, "👥 Giocatori online adesso"));
         final LinearLayout pl = Ui.col(a);
         left.addView(pl);
+        final LinearLayout srv = Ui.col(a);
+        left.addView(srv);
+        if (!Config.GENITORI) csServers(srv);
         left.addView(SportViews.section(a, "🛠 Aggiornamenti ufficiali (Steam)"));
         final LinearLayout up = Ui.col(a);
         left.addView(up);
@@ -202,6 +205,52 @@ public class NerdExtraScreen extends Screen {
         });
         gaming(up, null, "CS: aggiornamenti", 8);
         gaming(right, "📰 Notizie Counter-Strike (in italiano)", "Counter-Strike", 12);
+    }
+
+    /** Server CS2 italiani (nome con ITA/Italia) con giocatori e mappa, e i datacenter Valve vicini all'Italia con il carico. */
+    private void csServers(LinearLayout box) {
+        box.addView(SportViews.section(a, "🇮🇹 Server italiani di CS2"));
+        TextView wait = Ui.text(a, "Cerco i server…", 11, Ui.FAINT);
+        box.addView(wait);
+        Backend.api("/api/csservers", 5 * 60_000, (o, s) -> {
+            box.removeAllViews();
+            box.addView(SportViews.section(a, "🇮🇹 Server italiani di CS2"));
+            JSONArray sv = o != null ? o.optJSONArray("servers") : null;
+            if (sv == null || sv.length() == 0) box.addView(Ui.text(a, o == null ? "Elenco non disponibile ora" : "Nessun server italiano online in questo momento", 11, Ui.FAINT));
+            int on = 0, pl = 0;
+            for (int i = 0; sv != null && i < sv.length(); i++) { if (sv.optJSONObject(i).optInt("players") > 0) on++; pl += sv.optJSONObject(i).optInt("players"); }
+            if (sv != null && sv.length() > 0) box.addView(Ui.bold(a, sv.length() + " server online · " + on + " con gente · " + pl + " giocatori", 12, Ui.GREEN));
+            for (int i = 0; sv != null && i < Math.min(15, sv.length()); i++) {
+                JSONObject x = sv.optJSONObject(i);
+                LinearLayout r = Ui.row(a);
+                r.setGravity(Gravity.CENTER_VERTICAL);
+                r.setPadding(dp(8), dp(4), dp(8), dp(4));
+                Ui.focusable(r, 8, Ui.SURFACE);
+                int p = x.optInt("players"), m = x.optInt("max");
+                double fill = m > 0 ? p / (double) m : 0;
+                LinearLayout t = Ui.col(a);
+                t.addView(Ui.oneLine(Ui.bold(a, x.optString("name"), 12, Ui.TEXT)));
+                t.addView(Ui.oneLine(Ui.text(a, "🗺 " + x.optString("map") + (x.optInt("bots") > 0 ? " · " + x.optInt("bots") + " bot" : "") + (x.optBoolean("secure") ? " · VAC" : ""), 10, Ui.MUTED)));
+                r.addView(t, Ui.weightW(1));
+                r.addView(Ui.bold(a, p + "/" + m, 13, p == 0 ? Ui.FAINT : fill >= 0.9 ? Ui.ORANGE : Ui.GREEN));
+                LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.setMargins(0, 0, 0, dp(4));
+                box.addView(r, lp);
+            }
+            JSONArray dc = o != null ? o.optJSONArray("datacenters") : null;
+            if (dc != null && dc.length() > 0) {
+                box.addView(SportViews.section(a, "🛰 Server ufficiali Valve vicini all'Italia"));
+                for (int i = 0; i < dc.length(); i++) {
+                    JSONObject x = dc.optJSONObject(i);
+                    String load = x.optString("load");
+                    String cap = x.optString("capacity");
+                    String l = load.equals("idle") ? "liberi" : load.equals("low") ? "carico basso" : load.equals("medium") ? "carico medio" : load.equals("high") ? "carico alto" : load.equals("full") ? "pieni" : load;
+                    box.addView(Ui.text(a, (load.matches("high|full") ? "🟠 " : "🟢 ") + x.optString("name") + " · " + l + (cap.equals("full") || cap.isEmpty() ? "" : " · capacità " + cap), 11, Ui.TEXT));
+                }
+                JSONObject mm = o.optJSONObject("matchmaking");
+                if (mm != null) box.addView(Ui.text(a, "🎯 Matchmaking: " + mm.optString("scheduler") + " · " + mm.optInt("online_players") + " in partita · " + mm.optInt("searching_players") + " in cerca · attesa media " + mm.optInt("search_seconds_avg") + " s", 11, Ui.MUTED));
+            }
+        });
     }
 
     /** Notizie tradotte in italiano dal server (titoli riscritti), dalla sezione Gaming. */

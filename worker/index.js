@@ -162,6 +162,11 @@ export default {
 
     // chi sono su internet: IP pubblico, operatore e città visti da Cloudflare (per la scheda Cyber sicurezza; solo mia)
     // ---- Steam: il mio profilo, giochi recenti e più giocati (solo mio; la chiave sta nei secret)
+    if (url.pathname === "/api/csservers") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      return json(await csServers(env));
+    }
+
     if (url.pathname === "/api/steam") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
       return json(await steamApi(env));
@@ -1755,7 +1760,7 @@ async function steamApi(env) {
     const v = await get(`https://api.steampowered.com/ISteamUser/ResolveVanityURL/v1/?key=${k}&vanityurl=${encodeURIComponent(id || "ku84")}`);
     id = v?.response?.steamid || "";
   }
-  if (!id) return { at: Date.now(), error: "profilo Steam non trovato" };
+  if (!id) { await env.KV.put("steam_err", JSON.stringify({ at: Date.now(), e: "vanity non risolto" })); return { at: Date.now(), error: "profilo Steam non trovato: aggiungi il secret STEAM_ID con il numero di 17 cifre" }; }
   const [sum, recent, owned, lvl, friends] = await Promise.all([
     get(`https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${k}&steamids=${id}`),
     get(`https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v1/?key=${k}&steamid=${id}&count=8`),
@@ -1764,6 +1769,7 @@ async function steamApi(env) {
     get(`https://api.steampowered.com/ISteamUser/GetFriendList/v1/?key=${k}&steamid=${id}&relationship=friend`),
   ]);
   const p = sum?.response?.players?.[0] || {};
+  if (!p.steamid) { await env.KV.put("steam_err", JSON.stringify({ at: Date.now(), e: "summary vuoto", id: id.slice(0, 4) })); return { at: Date.now(), error: "Steam non risponde o la chiave non è valida" }; }
   const img = (g) => `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg`;
   const games = owned?.response?.games || [];
   const out = {
@@ -1946,5 +1952,38 @@ async function portScan(ip, env) {
   out.ports = await Promise.all(PORTS.map(probe));
   out.open = out.ports.filter((p) => p.state === "aperta").length;
   await env.KV.put("portscan:" + ip, JSON.stringify(out), { expirationTtl: 3600 });
+  return out;
+}
+
+
+// ------------------------------------------------------------------ Counter-Strike 2: server italiani e datacenter Valve vicini
+async function csServers(env) {
+  const c = await env.KV.get("cs_servers", "json");
+  if (c && Date.now() - c.at < 5 * 60000) return c;
+  const out = { at: Date.now(), servers: [], datacenters: [], players: 0 };
+  const get = async (u) => { try { const r = await fetch(u, { headers: { "user-agent": "MootLab" } }); return r.ok ? await r.json() : null; } catch { return null; } };
+  if (env.STEAM_KEY) {
+    const k = encodeURIComponent(env.STEAM_KEY);
+    const seen = new Set();
+    for (const f of ["\\appid\\730\\name_match\\*ita*", "\\appid\\730\\name_match\\*italia*", "\\appid\\730\\name_match\\*[IT]*", "\\appid\\730\\gametype\\*ita*"]) {
+      const j = await get(`https://api.steampowered.com/IGameServersService/GetServerList/v1/?key=${k}&limit=200&filter=${encodeURIComponent(f)}`);
+      for (const sv of j?.response?.servers || []) {
+        if (seen.has(sv.addr) || /hong|taiwan|brasil|brazil/i.test(sv.name || "")) continue;
+        seen.add(sv.addr);
+        out.servers.push({ name: (sv.name || "").slice(0, 70), map: sv.map || "", players: sv.players || 0, max: sv.max_players || 0, bots: sv.bots || 0, secure: !!sv.secure, pw: false, addr: sv.addr });
+      }
+    }
+    out.servers.sort((a, b) => b.players - a.players);
+    out.servers = out.servers.slice(0, 40);
+    const st = await get(`https://api.steampowered.com/ICSGOServers_730/GetGameServersStatus/v1/?key=${k}`);
+    const r = st?.result || {};
+    const near = ["Vienna", "Frankfurt", "Madrid", "Paris", "Amsterdam", "Warsaw", "Stockholm", "London", "Luxembourg", "Helsinki"];
+    for (const [name, d] of Object.entries(r.datacenters || {})) if (near.some((n) => name.toLowerCase().includes(n.toLowerCase()))) out.datacenters.push({ name, capacity: d.capacity, load: d.load });
+    out.matchmaking = r.matchmaking || null;
+    out.services = r.services || null;
+  }
+  const cur = await get("https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=730");
+  out.players = cur?.response?.player_count || 0;
+  await env.KV.put("cs_servers", JSON.stringify(out));
   return out;
 }

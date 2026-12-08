@@ -91,7 +91,11 @@ public class SteamScreen extends Screen {
         kv("Ore totali", o.optInt("totalHours") + " h");
         kv("Mai avviati", String.valueOf(o.optInt("never")));
         if (!o.isNull("friends")) kv("Amici", String.valueOf(o.optInt("friends")));
-        if (o.optLong("created") > 0) kv("Account dal", new SimpleDateFormat("MMMM yyyy", Locale.ITALY).format(new Date(o.optLong("created"))));
+        if (o.optLong("created") > 0) {
+            kv("Account dal", new SimpleDateFormat("d MMMM yyyy", Locale.ITALY).format(new Date(o.optLong("created"))));
+            double yrs = (System.currentTimeMillis() - o.optLong("created")) / (365.25 * 86_400_000.0);
+            kv("Anni su Steam", String.format(Locale.ITALY, "%.1f anni", yrs));
+        }
         if (o.optBoolean("private")) left.addView(Ui.text(a, "⚠ Il profilo o i dettagli dei giochi sono privati: su Steam metti Profilo → Privacy → Dettagli di gioco: Pubblico.", 10, Ui.YELLOW));
 
         mid.addView(SportViews.section(a, "🕹 Ultime 2 settimane"));
