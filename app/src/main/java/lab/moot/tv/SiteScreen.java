@@ -38,6 +38,10 @@ public class SiteScreen extends Screen {
         LinearLayout sbar = Ui.row(a);
         rivalChip = Ui.chip(a, "🚀 Noi e la concorrenza: siti di trail e corsa più visitati", v -> a.open(new RivalsScreen(a)));
         sbar.addView(rivalChip);
+        if (!Config.GENITORI) {
+            sbar.addView(Ui.space(a, 8, 1));
+            sbar.addView(Ui.chip(a, "📝 Programmati, bozze e commenti", v -> a.open(new WpScreen(a))));
+        }
         main.addView(sbar);
         main.addView(Ui.space(a, 1, 6));
         LinearLayout cols = Ui.row(a);

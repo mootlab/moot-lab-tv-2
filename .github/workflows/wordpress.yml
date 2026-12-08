@@ -1,0 +1,25 @@
+name: WordPress thesingletracks (programmati e bozze)
+
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+jobs:
+  wp:
+    runs-on: ubuntu-latest
+    env:
+      APP_KEY: ${{ secrets.APP_KEY }}
+      WP_USER: ${{ secrets.WP_USER }}
+      WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Controllo secret
+        run: |
+          [ -n "$WP_USER" ] && echo "::notice::WP_USER presente" || echo "::warning::WP_USER manca"
+          [ -n "$WP_APP_PASSWORD" ] && echo "::notice::WP_APP_PASSWORD presente" || echo "::warning::WP_APP_PASSWORD manca"
+      - name: Dati WordPress (da GitHub al backend)
+        if: env.APP_KEY != '' && env.WP_USER != '' && env.WP_APP_PASSWORD != ''
+        run: |
+          python3 scripts/wp_stats.py wp.json
+          python3 scripts/d1_put.py wp_ext wp.json
