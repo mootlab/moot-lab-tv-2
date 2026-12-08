@@ -99,7 +99,7 @@ public class SiteScreen extends Screen {
         t.addView(big);
         if (site != null) {
             String reason = site.optString("reason", "");
-            String sub = (up ? "Risponde in " + site.optLong("ms") + " ms" : reason) + " · controllato alle " + SiteScreen.hm(site.optLong("checkedAt"));
+            String sub = (up ? "Risponde in " + site.optLong("ms") + " ms (" + speed(site.optLong("ms")) + ")" : reason) + " · controllato alle " + SiteScreen.hm(site.optLong("checkedAt"));
             t.addView(Ui.oneLine(Ui.text(a, sub, 11, Ui.MUTED)));
             if (up && !reason.isEmpty()) t.addView(Ui.oneLine(Ui.text(a, reason, 10, Ui.FAINT)));
         }
@@ -127,7 +127,7 @@ public class SiteScreen extends Screen {
         }
         rt.set(ms, new String[0], Ui.GREEN).colors(cols);
         left.addView(rt, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
-        left.addView(Ui.text(a, cnt > 0 ? "media " + (sum / cnt) + " ms · picco " + max + " ms" : "", 10, Ui.FAINT));
+        left.addView(Ui.text(a, cnt > 0 ? "media " + (sum / cnt) + " ms (" + speed(sum / cnt) + ") · picco " + max + " ms (" + speed(max) + ")" : "", 10, Ui.FAINT));
 
         // disponibilità: 288 caselle fisse (5 minuti l'una) che si riempiono
         left.addView(SportViews.section(a, "Disponibilità · 24 h " + site.optString("uptime24h", "–") + "% · 7 gg " + site.optString("uptime7d", "–") + "%"));
@@ -392,5 +392,10 @@ public class SiteScreen extends Screen {
         java.util.Calendar c = java.util.Calendar.getInstance();
         c.setTimeInMillis(t);
         return String.format(Locale.ROOT, "%02d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE));
+    }
+
+    /** Il tempo di risposta del sito a parole: sotto 0,3 s super, poi ottimo, buono, lento, insufficiente (oltre 2,5 s). */
+    static String speed(long ms) {
+        return ms < 300 ? "super" : ms < 700 ? "ottimo" : ms < 1200 ? "buono" : ms < 2500 ? "lento" : "insufficiente";
     }
 }

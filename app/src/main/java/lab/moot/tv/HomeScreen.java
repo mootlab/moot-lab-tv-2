@@ -554,7 +554,7 @@ public class HomeScreen extends Screen {
             ((android.graphics.drawable.GradientDrawable) siteDot.getBackground()).setColor(c.up ? Ui.GREEN : Ui.RED);
             siteTitle.setText(Config.SITE_NAME + (c.up ? "" : " · OFFLINE"));
             siteTitle.setTextColor(c.up ? Ui.TEXT : Ui.RED);
-            final String base = c.up ? "Online · " + c.ms + " ms" : c.error;
+            final String base = c.up ? "Online · " + c.ms + " ms (" + SiteScreen.speed(c.ms) + ")" : c.error;
             siteSub.setText(base);
             Backend.state((o, saved) -> {
                 if (o == null) return;
