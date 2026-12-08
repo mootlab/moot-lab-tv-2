@@ -64,8 +64,10 @@ out = {"at": int(datetime.datetime.now().timestamp() * 1000), "season": season, 
        "groups": [{"name": names[i] if i < 3 else f"Girone {i + 1}", "table": g} for i, g in enumerate(groups[:3])]}
 
 if len(out["groups"]) < 3:
-    i = raw.find("Union Brescia")
-    print("::warning title=Serie C::tabelle trovate", len(p.tables), "gironi", len(groups), "| esempio:", re.sub(r"\s+", " ", raw[max(0, i - 600):i + 400])[:900])
+    idx = [m.start() for m in re.finditer(r"(?i)classifica", raw)]
+    print("::warning title=Serie C::tabelle", len(p.tables), "gironi", len(groups), "| 'classifica' alle posizioni", idx[:12], "lunghezza", len(raw))
+    for k, i in enumerate([j for j in idx if j > len(raw) * 0.5][:2] or idx[-2:]):
+        print(f"::warning title=Serie C esempio {k}::" + re.sub(r"\s+", " ", raw[i:i + 1600]))
 json.dump(out, open(sys.argv[1], "w"), ensure_ascii=False)
 print("::notice title=Serie C::stagione", season, "gironi", [len(g["table"]) for g in out["groups"]],
       "| primi:", " / ".join(g["name"] + ": " + g["table"][0]["team"] + " " + str(g["table"][0]["pts"]) for g in out["groups"] if g["table"]))
