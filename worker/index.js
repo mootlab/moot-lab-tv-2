@@ -69,7 +69,7 @@ export default {
       if (reqKey && reqKey !== env.APP_KEY && !family && !url.pathname.startsWith("/tg/")) await env.KV.put(badKey, String(n + 1), { expirationTtl: 3700 });
     }
     if (family) {
-      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/data", "/api/air", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
+      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
       if (!ok) return new Response("Non disponibile in questa versione", { status: 404 });
       env = new Proxy(env, { get: (t, p) => (p === "APP_KEY" ? famKey : p === "FAMILY" ? true : p === "__realKey" ? t.APP_KEY : t[p]) });
     }
@@ -172,7 +172,7 @@ export default {
 
     if (url.pathname === "/api/kitchen" || url.pathname === "/api/wine") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
-      if (url.pathname === "/api/wine") return json(await wineApi(env)); // solo mia (la famiglia non arriva qui)
+      if (url.pathname === "/api/wine") { const w = await wineApi(env); return json(env.FAMILY ? { at: w.at, cellar: [], guide: w.guide } : w); } // genitori: niente la mia cantina
       const k = await kitchenApi(env, url.searchParams.get("fresh") === "1");
       // genitori: niente segni sugli allergeni (sono miei) e niente le mie ricette
       if (env.FAMILY) return json({ at: k.at, daily: k.daily.map(({ egg, milk, ...r }) => ({ ...r, ingredients: (r.ingredients || []).map((i) => ({ t: i.t })) })), mine: [], safe: [] });

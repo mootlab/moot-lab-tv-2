@@ -37,7 +37,7 @@ public class WineScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("🍷 Vino", "La mia cantina · annate · da investimento · vini del 2021 · notizie", WINE));
+        main.addView(header("🍷 Vino", Config.GENITORI ? "Annate · vini da investimento · notizie" : "La mia cantina · annate · da investimento · vini del 2021 · notizie", WINE));
         LinearLayout bar = Ui.row(a);
         String[] names = {"🍾 La mia cantina", "📅 Annate", "📈 Da investimento", "👶 Vini del 2021", "📰 Notizie"};
         for (int i = 0; i < names.length; i++) {
@@ -47,6 +47,12 @@ public class WineScreen extends Screen {
             bar.addView(Ui.space(a, 8, 1));
         }
         first = tabs[0];
+        if (Config.GENITORI) { // genitori: niente la mia cantina e niente i vini dell'anno di Edoardo
+            tabs[0].setVisibility(View.GONE);
+            tabs[3].setVisibility(View.GONE);
+            tab = 1;
+            first = tabs[1];
+        }
         main.addView(bar);
         main.addView(Ui.space(a, 1, 10));
         ScrollView sv = new ScrollView(a);

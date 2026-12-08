@@ -55,10 +55,8 @@ public class KitchenScreen extends Screen {
             bar.addView(Ui.space(a, 8, 1));
         }
         bar.addView(season);
-        if (!Config.GENITORI) {
-            bar.addView(Ui.space(a, 8, 1));
-            bar.addView(Ui.chip(a, "🍷 Vino e la mia cantina", v -> a.open(new WineScreen(a))));
-        }
+        bar.addView(Ui.space(a, 8, 1));
+        bar.addView(Ui.chip(a, Config.GENITORI ? "🍷 Vino" : "🍷 Vino e la mia cantina", v -> a.open(new WineScreen(a))));
         main.addView(bar);
         main.addView(Ui.space(a, 1, 10));
         ScrollView sv = new ScrollView(a);
