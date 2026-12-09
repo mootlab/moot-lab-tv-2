@@ -265,7 +265,7 @@ export async function ensureWebhook(env) {
   if ((await env.KV.get("tg_hook")) !== path + "|" + BOT_HOOK_VER) {
     const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/setWebhook`, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ url: ORIGIN + path, allowed_updates: ["message", "callback_query"] }),
+      body: JSON.stringify({ url: ORIGIN + path, allowed_updates: ["message", "callback_query"], secret_token: await hookSecret(env), drop_pending_updates: false }),
     });
     if (!r.ok) return;
     await env.KV.put("tg_hook", path + "|" + BOT_HOOK_VER);
@@ -278,7 +278,15 @@ export async function ensureWebhook(env) {
   if (r && r.ok) await env.KV.put("tg_cmds", BOT_COMMANDS_VER);
 }
 
-export async function isHook(env, pathname) { return pathname.startsWith("/tg/") && pathname === await hookPath(env); }
+async function hookSecret(env) {
+  const d = await crypto.subtle.digest("SHA-256", te.encode(String(env.APP_KEY || "").trim() + ":tgsecret"));
+  return b64u(d).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48);
+}
+/** La richiesta arriva davvero da Telegram: indirizzo segreto + token segreto nell'header (impostato con setWebhook). */
+export async function isHook(env, pathname, secret) {
+  if (!pathname.startsWith("/tg/") || pathname !== await hookPath(env)) return false;
+  return secret === await hookSecret(env);
+}
 
 export async function telegramUpdate(env, upd, deps = {}) {
   const send = (e, t, mk) => tg(e, t, false, undefined, mk);

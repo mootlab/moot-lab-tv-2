@@ -37,13 +37,14 @@ for host in SITES:
     hl = {k.lower(): v for k, v in h.items()}
     s["status"] = code
     s["checks"].append({"what": "Sito raggiungibile", "ok": 200 <= code < 400 or host.startswith("mootlab-tv"), "info": f"HTTP {code}"})
-    if not host.startswith("mootlab-tv"):
+    if True:
         s["checks"].append({"what": "HTTPS forzato (HSTS)", "ok": "strict-transport-security" in hl, "info": "attivo" if "strict-transport-security" in hl else "manca l'header HSTS"})
         s["checks"].append({"what": "Protezione da clickjacking", "ok": "x-frame-options" in hl or "frame-ancestors" in hl.get("content-security-policy", ""), "info": "ok" if "x-frame-options" in hl else "manca X-Frame-Options"})
         s["checks"].append({"what": "Tipo file protetto (nosniff)", "ok": hl.get("x-content-type-options", "").lower() == "nosniff", "info": "ok" if hl.get("x-content-type-options") else "manca X-Content-Type-Options"})
         server = hl.get("server", "")
-        s["server"] = server
-        s["cloudflare"] = "cloudflare" in server.lower() or "cf-ray" in hl
+        if not host.startswith("mootlab-tv"):
+            s["server"] = server
+            s["cloudflare"] = "cloudflare" in server.lower() or "cf-ray" in hl
     if host == "thesingletracks.com":
         txt = body.decode("utf-8", "replace")
         import re

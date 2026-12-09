@@ -34,7 +34,7 @@ export const BOT_COMMANDS = [
   { command: "buongiorno", description: "Messaggio delle 6:30 on/off" },
 ];
 export const BOT_COMMANDS_VER = "4";
-export const BOT_HOOK_VER = "2";
+export const BOT_HOOK_VER = "3";
 
 const MENU = { inline_keyboard: [
   [{ text: "☀️ Oggi", callback_data: "c:oggi" }, { text: "👩‍⚕️ Turni", callback_data: "c:turni" }, { text: "➕ Turno", callback_data: "c:turno" }],

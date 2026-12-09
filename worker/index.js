@@ -36,13 +36,17 @@ const PROXY_HOSTS = {
 export { buildRunProfile, enrichDeadlines, nextDate, deadlinesPage };
 const sid = (env) => String(env.STRAVA_CLIENT_ID || "").trim();
 const ssec = (env) => String(env.STRAVA_CLIENT_SECRET || "").trim();
-export default {
+const worker = {
   async fetch(req, env, ctx) {
     env = withStore(env);
     const url = new URL(req.url);
     // link di installazione temporaneo (48 ore, senza chiave): /t/<codice> → APK casa o genitori
+    // protezione dai tentativi: chiavi o codici sbagliati da uno stesso indirizzo → blocco per un'ora dopo 20 errori
+    const ip = req.headers.get("cf-connecting-ip") || "";
+    const badKey = "bad:" + ip + ":" + Math.floor(Date.now() / 3600000);
     if (url.pathname.startsWith("/t/")) {
-      const pin = url.pathname.slice(3).replace(/\.apk$/, "");
+      if ((+(await env.KV.get(badKey)) || 0) >= 20) return new Response("Troppi tentativi, riprova più tardi", { status: 429 });
+      const pin = url.pathname.slice(3).replace(/\.apk$/, "").replace(/[^a-z0-9]/gi, "").slice(0, 40);
       // più link temporanei insieme (uno per chiave "tmpdl:<codice>"); "tmpdl" è il formato del primo link creato
       let c = pin ? await env.KV.get("tmpdl:" + pin, "json") : null;
       if (!c) { const old = await env.KV.get("tmpdl", "json"); if (old && old.pin === pin) c = old; }
@@ -58,9 +62,6 @@ export default {
     const famKey = await familyKey(env);
     const reqKey = req.headers.get("X-App-Key") || url.searchParams.get("key") || url.searchParams.get("state") || decodeURIComponent((url.pathname.match(/^\/tv\/(.+)\.apk$/) || [])[1] || "");
     const family = !!famKey && reqKey === famKey;
-    // protezione dai tentativi: chiavi o codici sbagliati da uno stesso indirizzo → blocco per un'ora dopo 20 errori
-    const ip = req.headers.get("cf-connecting-ip") || "";
-    const badKey = "bad:" + ip + ":" + Math.floor(Date.now() / 3600000);
     const isTmp = url.pathname.startsWith("/t/");
     // vecchia chiave (sostituita il 7/12/2026): le app non ancora reinstallate non devono far bloccare la rete di casa
     if (reqKey && reqKey !== env.APP_KEY && !family) {
@@ -307,7 +308,7 @@ export default {
     // ---- app iPhone (MOOT News): service worker, lettore, notifiche, bot Telegram
     if (url.pathname === "/app-sw.js") return new Response(swScript(), { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache", "service-worker-allowed": "/" } });
     if (url.pathname.startsWith("/tg/") && req.method === "POST") {
-      if (!(await isHook(env, url.pathname))) return new Response("no", { status: 404 });
+      if (!(await isHook(env, url.pathname, req.headers.get("x-telegram-bot-api-secret-token")))) return new Response("no", { status: 404 });
       const upd = await req.json().catch(() => null);
       ctx.waitUntil(telegramUpdate(env, upd, { pharmacies: (lat, lon) => pharmacies(env, lat, lon) }).catch((e) => console.log("tg", e)));
       return new Response("ok");
@@ -626,6 +627,32 @@ const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));const r=await fetch(
       return;
     }
     ctx.waitUntil(run(env, false));
+  },
+};
+
+// Header di sicurezza su tutte le risposte: HTTPS obbligato, niente iframe altrui, niente sniffing dei tipi,
+// niente Referer (le pagine di impostazioni hanno la chiave nell'indirizzo), niente microfono/fotocamera.
+const SEC_HEADERS = {
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "no-referrer",
+  "permissions-policy": "camera=(), microphone=(), payment=(), usb=()",
+  "cross-origin-opener-policy": "same-origin",
+};
+function secure(res) {
+  if (!res || res.status === 101 || res.webSocket) return res;
+  const r = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SEC_HEADERS)) if (!r.headers.has(k)) r.headers.set(k, v);
+  r.headers.delete("x-powered-by");
+  return r;
+}
+
+export default {
+  ...worker,
+  async fetch(req, env, ctx) {
+    try { return secure(await worker.fetch(req, env, ctx)); }
+    catch (e) { console.log("errore", e); return secure(new Response("Errore interno", { status: 500 })); }
   },
 };
 
