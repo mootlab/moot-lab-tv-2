@@ -25,9 +25,27 @@ export const BOT_COMMANDS = [
   { command: "notizie", description: "Le notizie del momento" },
   { command: "hellas", description: "Hellas: partita e notizie" },
   { command: "sito", description: "The Singletracks: stato e visite" },
+  { command: "ricordami", description: "Promemoria: /ricordami domani 18:00 pacco" },
+  { command: "promemoria", description: "I promemoria in attesa" },
+  { command: "spesa", description: "Lista della spesa: /spesa latte, pane" },
+  { command: "menu", description: "Tasti rapidi" },
   { command: "buongiorno", description: "Messaggio delle 6:30 on/off" },
 ];
-export const BOT_COMMANDS_VER = "2";
+export const BOT_COMMANDS_VER = "3";
+export const BOT_HOOK_VER = "2";
+
+const MENU = { inline_keyboard: [
+  [{ text: "☀️ Oggi", callback_data: "c:oggi" }, { text: "👩‍⚕️ Turni", callback_data: "c:turni" }, { text: "➕ Turno", callback_data: "c:turno" }],
+  [{ text: "🚆 Porta Nuova", callback_data: "c:treni" }, { text: "🚆 P. Vescovo", callback_data: "c:treni pv" }, { text: "🚌 Bus", callback_data: "c:bus" }],
+  [{ text: "🚦 Smog", callback_data: "c:smog" }, { text: "♻️ Rifiuti", callback_data: "c:rifiuti" }, { text: "💊 Farmacie", callback_data: "c:farmacie" }],
+  [{ text: "🛒 Spesa", callback_data: "c:spesa" }, { text: "⏰ Promemoria", callback_data: "c:promemoria" }, { text: "🗓 Calendario", callback_data: "c:calendario" }],
+] };
+const SHIFT_PRESETS = ["7-14", "14-21", "21-7", "8-20", "20-8", "Riposo", "Ferie", "Smonto"];
+
+async function tgApi(env, method, body) {
+  const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  return r.json().catch(() => ({}));
+}
 
 // ---------- date ----------
 const isoAdd = (iso, n) => new Date(Date.parse(iso + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
@@ -170,9 +188,14 @@ const HELP = `🏠 <b>MOOT LAB · bot di casa</b>
 🚆 /treni (Porta Nuova) · /treni pv (Porta Vescovo)
 🚌 /bus · 🚦 /smog · ♻️ /rifiuti · 💊 /farmacie
 🌤 /meteo · 📰 /notizie · 💛💙 /hellas · 🌲 /sito
+⏰ /ricordami domani 18:00 ritirare il pacco · /ricordami tra 30 min forno
+🛒 /spesa latte, pane — poi tocchi per spuntare
 🔔 /buongiorno on|off — messaggio delle 6:30
 
-Puoi anche scrivere senza barra: <i>turno domani 7-14</i>`;
+📷 <b>Mandami una foto</b>: la metto nel salvaschermo della TV (nostra o dei tuoi)
+📍 <b>Mandami la posizione</b>: farmacie di turno più vicine
+🎙 <b>Vocale o frase libera</b>: "Giulia sabato fa la notte", "ricordami venerdì alle 9 il bollo"
+/menu — tasti rapidi`;
 
 export async function botCommand(env, cmd, raw, send, deps = {}) {
   const p = romeParts();
@@ -180,7 +203,7 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
   const arg = raw.replace(/^\/?\S+\s*/, "").trim();
 
   if (cmd === "turno" || cmd === "turni" && arg) {
-    if (!arg) return send(env, "Scrivi la data e l'orario, es.\n/turno domani 7-14\n/turno 15/12 14-21, 16/12 riposo"), true;
+    if (!arg) return send(env, "👩‍⚕️ Per quale giorno? (oppure scrivi /turno 15/12 7-14)", dayKeyboard(today)), true;
     const cal = await getCal(env);
     const done = [], bad = [];
     for (const part of arg.split(/\s*[,;\n]\s*/).filter(Boolean)) {
@@ -239,7 +262,7 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
     await send(env, `🗓 <b>Prossimi 30 giorni</b>\n` + ([...ev, ...bd.slice(0, 10)].join("\n") || "Niente in programma"));
     return true;
   }
-  if (cmd === "oggi") { await send(env, await briefing(env, false)); return true; }
+  if (cmd === "oggi") { await send(env, await briefing(env, false), MENU); return true; }
   if (cmd === "treni") {
     const st = /^pv|vescovo/i.test(arg) ? "pv" : "pn";
     const t = await trainsApi(env, st);
@@ -293,6 +316,211 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
     else await send(env, `Messaggio delle 6:30: ${(await env.KV.get("brief_off")) ? "🔕 spento" : "🔔 acceso"}\n/buongiorno on · /buongiorno off`);
     return true;
   }
-  if (cmd === "aiuto" || cmd === "help" || cmd === "start") { await send(env, HELP); return true; }
+  if (cmd === "aiuto" || cmd === "help" || cmd === "start") { await send(env, HELP, MENU); return true; }
+  if (cmd === "menu") { await send(env, "🏠 Cosa ti serve?", MENU); return true; }
+  if (cmd === "ricordami") return remindAdd(env, arg, send);
+  if (cmd === "promemoria") return remindList(env, send);
+  if (cmd === "spesa") return shopping(env, arg, send);
+  if (cmd === "ai") return aiRoute(env, raw, send, deps, "");
   return false;
+}
+
+
+// ---------- tastiere ----------
+function dayKeyboard(today) {
+  const rows = [];
+  for (let w = 0; w < 3; w++) {
+    const row = [];
+    for (let i = 0; i < 5; i++) { const iso = isoAdd(today, w * 5 + i); row.push({ text: (w === 0 && i === 0 ? "oggi" : w === 0 && i === 1 ? "domani" : short(iso)), callback_data: "d:" + iso }); }
+    rows.push(row);
+  }
+  return { inline_keyboard: rows };
+}
+function shiftKeyboard(iso) {
+  const rows = [];
+  for (let i = 0; i < SHIFT_PRESETS.length; i += 4) rows.push(SHIFT_PRESETS.slice(i, i + 4).map((t, j) => ({ text: t, callback_data: `s:${iso}:${i + j}` })));
+  rows.push([{ text: "🗑 Togli turno", callback_data: `s:${iso}:x` }, { text: "« Giorni", callback_data: "c:turno" }]);
+  return { inline_keyboard: rows };
+}
+
+export async function botCallback(env, cq, send, deps = {}) {
+  const data = String(cq.data || "");
+  const chat = cq.message.chat.id, mid = cq.message.message_id;
+  const edit = (text, markup) => tgApi(env, "editMessageText", { chat_id: chat, message_id: mid, text, parse_mode: "HTML", disable_web_page_preview: true, ...(markup ? { reply_markup: markup } : {}) });
+  let toast = "";
+  if (data.startsWith("c:")) {
+    const line = data.slice(2);
+    const cmd = line.split(" ")[0];
+    if (cmd === "turno") await edit("👩‍⚕️ Per quale giorno?", dayKeyboard(romeParts().iso));
+    else await botCommand(env, cmd, "/" + line, send, deps);
+  } else if (data.startsWith("d:")) {
+    const iso = data.slice(2);
+    const cal = await getCal(env);
+    await edit(`👩‍⚕️ <b>${nice(iso)}</b>${cal.shifts.days[iso] ? " (ora: " + h(cal.shifts.days[iso]) + ")" : ""}\nChe turno fa Giulia? Per un orario diverso scrivi <i>/turno ${iso.slice(8)}/${iso.slice(5, 7)} 9-15</i>`, shiftKeyboard(iso));
+  } else if (data.startsWith("s:")) {
+    const [, iso, k] = data.split(":");
+    const cal = await getCal(env);
+    if (k === "x") delete cal.shifts.days[iso]; else cal.shifts.days[iso] = SHIFT_PRESETS[+k] || "";
+    await putCal(env, cal);
+    toast = k === "x" ? "Turno tolto" : "Salvato: " + SHIFT_PRESETS[+k];
+    await edit(`✅ ${nice(iso)}: <b>${h(cal.shifts.days[iso] || "nessun turno")}</b> — già sulle TV.\nAltro giorno?`, dayKeyboard(romeParts().iso));
+  } else if (data.startsWith("ph:")) {
+    const [, where, key] = data.split(":");
+    const fid = await env.KV.get("tgph_" + key);
+    if (!fid) { toast = "Foto scaduta, rimandala"; }
+    else {
+      const res = [];
+      for (const pre of where === "e" ? ["album", "albumg"] : [where === "g" ? "albumg" : "album"]) res.push(await albumAdd(env, pre, fid));
+      await env.KV.delete("tgph_" + key).catch(() => {});
+      await edit(res.join("\n"));
+    }
+  } else if (data.startsWith("sp:")) {
+    const list = (await env.KV.get("spesa", "json")) || [];
+    const k = data.slice(3);
+    if (k === "all") list.length = 0; else { const i = list.findIndex((x) => x.id === k); if (i >= 0) { toast = "✅ " + list[i].t; list.splice(i, 1); } }
+    await env.KV.put("spesa", JSON.stringify(list));
+    await edit(shopText(list), shopKeyboard(list));
+  } else if (data.startsWith("rm:")) {
+    const list = (await env.KV.get("reminders", "json")) || [];
+    const left = list.filter((x) => x.id !== data.slice(3));
+    await env.KV.put("reminders", JSON.stringify(left));
+    toast = "Promemoria tolto";
+    await edit(remText(left), remKeyboard(left));
+  }
+  await tgApi(env, "answerCallbackQuery", { callback_query_id: cq.id, ...(toast ? { text: toast } : {}) });
+}
+
+// ---------- foto → salvaschermo, posizione → farmacie, vocali → comandi ----------
+async function tgFile(env, fileId) {
+  const f = await tgApi(env, "getFile", { file_id: fileId });
+  if (!f.ok) throw new Error("file non scaricabile da Telegram (max 20 MB)");
+  const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.result.file_path}`);
+  return { buf: await r.arrayBuffer(), path: f.result.file_path };
+}
+async function albumAdd(env, pre, fid) {
+  const label = pre === "albumg" ? "TV dei tuoi" : "TV nostra";
+  const idx = (await env.KV.get(pre + "_index", "json")) || [];
+  if (idx.length >= 300) return `⚠️ ${label}: album pieno (300 foto)`;
+  const { buf } = await tgFile(env, fid);
+  if (buf.byteLength > 1.8 * 1024 * 1024) return `⚠️ ${label}: foto troppo grande, mandala come foto e non come file`;
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  await env.KV.put(pre + ":" + id, buf, { metadata: { type: "image/jpeg" } });
+  idx.push({ id, at: Date.now(), name: "telegram" });
+  await env.KV.put(pre + "_index", JSON.stringify(idx));
+  return `🖼 Aggiunta al salvaschermo della ${label} (${idx.length} foto)`;
+}
+
+export async function botMedia(env, m, send, deps = {}) {
+  if (m.photo || m.document) {
+    let fid;
+    if (m.photo) { const ok = m.photo.filter((p) => !p.file_size || p.file_size < 1.8 * 1024 * 1024); fid = (ok[ok.length - 1] || m.photo[0]).file_id; }
+    else fid = m.document.file_id;
+    const key = String(m.message_id);
+    await env.KV.put("tgph_" + key, fid, { expirationTtl: 86400 });
+    return send(env, "📷 Dove la metto?", { inline_keyboard: [[{ text: "📺 TV nostra", callback_data: "ph:o:" + key }, { text: "👴 TV dei tuoi", callback_data: "ph:g:" + key }], [{ text: "📺👴 Tutte e due", callback_data: "ph:e:" + key }]] });
+  }
+  if (m.location) {
+    if (!deps.pharmacies) return;
+    const f = await deps.pharmacies(m.location.latitude, m.location.longitude);
+    const row = (x) => `• <b>${h(x.name)}</b> — ${(+x.km).toFixed(1)} km\n   ${h(x.address)}${x.phone ? " · " + h(x.phone) : ""}  <a href="https://maps.google.com/?q=${x.lat},${x.lng}">mappa</a>`;
+    return send(env, `💊 <b>Di turno vicino a te</b>\n` + ((f.duty || []).slice(0, 5).map(row).join("\n") || "Nessuna trovata") + ((f.open || []).length ? "\n\n<b>Aperte adesso</b>\n" + f.open.slice(0, 3).map(row).join("\n") : ""));
+  }
+  if (m.voice || m.audio) {
+    const v = m.voice || m.audio;
+    if ((v.duration || 0) > 60) return send(env, "🎙 Vocale troppo lungo: massimo un minuto.");
+    const { buf } = await tgFile(env, v.file_id);
+    let bin = ""; const u8 = new Uint8Array(buf);
+    for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    const r = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: btoa(bin), language: "it" });
+    const text = String(r && r.text || "").trim();
+    if (!text) return send(env, "🎙 Non ho capito il vocale, riprova.");
+    if (!(await aiRoute(env, text, send, deps, `🎙 <i>"${h(text)}"</i>\n`))) await send(env, `🎙 <i>"${h(text)}"</i>\nNon so cosa farci: prova con "Giulia domani fa 7-14" o "ricordami alle 18 il pacco".`);
+  }
+}
+
+/** Frase libera o vocale → uno dei nostri comandi (con l'AI di Cloudflare). */
+async function aiRoute(env, text, send, deps, prefix) {
+  if (!env.AI) return false;
+  const p = romeParts();
+  const sys = `Converti la richiesta in UN solo comando del bot, in italiano. Oggi è ${WD[p.wd]} ${p.iso}, ore ${hm(p.hh * 60 + p.mm)}.
+Comandi possibili:
+/turno <data> <turno>  (turni di lavoro di Giulia; data: oggi, domani, lun..dom, gg/mm; turno es. 7-14, 14-21, notte, riposo, ferie; più giorni separati da virgola)
+/cancella <data>  (togli turno)
+/evento <data> <titolo>
+/ricordami <data opzionale> <HH:MM> <testo>  oppure  /ricordami tra <N> min|ore <testo>
+/spesa <cosa1>, <cosa2>
+/oggi /turni /treni /treni pv /bus /smog /rifiuti /farmacie /meteo /calendario /promemoria /hellas /notizie
+Rispondi SOLO con la riga del comando. Se non c'entra niente rispondi NO.`;
+  let out = "";
+  for (const model of ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct-fast"]) {
+    try { const r = await env.AI.run(model, { messages: [{ role: "system", content: sys }, { role: "user", content: text }], max_tokens: 80 }); out = String(r?.response ?? r?.choices?.[0]?.message?.content ?? "").trim(); if (out) break; } catch (e) { /* prossimo */ }
+  }
+  const line = (out.split("\n").find((l) => l.trim().startsWith("/")) || "").trim();
+  if (!line) return false;
+  const cmd = line.split(/\s+/)[0].slice(1).toLowerCase();
+  const allowed = ["turno", "cancella", "evento", "ricordami", "spesa", "oggi", "turni", "treni", "bus", "smog", "rifiuti", "farmacie", "calendario", "promemoria"];
+  if (!allowed.includes(cmd)) return false;
+  await send(env, `${prefix}🤖 Faccio: <code>${h(line)}</code>`);
+  return botCommand(env, cmd, line, send, deps);
+}
+
+// ---------- promemoria ----------
+function romeMs(iso, hh, mm) {
+  const guess = Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10), hh, mm);
+  const r = romeParts(new Date(guess));
+  const asUtc = Date.UTC(r.y, r.m - 1, r.d, r.hh, r.mm);
+  return guess - (asUtc - guess);
+}
+const remText = (l) => l.length ? "⏰ <b>Promemoria</b>\n" + l.map((x) => { const r = romeParts(new Date(x.at)); return `• ${short(r.iso)} ${hm(r.hh * 60 + r.mm)} — ${h(x.text)}`; }).join("\n") + "\n\nTocca per togliere:" : "Nessun promemoria. Es. /ricordami domani 18:00 ritirare il pacco";
+const remKeyboard = (l) => ({ inline_keyboard: l.slice(0, 10).map((x) => [{ text: "🗑 " + x.text.slice(0, 30), callback_data: "rm:" + x.id }]) });
+
+async function remindAdd(env, arg, send) {
+  const p = romeParts();
+  let at = 0, text = "";
+  let m = arg.match(/^tra\s+(\d+)\s*(m|min|minuti|h|ora|ore)\b\s*(.*)$/i);
+  if (m) { at = Date.now() + +m[1] * (/^h|or/i.test(m[2]) ? 3600000 : 60000); text = m[3]; }
+  else {
+    const d = parseDate(arg, p.iso);
+    let iso = d ? d.iso : p.iso, rest = d ? d.rest : arg;
+    m = rest.match(/^(?:alle\s+|ore\s+)?(\d{1,2})(?:[:.](\d{2}))?\b\s*(.*)$/i);
+    if (!m || +m[1] > 23) return send(env, "Quando? Es.\n/ricordami domani 18:00 ritirare il pacco\n/ricordami tra 30 min forno\n/ricordami 15/12 alle 9 bollo auto"), true;
+    at = romeMs(iso, +m[1], +(m[2] || 0)); text = m[3];
+    if (!d && at < Date.now()) at += 86400000; // "alle 7" passato → domani
+  }
+  text = String(text || "").replace(/^(di|che)\s+/i, "").trim().slice(0, 200) || "⏰ promemoria";
+  if (at < Date.now() - 60000) return send(env, "Quell'ora è già passata."), true;
+  const list = (await env.KV.get("reminders", "json")) || [];
+  if (list.length >= 50) return send(env, "Troppi promemoria in attesa (50)."), true;
+  list.push({ id: Date.now().toString(36), at, text });
+  list.sort((a, b) => a.at - b.at);
+  await env.KV.put("reminders", JSON.stringify(list));
+  const r = romeParts(new Date(at));
+  await send(env, `⏰ Ok, ${nice(r.iso)} alle <b>${hm(r.hh * 60 + r.mm)}</b> ti ricordo: ${h(text)}`);
+  return true;
+}
+async function remindList(env, send) {
+  const l = (await env.KV.get("reminders", "json")) || [];
+  await send(env, remText(l), l.length ? remKeyboard(l) : undefined);
+  return true;
+}
+/** Dal cron di ogni minuto. */
+export async function reminderTick(env, send) {
+  const l = (await env.KV.get("reminders", "json")) || [];
+  if (!l.length || l[0].at > Date.now()) return;
+  const due = l.filter((x) => x.at <= Date.now());
+  await env.KV.put("reminders", JSON.stringify(l.filter((x) => x.at > Date.now())));
+  for (const x of due) await send(env, "⏰ <b>Promemoria</b>\n" + h(x.text));
+}
+
+// ---------- spesa ----------
+const shopText = (l) => l.length ? `🛒 <b>Spesa</b> (${l.length})\nTocca quello che hai preso:` : "🛒 Lista vuota. Aggiungi con /spesa latte, pane, uova";
+const shopKeyboard = (l) => ({ inline_keyboard: [...l.slice(0, 40).map((x) => [{ text: "⬜ " + x.t, callback_data: "sp:" + x.id }]), ...(l.length ? [[{ text: "🧹 Svuota tutto", callback_data: "sp:all" }]] : [])] });
+async function shopping(env, arg, send) {
+  const l = (await env.KV.get("spesa", "json")) || [];
+  if (arg) {
+    for (const t of arg.split(/\s*[,;\n]\s*|\s+e\s+/).map((x) => x.trim()).filter(Boolean)) if (!l.some((x) => x.t.toLowerCase() === t.toLowerCase())) l.push({ id: (Date.now() + l.length).toString(36), t: t.slice(0, 40) });
+    await env.KV.put("spesa", JSON.stringify(l.slice(0, 60)));
+  }
+  await send(env, shopText(l), l.length ? shopKeyboard(l) : undefined);
+  return true;
 }

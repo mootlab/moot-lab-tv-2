@@ -1,7 +1,7 @@
 // MOOT News per iPhone (stile Column): pagina dell'app, lettore pulito degli articoli,
 // notifiche push dell'app (Web Push con chiavi VAPID) e avvisi/comandi del bot Telegram.
 import APP_HTML from "./app.html";
-import { botCommand, BOT_COMMANDS, BOT_COMMANDS_VER } from "./bot.js";
+import { botCommand, botCallback, botMedia, BOT_COMMANDS, BOT_COMMANDS_VER, BOT_HOOK_VER } from "./bot.js";
 
 const ORIGIN = "https://mootlab-tv.mootlab.workers.dev";
 const UA = { "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", "accept-language": "it-IT,it;q=0.9", accept: "text/html,application/xhtml+xml,*/*" };
@@ -233,12 +233,12 @@ export async function tgInfo(env) {
 
 export async function tgSend(env, text) { return tg(env, text); }
 
-async function tg(env, text, preview = false, chat) {
+async function tg(env, text, preview = false, chat, markup) {
   chat = chat || await tgChat(env);
   if (!env.TELEGRAM_BOT_TOKEN || !chat) return;
   await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: chat, text, parse_mode: "HTML", disable_web_page_preview: !preview }),
+    body: JSON.stringify({ chat_id: chat, text: String(text).slice(0, 4000), parse_mode: "HTML", disable_web_page_preview: !preview, ...(markup ? { reply_markup: markup } : {}) }),
   }).catch(() => {});
 }
 const h = (s) => String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
@@ -262,13 +262,13 @@ async function hookPath(env) {
 export async function ensureWebhook(env) {
   if (!env.TELEGRAM_BOT_TOKEN) return;
   const path = await hookPath(env);
-  if ((await env.KV.get("tg_hook")) !== path) {
+  if ((await env.KV.get("tg_hook")) !== path + "|" + BOT_HOOK_VER) {
     const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/setWebhook`, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ url: ORIGIN + path, allowed_updates: ["message"] }),
+      body: JSON.stringify({ url: ORIGIN + path, allowed_updates: ["message", "callback_query"] }),
     });
     if (!r.ok) return;
-    await env.KV.put("tg_hook", path);
+    await env.KV.put("tg_hook", path + "|" + BOT_HOOK_VER);
   }
   if ((await env.KV.get("tg_cmds")) === BOT_COMMANDS_VER) return;
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/setMyCommands`, {
@@ -281,6 +281,13 @@ export async function ensureWebhook(env) {
 export async function isHook(env, pathname) { return pathname.startsWith("/tg/") && pathname === await hookPath(env); }
 
 export async function telegramUpdate(env, upd, deps = {}) {
+  const send = (e, t, mk) => tg(e, t, false, undefined, mk);
+  if (upd && upd.callback_query) {
+    const cq = upd.callback_query;
+    if (!cq.message || String(cq.message.chat.id) !== String(await tgChat(env))) return;
+    try { await botCallback(env, cq, send, deps); } catch (e) { await tg(env, "😕 " + h(String(e.message || e)).slice(0, 200)); }
+    return;
+  }
   const m = upd && upd.message;
   if (!m || !m.chat) return;
   // collegamento dall'app: /start <codice> (il codice lo conosce solo chi ha la chiave dell'app)
@@ -295,13 +302,17 @@ export async function telegramUpdate(env, upd, deps = {}) {
     return;
   }
   if (String(m.chat.id) !== String(await tgChat(env))) return; // risponde solo a Cri
+  if (m.photo || m.voice || m.audio || m.location || (m.document && /^image\//.test(m.document.mime_type || ""))) {
+    try { await botMedia(env, m, send, deps); } catch (e) { await tg(env, "😕 " + h(String(e.message || e)).slice(0, 200)); }
+    return;
+  }
   const raw = String(m.text || "").trim();
   let cmd = raw.split(/\s+/)[0].replace(/@.*$/, "").toLowerCase();
   const arg = raw.split(/\s+/).slice(1).join(" ").toLowerCase();
   // anche senza barra: "turno domani 7-14", "treni", "oggi"
   if (!cmd.startsWith("/") && BOT_COMMANDS.some((c) => c.command === cmd)) cmd = "/" + cmd;
   try {
-    if (await botCommand(env, cmd.slice(1), raw, (e, t) => tg(e, t), deps)) return;
+    if (await botCommand(env, cmd.slice(1), raw, send, deps)) return;
   } catch (e) { await tg(env, "😕 Qualcosa non va: " + h(String(e.message || e)).slice(0, 200)); return; }
   if (cmd === "/notizie") {
     const topic = arg ? ["Mondo", "Verona", "Sport", "Tech", "Cucina", "Trail & run", "Hellas", "Italia", "Montagna"].find((t) => t.toLowerCase().startsWith(arg)) : null;
@@ -323,7 +334,8 @@ export async function telegramUpdate(env, upd, deps = {}) {
     const line = (i, n) => `${n}: ${Math.round(d.temperature_2m_min[i])}° / ${Math.round(d.temperature_2m_max[i])}°, pioggia ${d.precipitation_probability_max[i]}%, raffiche ${Math.round(d.wind_gusts_10m_max[i])} km/h`;
     await tg(env, `🌤 <b>Meteo Verona</b>\n${line(0, "Oggi")}\n${line(1, "Domani")}`);
   } else {
-    await botCommand(env, "aiuto", raw, (e, t) => tg(e, t), deps);
+    if (!raw.startsWith("/") && raw.length > 3 && await botCommand(env, "ai", raw, send, deps)) return;
+    await botCommand(env, "aiuto", raw, send, deps);
   }
 }
 

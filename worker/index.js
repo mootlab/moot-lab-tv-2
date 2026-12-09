@@ -2,7 +2,7 @@ import { connect } from "cloudflare:sockets";
 import { kitchenApi, wineApi } from "./life.js";
 import { airWatch, airLog } from "./air.js";
 import { cityApi, trainsApi, wasteReminder } from "./city.js";
-import { morningBriefing } from "./bot.js";
+import { morningBriefing, reminderTick } from "./bot.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend } from "./mobile.js";
@@ -622,7 +622,7 @@ const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));const r=await fetch(
     env = withStore(env);
     if (event.cron === "* * * * *") {
       // ogni minuto: partita del Verona (gol in tempo reale) e notizie sempre fresche
-      ctx.waitUntil(Promise.all([hellasLive(env).catch((e) => console.log("hellas", e)), warmNews(env).catch((e) => console.log("news", e)), airWatch(env).catch((e) => console.log("air", e))]));
+      ctx.waitUntil(Promise.all([reminderTick(env, tgSend).catch((e) => console.log("promemoria", e)), hellasLive(env).catch((e) => console.log("hellas", e)), warmNews(env).catch((e) => console.log("news", e)), airWatch(env).catch((e) => console.log("air", e))]));
       return;
     }
     ctx.waitUntil(run(env, false));
