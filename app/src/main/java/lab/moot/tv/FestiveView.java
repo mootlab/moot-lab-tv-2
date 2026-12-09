@@ -19,8 +19,9 @@ import java.util.Set;
  * (i giorni arrivano dal backend, non sono scritti nell'app).
  */
 final class FestiveView extends View {
-    static final int NONE = 0, MADONNA = 1, TREE = 2, FIREWORKS = 3, BEFANA = 4, FERRAGOSTO = 5, CAKE = 6;
-    private static final Set<String> cakes = new HashSet<>();
+    static final int NONE = 0, MADONNA = 1, TREE = 2, FIREWORKS = 3, BEFANA = 4, FERRAGOSTO = 5, CAKE = 6,
+            LUCIA = 7, XMAS = 8, HEART = 9, MASK = 10, TIE = 11, EGG = 12, FLAG = 13, FLOWERS = 14, FISH = 15, PUMPKIN = 16, RINGS = 17;
+    private static final Set<String> cakes = new HashSet<>(), rings = new HashSet<>();
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -32,17 +33,38 @@ final class FestiveView extends View {
     FestiveView(Context c) { super(c); }
 
     static void setCakes(Iterable<String> mds) { cakes.clear(); for (String s : mds) cakes.add(s); }
+    static void setRings(Iterable<String> mds) { rings.clear(); for (String s : mds) rings.add(s); }
 
     static int kindFor(Calendar now) {
         int m = now.get(Calendar.MONTH) + 1, d = now.get(Calendar.DAY_OF_MONTH);
         String md = String.format(java.util.Locale.ROOT, "%02d-%02d", m, d);
+        if (rings.contains(md)) return RINGS;
         if (cakes.contains(md)) return CAKE;
         if (m == 12 && d == 8) return MADONNA;
+        if (m == 12 && d == 13) return LUCIA;                       // Santa Lucia, la festa dei bambini veronesi
+        if (m == 12 && (d == 24 || d == 25 || d == 26)) return XMAS; // albero con i regali sotto
+        if (m == 2 && d == 14) return HEART;                        // San Valentino
+        if (m == 3 && d == 19) return TIE;                          // Festa del papà
+        if ((m == 4 && d == 25) || (m == 6 && d == 2)) return FLAG; // Liberazione e Repubblica
+        if (m == 5 && d == 21) return FISH;                         // San Zeno, patrono di Verona (il pesce del suo bastone)
+        if (m == 10 && d == 31) return PUMPKIN;                     // Halloween
+        // feste mobili: Carnevale (dal Venerdì Gnocolar al Martedì grasso), Pasqua e Pasquetta, Festa della mamma
+        Calendar e = Feste.easter(now.get(Calendar.YEAR));
+        int diff = dayDiff(now, e);
+        if (diff >= -51 && diff <= -47) return MASK;
+        if (diff == 0 || diff == 1) return EGG;
+        if (m == 5 && now.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY && d >= 8 && d <= 14) return FLOWERS;
         if (m == 12 && d >= 9 && d <= 30) return TREE;
         if ((m == 12 && d == 31) || (m == 1 && d == 1)) return FIREWORKS;
         if (m == 1 && d == 6) return BEFANA;
         if (m == 8 && d == 15) return FERRAGOSTO;
         return NONE;
+    }
+
+    private static int dayDiff(Calendar a, Calendar b) {
+        Calendar x = (Calendar) a.clone(), y = (Calendar) b.clone();
+        for (Calendar c : new Calendar[]{x, y}) { c.set(Calendar.HOUR_OF_DAY, 12); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0); }
+        return (int) Math.round((x.getTimeInMillis() - y.getTimeInMillis()) / 86400000.0);
     }
 
     /** Ricontrolla il giorno: mostra o nasconde la decorazione. */
@@ -68,10 +90,21 @@ final class FestiveView extends View {
             case BEFANA: befana(c, s); break;
             case FERRAGOSTO: umbrella(c, s); break;
             case CAKE: cake(c, s, t); break;
+            case LUCIA: lucia(c, s, t); break;
+            case XMAS: tree(c, s, t); gifts(c, s); break;
+            case HEART: heart(c, s, t); break;
+            case MASK: mask(c, s); break;
+            case TIE: tie(c, s); break;
+            case EGG: egg(c, s); break;
+            case FLAG: flag(c, s, t); break;
+            case FLOWERS: flowers(c, s); break;
+            case FISH: fish(c, s); break;
+            case PUMPKIN: pumpkin(c, s, t); break;
+            case RINGS: rings(c, s, t); break;
         }
         c.restore();
         // animazioni leggere: lucine, fiamme e fuochi (circa 12 fotogrammi al secondo)
-        if (kind == TREE || kind == FIREWORKS || kind == CAKE) postInvalidateDelayed(kind == FIREWORKS ? 50 : 90);
+        if (kind == TREE || kind == XMAS || kind == FIREWORKS || kind == CAKE || kind == LUCIA || kind == HEART || kind == FLAG || kind == PUMPKIN || kind == RINGS) postInvalidateDelayed(kind == FIREWORKS ? 50 : 90);
     }
 
     private void tree(Canvas c, float s, long t) {
@@ -249,5 +282,200 @@ final class FestiveView extends View {
             p.setColor(0xFFFFB13B); c.drawOval(new RectF(x - s * 0.02f + fl, s * 0.21f, x + s * 0.02f + fl, s * 0.29f), p);
             p.setColor(0xFFFFF3C4); c.drawOval(new RectF(x - s * 0.009f + fl, s * 0.24f, x + s * 0.009f + fl, s * 0.285f), p);
         }
+    }
+
+    // ---------------------------------------------------------------- altre feste
+
+    /** Santa Lucia: candela accesa e pacchetto, con le stelline (arriva di notte con l'asinello). */
+    private void lucia(Canvas c, float s, long t) {
+        p.setStyle(Paint.Style.FILL);
+        star(c, s * 0.2f, s * 0.2f, s * 0.04f, 0xFFFFE58A);
+        star(c, s * 0.82f, s * 0.14f, s * 0.03f, 0xFFFFE58A);
+        star(c, s * 0.68f, s * 0.3f, s * 0.025f, 0xFFFFE58A);
+        // candela
+        p.setColor(0xFFF5EEDC); c.drawRoundRect(new RectF(s * 0.24f, s * 0.42f, s * 0.38f, s * 0.9f), s * 0.02f, s * 0.02f, p);
+        float fl = (float) Math.sin(t / 130.0) * s * 0.01f;
+        p.setColor(0x44FFB13B); c.drawCircle(s * 0.31f + fl, s * 0.34f, s * 0.09f, p);
+        p.setColor(0xFFFFB13B); c.drawOval(new RectF(s * 0.28f + fl, s * 0.27f, s * 0.34f + fl, s * 0.41f), p);
+        p.setColor(0xFFFFF3C4); c.drawOval(new RectF(s * 0.295f + fl, s * 0.33f, s * 0.325f + fl, s * 0.405f), p);
+        // pacchetto
+        giftBox(c, s * 0.48f, s * 0.58f, s * 0.38f, s * 0.32f, 0xFF3C6FD8, 0xFFFFD43B);
+    }
+
+    private void giftBox(Canvas c, float x, float y, float w, float h, int box, int ribbon) {
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(box); c.drawRoundRect(new RectF(x, y, x + w, y + h), w * 0.06f, w * 0.06f, p);
+        p.setColor(ribbon);
+        c.drawRect(x + w * 0.44f, y, x + w * 0.56f, y + h, p);
+        c.drawRect(x, y + h * 0.35f, x + w, y + h * 0.47f, p);
+        c.drawOval(new RectF(x + w * 0.22f, y - h * 0.22f, x + w * 0.5f, y + h * 0.04f), p);
+        c.drawOval(new RectF(x + w * 0.5f, y - h * 0.22f, x + w * 0.78f, y + h * 0.04f), p);
+    }
+
+    private void gifts(Canvas c, float s) {
+        giftBox(c, s * 0.08f, s * 0.8f, s * 0.2f, s * 0.14f, 0xFFD64541, 0xFFFFD43B);
+        giftBox(c, s * 0.7f, s * 0.78f, s * 0.22f, s * 0.16f, 0xFF3C6FD8, 0xFFF4F8FC);
+    }
+
+    private void heartPath(float cx, float cy, float r) {
+        path.reset();
+        path.moveTo(cx, cy + r * 0.9f);
+        path.cubicTo(cx - r * 1.4f, cy - r * 0.1f, cx - r * 0.7f, cy - r * 1.1f, cx, cy - r * 0.45f);
+        path.cubicTo(cx + r * 0.7f, cy - r * 1.1f, cx + r * 1.4f, cy - r * 0.1f, cx, cy + r * 0.9f);
+        path.close();
+    }
+
+    private void heart(Canvas c, float s, long t) {
+        float beat = 1f + 0.05f * (float) Math.max(0, Math.sin(t / 160.0));
+        p.setStyle(Paint.Style.FILL);
+        heartPath(s * 0.5f, s * 0.55f, s * 0.34f * beat);
+        p.setColor(0xFFE84D6A); c.drawPath(path, p);
+        heartPath(s * 0.4f, s * 0.42f, s * 0.07f);
+        p.setColor(0x66FFFFFF); c.drawPath(path, p);
+    }
+
+    /** Carnevale: maschera veneziana. */
+    private void mask(Canvas c, float s) {
+        p.setStyle(Paint.Style.FILL);
+        path.reset();
+        path.moveTo(s * 0.12f, s * 0.42f);
+        path.cubicTo(s * 0.2f, s * 0.3f, s * 0.8f, s * 0.3f, s * 0.88f, s * 0.42f);
+        path.cubicTo(s * 0.86f, s * 0.66f, s * 0.6f, s * 0.7f, s * 0.5f, s * 0.58f);
+        path.cubicTo(s * 0.4f, s * 0.7f, s * 0.14f, s * 0.66f, s * 0.12f, s * 0.42f);
+        path.close();
+        p.setColor(0xFFD4AF37); c.drawPath(path, p);
+        p.setColor(0xFF0B0F14);
+        c.drawOval(new RectF(s * 0.24f, s * 0.42f, s * 0.42f, s * 0.53f), p);
+        c.drawOval(new RectF(s * 0.58f, s * 0.42f, s * 0.76f, s * 0.53f), p);
+        // piume
+        int[] cols = {0xFFE84D8A, 0xFF5AC8FA, 0xFF7CF29C};
+        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeWidth(s * 0.05f);
+        for (int i = 0; i < 3; i++) { p.setColor(cols[i]); c.drawLine(s * 0.8f, s * 0.36f, s * (0.72f + i * 0.1f), s * (0.08f + i * 0.04f), p); }
+        // bastoncino e coriandoli
+        p.setStrokeWidth(s * 0.03f); p.setColor(0xFF8A5A33); c.drawLine(s * 0.86f, s * 0.5f, s * 0.96f, s * 0.9f, p);
+        p.setStyle(Paint.Style.FILL);
+        int[] conf = {0xFFFFD43B, 0xFFE84D8A, 0xFF5AC8FA, 0xFF7CF29C, 0xFFFF9F43};
+        for (int i = 0; i < 10; i++) { p.setColor(conf[i % conf.length]); c.drawCircle(s * (0.1f + (i * 0.37f) % 0.75f), s * (0.72f + (i % 3) * 0.08f), s * 0.018f, p); }
+    }
+
+    /** Festa del papà: camicia con la cravatta. */
+    private void tie(Canvas c, float s) {
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFFE9EEF5);
+        path.reset();
+        path.moveTo(s * 0.2f, s * 0.2f); path.lineTo(s * 0.8f, s * 0.2f); path.lineTo(s * 0.86f, s * 0.92f); path.lineTo(s * 0.14f, s * 0.92f); path.close();
+        c.drawPath(path, p);
+        p.setColor(0xFFCBD5E1);
+        path.reset(); path.moveTo(s * 0.32f, s * 0.2f); path.lineTo(s * 0.5f, s * 0.36f); path.lineTo(s * 0.3f, s * 0.38f); path.close(); c.drawPath(path, p);
+        path.reset(); path.moveTo(s * 0.68f, s * 0.2f); path.lineTo(s * 0.5f, s * 0.36f); path.lineTo(s * 0.7f, s * 0.38f); path.close(); c.drawPath(path, p);
+        p.setColor(0xFF2F5BBF);
+        path.reset(); path.moveTo(s * 0.44f, s * 0.3f); path.lineTo(s * 0.56f, s * 0.3f); path.lineTo(s * 0.53f, s * 0.38f); path.lineTo(s * 0.47f, s * 0.38f); path.close(); c.drawPath(path, p);
+        path.reset(); path.moveTo(s * 0.47f, s * 0.38f); path.lineTo(s * 0.53f, s * 0.38f); path.lineTo(s * 0.6f, s * 0.78f); path.lineTo(s * 0.5f, s * 0.88f); path.lineTo(s * 0.4f, s * 0.78f); path.close(); c.drawPath(path, p);
+        p.setColor(0x55FFFFFF);
+        for (int i = 0; i < 4; i++) c.drawRect(s * 0.44f, s * (0.46f + i * 0.09f), s * 0.56f, s * (0.475f + i * 0.09f), p);
+    }
+
+    /** Pasqua e Pasquetta: uovo decorato. */
+    private void egg(Canvas c, float s) {
+        p.setStyle(Paint.Style.FILL);
+        RectF r = new RectF(s * 0.24f, s * 0.12f, s * 0.76f, s * 0.9f);
+        p.setColor(0xFFFFD6A5); c.drawOval(r, p);
+        c.save();
+        path.reset(); path.addOval(r, Path.Direction.CW); c.clipPath(path);
+        p.setColor(0xFF5AC8FA); c.drawRect(s * 0.2f, s * 0.42f, s * 0.8f, s * 0.5f, p);
+        p.setColor(0xFFE84D8A); c.drawRect(s * 0.2f, s * 0.58f, s * 0.8f, s * 0.64f, p);
+        p.setColor(0xFF7CF29C);
+        for (int i = 0; i < 5; i++) c.drawCircle(s * (0.3f + i * 0.1f), s * 0.33f, s * 0.025f, p);
+        for (int i = 0; i < 4; i++) c.drawCircle(s * (0.35f + i * 0.1f), s * 0.74f, s * 0.025f, p);
+        c.restore();
+        // erbetta
+        p.setColor(0xFF4CAF50); c.drawOval(new RectF(s * 0.14f, s * 0.86f, s * 0.86f, s * 0.97f), p);
+    }
+
+    /** 25 aprile e 2 giugno: tricolore che sventola. */
+    private void flag(Canvas c, float s, long t) {
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFFB8C2CE); c.drawRect(s * 0.14f, s * 0.12f, s * 0.18f, s * 0.92f, p);
+        int[] cols = {0xFF009246, 0xFFF4F5F0, 0xFFCE2B37};
+        float w = s * 0.66f, h = s * 0.42f, x0 = s * 0.18f, y0 = s * 0.16f;
+        int strips = 24;
+        for (int i = 0; i < strips; i++) {
+            float x = x0 + w * i / strips, wave = (float) Math.sin(t / 300.0 + i * 0.35) * s * 0.025f * i / strips;
+            p.setColor(cols[i * 3 / strips]);
+            c.drawRect(x, y0 + wave, x + w / strips + 1, y0 + h + wave, p);
+        }
+    }
+
+    /** Festa della mamma: mazzo di fiori. */
+    private void flowers(Canvas c, float s) {
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(s * 0.03f); p.setColor(0xFF3E8E41);
+        float[][] f = {{0.32f, 0.3f}, {0.5f, 0.2f}, {0.68f, 0.3f}, {0.4f, 0.44f}, {0.6f, 0.44f}};
+        for (float[] q : f) c.drawLine(s * q[0], s * q[1], s * 0.5f, s * 0.78f, p);
+        p.setStyle(Paint.Style.FILL);
+        int[] cols = {0xFFE84D8A, 0xFFFFD43B, 0xFFFF7EB6, 0xFFB57BFF, 0xFFFF9F43};
+        for (int k = 0; k < f.length; k++) {
+            float x = s * f[k][0], y = s * f[k][1];
+            p.setColor(cols[k]);
+            for (int i = 0; i < 5; i++) { double a = Math.PI * 2 * i / 5; c.drawCircle(x + (float) Math.cos(a) * s * 0.05f, y + (float) Math.sin(a) * s * 0.05f, s * 0.04f, p); }
+            p.setColor(0xFFFFF3C4); c.drawCircle(x, y, s * 0.03f, p);
+        }
+        // carta del mazzo
+        path.reset(); path.moveTo(s * 0.34f, s * 0.6f); path.lineTo(s * 0.66f, s * 0.6f); path.lineTo(s * 0.54f, s * 0.95f); path.lineTo(s * 0.46f, s * 0.95f); path.close();
+        p.setColor(0xFFF4E1C1); c.drawPath(path, p);
+        p.setColor(0xFFE84D6A); c.drawRect(s * 0.44f, s * 0.7f, s * 0.56f, s * 0.75f, p);
+    }
+
+    /** San Zeno: il pesce appeso al bastone del patrono di Verona. */
+    private void fish(Canvas c, float s) {
+        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(s * 0.035f); p.setColor(0xFF8A6A45);
+        c.drawLine(s * 0.22f, s * 0.92f, s * 0.22f, s * 0.12f, p);
+        c.drawArc(new RectF(s * 0.22f, s * 0.08f, s * 0.42f, s * 0.28f), 180, 180, false, p);
+        p.setStrokeWidth(s * 0.01f); p.setColor(0xFFB8C2CE);
+        c.drawLine(s * 0.42f, s * 0.18f, s * 0.6f, s * 0.42f, p);
+        p.setStyle(Paint.Style.FILL);
+        path.reset();
+        path.moveTo(s * 0.6f, s * 0.42f);
+        path.cubicTo(s * 0.78f, s * 0.44f, s * 0.82f, s * 0.6f, s * 0.6f, s * 0.78f);
+        path.cubicTo(s * 0.48f, s * 0.6f, s * 0.48f, s * 0.48f, s * 0.6f, s * 0.42f);
+        path.close();
+        p.setColor(0xFF9EC9E8); c.drawPath(path, p);
+        path.reset(); path.moveTo(s * 0.6f, s * 0.76f); path.lineTo(s * 0.5f, s * 0.9f); path.lineTo(s * 0.7f, s * 0.9f); path.close();
+        c.drawPath(path, p);
+        p.setColor(0xFF0B0F14); c.drawCircle(s * 0.63f, s * 0.5f, s * 0.018f, p);
+    }
+
+    /** Halloween: zucca con la luce dentro. */
+    private void pumpkin(Canvas c, float s, long t) {
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFF3E8E41); c.drawRect(s * 0.47f, s * 0.18f, s * 0.53f, s * 0.32f, p);
+        int[] sh = {0xFFE67E22, 0xFFF39C12, 0xFFE67E22};
+        for (int i = 0; i < 3; i++) { p.setColor(sh[i]); c.drawOval(new RectF(s * (0.14f + i * 0.18f), s * 0.3f, s * (0.5f + i * 0.18f), s * 0.88f), p); }
+        float glow = (float) (0.7 + 0.3 * Math.sin(t / 200.0));
+        p.setColor(((int) (glow * 255) << 24) | 0x00FFE066);
+        path.reset(); path.moveTo(s * 0.3f, s * 0.5f); path.lineTo(s * 0.4f, s * 0.42f); path.lineTo(s * 0.42f, s * 0.54f); path.close(); c.drawPath(path, p);
+        path.reset(); path.moveTo(s * 0.7f, s * 0.5f); path.lineTo(s * 0.6f, s * 0.42f); path.lineTo(s * 0.58f, s * 0.54f); path.close(); c.drawPath(path, p);
+        path.reset(); path.moveTo(s * 0.3f, s * 0.64f); path.lineTo(s * 0.7f, s * 0.64f); path.lineTo(s * 0.6f, s * 0.76f); path.lineTo(s * 0.55f, s * 0.7f); path.lineTo(s * 0.5f, s * 0.77f); path.lineTo(s * 0.45f, s * 0.7f); path.lineTo(s * 0.4f, s * 0.76f); path.close(); c.drawPath(path, p);
+    }
+
+    /** Anniversario di matrimonio: due fedi d'oro intrecciate, con un luccichio. */
+    private void rings(Canvas c, float s, long t) {
+        p.setStyle(Paint.Style.FILL);
+        heartPath(s * 0.5f, s * 0.2f, s * 0.08f);
+        p.setColor(0xFFE84D6A); c.drawPath(path, p);
+        p.setStyle(Paint.Style.STROKE);
+        float r = s * 0.2f, w = s * 0.07f;
+        p.setStrokeWidth(w);
+        p.setColor(0xFFC99A2E); c.drawCircle(s * 0.38f, s * 0.6f, r, p);
+        p.setColor(0xFFE8C15A); c.drawCircle(s * 0.62f, s * 0.6f, r, p);
+        // la prima fede passa sopra la seconda in un punto: effetto intreccio
+        p.setColor(0xFFC99A2E);
+        c.drawArc(new RectF(s * 0.38f - r, s * 0.6f - r, s * 0.38f + r, s * 0.6f + r), -40, 50, false, p);
+        p.setStrokeWidth(w * 0.3f); p.setColor(0x88FFF6D5);
+        c.drawArc(new RectF(s * 0.38f - r, s * 0.6f - r, s * 0.38f + r, s * 0.6f + r), 200, 60, false, p);
+        c.drawArc(new RectF(s * 0.62f - r, s * 0.6f - r, s * 0.62f + r, s * 0.6f + r), 200, 60, false, p);
+        p.setStyle(Paint.Style.FILL);
+        float tw = (float) Math.max(0, Math.sin(t / 500.0));
+        star(c, s * 0.8f, s * 0.42f, s * 0.05f * tw + 0.001f, 0xFFFFFFFF);
     }
 }

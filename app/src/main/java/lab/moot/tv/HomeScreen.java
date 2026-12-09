@@ -436,6 +436,10 @@ public class HomeScreen extends Screen {
             java.util.List<String> l = new java.util.ArrayList<>();
             if (arr != null) for (int i = 0; i < arr.length(); i++) l.add(arr.optString(i));
             FestiveView.setCakes(l);
+            org.json.JSONArray rr = o.optJSONArray("rings");
+            java.util.List<String> lr = new java.util.ArrayList<>();
+            if (rr != null) for (int i = 0; i < rr.length(); i++) lr.add(rr.optString(i));
+            FestiveView.setRings(lr);
             if (festive != null) festive.update();
         });
         long now = System.currentTimeMillis();
