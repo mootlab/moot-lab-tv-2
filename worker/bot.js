@@ -29,9 +29,11 @@ export const BOT_COMMANDS = [
   { command: "promemoria", description: "I promemoria in attesa" },
   { command: "spesa", description: "Lista della spesa: /spesa latte, pane" },
   { command: "menu", description: "Tasti rapidi" },
+  { command: "nometurni", description: "Come è scritta Giulia sul foglio turni" },
+  { command: "codice", description: "Sigla del foglio turni: /codice M 7-14" },
   { command: "buongiorno", description: "Messaggio delle 6:30 on/off" },
 ];
-export const BOT_COMMANDS_VER = "3";
+export const BOT_COMMANDS_VER = "4";
 export const BOT_HOOK_VER = "2";
 
 const MENU = { inline_keyboard: [
@@ -193,6 +195,7 @@ const HELP = `🏠 <b>MOOT LAB · bot di casa</b>
 🔔 /buongiorno on|off — messaggio delle 6:30
 
 📷 <b>Mandami una foto</b>: la metto nel salvaschermo della TV (nostra o dei tuoi)
+👩‍⚕️ <b>Foto del foglio turni</b> (scrivi "turni" nella didascalia): leggo i turni di Giulia del mese e li metto sulle TV dopo il tuo ok · /nometurni · /codice
 📍 <b>Mandami la posizione</b>: farmacie di turno più vicine
 🎙 <b>Vocale o frase libera</b>: "Giulia sabato fa la notte", "ricordami venerdì alle 9 il bollo"
 /menu — tasti rapidi`;
@@ -322,6 +325,20 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
   if (cmd === "promemoria") return remindList(env, send);
   if (cmd === "spesa") return shopping(env, arg, send);
   if (cmd === "ai") return aiRoute(env, raw, send, deps, "");
+  if (cmd === "nometurni") {
+    if (arg) await env.KV.put("shift_name", arg.slice(0, 60));
+    await send(env, `👩‍⚕️ Sul foglio turni cerco la riga di: <b>${h((await env.KV.get("shift_name")) || "Giulia")}</b>
+Per cambiarlo: /nometurni Cognome Nome (come è scritto sul foglio)`);
+    return true;
+  }
+  if (cmd === "codice" || cmd === "codici") {
+    const codes = (await env.KV.get("shift_codes", "json")) || {};
+    const m = arg.match(/^(\S+)\s+(.+)$/);
+    if (m) { if (/^(-|x|togli)$/i.test(m[2])) delete codes[m[1].toUpperCase()]; else codes[m[1].toUpperCase()] = m[2].slice(0, 30); await env.KV.put("shift_codes", JSON.stringify(codes)); }
+    const list = Object.entries(codes).map(([k, v]) => `<b>${h(k)}</b> = ${h(v)}`).join("\n");
+    await send(env, "🔤 <b>Sigle del foglio turni</b>\n" + (list || "nessuna ancora") + "\n\nAggiungi: /codice M 7-14 · togli: /codice M -");
+    return true;
+  }
   return false;
 }
 
@@ -366,6 +383,13 @@ export async function botCallback(env, cq, send, deps = {}) {
     await edit(`✅ ${nice(iso)}: <b>${h(cal.shifts.days[iso] || "nessun turno")}</b> — già sulle TV.\nAltro giorno?`, dayKeyboard(romeParts().iso));
   } else if (data.startsWith("ph:")) {
     const [, where, key] = data.split(":");
+    if (where === "t") {
+      const big = await env.KV.get("tgphb_" + key);
+      await tgApi(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "Leggo il foglio…" });
+      if (!big) return edit("Foto scaduta, rimandala");
+      await edit("👀 Leggo il foglio turni, ci metto qualche secondo…");
+      return readShifts(env, big, key, "", send, edit);
+    }
     const fid = await env.KV.get("tgph_" + key);
     if (!fid) { toast = "Foto scaduta, rimandala"; }
     else {
@@ -373,6 +397,19 @@ export async function botCallback(env, cq, send, deps = {}) {
       for (const pre of where === "e" ? ["album", "albumg"] : [where === "g" ? "albumg" : "album"]) res.push(await albumAdd(env, pre, fid));
       await env.KV.delete("tgph_" + key).catch(() => {});
       await edit(res.join("\n"));
+    }
+  } else if (data.startsWith("ts:")) {
+    const [, act, key] = data.split(":");
+    const pend = await env.KV.get("tgshift_" + key, "json");
+    if (!pend) toast = "Scaduto, rimanda la foto";
+    else if (act === "no") { await env.KV.delete("tgshift_" + key); await edit("❌ Lasciato perdere, non ho toccato il calendario."); }
+    else {
+      const cal = await getCal(env);
+      for (const [iso, t] of Object.entries(pend.days)) { if (t) cal.shifts.days[iso] = t; }
+      await putCal(env, cal);
+      await env.KV.delete("tgshift_" + key);
+      toast = "Turni salvati";
+      await edit(`✅ <b>${Object.keys(pend.days).length} turni di ${MESI[pend.month]}</b> messi sulle TV (vostra e dei tuoi).\nSe un giorno è sbagliato: /turno ${"gg/mm"} orario giusto.`);
     }
   } else if (data.startsWith("sp:")) {
     const list = (await env.KV.get("spesa", "json")) || [];
@@ -415,9 +452,12 @@ export async function botMedia(env, m, send, deps = {}) {
     let fid;
     if (m.photo) { const ok = m.photo.filter((p) => !p.file_size || p.file_size < 1.8 * 1024 * 1024); fid = (ok[ok.length - 1] || m.photo[0]).file_id; }
     else fid = m.document.file_id;
+    if (m.photo) { const big = m.photo[m.photo.length - 1]; if (big.file_size < 8 * 1024 * 1024) m._big = big.file_id; }
     const key = String(m.message_id);
     await env.KV.put("tgph_" + key, fid, { expirationTtl: 86400 });
-    return send(env, "📷 Dove la metto?", { inline_keyboard: [[{ text: "📺 TV nostra", callback_data: "ph:o:" + key }, { text: "👴 TV dei tuoi", callback_data: "ph:g:" + key }], [{ text: "📺👴 Tutte e due", callback_data: "ph:e:" + key }]] });
+    await env.KV.put("tgphb_" + key, m._big || fid, { expirationTtl: 86400 });
+    if (/turn/i.test(m.caption || "")) return readShifts(env, m._big || fid, key, String(m.caption || ""), send, null);
+    return send(env, "📷 Cos'è?", { inline_keyboard: [[{ text: "👩‍⚕️ Foglio turni di Giulia", callback_data: "ph:t:" + key }], [{ text: "📺 Salvaschermo TV nostra", callback_data: "ph:o:" + key }, { text: "👴 TV dei tuoi", callback_data: "ph:g:" + key }], [{ text: "📺👴 Salvaschermo su tutte e due", callback_data: "ph:e:" + key }]] });
   }
   if (m.location) {
     if (!deps.pharmacies) return;
@@ -523,4 +563,73 @@ async function shopping(env, arg, send) {
   }
   await send(env, shopText(l), l.length ? shopKeyboard(l) : undefined);
   return true;
+}
+
+
+// ---------- foto del foglio turni → calendario ----------
+function b64(buf) {
+  let bin = ""; const u8 = new Uint8Array(buf);
+  for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function jsonIn(t) {
+  const s = String(t || ""), a = s.indexOf("{"), b = s.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
+}
+
+async function readShifts(env, fid, key, caption, send, edit) {
+  const out = (t, mk) => (edit ? edit(t, mk) : send(env, t, mk));
+  if (!env.AI) return out("AI non disponibile");
+  const { buf, path } = await tgFile(env, fid);
+  if (buf.byteLength > 8 * 1024 * 1024) return out("Foto troppo grande (max 8 MB).");
+  const mime = /\.png$/i.test(path) ? "image/png" : "image/jpeg";
+  const name = (await env.KV.get("shift_name")) || "Giulia";
+  const p = romeParts();
+  const guessM = p.d >= 15 ? (p.m % 12) + 1 : p.m, guessY = p.d >= 15 && p.m === 12 ? p.y + 1 : p.y;
+  const prompt = `Questa è la foto di un foglio turni di lavoro (ospedale). Trova la riga o colonna della persona "${name}" (può essere scritta col cognome, con l'iniziale o come Giulia). Leggi per ogni giorno del mese la sigla o l'orario del suo turno, esattamente come è scritto (es. M, P, N, R, S, F, 7-14, 14-21). Se una cella è vuota non metterla.
+Se sul foglio c'è una legenda delle sigle con gli orari, riportala.
+Mese probabile: ${guessM}/${guessY}${caption ? ` (nota: "${caption}")` : ""}.
+Rispondi SOLO con JSON: {"found":true,"row":"nome come scritto","month":1-12,"year":2027,"days":{"1":"M","2":"P"},"legend":{"M":"7-14"}}
+Se non trovi la persona: {"found":false,"names":["primi nomi che vedi"]}`;
+  let res = null, used = "";
+  const img = `data:${mime};base64,${b64(buf)}`;
+  for (const model of ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct", "@cf/google/gemma-3-12b-it"]) {
+    try {
+      const r = await env.AI.run(model, { messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: img } }] }], max_tokens: 1500, temperature: 0 });
+      res = jsonIn(r?.response ?? r?.choices?.[0]?.message?.content ?? (typeof r?.response === "object" ? JSON.stringify(r.response) : ""));
+      if (r && typeof r.response === "object" && r.response) res = r.response;
+      if (res && (res.found === false || (res.days && Object.keys(res.days).length))) { used = model; break; }
+    } catch (e) { console.log("turni ai", model, String(e).slice(0, 150)); }
+  }
+  if (!res) return out("😕 Non riesco a leggere il foglio. Prova una foto più dritta e vicina, oppure mandala <b>come file</b> (graffetta → File) così non perde qualità.");
+  if (res.found === false || !res.days) return out(`🔍 Non trovo <b>${h(name)}</b> sul foglio.${res.names && res.names.length ? "\nVedo per esempio: " + h(res.names.slice(0, 8).join(", ")) : ""}\nDimmi come è scritta con /nometurni Cognome Nome e rimanda la foto.`);
+  const month = +res.month >= 1 && +res.month <= 12 ? +res.month : guessM;
+  const year = +res.year >= 2025 && +res.year <= 2035 ? +res.year : guessY;
+  const codes = (await env.KV.get("shift_codes", "json")) || {};
+  const legend = {};
+  for (const [k, v] of Object.entries(res.legend || {})) if (k && v && String(k).length <= 4) legend[String(k).toUpperCase()] = String(v).slice(0, 30);
+  // la legenda letta sul foglio la ricordo per le prossime volte (senza sovrascrivere quelle scritte da te)
+  let learned = false;
+  for (const [k, v] of Object.entries(legend)) if (!codes[k]) { codes[k] = v; learned = true; }
+  if (learned) await env.KV.put("shift_codes", JSON.stringify(codes));
+  const days = {};
+  const dim = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  for (const [d, raw] of Object.entries(res.days)) {
+    const n = +String(d).replace(/\D/g, "");
+    const v = String(raw || "").trim();
+    if (!n || n > dim || !v) continue;
+    const iso = `${year}-${String(month).padStart(2, "0")}-${String(n).padStart(2, "0")}`;
+    const c = codes[v.toUpperCase()];
+    days[iso] = (c ? (c.toLowerCase() === v.toLowerCase() ? c : `${v} ${c}`) : v).slice(0, 40);
+  }
+  if (!Object.keys(days).length) return out("😕 Ho trovato la riga ma non riesco a leggere i turni. Prova con una foto più nitida o mandala come file.");
+  await env.KV.put("tgshift_" + key, JSON.stringify({ month, year, days }), { expirationTtl: 86400 });
+  const isos = Object.keys(days).sort();
+  const lines = isos.map((iso) => `${WD_SHORT[wdOf(iso)]} ${iso.slice(8)}: <b>${h(days[iso])}</b>`);
+  const unknown = [...new Set(Object.values(res.days).map((v) => String(v).trim().toUpperCase()).filter((v) => v && !codes[v] && !/\d/.test(v)))];
+  return out(`👩‍⚕️ <b>Turni di ${MESI[month]} ${year}</b> — riga "${h(res.row || name)}" (${isos.length} giorni)\n\n${lines.join("\n")}\n` +
+    (unknown.length ? `\n❓ Sigle senza orario: ${h(unknown.join(", "))} — puoi dirmele con /codice ${h(unknown[0])} 7-14 (vale per le prossime volte)\n` : "") +
+    `\n<b>Controlla che sia giusto</b>: l'AI può sbagliare qualche casella.`,
+    { inline_keyboard: [[{ text: "✅ Metti sulle TV", callback_data: "ts:ok:" + key }, { text: "❌ Annulla", callback_data: "ts:no:" + key }]] });
 }
