@@ -202,9 +202,22 @@ public class UtmbScreen extends Screen {
         center.addView(sexBar);
         catBar = Ui.row(a);
         catBar.setPadding(0, dp(6), 0, dp(6));
-        for (String[] c : CATS) {
-            catBar.addView(chip(c[1], cat.equals(c[0]), () -> { cat = c[0]; renderCenter(); }));
-            catBar.addView(Ui.space(a, 5, 1));
+        // etichette corte con un pallino colorato per categoria, padding ridotto: così i numeri si leggono tutti
+        String[][] shortL = {{"general", "Tutte"}, {"20k", "● 20K"}, {"50k", "● 50K"}, {"100k", "● 100K"}, {"100m", "● 100M"}, {"it", "🇮🇹 ITA"}};
+        int[] colors = {0, 0xFF4CD964, 0xFF3FA9F5, 0xFFFF9F1C, 0xFFE74C3C, 0};
+        for (int i = 0; i < CATS.length; i++) {
+            final String[] c = CATS[i];
+            TextView t = chip(c[1], cat.equals(c[0]), () -> { cat = c[0]; renderCenter(); });
+            String lab = shortL[i][1];
+            if (colors[i] != 0) {
+                android.text.SpannableString sp = new android.text.SpannableString(lab);
+                sp.setSpan(new android.text.style.ForegroundColorSpan(cat.equals(c[0]) ? 0xFF000000 : colors[i]), 0, 1, 0);
+                t.setText(sp);
+            } else t.setText(lab);
+            t.setTextSize(11);
+            t.setPadding(dp(3), dp(6), dp(3), dp(6));
+            catBar.addView(t);
+            if (i < CATS.length - 1) catBar.addView(Ui.space(a, 4, 1));
         }
         Ui.equal(catBar);
         center.addView(catBar);

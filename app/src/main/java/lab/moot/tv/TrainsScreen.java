@@ -97,15 +97,18 @@ public class TrainsScreen extends Screen {
         loadedAt = System.currentTimeMillis();
         final int st = station;
         // prima il Worker (ora di Roma, cache 45 s, uguale per le due TV); se non risponde, Viaggiatreno diretto
+        if (System.currentTimeMillis() < workerOffUntil) { direct(st); return; }
         Backend.api("/api/trains?st=" + (st == 0 ? "pn" : "pv"), 40_000, (o, saved) -> {
             if (st != station) return;
             if (o != null && o.optBoolean("ok") && (o.optJSONArray("dep") != null)) {
                 fill(dep, o.optJSONArray("dep").toString(), true);
                 fill(arr, o.optJSONArray("arr") == null ? "[]" : o.optJSONArray("arr").toString(), false);
                 setUpdated(o.optLong("at", System.currentTimeMillis()), !o.optBoolean("stale"));
-            } else direct(st);
+            } else { workerOffUntil = System.currentTimeMillis() + 30 * 60_000L; direct(st); }
         });
     }
+
+    private static long workerOffUntil;
 
     private void direct(final int st) {
         Net.POOL.execute(() -> {
@@ -122,8 +125,8 @@ public class TrainsScreen extends Screen {
             SimpleDateFormat f = new SimpleDateFormat("EEE MMM dd yyyy HH:mm:ss 'GMT'Z", Locale.US);
             f.setTimeZone(java.util.TimeZone.getTimeZone("Europe/Rome"));
             String when = Net.enc(f.format(new Date())).replace("+", "%20");
-            String d = Net.sync("vt-dep-" + st + "-" + System.currentTimeMillis() / 60_000, API + "partenze/" + code + "/" + when, null, 50_000);
-            String r = Net.sync("vt-arr-" + st + "-" + System.currentTimeMillis() / 60_000, API + "arrivi/" + code + "/" + when, null, 50_000);
+            String d = Net.sync("vt-dep-" + st, API + "partenze/" + code + "/" + when, null, 50_000);
+            String r = Net.sync("vt-arr-" + st, API + "arrivi/" + code + "/" + when, null, 50_000);
             Net.MAIN.post(() -> {
                 if (st != station) return;
                 fill(dep, d, true);

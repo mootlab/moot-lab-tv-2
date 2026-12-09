@@ -45,7 +45,7 @@ export async function tornadoApi(env) {
   const c = await env.KV.get("tornado_cache", "json");
   if (c && Date.now() - c.at < 15 * 60000) return c;
   const [today, yesterday, alerts, it, eu, world] = await Promise.all([spc("today"), spc("yesterday"), nws(),
-    gnews("tromba d'aria OR tornado Italia", 10), gnews("tornado Europa", 10), gnews("tornado", 7)]);
+    gnews("tromba d'aria OR tornado Italia", 10), gnews("tornado Europa OR \"tromba d'aria\" Francia OR Germania OR Spagna", 14), gnews("tornado USA OR Stati Uniti OR mondo", 10)]);
   const seen = new Set();
   const uniq = (l, re) => l.filter((x) => (!re || re.test(x.title)) && !seen.has(x.title.slice(0, 50).toLowerCase()) && seen.add(x.title.slice(0, 50).toLowerCase())).sort((a, b) => b.at - a.at).slice(0, 10);
   const out = { at: Date.now(), alerts, today, yesterday,
@@ -102,6 +102,11 @@ const CS_WHY = [
   [/^(MEDEVAC|AMB|HEMS|LIFE)/, "🚑 Trasporto sanitario o elisoccorso"],
 ];
 const TYPE_WHY = [
+  [/A380/i, "🐋 Airbus A380, il più grande aereo passeggeri del mondo"], [/747/, "👑 Boeing 747, il Jumbo (sempre più raro)"], [/An-?12[45]|An-?225/i, "🏋️ Antonov gigante da carico"],
+  [/Dreamlifter/i, "🐳 Dreamlifter: trasporta pezzi di Boeing 787"], [/Beluga/i, "🐋 Airbus Beluga, cargo a forma di balena"], [/B-?52|Stratofortress/i, "💣 Bombardiere strategico B-52"],
+  [/Sentry|AWACS|E-7|Wedgetail/i, "🛰 Aereo radar volante (AWACS)"], [/RC-135|Rivet Joint|Poseidon|P-8/i, "🕵️ Aereo spia / intelligence o caccia ai sottomarini"], [/Global Hawk|Triton|Reaper/i, "🛸 Drone militare"],
+  [/KC-|Stratotanker|MRTT|Pegasus/i, "⛽ Aereo cisterna per il rifornimento in volo"], [/C-17|Globemaster|C-5|Galaxy|A400M|Hercules/i, "🎖 Grande cargo militare"],
+  [/Gulfstream|Global [0-9]|Falcon|Challenger|Learjet|Citation|Business Jet|BBJ|ACJ/i, "💼 Jet privato: spesso imprenditori, squadre di calcio o celebrità"],
   [/^A38/, "🐋 Airbus A380, il più grande aereo passeggeri"], [/^B74/, "👑 Boeing 747, il Jumbo (sempre più raro)"],
   [/^A124|^A225/, "🏋️ Antonov gigante da carico"], [/^BLCF/, "🐳 Dreamlifter: trasporta pezzi di Boeing 787"], [/^A3ST|^A337/, "🐋 Airbus Beluga, cargo a forma di balena"],
   [/^B52/, "💣 Bombardiere strategico B-52"], [/^B1|^B2/, "💣 Bombardiere strategico USA"], [/^E3|^E7|^E2/, "🛰 Aereo radar volante (AWACS)"],
@@ -116,10 +121,10 @@ function whyFollowed(cs, type, sq, fr) {
   else if (sq === "7500") out.push("⚠️ Codice dirottamento (squawk 7500)");
   const C = String(cs || "").toUpperCase().replace(/\s/g, "");
   for (const [re, t] of CS_WHY) if (re.test(C)) { out.push(t); break; }
-  const T = String(type || "").toUpperCase();
-  for (const [re, t] of TYPE_WHY) if (re.test(T)) { out.push(t); break; }
+  const T = String(type || "");
+  for (const [re, t] of TYPE_WHY) if (re.test(T) || re.test(T.toUpperCase())) { out.push(t); break; }
   if (fr && /diverted|returning/i.test(fr)) out.push("↩️ Sta rientrando o è stato dirottato su un altro aeroporto");
-  if (!out.length) out.push("👀 Volo curioso o in cronaca in questo momento: il motivo esatto lo trovi su Flightradar24 (inquadra il QR)");
+  if (!out.length) out.push("✈️ Volo di linea molto seguito: di solito per un problema a bordo, un dirottamento su un altro aeroporto, un grosso ritardo o una notizia del momento. Il motivo preciso lo vedi su Flightradar24 (QR)");
   return out;
 }
 
@@ -131,7 +136,7 @@ async function fr24Top() {
     return { list: (j.data || []).slice(0, 12).map((x) => ({ id: x.flight_id, flight: x.flight || "", cs: x.callsign || "", sq: x.squawk || "", clicks: x.clicks || 0,
       from: [x.from_city, x.from_iata].filter(Boolean).join(" "), to: [x.to_city, x.to_iata].filter(Boolean).join(" "), model: x.model || "", type: x.type || "",
       url: "https://www.flightradar24.com/" + encodeURIComponent(x.callsign || x.flight || "") + "/" + (x.flight_id || ""),
-      why: whyFollowed(x.callsign, x.type, x.squawk) })) };
+      why: whyFollowed(x.callsign, [x.type, x.model].join(" "), x.squawk) })) };
   } catch (e) { return { err: String(e.message || e), list: [] }; }
 }
 
@@ -143,7 +148,7 @@ async function milNear() {
     return (j.ac || []).filter((x) => x.lat > 34 && x.lat < 58 && x.lon > -12 && x.lon < 32 && x.alt_baro !== "ground")
       .sort((a, b) => d(a) - d(b)).slice(0, 15)
       .map((x) => ({ cs: (x.flight || "").trim() || x.r || x.hex, reg: x.r || "", type: x.t || "", desc: x.desc || "", lat: x.lat, lon: x.lon, alt: x.alt_baro, km: Math.round(d(x)), sq: x.squawk || "",
-        url: "https://adsb.lol/?icao=" + x.hex, why: whyFollowed((x.flight || "").trim(), x.t, x.squawk) }));
+        url: "https://adsb.lol/?icao=" + x.hex, why: whyFollowed((x.flight || "").trim(), [x.t, x.desc].join(" "), x.squawk) }));
   } catch (e) { return []; }
 }
 
