@@ -483,7 +483,7 @@ R.notizie = async () => {
 };
 
 // ---------- 💛 Hellas ----------
-const ZONE = (t) => { const d = String(t.note || "").toLowerCase(); return /retroc|releg/.test(d) ? ["var(--bad)", "Retrocessione"] : /playout|play-out|spareggio/.test(d) ? ["#ff9f43", "Playout"] : /playoff|play-off/.test(d) ? ["#5ac8fa", "Playoff"] : /promo|serie a|champions|campion/.test(d) ? ["var(--ok)", "Promozione"] : /europa|conference/.test(d) ? ["#5ac8fa", "Coppe europee"] : t.color ? ["#" + String(t.color).replace(/[^0-9a-f]/gi, "").slice(0, 6), E(t.note || "")] : ["transparent", ""]; };
+const ZONE = (t) => { const d = String(t.note || "").toLowerCase(); return /relegation play|playout|play-out|spareggio/.test(d) ? ["#ff9f43", "Playout"] : /releg|retroc/.test(d) ? ["var(--bad)", "Retrocessione"] : /promotion play|playoff|play-off/.test(d) ? ["#5ac8fa", "Playoff promozione"] : /promo/.test(d) ? ["var(--ok)", "Promozione diretta"] : /champions/.test(d) ? ["var(--ok)", "Champions League"] : /europa|conference/.test(d) ? ["#5ac8fa", "Coppe europee"] : d ? ["#" + String(t.color || "").replace(/[^0-9a-f]/gi, "").slice(0, 6), E(t.note)] : ["transparent", ""]; };
 R.hellas = async () => {
   const [h, nw] = await Promise.all([get("hellas", 60), news("Hellas")]);
   if (!h || !(h.table || []).length) return card("💛💙 Hellas", `<p>Dati non disponibili in questo momento.</p><p class="small mut">${E((h && h.err) || "")}</p>`, { cls: "full" }) + card("📰 Notizie Hellas", `<div class="scroll s2">${newsList(nw && nw.items, 12)}</div>`);
