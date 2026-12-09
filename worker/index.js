@@ -2,6 +2,7 @@ import { connect } from "cloudflare:sockets";
 import { kitchenApi, wineApi } from "./life.js";
 import { airWatch, airLog } from "./air.js";
 import { cityApi, trainsApi, wasteReminder } from "./city.js";
+import { morningBriefing } from "./bot.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend } from "./mobile.js";
@@ -308,7 +309,7 @@ export default {
     if (url.pathname.startsWith("/tg/") && req.method === "POST") {
       if (!(await isHook(env, url.pathname))) return new Response("no", { status: 404 });
       const upd = await req.json().catch(() => null);
-      ctx.waitUntil(telegramUpdate(env, upd).catch((e) => console.log("tg", e)));
+      ctx.waitUntil(telegramUpdate(env, upd, { pharmacies: (lat, lon) => pharmacies(env, lat, lon) }).catch((e) => console.log("tg", e)));
       return new Response("ok");
     }
     if (url.pathname === "/api/read" || url.pathname.startsWith("/api/push/")) {
@@ -727,6 +728,7 @@ async function run(env, all) {
   await ensureWebhook(env).catch((e) => console.log("webhook", e));
   await statusAlerts(env).catch((e) => console.log("stato", e));
   await wasteReminder(env, tgSend).catch((e) => console.log("rifiuti", e));
+  await morningBriefing(env, tgSend).catch((e) => console.log("buongiorno", e));
   state.updatedAt = Date.now();
   await env.KV.put("state", JSON.stringify(state));
   return state;
