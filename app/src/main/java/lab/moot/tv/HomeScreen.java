@@ -21,6 +21,8 @@ import java.util.Locale;
  */
 public class HomeScreen extends Screen {
 
+    private FestiveView festive;
+    private WeatherIcon wIcon;
     private TextView clock, date, countdown, temp, wDesc, wMinMax, alertBar, alertLine, ticker, dlLine, updLine;
     private java.util.List<Rss.Item> headlines = new java.util.ArrayList<>();
     private int headIdx;
@@ -75,7 +77,15 @@ public class HomeScreen extends Screen {
         left.addView(brand);
         clock = Ui.light(a, Screen.clock(), 104, Ui.TEXT);
         clock.setPadding(0, dp(4), 0, 0);
-        left.addView(clock);
+        // orologio + decorazione delle feste (albero, fuochi, torta…) solo nei giorni giusti
+        LinearLayout clockRow = Ui.row(a);
+        clockRow.setGravity(Gravity.CENTER_VERTICAL);
+        clockRow.addView(clock);
+        festive = new FestiveView(a);
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(dp(104), dp(104));
+        fp.setMargins(dp(14), dp(6), 0, 0);
+        clockRow.addView(festive, fp);
+        left.addView(clockRow);
         clock.setIncludeFontPadding(true);
         date = Ui.text(a, "", 20, Ui.MUTED);
         date.setIncludeFontPadding(true);
@@ -91,7 +101,15 @@ public class HomeScreen extends Screen {
         right.setGravity(Gravity.END);
         temp = Ui.light(a, "–°", 56, Ui.TEXT);
         temp.setGravity(Gravity.END);
-        right.addView(temp);
+        // icona del meteo disegnata (nitida) accanto ai gradi
+        LinearLayout tempRow = Ui.row(a);
+        tempRow.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        wIcon = new WeatherIcon(a);
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(68), dp(68));
+        ip.setMargins(0, 0, dp(10), 0);
+        tempRow.addView(wIcon, ip);
+        tempRow.addView(temp);
+        right.addView(tempRow);
         wDesc = Ui.text(a, Config.CITY, 16, Ui.MUTED);
         wDesc.setGravity(Gravity.END);
         right.addView(wDesc);
@@ -399,6 +417,7 @@ public class HomeScreen extends Screen {
         String[] months = {"gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"};
         String d = days[c.get(Calendar.DAY_OF_WEEK)];
         date.setText(Character.toUpperCase(d.charAt(0)) + d.substring(1) + " " + c.get(Calendar.DAY_OF_MONTH) + " " + months[c.get(Calendar.MONTH)] + " " + c.get(Calendar.YEAR));
+        festive.update();
         String cd = Feste.next(c);
         if (!cd.contentEquals(countdown.getText())) countdown.setText(cd);
         long checked = 0;
@@ -410,6 +429,15 @@ public class HomeScreen extends Screen {
 
     @Override
     public void refresh() {
+        // giorni delle torte di compleanno (dal backend, non scritti nell'app)
+        Backend.api("/api/calendar", 3 * 3600_000L, (o, s2) -> {
+            if (o == null) return;
+            org.json.JSONArray arr = o.optJSONArray("cakes");
+            java.util.List<String> l = new java.util.ArrayList<>();
+            if (arr != null) for (int i = 0; i < arr.length(); i++) l.add(arr.optString(i));
+            FestiveView.setCakes(l);
+            if (festive != null) festive.update();
+        });
         long now = System.currentTimeMillis();
         if (now - lastWeather > 10 * 60_000) { lastWeather = now; loadWeather(); }
         if (now - lastCrypto > 5 * 60_000) { lastCrypto = now; loadCrypto(); }
@@ -433,7 +461,8 @@ public class HomeScreen extends Screen {
         Net.cached("weather", Weather.url(), null, 10 * 60_000, (body, fresh, saved) -> {
             Weather w = Weather.parse(body);
             if (w == null) return;
-            temp.setText(Weather.icon(w.curCode, w.isDay) + " " + Weather.fmt(w.curTemp) + "°");
+            temp.setText(Weather.fmt(w.curTemp) + "°");
+            wIcon.set(w.curCode, w.isDay, w.curTemp);
             wDesc.setText(Config.CITY + " · " + Weather.desc(w.curCode));
             if (fx != null) fx.set(w.curCode, w.isDay, w.curTemp);
             if (!w.days.isEmpty()) {

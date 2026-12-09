@@ -51,7 +51,12 @@ public class GamesScreen extends Screen {
         cols.setGravity(Gravity.TOP);
         main.addView(cols, Ui.weightV(1));
         games = Ui.col(a);
-        cols.addView(games, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        // la lista scorre: i giochi sono tanti e l'ultimo (quello per il gatto) finiva fuori dallo schermo
+        ScrollView gsv = new ScrollView(a);
+        gsv.setFocusable(false);
+        gsv.setClipToPadding(false);
+        gsv.addView(games);
+        cols.addView(gsv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         cols.addView(Ui.space(a, 12, 1));
         ScrollView sv = new ScrollView(a);
         sv.setFocusable(false);

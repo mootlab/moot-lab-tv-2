@@ -15,7 +15,58 @@ const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), { 
 const h = (s) => String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
 // API del Worker che il pannello può leggere (solo lettura, con la chiave aggiunta qui dentro)
-const READ = { state: "/api/state", city: "/api/city", trains: "/api/trains", calendar: "/api/calendar", data: "/api/data", air: "/api/air", hotflights: "/api/hotflights", news: "/api/news", pharmacies: "/api/pharmacies", sitehealth: "/api/sitehealth", visits: "/api/visits", status: "/api/status" };
+const READ = { state: "/api/state", city: "/api/city", trains: "/api/trains", calendar: "/api/calendar", data: "/api/data", air: "/api/air", hotflights: "/api/hotflights", news: "/api/news", pharmacies: "/api/pharmacies", sitehealth: "/api/sitehealth", visits: "/api/visits", status: "/api/status",
+  traffic: "/api/traffic", sports: "/api/sports", markets: "/api/markets", down: "/api/down", editorial: "/api/editorial", gaming: "/api/gaming", steam: "/api/steam", energy: "/api/energy", utmb: "/api/utmb", tornado: "/api/tornado", csservers: "/api/csservers", kitchen: "/api/kitchen" };
+
+// ---- Hellas (ESPN, come la TV): classifica, risultati, prossime partite
+async function espn(url, ttl) {
+  const r = await fetch(url, { cf: { cacheTtl: ttl, cacheEverything: true }, headers: { "user-agent": "Mozilla/5.0 MootLab" } });
+  return r.ok ? r.json() : null;
+}
+function ev(e, teamId) {
+  const comp = (e.competitions || [])[0] || {};
+  const st = (e.status || comp.status || {}).type || {};
+  const cs = (comp.competitors || []).map((c) => ({ id: (c.team || {}).id, name: (c.team || {}).shortDisplayName || (c.team || {}).displayName || "", logo: ((c.team || {}).logos || [])[0]?.href || (c.team || {}).logo || "", home: c.homeAway === "home", score: typeof c.score === "object" ? (c.score || {}).displayValue : c.score, winner: c.winner }));
+  const home = cs.find((c) => c.home) || cs[0] || {}, away = cs.find((c) => !c.home) || cs[1] || {};
+  const us = cs.find((c) => String(c.id) === String(teamId));
+  return { id: e.id, date: Date.parse(e.date), state: st.state || "pre", detail: st.shortDetail || "", home, away, venue: (comp.venue || {}).fullName || "", res: us && st.state === "post" ? (us.winner ? "V" : (cs.find((c) => c !== us) || {}).winner ? "P" : "N") : "" };
+}
+async function hellas(env) {
+  const c = await env.KV.get("pc_hellas", "json");
+  if (c && Date.now() - c.at < 5 * 60000) return c;
+  for (const lg of ["ita.2", "ita.1"]) {
+    const sj = await espn(`https://site.web.api.espn.com/apis/v2/sports/soccer/${lg}/standings?lang=it&region=it`, 300).catch(() => null);
+    let st = sj && (sj.standings || ((sj.children || [])[0] || {}).standings);
+    if (!st || !st.entries) continue;
+    const table = st.entries.map((e) => { const o = { id: e.team.id, name: e.team.shortDisplayName || e.team.displayName, logo: (e.team.logos || [])[0]?.href || "", note: (e.note || {}).description || "", color: (e.note || {}).color || "" }; for (const x of e.stats || []) o[x.name] = Math.round(x.value || 0); return o; }).sort((a, b) => (a.rank || 99) - (b.rank || 99) || b.points - a.points);
+    const us = table.find((t) => /verona/i.test(t.name));
+    if (!us) continue;
+    const [res, fix] = await Promise.all([espn(`https://site.api.espn.com/apis/site/v2/sports/soccer/${lg}/teams/${us.id}/schedule?lang=it&region=it`, 900).catch(() => null), espn(`https://site.api.espn.com/apis/site/v2/sports/soccer/${lg}/teams/${us.id}/schedule?lang=it&region=it&fixture=true`, 900).catch(() => null)]);
+    const all = [...((res && res.events) || []), ...((fix && fix.events) || [])].map((e) => ev(e, us.id));
+    const seen = new Set(), list = all.filter((m) => (seen.has(m.id) ? false : seen.add(m.id))).sort((a, b) => a.date - b.date);
+    const out = { at: Date.now(), league: lg === "ita.1" ? "Serie A" : "Serie B", teamId: us.id, table: table.map((t) => ({ id: t.id, name: t.name, logo: t.logo, pos: t.rank, pts: t.points, gp: t.gamesPlayed, w: t.wins, d: t.ties, l: t.losses, gd: t.pointDifferential, note: t.note, color: t.color })),
+      past: list.filter((m) => m.state === "post").slice(-8).reverse(), next: list.filter((m) => m.state !== "post").slice(0, 6) };
+    await env.KV.put("pc_hellas", JSON.stringify(out), { expirationTtl: 86400 });
+    return out;
+  }
+  return c || { at: Date.now(), table: [], past: [], next: [] };
+}
+
+// ---- Terremoti: Italia (INGV, ultimi 7 giorni) e mondo (USGS)
+async function quakes(env) {
+  const c = await env.KV.get("pc_quakes", "json");
+  if (c && Date.now() - c.at < 5 * 60000) return c;
+  const st = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 19);
+  const vr = [45.4384, 10.9916];
+  const km = (a, b) => { const r = Math.PI / 180, x = Math.sin((b[0] - a[0]) * r / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin((b[1] - a[1]) * r / 2) ** 2; return Math.round(12742 * Math.asin(Math.sqrt(x))); };
+  const it = await fetch(`https://webservices.ingv.it/fdsnws/event/1/query?starttime=${st}&minmag=2.0&format=geojson&orderby=time&limit=150&minlat=35&maxlat=48&minlon=6&maxlon=19`).then((r) => r.ok ? r.json() : null).catch(() => null);
+  const near = await fetch(`https://webservices.ingv.it/fdsnws/event/1/query?lat=${vr[0]}&lon=${vr[1]}&maxradiuskm=100&starttime=${new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 19)}&minmag=1.0&format=geojson&orderby=time&limit=30`).then((r) => r.ok ? r.json() : null).catch(() => null);
+  const w = await fetch("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson").then((r) => r.ok ? r.json() : null).catch(() => null);
+  const map = (f, src) => { const p = f.properties || {}, g = (f.geometry || {}).coordinates || []; return { id: p.eventId || f.id, mag: +(+p.mag).toFixed(1), place: p.place || "", time: typeof p.time === "number" ? p.time : Date.parse(p.time), depth: Math.round(g[2] || 0), lat: g[1], lon: g[0], km: km(vr, [g[1], g[0]]), url: src === "ingv" ? "https://terremoti.ingv.it/event/" + (p.eventId || "") : p.url || "", tsunami: !!p.tsunami }; };
+  const out = { at: Date.now(), italy: ((it && it.features) || []).map((f) => map(f, "ingv")), near: ((near && near.features) || []).map((f) => map(f, "ingv")), world: ((w && w.features) || []).map((f) => map(f, "usgs")).sort((a, b) => b.mag - a.mag).slice(0, 40) };
+  if (out.italy.length || out.world.length) await env.KV.put("pc_quakes", JSON.stringify(out), { expirationTtl: 3600 });
+  return out;
+}
 
 function cookie(req, name) {
   const m = (req.headers.get("cookie") || "").match(new RegExp("(?:^|;\\s*)" + name + "=([^;]+)"));
@@ -52,7 +103,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
   const ip = req.headers.get("cf-connecting-ip") || "";
   const badKey = "pcbad:" + ip + ":" + Math.floor(Date.now() / 3600000);
 
-  if (p === "/pc" || p === "/pc/") return new Response(PC_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.open-meteo.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" } });
+  if (p === "/pc" || p === "/pc/") return new Response(PC_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" } });
   if (p === "/pc/manifest.webmanifest") return new Response(JSON.stringify({ name: "MOOT LAB · Verona Panel", short_name: "MOOT Panel", start_url: "/pc", display: "standalone", background_color: "#0b0f14", theme_color: "#0b0f14", icons: [{ src: "/pc/icon.svg", sizes: "any", type: "image/svg+xml" }] }), { headers: { "content-type": "application/manifest+json" } });
   if (p === "/pc/icon.svg") return new Response(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b0f14"/><path d="M14 46V18l18 16 18-16v28" fill="none" stroke="#7cc4ff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/></svg>`, { headers: { "content-type": "image/svg+xml", "cache-control": "max-age=86400" } });
 
@@ -115,6 +166,8 @@ export async function pcHandle(req, env, ctx, inner, send) {
     const res = await inner(r);
     return new Response(res.body, { status: res.status, headers: { "content-type": "application/json; charset=utf-8" } });
   }
+  if (p === "/pc/api/hellas") return json(await hellas(env));
+  if (p === "/pc/api/quakes") return json(await quakes(env));
   // tragitto: quando uscire (stesse stime della TV e del bot)
   if (p === "/pc/api/work") {
     const c = await env.KV.get("commute", "json");
