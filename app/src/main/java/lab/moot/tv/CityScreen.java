@@ -29,7 +29,7 @@ import java.util.TimeZone;
 public class CityScreen extends Screen {
 
     private static final String[][] SECTIONS = {
-            {"work", "🚌 Al lavoro"}, {"smog", "🚫 Antismog e ZTL"}, {"ps", "🏥 Pronto soccorso"},
+            {"work", "🚌 Al lavoro"}, {"pvbus", "🚏 Porta Vescovo → Ospedale"}, {"smog", "🚫 Antismog e ZTL"}, {"ps", "🏥 Pronto soccorso"},
             {"waste", "♻️ Rifiuti"}, {"speed", "📸 Autovelox"}, {"num", "☎️ Numeri utili"}};
     private static final int TEAL = 0xFF1ABC9C;
     private final String start;
@@ -65,7 +65,7 @@ public class CityScreen extends Screen {
         cols.addView(side, new LinearLayout.LayoutParams(dp(210), ViewGroup.LayoutParams.WRAP_CONTENT));
         main.addView(cols, Ui.weightV(1));
         for (String[] sct : SECTIONS) {
-            if (Config.GENITORI && sct[0].equals("work")) continue;
+            if (Config.GENITORI && (sct[0].equals("work") || sct[0].equals("pvbus"))) continue;
             TextView t = Ui.bold(a, sct[1], 14, Ui.TEXT);
             t.setPadding(dp(14), dp(10), dp(14), dp(10));
             Ui.focusable(t, 12, Ui.SURFACE);
@@ -147,6 +147,7 @@ public class CityScreen extends Screen {
         if (data == null) { content.addView(empty("Carico…")); return; }
         switch (section) {
             case "work": work(); break;
+            case "pvbus": pvBus(); break;
             case "smog": smog(); break;
             case "ps": ps(); break;
             case "waste": waste(); break;
@@ -316,6 +317,68 @@ public class CityScreen extends Screen {
         JSONArray tips = c.optJSONArray("tips");
         for (int i = 0; tips != null && i < tips.length(); i++) content.addView(Ui.text(a, "• " + tips.optString(i), 11, Ui.FAINT));
         content.addView(Ui.text(a, "Orari stimati da frequenze e numero di fermate: ATV non pubblica dati aperti. Per l'orario esatto di oggi usa il QR a destra.", 10, Ui.FAINT));
+    }
+
+    // ---------- Porta Vescovo → ospedale (quando mi accompagnano) ----------
+    private static final String[] PV_STOPS = {"Porta Vescovo A", "Via San Nazaro / Santa Toscana A", "Via San Nazaro A", "Via Muro Padri / Via Carducci A",
+            "Via Carducci", "Piazza Isolo", "Santo Stefano / Ponte Pietra", "San Giorgio", "Via Mameli / Porta San Giorgio", "Via Mameli / Via Cesiolo", "Ospedale Maggiore A"};
+
+    private void pvBus() {
+        JSONObject c = data.optJSONObject("commute");
+        JSONObject pv = null;
+        JSONArray rs = c != null ? c.optJSONArray("routes") : null;
+        for (int i = 0; rs != null && i < rs.length(); i++) if ("pv".equals(rs.optJSONObject(i).optString("id"))) pv = rs.optJSONObject(i);
+        int startM = mins(c != null ? c.optString("start", "08:00") : "08:00"), endM = mins(c != null ? c.optString("end", "15:42") : "15:42");
+        int target = startM - (c != null ? c.optInt("arriveBefore", 10) : 10);
+        JSONObject bus = pv != null ? firstBus(pv.optJSONArray("steps")) : null;
+        int ride = bus != null ? bus.optInt("min", 15) : 15, every = bus != null ? bus.optInt("every", 6) : 6;
+        int lastAtStop = target - ride - 3;           // 3 min a piedi dalla fermata all'ingresso
+        int safeAtStop = lastAtStop - every - 5;       // un bus di scorta + 5 min di margine
+
+        LinearLayout k = card(0xFF14261F);
+        k.addView(Ui.bold(a, "🚗 Fatti lasciare a Porta Vescovo → 🚌 un solo bus → 🏥 Ospedale", 16, Ui.TEXT));
+        k.addView(Ui.space(a, 1, 6));
+        k.addView(Ui.bold(a, "1.  Scendi dalla macchina e vai alla fermata  Porta Vescovo A  (lato via San Nazaro)", 14, Ui.TEXT));
+        k.addView(Ui.bold(a, "2.  Prendi il primo che arriva tra  91 · 32 · 31  — vanno tutti all'ospedale", 14, Ui.GREEN));
+        k.addView(Ui.text(a, "     91 direzione Santa Lucia  ·  32 direzione San Massimo  ·  31 direzione Saval", 12, Ui.MUTED));
+        k.addView(Ui.bold(a, "3.  Scendi a  Ospedale Maggiore A  dopo 11 fermate (~" + ride + " min), poi 3 min a piedi", 14, Ui.TEXT));
+        k.addView(Ui.space(a, 1, 8));
+        LinearLayout times = Ui.row(a);
+        times.addView(timeBox("Sii in fermata entro", hm(safeAtStop), "con un bus di scorta", Ui.GREEN), Ui.weightW(1));
+        times.addView(Ui.space(a, 10, 1));
+        times.addView(timeBox("Ultimo momento utile", hm(lastAtStop), "se il bus arriva subito", Ui.ORANGE), Ui.weightW(1));
+        times.addView(Ui.space(a, 10, 1));
+        times.addView(timeBox("In ospedale alle", hm(target), "turno alle " + hm(startM), Ui.ACCENT), Ui.weightW(1));
+        k.addView(times);
+        onFocus(k, () -> qr(maps("Porta Vescovo, Verona", c != null ? c.optString("destQ") : "Ospedale Borgo Trento, Verona"), "📱 Orari veri sul telefono", "Inquadra: Google Maps con i bus da Porta Vescovo all'ospedale e gli orari di oggi."));
+        qr(maps("Porta Vescovo, Verona", c != null ? c.optString("destQ") : "Ospedale Borgo Trento, Verona"), "📱 Orari veri sul telefono", "Inquadra: Google Maps con i bus da Porta Vescovo all'ospedale e gli orari di oggi.");
+        add(k);
+
+        content.addView(SportViews.section(a, "🚏 Le fermate, una per una"));
+        LinearLayout st = card(Ui.SURFACE);
+        for (int i = 0; i < PV_STOPS.length; i++) {
+            boolean end = i == 0 || i == PV_STOPS.length - 1;
+            st.addView(Ui.oneLine(end ? Ui.bold(a, (i == 0 ? "🟢 " : "🏥 ") + PV_STOPS[i], 13, i == 0 ? Ui.GREEN : Ui.ACCENT) : Ui.text(a, "   " + (i + 1) + ". " + PV_STOPS[i], 12, Ui.MUTED)));
+        }
+        add(st);
+
+        content.addView(SportViews.section(a, "🏠 Ritorno · fine turno alle " + hm(endM)));
+        LinearLayout b = card(Ui.SURFACE);
+        b.addView(Ui.bold(a, "Fermata  Ospedale Maggiore B  (lato opposto) → 91 · 32 · 31 direzione Porta Vescovo → scendi a  Porta Vescovo A", 13, Ui.TEXT));
+        b.addView(Ui.text(a, "Alla fermata verso le " + hm(endM + 5) + " · a Porta Vescovo verso le " + hm(endM + 5 + every / 2 + ride) + ": fatti venire a prendere lì.", 12, Ui.MUTED));
+        add(b);
+        content.addView(Ui.text(a, "Tempi stimati da frequenze e fermate (ATV non pubblica dati aperti). Le tre linee insieme passano circa ogni " + every + " minuti nell'ora di punta.", 10, Ui.FAINT));
+    }
+
+    private View timeBox(String label, String time, String sub, int color) {
+        LinearLayout b = Ui.col(a);
+        b.setGravity(Gravity.CENTER_HORIZONTAL);
+        b.setPadding(dp(8), dp(6), dp(8), dp(6));
+        b.setBackground(Ui.round(0xFF0F1A15, dp(10)));
+        b.addView(Ui.text(a, label, 11, Ui.MUTED));
+        b.addView(Ui.bold(a, time, 22, color));
+        b.addView(Ui.text(a, sub, 10, Ui.FAINT));
+        return b;
     }
 
     // ---------- antismog e ZTL ----------

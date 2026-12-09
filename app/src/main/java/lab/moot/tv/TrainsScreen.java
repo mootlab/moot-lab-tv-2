@@ -24,7 +24,7 @@ public class TrainsScreen extends Screen {
     private static final String[][] STATIONS = {{"VERONA PORTA NUOVA", "Porta Nuova"}, {"VERONA PORTA VESCOVO", "Porta Vescovo"}};
     private static final String API = "https://www.viaggiatreno.it/infomobilita/resteasy/viaggiatreno/";
     private int station = 0;
-    private LinearLayout dep, arr;
+    private LinearLayout dep, arr, alerts;
     private TextView[] chips = new TextView[2];
     private View first;
     private long loadedAt;
@@ -37,7 +37,7 @@ public class TrainsScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("🚆 Treni a Verona", "Partenze e arrivi in tempo reale · binario e ritardo · dati Trenitalia (Italo escluso) · ogni minuto", 0xFF2ECC71));
+        main.addView(header("🚆 Treni a Verona", "Tabellone ufficiale RFI in tempo reale · tutti i treni, Italo compreso · binario, ritardi, soppressioni, scioperi · ogni minuto", 0xFF2ECC71));
         LinearLayout bar = Ui.row(a);
         for (int i = 0; i < STATIONS.length; i++) {
             final int k = i;
@@ -47,7 +47,9 @@ public class TrainsScreen extends Screen {
         }
         first = chips[0];
         main.addView(bar);
-        main.addView(Ui.space(a, 1, 8));
+        main.addView(Ui.space(a, 1, 6));
+        alerts = Ui.col(a);
+        main.addView(alerts);
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         dep = Ui.col(a);
@@ -87,7 +89,7 @@ public class TrainsScreen extends Screen {
             case "RV": return "Regionale Veloce";
             case "REG": return "Regionale";
             case "": return "Treno";
-            default: return c;
+            default: return c.length() > 3 ? c.charAt(0) + c.substring(1).toLowerCase(Locale.ROOT) : c; // FRECCIAROSSA → Frecciarossa, ITALO → Italo
         }
     }
 
@@ -104,7 +106,8 @@ public class TrainsScreen extends Screen {
                 fill(dep, o.optJSONArray("dep").toString(), true);
                 fill(arr, o.optJSONArray("arr") == null ? "[]" : o.optJSONArray("arr").toString(), false);
                 setUpdated(o.optLong("at", System.currentTimeMillis()), !o.optBoolean("stale"));
-            } else { workerOffUntil = System.currentTimeMillis() + 30 * 60_000L; direct(st); }
+                showAlerts(o);
+            } else { workerOffUntil = System.currentTimeMillis() + 3 * 60_000L; direct(st); }
         });
     }
 
@@ -136,6 +139,19 @@ public class TrainsScreen extends Screen {
         });
     }
 
+    /** Avvisi sopra il tabellone: scioperi e problemi di circolazione dalle notizie delle ultime ore. */
+    private void showAlerts(JSONObject o) {
+        alerts.removeAllViews();
+        JSONObject st = o.optJSONObject("strike");
+        if (st != null) alerts.addView(Ui.lines(Ui.bold(a, "⚠️ Sciopero: " + st.optString("title") + " (" + st.optString("src") + ")", 12, Ui.RED), 2));
+        JSONArray al = o.optJSONArray("alerts");
+        for (int i = 0; al != null && i < Math.min(2, al.length()); i++) {
+            JSONObject x = al.optJSONObject(i);
+            alerts.addView(Ui.oneLine(Ui.text(a, "🚧 " + x.optString("title") + " · " + x.optString("src"), 12, Ui.ORANGE)));
+        }
+        if (alerts.getChildCount() > 0) alerts.addView(Ui.space(a, 1, 6));
+    }
+
     private void fill(LinearLayout box, String body, boolean departures) {
         box.removeAllViews();
         box.addView(SportViews.section(a, departures ? "🛫 Partenze · " + STATIONS[station][1] : "🛬 Arrivi · " + STATIONS[station][1]));
@@ -161,10 +177,13 @@ public class TrainsScreen extends Screen {
             r.addView(Ui.bold(a, time, 15, Ui.ACCENT), new LinearLayout.LayoutParams(dp(58), ViewGroup.LayoutParams.WRAP_CONTENT));
             LinearLayout c = Ui.col(a);
             c.addView(Ui.oneLine(Ui.bold(a, place, 13, Ui.TEXT)));
-            c.addView(Ui.oneLine(Ui.text(a, kind(x.optString("categoriaDescrizione", x.optString("categoria"))) + " " + x.optString("numeroTreno"), 11, Ui.MUTED)));
+            String via = x.optString("stops");
+            if (via.length() > 0) { String[] sp = via.split(" - "); via = sp.length > 3 ? sp[0] + " - " + sp[1] + " - " + sp[2] + " …" : via; via = " · " + via; }
+            c.addView(Ui.oneLine(Ui.text(a, kind(x.optString("categoriaDescrizione", x.optString("categoria"))) + " " + x.optString("numeroTreno") + via, 11, Ui.MUTED)));
+            if (!x.optString("info").isEmpty()) c.addView(Ui.lines(Ui.text(a, "ℹ️ " + x.optString("info"), 11, Ui.ORANGE), 2));
             r.addView(c, Ui.weightW(1));
             r.addView(Ui.bold(a, plat.trim().isEmpty() ? "bin. –" : "bin. " + plat.trim(), 12, Ui.TEXT), new LinearLayout.LayoutParams(dp(64), ViewGroup.LayoutParams.WRAP_CONTENT));
-            String st = cancelled ? "SOPPRESSO" : late > 0 ? "+" + late + " min" : late < 0 ? "in anticipo" : "in orario";
+            String st = cancelled ? "SOPPRESSO" : late > 0 ? "+" + late + " min" : late < 0 ? "in anticipo" : x.optBoolean("blink") ? (departures ? "in partenza" : "in arrivo") : "in orario";
             r.addView(Ui.bold(a, st, 12, cancelled ? Ui.RED : late >= 15 ? Ui.RED : late >= 5 ? Ui.ORANGE : Ui.GREEN), new LinearLayout.LayoutParams(dp(86), ViewGroup.LayoutParams.WRAP_CONTENT));
             LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, 0, 0, dp(4));

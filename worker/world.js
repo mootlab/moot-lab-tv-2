@@ -128,12 +128,45 @@ function whyFollowed(cs, type, sq, fr) {
   return out;
 }
 
+// nazione di registrazione dall'indirizzo ICAO a 24 bit (blocchi assegnati agli Stati)
+const HEX_CC = [
+  [0x0d0000, 0x0d7fff, "🇲🇽", "Messico"], [0x06a000, 0x06a3ff, "🇶🇦", "Qatar"], [0x100000, 0x1fffff, "🇷🇺", "Russia"], [0x300000, 0x33ffff, "🇮🇹", "Italia"],
+  [0x340000, 0x37ffff, "🇪🇸", "Spagna"], [0x380000, 0x3bffff, "🇫🇷", "Francia"], [0x3c0000, 0x3fffff, "🇩🇪", "Germania"], [0x400000, 0x43ffff, "🇬🇧", "Regno Unito"],
+  [0x440000, 0x447fff, "🇦🇹", "Austria"], [0x448000, 0x44ffff, "🇧🇪", "Belgio"], [0x458000, 0x45ffff, "🇩🇰", "Danimarca"], [0x460000, 0x467fff, "🇫🇮", "Finlandia"],
+  [0x468000, 0x46ffff, "🇬🇷", "Grecia"], [0x470000, 0x477fff, "🇭🇺", "Ungheria"], [0x478000, 0x47ffff, "🇳🇴", "Norvegia"], [0x480000, 0x487fff, "🇳🇱", "Paesi Bassi"],
+  [0x488000, 0x48ffff, "🇵🇱", "Polonia"], [0x490000, 0x497fff, "🇵🇹", "Portogallo"], [0x498000, 0x49ffff, "🇨🇿", "Rep. Ceca"], [0x4a0000, 0x4a7fff, "🇷🇴", "Romania"],
+  [0x4a8000, 0x4affff, "🇸🇪", "Svezia"], [0x4b0000, 0x4b7fff, "🇨🇭", "Svizzera"], [0x4b8000, 0x4bffff, "🇹🇷", "Turchia"], [0x4ca000, 0x4cafff, "🇮🇪", "Irlanda"],
+  [0x4d0000, 0x4d03ff, "🇱🇺", "Lussemburgo"], [0x4d2000, 0x4d23ff, "🇲🇹", "Malta"], [0x501c00, 0x501fff, "🇭🇷", "Croazia"], [0x505c00, 0x505fff, "🇸🇮", "Slovenia"],
+  [0x508000, 0x50ffff, "🇺🇦", "Ucraina"], [0x710000, 0x717fff, "🇸🇦", "Arabia Saudita"], [0x738000, 0x73ffff, "🇮🇱", "Israele"], [0x780000, 0x7bffff, "🇨🇳", "Cina"],
+  [0x7c0000, 0x7fffff, "🇦🇺", "Australia"], [0x800000, 0x83ffff, "🇮🇳", "India"], [0x840000, 0x87ffff, "🇯🇵", "Giappone"], [0x896000, 0x896fff, "🇦🇪", "Emirati Arabi"],
+  [0xa00000, 0xafffff, "🇺🇸", "Stati Uniti"], [0xc00000, 0xc3ffff, "🇨🇦", "Canada"], [0xe40000, 0xe7ffff, "🇧🇷", "Brasile"],
+];
+function country(hex) {
+  const n = parseInt(String(hex || "").replace(/^~/, ""), 16);
+  if (isNaN(n)) return null;
+  for (const [a, b, f, nm] of HEX_CC) if (n >= a && n <= b) return { flag: f, country: nm };
+  return null;
+}
+
+/** Aereo in volo con quel nominativo su adsb.lol: indirizzo, immatricolazione, modello, proprietario/operatore. */
+async function byCallsign(cs) {
+  if (!cs) return null;
+  try {
+    const r = await fetch("https://api.adsb.lol/v2/callsign/" + encodeURIComponent(cs), { cf: { cacheTtl: 60 } });
+    const j = await r.json();
+    const x = (j.ac || [])[0];
+    return x ? { hex: x.hex, reg: x.r || "", type: x.t || "", desc: x.desc || "", owner: x.ownOp || "", year: x.year || "", lat: x.lat, lon: x.lon, alt: x.alt_baro } : null;
+  } catch (e) { return null; }
+}
+
 async function fr24Top() {
   try {
     const r = await fetch("https://www.flightradar24.com/flights/most-tracked", { headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", accept: "application/json", referer: "https://www.flightradar24.com/" } });
     if (!r.ok) return { err: "HTTP " + r.status, list: [] };
     const j = await r.json();
-    return { list: (j.data || []).slice(0, 12).map((x) => ({ id: x.flight_id, flight: x.flight || "", cs: x.callsign || "", sq: x.squawk || "", clicks: x.clicks || 0,
+    const base = (j.data || []).slice(0, 12);
+    const extra = await Promise.all(base.map((x) => byCallsign(x.callsign)));
+    return { list: base.map((x, i) => ({ ...(extra[i] ? { hex: extra[i].hex, reg: extra[i].reg, owner: extra[i].owner, year: extra[i].year, desc: extra[i].desc, ...(country(extra[i].hex) || {}) } : {}), id: x.flight_id, flight: x.flight || "", cs: x.callsign || "", sq: x.squawk || "", clicks: x.clicks || 0,
       from: [x.from_city, x.from_iata].filter(Boolean).join(" "), to: [x.to_city, x.to_iata].filter(Boolean).join(" "), model: x.model || "", type: x.type || "",
       url: "https://www.flightradar24.com/" + encodeURIComponent(x.callsign || x.flight || "") + "/" + (x.flight_id || ""),
       why: whyFollowed(x.callsign, [x.type, x.model].join(" "), x.squawk) })) };
@@ -147,7 +180,7 @@ async function milNear() {
     const d = (x) => Math.hypot((x.lat - 45.4) * 111, (x.lon - 10.9) * 111 * 0.7);
     return (j.ac || []).filter((x) => x.lat > 34 && x.lat < 58 && x.lon > -12 && x.lon < 32 && x.alt_baro !== "ground")
       .sort((a, b) => d(a) - d(b)).slice(0, 15)
-      .map((x) => ({ cs: (x.flight || "").trim() || x.r || x.hex, reg: x.r || "", type: x.t || "", desc: x.desc || "", lat: x.lat, lon: x.lon, alt: x.alt_baro, km: Math.round(d(x)), sq: x.squawk || "",
+      .map((x) => ({ ...(country(x.hex) || {}), owner: x.ownOp || "", year: x.year || "", hex: x.hex, cs: (x.flight || "").trim() || x.r || x.hex, reg: x.r || "", type: x.t || "", desc: x.desc || "", lat: x.lat, lon: x.lon, alt: x.alt_baro, km: Math.round(d(x)), sq: x.squawk || "",
         url: "https://adsb.lol/?icao=" + x.hex, why: whyFollowed((x.flight || "").trim(), [x.t, x.desc].join(" "), x.squawk) }));
   } catch (e) { return []; }
 }

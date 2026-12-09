@@ -290,45 +290,53 @@ export async function wasteReminder(env, tgSend) {
   await tgSend(env, "♻️ Stasera fuori il bidone: domani " + WD[tomorrow] + " passa " + what);
 }
 
-// ---------- treni: proxy di Viaggiatreno con l'ora di Roma ----------
-const STATIONS = { pn: "VERONA PORTA NUOVA", pv: "VERONA PORTA VESCOVO" };
-async function stationCode(env, name) {
-  const k = "vt_code_" + name.replace(/ /g, "_");
-  const c = await env.KV.get(k);
-  if (c) return c;
-  try {
-    const r = await fetch("https://www.viaggiatreno.it/infomobilita/resteasy/viaggiatreno/autocompletaStazione/" + encodeURIComponent(name), { headers: { "user-agent": "Mozilla/5.0 (MootLab TV)" } });
-    for (const line of (await r.text()).split("\n")) {
-      const [n, code] = line.split("|");
-      if (n && code && n.trim().toUpperCase() === name) { await env.KV.put(k, code.trim()); return code.trim(); }
-    }
-  } catch (e) { }
-  return name === STATIONS.pn ? "S02430" : null;
+// ---------- treni: tabellone ufficiale RFI (tutti i treni, Italo compreso) ----------
+const RFI_ID = { pn: "3025", pv: "3027" };
+const strip = (h) => String(h || "").replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+
+async function rfiBoard(id, arrivals) {
+  const r = await fetch("https://iechub.rfi.it/ArriviPartenze/ArrivalsDepartures/Monitor?placeId=" + id + "&arrivals=" + (arrivals ? "True" : "False"),
+    { headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36", "accept-language": "it-IT,it;q=0.9" } });
+  if (!r.ok) return null;
+  const h = await r.text();
+  const body = h.slice(h.indexOf('id="bodyTabId"'));
+  if (body.length < 50) return null;
+  const out = [];
+  for (const m of body.matchAll(/<tr[^>]*name="treno"[^>]*>([\s\S]*?)<\/tr>/g)) {
+    const row = m[1];
+    const cell = (id) => { const x = row.match(new RegExp('id="' + id + '"[^>]*>([\\s\\S]*?)</td>')); return x ? x[1] : ""; };
+    const vett = ((cell("RVettore").match(/alt="([^"]*)"/) || [])[1] || "").trim();
+    const num = strip(cell("RTreno"));
+    const place = strip(cell("RStazione"));
+    const time = strip(cell("ROrario"));
+    const lateTxt = strip(cell("RRitardo"));
+    const plat = strip(cell("RBinario"));
+    const blink = /aria-label=&quot;S|aria-label="S/i.test((row.match(/id="RExLampeggio"[^>]*/) || [""])[0]);
+    const infos = [...row.matchAll(/class="titoloInfoAggiuntive">([^<]*)<\/div>\s*<div class="testoinfoaggiuntive">([\s\S]*?)<\/div>/g)].map((x) => ({ t: strip(x[1]), v: strip(x[2]) }));
+    const info = infos.filter((x) => !/fermate/i.test(x.t)).map((x) => x.v).filter(Boolean).join(" ");
+    const stops = (infos.find((x) => /fermate/i.test(x.t)) || {}).v || "";
+    const late = parseInt(lateTxt, 10);
+    const cancelled = /cancell|soppress/i.test(lateTxt + " " + info);
+    const o = { numeroTreno: num, categoriaDescrizione: vett, ritardo: isNaN(late) ? 0 : late, provvedimento: cancelled ? 1 : 0, info, stops: stops.replace(/^FERMA A:\s*/i, ""), blink };
+    if (arrivals) { o.compOrarioArrivo = time; o.origine = place; o.binarioEffettivoArrivoDescrizione = plat; }
+    else { o.compOrarioPartenza = time; o.destinazione = place; o.binarioEffettivoPartenzaDescrizione = plat; }
+    out.push(o);
+  }
+  return out;
 }
+
 export async function trainsApi(env, st) {
-  const code = await stationCode(env, STATIONS[st] || STATIONS.pn);
-  if (!code) return { at: Date.now(), dep: [], arr: [], ok: false };
-  const key = "trains_" + code;
+  const id = RFI_ID[st] || RFI_ID.pn;
+  const key = "trains_rfi_" + id;
   const c = await env.KV.get(key, "json");
   if (c && Date.now() - c.at < 45000) return c;
-  const d = new Date();
-  const p = romeParts(d);
-  const off = (() => { const u = new Date(d.toLocaleString("en-US", { timeZone: "UTC" })), r = new Date(d.toLocaleString("en-US", { timeZone: ROME })); return Math.round((r - u) / 3600000); })();
-  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], mons = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const local = new Date(Date.UTC(p.y, p.m - 1, p.d, p.hh, p.mm));
-  const pad = (n) => String(n).padStart(2, "0");
-  const when = `${days[local.getUTCDay()]} ${mons[p.m - 1]} ${pad(p.d)} ${p.y} ${pad(p.hh)}:${pad(p.mm)}:00 GMT+0${off}00`;
-  const base = "https://www.viaggiatreno.it/infomobilita/resteasy/viaggiatreno/";
-  const get = async (k) => {
-    try {
-      const r = await fetch(base + k + "/" + code + "/" + encodeURIComponent(when), { headers: { "user-agent": "Mozilla/5.0 (MootLab TV)" } });
-      if (!r.ok) return null;
-      return await r.json();
-    } catch (e) { return null; }
-  };
-  const [dep, arr] = await Promise.all([get("partenze"), get("arrivi")]);
+  const [dep, arr, news, strike] = await Promise.all([rfiBoard(id, false).catch(() => null), rfiBoard(id, true).catch(() => null),
+    gnews("treni Verona ritardi OR guasto OR soppressi OR circolazione OR \"Porta Nuova\"", 2), gnews("sciopero treni Trenitalia", 10)]);
   if (!dep && !arr && c) return { ...c, stale: true };
-  const out = { at: Date.now(), dep: dep || [], arr: arr || [], ok: !!(dep || arr) };
+  const alerts = [];
+  for (const it of news) if (/tren|ferrovi|stazion|circolazion/i.test(it.title) && /verona|brennero|milano-venezia|venezia|brescia|vicenza|bologna/i.test(it.title)) alerts.push({ title: it.title, src: it.src, at: it.at });
+  const sc = strike.find((x) => /sciopero/i.test(x.title) && /tren|ferrov|trasporti/i.test(x.title));
+  const out = { at: Date.now(), dep: dep || [], arr: arr || [], ok: !!(dep || arr), source: "RFI", alerts: alerts.slice(0, 4), strike: sc ? { title: sc.title, src: sc.src, at: sc.at } : null };
   if (out.ok) await env.KV.put(key, JSON.stringify(out), { expirationTtl: 600 });
   return out;
 }

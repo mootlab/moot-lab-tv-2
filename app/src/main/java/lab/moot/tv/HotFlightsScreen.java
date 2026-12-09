@@ -68,8 +68,8 @@ public class HotFlightsScreen extends Screen {
         for (int i = 0; top != null && i < top.length(); i++) {
             JSONObject x = top.optJSONObject(i);
             String route = x.optString("from").isEmpty() && x.optString("to").isEmpty() ? "" : Ui.or(x.optString("from"), "?") + " → " + Ui.or(x.optString("to"), "?");
-            add(x, (i + 1) + ". " + Ui.or(x.optString("flight"), x.optString("cs")) + (x.optString("cs").isEmpty() || x.optString("cs").equals(x.optString("flight")) ? "" : " · " + x.optString("cs")),
-                    Ui.or(x.optString("model"), FlightsScreen.typeName(x.optString("type"))) + (route.isEmpty() ? "" : " · " + route),
+            add(x, (i + 1) + ". " + flag(x) + Ui.or(x.optString("flight"), x.optString("cs")) + (x.optString("cs").isEmpty() || x.optString("cs").equals(x.optString("flight")) ? "" : " · " + x.optString("cs")),
+                    Ui.or(x.optString("model"), Ui.or(x.optString("desc"), FlightsScreen.typeName(x.optString("type")))) + (route.isEmpty() ? "" : " · " + route),
                     x.optInt("clicks") > 0 ? String.format(Locale.ITALY, "%,d 👀", x.optInt("clicks")) : "");
         }
         JSONArray mil = o.optJSONArray("mil");
@@ -77,10 +77,12 @@ public class HotFlightsScreen extends Screen {
         if (mil == null || mil.length() == 0) list.addView(Ui.text(a, "Nessuno visibile adesso (molti volano col transponder spento).", 11, Ui.FAINT));
         for (int i = 0; mil != null && i < mil.length(); i++) {
             JSONObject x = mil.optJSONObject(i);
-            add(x, x.optString("cs") + (x.optString("reg").isEmpty() || x.optString("reg").equals(x.optString("cs")) ? "" : " · " + x.optString("reg")),
+            add(x, flag(x) + x.optString("cs") + (x.optString("reg").isEmpty() || x.optString("reg").equals(x.optString("cs")) ? "" : " · " + x.optString("reg")),
                     Ui.or(x.optString("desc"), FlightsScreen.typeName(x.optString("type"))), x.optInt("km") + " km");
         }
     }
+
+    private static String flag(JSONObject x) { return x.optString("flag").isEmpty() ? "" : x.optString("flag") + " "; }
 
     private void add(JSONObject x, String title, String sub, String right) {
         LinearLayout r = Ui.row(a);
@@ -108,6 +110,12 @@ public class HotFlightsScreen extends Screen {
         detail.removeAllViews();
         detail.addView(Ui.lines(Ui.bold(a, "✈️ " + title, 17, Ui.TEXT), 2));
         detail.addView(Ui.lines(Ui.text(a, sub, 12, Ui.MUTED), 2));
+        detail.addView(Ui.space(a, 1, 6));
+        String model = Ui.or(x.optString("model"), Ui.or(x.optString("desc"), FlightsScreen.typeName(x.optString("type"))));
+        if (!model.isEmpty()) detail.addView(Ui.text(a, "✈️ Modello: " + model + (x.optString("year").isEmpty() ? "" : " · costruito nel " + x.optString("year")), 13, Ui.TEXT));
+        if (!x.optString("country").isEmpty()) detail.addView(Ui.text(a, x.optString("flag") + " Registrato in: " + x.optString("country"), 13, Ui.TEXT));
+        if (!x.optString("reg").isEmpty()) detail.addView(Ui.text(a, "🔖 Immatricolazione: " + x.optString("reg"), 13, Ui.TEXT));
+        detail.addView(Ui.text(a, "👤 Proprietario/operatore: " + Ui.or(x.optString("owner"), "non pubblico"), 13, x.optString("owner").isEmpty() ? Ui.MUTED : Ui.TEXT));
         detail.addView(Ui.space(a, 1, 8));
         detail.addView(Ui.bold(a, "Perché è seguito", 14, Ui.ACCENT));
         JSONArray why = x.optJSONArray("why");
