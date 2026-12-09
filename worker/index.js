@@ -2,7 +2,7 @@ import { connect } from "cloudflare:sockets";
 import { kitchenApi, wineApi } from "./life.js";
 import { airWatch, airLog } from "./air.js";
 import { cityApi, trainsApi, wasteReminder } from "./city.js";
-import { morningBriefing, reminderTick } from "./bot.js";
+import { morningBriefing, reminderTick, siteWeekly } from "./bot.js";
 import { urgentAlerts } from "./urgent.js";
 import { pcHandle, pcWarm } from "./pc.js";
 import { alboTick } from "./aovr.js";
@@ -769,6 +769,7 @@ async function run(env, all) {
   await statusAlerts(env).catch((e) => console.log("stato", e));
   await urgentAlerts(env, tgSend, { meteo: alerts }).catch((e) => console.log("urgenti", e));
   await alboTick(env, tgSend).catch((e) => console.log("albo", e));
+  await siteWeekly(env, tgSend).catch((e) => console.log("settimana sito", e));
   await pcWarm(env).catch((e) => console.log("pc", e));
   await wasteReminder(env, tgSend).catch((e) => console.log("rifiuti", e));
   await morningBriefing(env, tgSend).catch((e) => console.log("buongiorno", e));

@@ -668,3 +668,25 @@ Se non trovi la persona: {"found":false,"names":["primi nomi che vedi"]}`;
     `\n<b>Controlla che sia giusto</b>: l'AI può sbagliare qualche casella.`,
     { inline_keyboard: [[{ text: "✅ Metti sulle TV", callback_data: "ts:ok:" + key }, { text: "❌ Annulla", callback_data: "ts:no:" + key }]] });
 }
+
+/** Il lunedì alle 9: come è andato The Singletracks in settimana, con frecce verdi e rosse. */
+export async function siteWeekly(env, send) {
+  const p = romeParts();
+  if (p.wd !== 1 || p.hh !== 9) return;
+  const flag = "siteweek_" + p.iso;
+  if (await env.KV.get(flag)) return;
+  await env.KV.put(flag, "1", { expirationTtl: 3 * 86400 });
+  const st = (await env.KV.get("state", "json")) || {};
+  const a = st.analytics || {}, D = a.days || [], n = D.length;
+  if (n < 14) return;
+  const sum = (f, t, k = "users") => D.slice(f, t).reduce((x, d) => x + (+d[k] || 0), 0);
+  const ar = (c, pv) => { if (!pv) return ""; const v = Math.round(((c - pv) / pv) * 100); return v > 0 ? `🟢▲ +${v}%` : v < 0 ? `🔴▼ ${v}%` : "⚪ = 0%"; };
+  const u7 = sum(n - 7, n), u7p = sum(n - 14, n - 7), v7 = sum(n - 7, n, "views"), v7p = sum(n - 14, n - 7, "views");
+  const ts = (await env.KV.get("topsites_ext", "json")) || {};
+  const me = ((ts.trail && ts.trail.it) || []).find((x) => x.us);
+  const top = (a.top || []).slice(0, 3).map((x, i) => `${i + 1}. ${h(x.title)} (${x.views})`).join("\n");
+  await send(env, `🌲 <b>The Singletracks · la settimana</b>\n\n👥 Utenti: <b>${u7}</b> ${ar(u7, u7p)}\n👀 Visite: <b>${v7}</b> ${ar(v7, v7p)}\n📅 30 giorni: <b>${a.d30 ? a.d30.users : "–"}</b> ${a.d30 ? ar(a.d30.users, a.d30.prevUsers) : ""}` +
+    (a.seo ? `\n🔎 Google: ${a.seo.clicks} clic, posizione media ${(+a.seo.position).toFixed(1)}` : "") +
+    `\n🥇 Classifica mondiale: ${me && me.rank ? `<b>${me.rank.toLocaleString("it-IT")}°</b>${me.change ? (me.change > 0 ? ` 🟢▲ ${me.change}` : ` 🔴▼ ${-me.change}`) : ""}` : "ancora oltre il milione"}` +
+    (top ? `\n\n🏆 Più letti:\n${top}` : "") + `\n\nDettagli: pannello → The Singletracks`);
+}
