@@ -145,7 +145,7 @@ public class SettingsScreen extends Screen {
     // ------------------------------------------------------------------ salvaschermo
 
     private void saver() {
-        title("🌙 Salvaschermo", "Quando la TV resta ferma: ora grande, meteo e i prossimi impegni sopra lo sfondo. Qualsiasi tasto lo chiude.");
+        title("🌙 Salvaschermo", "Spento all'inizio: scegli tu dopo quanti minuti parte. Ora grande, meteo di oggi, aria, pollini (graminacee e ulivo), allerte e impegni. Qualsiasi tasto lo chiude.");
         content.addView(Ui.bold(a, "Parte dopo", 13, Ui.TEXT));
         LinearLayout m = chipRow();
         for (int v : ScreensaverScreen.MINUTES) {
@@ -168,9 +168,10 @@ public class SettingsScreen extends Screen {
         if ("album".equals(ScreensaverScreen.bg())) album();
         content.addView(Ui.bold(a, "Cosa mostra", 13, Ui.TEXT));
         LinearLayout t1 = chipRow();
-        toggle(t1, "Meteo di adesso", "saverWeather", true, null);
-        toggle(t1, "Prossimi impegni (compleanni, eventi, turni" + (Config.GENITORI ? ")" : ", scadenze)"), "saverAgenda", true, null);
+        toggle(t1, "Meteo e allerte", "saverWeather", true, null);
+        toggle(t1, "Aria e pollini", "saverAir", true, null);
         LinearLayout t2 = chipRow();
+        toggle(t2, "Prossimi impegni", "saverAgenda", true, null);
         toggle(t2, "Di notte (23–7) luce bassa e solo l'ora", "saverNight", true, null);
         LinearLayout go = chipRow();
         go.addView(Ui.chip(a, "▶ Prova adesso", v -> a.startScreensaver()));

@@ -24,12 +24,13 @@ public class ScreensaverScreen extends Screen {
 
     static final int[] MINUTES = {0, 5, 10, 15, 30, 60};
 
-    static int minutes() { try { return Integer.parseInt(Prefs.str("saverMin", "10")); } catch (Exception e) { return 10; } }
+    /** Spento finché non lo accendiamo noi dalle Impostazioni. */
+    static int minutes() { try { return Integer.parseInt(Prefs.str("saverMin", "0")); } catch (Exception e) { return 0; } }
     static String bg() { return Prefs.str("saverBg", "home"); }
 
     private FrameLayout root;
     private LinearLayout box;
-    private TextView clock, date, weather, agenda;
+    private TextView clock, date, weather, air, alert, agenda;
     private View dim;
     private int pos;
     private final android.widget.ImageView[] slides = new android.widget.ImageView[2];
@@ -96,11 +97,18 @@ public class ScreensaverScreen extends Screen {
         date = Ui.text(a, "", 22, 0xFFE0E4EA);
         weather = Ui.bold(a, "", 20, 0xFFFFFFFF);
         weather.setPadding(0, dp(10), 0, 0);
+        air = Ui.text(a, "", 16, 0xFFE0E4EA);
+        air.setPadding(0, dp(6), 0, 0);
+        alert = Ui.bold(a, "", 17, Ui.YELLOW);
+        alert.setPadding(0, dp(6), 0, 0);
+        alert.setVisibility(View.GONE);
         agenda = Ui.text(a, "", 16, 0xFFD0D6DE);
         agenda.setPadding(0, dp(10), 0, 0);
         box.addView(clock);
         box.addView(date);
         box.addView(weather);
+        box.addView(air);
+        box.addView(alert);
         box.addView(agenda);
         root.addView(box, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
         dim = new View(a);
@@ -130,6 +138,8 @@ public class ScreensaverScreen extends Screen {
         boolean night = Prefs.bool("saverNight", true) && (h >= 23 || h < 7);
         dim.setAlpha(night ? 0.55f : 0f);
         weather.setVisibility(Prefs.bool("saverWeather", true) && !night ? View.VISIBLE : View.GONE);
+        air.setVisibility(Prefs.bool("saverAir", true) && !night && air.length() > 0 ? View.VISIBLE : View.GONE);
+        alert.setVisibility(Prefs.bool("saverWeather", true) && alert.length() > 0 ? View.VISIBLE : View.GONE);
         agenda.setVisibility(Prefs.bool("saverAgenda", true) && !night ? View.VISIBLE : View.GONE);
         // il blocco cambia angolo ogni minuto (niente segni sullo schermo)
         int[] g = {Gravity.BOTTOM | Gravity.START, Gravity.TOP | Gravity.END, Gravity.BOTTOM | Gravity.END, Gravity.TOP | Gravity.START, Gravity.CENTER};
@@ -160,7 +170,39 @@ public class ScreensaverScreen extends Screen {
             weather.setText(t);
         });
         Backend.api("/api/calendar", 30 * 60_000, (o, s) -> { if (o != null) agenda.setText(agenda(o)); });
+        // qualità dell'aria e pollini di adesso (graminacee e ulivo in evidenza)
+        String aq = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" + Config.LAT + "&longitude=" + Config.LON
+                + "&current=european_aqi,pm10,grass_pollen,olive_pollen,birch_pollen,alder_pollen,ragweed_pollen,mugwort_pollen&timezone=Europe%2FRome";
+        Net.cached("air", aq, null, 20 * 60_000, (body, fresh, saved) -> {
+            try {
+                JSONObject c = new JSONObject(body).getJSONObject("current");
+                int aqi = (int) Math.round(c.optDouble("european_aqi"));
+                String q = aqi <= 20 ? "buona" : aqi <= 40 ? "discreta" : aqi <= 60 ? "moderata" : aqi <= 80 ? "scadente" : aqi <= 100 ? "molto scadente" : "pessima";
+                StringBuilder sb = new StringBuilder("🍃 Aria " + q + " (AQI " + aqi + ")");
+                double gr = num(c, "grass_pollen"), ol = num(c, "olive_pollen");
+                double other = Math.max(Math.max(num(c, "birch_pollen"), num(c, "alder_pollen")), Math.max(num(c, "ragweed_pollen"), num(c, "mugwort_pollen")));
+                if (gr >= 10 || ol >= 10) sb.append("\n🌾 In fiore: ").append(gr >= 10 ? "graminacee " + level(gr, 50, 150) : "").append(gr >= 10 && ol >= 10 ? " · " : "").append(ol >= 10 ? "ulivo " + level(ol, 50, 200) : "");
+                else sb.append("  ·  🌾 Graminacee e ulivo: niente");
+                if (other >= 10) sb.append("  ·  altri pollini ").append(level(other, 50, 100));
+                air.setText(sb);
+                air.setTextColor(aqi > 60 || gr >= 50 || ol >= 50 ? Ui.ORANGE : 0xFFE0E4EA);
+            } catch (Exception ignored) { }
+        });
+        // allerte meteo (Protezione civile / MeteoAlarm, dal backend)
+        Backend.state((o, s) -> {
+            JSONObject al = o != null ? o.optJSONObject("alerts") : null;
+            org.json.JSONArray items = al != null ? al.optJSONArray("items") : null;
+            if (items == null || items.length() == 0) { alert.setText(""); return; }
+            JSONObject it = items.optJSONObject(0);
+            String lv = it.optString("level", "yellow");
+            alert.setText("⚠️ Allerta " + (lv.equals("red") ? "rossa" : lv.equals("orange") ? "arancione" : "gialla") + ": " + it.optString("event") + (items.length() > 1 ? " (+" + (items.length() - 1) + ")" : ""));
+            alert.setTextColor(lv.equals("red") ? Ui.RED : lv.equals("orange") ? Ui.ORANGE : Ui.YELLOW);
+        });
     }
+
+    private static double num(JSONObject c, String k) { double v = c.optDouble(k, 0); return Double.isNaN(v) ? 0 : v; }
+
+    private static String level(double v, int mid, int high) { return v >= high ? "alto" : v >= mid ? "medio" : "basso"; }
 
     /** I prossimi 4 impegni entro 7 giorni: compleanni, eventi, turni di oggi e domani, scadenze vicine. */
     static String agenda(JSONObject o) {
