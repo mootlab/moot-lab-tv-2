@@ -1,0 +1,26 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
+          curl -sL -A "$UA" https://www.farmamiaverona.it/ -o f.html; echo "== farmamia $(wc -c < f.html)"
+          grep -oE '(src|href)="[^"]+\.js[^"]*"' f.html | head -20
+          grep -oE "(fetch|axios|\\\$\.(get|post|ajax))\([^)]{0,200}" f.html | head -20
+          grep -oE "/[a-zA-Z0-9_/-]*(turn|farmac)[a-zA-Z0-9_/-]*" f.html | sort -u | head -30
+          for js in $(grep -oE 'src="[^"]+\.js[^"]*"' f.html | sed 's/src="//;s/"$//' | grep -v googletag | head -5); do
+            u=$js; case $u in http*) ;; /*) u="https://www.farmamiaverona.it$u";; *) u="https://www.farmamiaverona.it/$u";; esac
+            echo "== JS $u"; curl -sL -A "$UA" "$u" | grep -oE "(url|fetch|ajax|post|get)\s*[:(]\s*['\"][^'\"]{3,120}['\"]" | head -20
+          done
+          curl -sL -A "$UA" https://www.torrinomedica.it/farmacie/verona/ -o t.html; echo "== torrino $(wc -c < t.html)"
+          grep -oE '"(latitude|lat|lng|longitude)"\s*:\s*"?[0-9.]+' t.html | head -6
+          grep -oE 'data-(lat|lng|lon)[a-z]*="[^"]+"' t.html | head -6
+          grep -oE 'application/ld\+json' t.html | wc -l
+          python3 - <<'PY'
+          import re
+          s=open('t.html',encoding='utf-8',errors='replace').read()
+          i=s.find('Di turno adesso')
+          print(re.sub(r'\s+',' ',s[i-1500:i+2500]))
+          PY
