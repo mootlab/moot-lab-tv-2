@@ -3,6 +3,7 @@ import { kitchenApi, wineApi } from "./life.js";
 import { airWatch, airLog } from "./air.js";
 import { cityApi, trainsApi, wasteReminder } from "./city.js";
 import { morningBriefing, reminderTick } from "./bot.js";
+import { urgentAlerts } from "./urgent.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend } from "./mobile.js";
@@ -754,6 +755,7 @@ async function run(env, all) {
   await newsAlerts(env, state).catch((e) => console.log("avvisi", e));
   await ensureWebhook(env).catch((e) => console.log("webhook", e));
   await statusAlerts(env).catch((e) => console.log("stato", e));
+  await urgentAlerts(env, tgSend, { meteo: alerts }).catch((e) => console.log("urgenti", e));
   await wasteReminder(env, tgSend).catch((e) => console.log("rifiuti", e));
   await morningBriefing(env, tgSend).catch((e) => console.log("buongiorno", e));
   state.updatedAt = Date.now();
@@ -1692,7 +1694,7 @@ async function commentAlerts(env, state) {
   await env.KV.put("lastCommentId", String(maxId));
   // aggiorna anche la pagina Sito senza aspettare il giro completo
   if (state.wordpress) state.wordpress.latestComments = list.map((x) => ({ author: decode(x.author_name), date: Date.parse(x.date_gmt + "Z"), link: x.link || "", excerpt: decode(x.content?.rendered).slice(0, 300) }));
-  for (const x of fresh.slice(0, 3)) await notify(env, `💬 Nuovo commento su The Singletracks\n${decode(x.author_name)}: ${decode(x.content?.rendered).slice(0, 300)}\n${x.link || ""}`);
+  if (await env.KV.get("comment_alerts_on")) for (const x of fresh.slice(0, 3)) await notify(env, `💬 Nuovo commento su The Singletracks\n${decode(x.author_name)}: ${decode(x.content?.rendered).slice(0, 300)}\n${x.link || ""}`);
 }
 
 
@@ -1965,8 +1967,9 @@ async function statusAlerts(env) {
   const fresh = stale.filter((x) => !prev.includes(x));
   const fixed = prev.filter((x) => !stale.includes(x));
   await env.KV.put("status_stale", JSON.stringify(stale));
-  if (fresh.length) await tgSend(env, "⚠️ <b>MOOT LAB · dati fermi</b>\n" + fresh.join("\n") + "\n\nDettagli sulla TV: ⚙️ Impostazioni → Stato dei dati.");
-  if (fixed.length && !stale.length) await tgSend(env, "✅ <b>MOOT LAB</b>: tutte le fonti sono tornate a posto.");
+  const techOn = !!(await env.KV.get("tech_alerts_on")); // fonti dati della TV ferme: si vede sulla TV, niente Telegram
+  if (techOn && fresh.length) await tgSend(env, "⚠️ <b>MOOT LAB · dati fermi</b>\n" + fresh.join("\n") + "\n\nDettagli sulla TV: ⚙️ Impostazioni → Stato dei dati.");
+  if (techOn && fixed.length && !stale.length) await tgSend(env, "✅ <b>MOOT LAB</b>: tutte le fonti sono tornate a posto.");
 }
 
 

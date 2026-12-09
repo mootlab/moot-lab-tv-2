@@ -306,7 +306,7 @@ export async function telegramUpdate(env, upd, deps = {}) {
     if (fails >= 10 || txt.split(/\s+/)[1] !== await pairCode(env)) { await env.KV.put("tg_fail", String(fails + 1)); return; }
     await env.KV.put("tg_chat", String(m.chat.id));
     await env.KV.delete("tg_fail").catch(() => {});
-    await tg(env, "✅ Collegato! Da adesso ti avviso qui di notizie importanti, Hellas e The Singletracks, e ogni mattina alle 6:30 ti mando il punto della giornata.\nScrivi /aiuto per tutti i comandi (turni di Giulia compresi).", false, String(m.chat.id));
+    await tg(env, "✅ Collegato! Ti avviso qui solo per le cose urgenti: sito offline o meno sicuro, terremoti forti vicino a Verona, allerte meteo gravi, grandine sulle zone di casa. Più il punto della giornata alle 6:30.\nScrivi /aiuto per tutti i comandi (turni di Giulia compresi).", false, String(m.chat.id));
     return;
   }
   if (String(m.chat.id) !== String(await tgChat(env))) return; // risponde solo a Cri
@@ -361,11 +361,15 @@ export async function newsAlerts(env, state) {
     const its = ((await env.KV.get("news:" + topic, "json")) || {}).items || [];
     for (const i of its) if (i.time && Date.now() - i.time < hours * 3600000 && re.test(i.title)) cand.push({ ...i, icon, topic });
   };
-  await pick("Italia", IMPORTANT, 2, "🚨");
-  await pick("Mondo", IMPORTANT, 2, "🌍");
-  await pick("Verona", IMPORTANT, 3, "📍");
-  await pick("Hellas", HELLAS_HOT, 4, "💛💙");
-  await pick("Lavoro AOUI", AOUI_HOT, 8, "🏥");
+  // 9/12/2026: Cri non vuole avvisi di notizie (mondo, Italia, Hellas…): solo urgenze (vedi urgent.js).
+  // Le notizie restano sulla TV e a richiesta col bot (/notizie, /hellas).
+  if (await env.KV.get("news_alerts_on")) {
+    await pick("Italia", IMPORTANT, 2, "🚨");
+    await pick("Mondo", IMPORTANT, 2, "🌍");
+    await pick("Verona", IMPORTANT, 3, "📍");
+    await pick("Hellas", HELLAS_HOT, 4, "💛💙");
+    await pick("Lavoro AOUI", AOUI_HOT, 8, "🏥");
+  }
   let sent = 0;
   for (const i of cand) {
     const key = "n:" + hash(i.title.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 60));
@@ -395,6 +399,7 @@ export async function newsAlerts(env, state) {
   // The Singletracks: articolo che decolla e picco di visitatori
   const a = (state && state.analytics) || {};
   const day = new Date().toISOString().slice(0, 10);
+  if (!(await env.KV.get("site_stats_alerts_on"))) return; // articolo che decolla / picco visite: non urgenti, spenti
   for (const x of a.topToday || []) {
     if (x.views >= 150) await alert(env, "top:" + day + ":" + hash(x.path), `🚀 <b>Articolo che decolla</b>\n${h(x.title)}\n${x.views} visualizzazioni oggi\nhttps://thesingletracks.com${h(x.path)}`, { title: "🚀 The Singletracks", body: `${x.title}: ${x.views} visualizzazioni oggi`, url: "https://thesingletracks.com" + x.path }, 30);
   }
@@ -429,6 +434,7 @@ async function hellasMatch(env) {
 
 /** Dal cron ogni minuto: gol, inizio e fine della partita del Verona. */
 export async function hellasLive(env) {
+  if (!(await env.KV.get("hellas_alerts_on"))) return; // spenti: per il calcio Cri usa OneFootball
   const m = await hellasMatch(env).catch(() => null);
   if (!m) return;
   const k = "hl:" + m.id;

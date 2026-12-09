@@ -1,0 +1,108 @@
+// Avvisi URGENTI su Telegram (solo questi, niente notizie né calcio):
+//  - terremoti forti vicino a Verona (INGV)
+//  - allerte meteo gravi in Veneto (arancione/rossa, Meteoalarm)
+//  - grandine prevista sulle zone di casa (CAP 37131 e 37132), da aprile a ottobre
+//  - controlli di sicurezza dei siti che peggiorano (dalla sezione Cyber)
+// Ogni avviso parte una volta sola (chiave "sent:" nel KV).
+
+import { romeParts } from "./city.js";
+
+const h = (s) => String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const VR = { lat: 45.4384, lon: 10.9916 }; // centro di Verona
+// centro approssimativo dei due CAP (zone, non indirizzi)
+const ZONES = [
+  { cap: "37132", name: "zona 37132", lat: 45.428, lon: 11.053 },
+  { cap: "37131", name: "zona 37131 (dai tuoi)", lat: 45.446, lon: 11.018 },
+];
+
+async function once(env, key, ttlH, fn) {
+  if (await env.KV.get("sent:" + key)) return false;
+  await env.KV.put("sent:" + key, "1", { expirationTtl: ttlH * 3600 });
+  await fn();
+  return true;
+}
+
+function km(a, b, c, d) {
+  const R = 6371, r = Math.PI / 180;
+  const x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+
+/** Terremoto "forte per noi": M≥3 entro 30 km, M≥4 entro 100 km, M≥5.5 entro 300 km (si sente a Verona). */
+async function quakes(env, send) {
+  const st = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 19);
+  const r = await fetch(`https://webservices.ingv.it/fdsnws/event/1/query?lat=${VR.lat}&lon=${VR.lon}&maxradiuskm=300&starttime=${st}&minmag=3.0&format=geojson&orderby=time&limit=20`);
+  if (!r.ok) return;
+  const j = await r.json().catch(() => ({}));
+  for (const f of j.features || []) {
+    const p = f.properties || {}, [lon, lat, depth] = f.geometry?.coordinates || [];
+    const m = +p.mag, d = km(VR.lat, VR.lon, lat, lon);
+    if (!((m >= 3 && d <= 30) || (m >= 4 && d <= 100) || (m >= 5.5 && d <= 300))) continue;
+    const t = new Date(p.time).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+    const felt = m >= 4 && d <= 60 ? "\nProbabilmente avvertito bene in città." : m >= 3 ? "\nPotrebbe essere stato avvertito." : "";
+    await once(env, "q:" + (p.eventId || f.id), 72, () => send(env,
+      `🌍 <b>Terremoto M ${m.toFixed(1)}</b> alle ${t}\n${h(p.place || "")}\n${Math.round(d)} km da Verona · profondità ${Math.round(depth || 0)} km${felt}\nhttps://terremoti.ingv.it/event/${h(p.eventId || "")}`));
+  }
+}
+
+/** Allerte meteo arancioni e rosse in Veneto. */
+async function weather(env, send, meteo) {
+  if (!meteo) return;
+  const a = await meteo().catch(() => null);
+  for (const it of (a && a.items) || []) {
+    if (it.level !== "orange" && it.level !== "red") continue;
+    await once(env, "wx:" + it.event + ":" + (it.onset || ""), 72, () => send(env,
+      `${it.level === "red" ? "🟥" : "🟧"} <b>${h(it.event)}</b> — Veneto\n${h(it.when)}\n<i>Controlla l'allerta ufficiale della Protezione Civile del Veneto.</i>`));
+  }
+}
+
+/** Grandine prevista (codici meteo 96/99) o temporali molto forti (95 con CAPE alto) sulle due zone. */
+async function hail(env, send) {
+  const p = romeParts();
+  if (p.m < 4 || p.m > 10) return;
+  const found = [];
+  for (const z of ZONES) {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${z.lat}&longitude=${z.lon}&hourly=weather_code,cape,precipitation&timezone=Europe%2FRome&forecast_hours=24`, { cf: { cacheTtl: 900 } });
+    if (!r.ok) continue;
+    const j = await r.json().catch(() => ({}));
+    const H = j.hourly || {};
+    for (let i = 0; i < (H.time || []).length; i++) {
+      const code = H.weather_code[i], cape = H.cape ? H.cape[i] : 0;
+      const sure = code === 96 || code === 99;
+      const maybe = code === 95 && cape >= 2000;
+      if (sure || maybe) found.push({ z, t: H.time[i], sure, cape });
+    }
+  }
+  if (!found.length) return;
+  const sure = found.some((x) => x.sure);
+  const first = found.reduce((a, b) => (a.t < b.t ? a : b));
+  const day = first.t.slice(0, 10);
+  const zones = [...new Set(found.map((x) => x.z.name))].join(" e ");
+  const hours = [...new Set(found.map((x) => x.t.slice(11, 13)))].sort();
+  const when = (day === p.iso ? "oggi" : "domani") + ` tra le ${hours[0]} e le ${String(+hours[hours.length - 1] + 1).padStart(2, "0")}`;
+  // un avviso al giorno; se da "possibile" diventa "prevista" ne parte un secondo
+  await once(env, "hail:" + day + ":" + (sure ? "s" : "m"), 36, () => send(env,
+    `${sure ? "🧊⚠️ <b>Grandine prevista</b>" : "⛈ <b>Temporali molto forti, possibile grandine</b>"}\n${zones}: ${when}\n🚗 <b>Copri la macchina</b> o mettila al coperto (garage, parcheggio coperto).`));
+}
+
+/** Un controllo di sicurezza che prima era verde e ora è rosso. */
+async function cyber(env, send) {
+  const c = await env.KV.get("cyber_ext", "json");
+  if (!c || !c.sites) return;
+  const prev = (await env.KV.get("cyber_seen", "json")) || null;
+  const now = {};
+  for (const s of c.sites) for (const x of s.checks || []) now[s.host + "|" + x.what] = { ok: x.ok, info: x.info };
+  if (prev) {
+    const worse = Object.entries(now).filter(([k, v]) => !v.ok && prev[k] && prev[k].ok);
+    if (worse.length) await once(env, "cy:" + c.at, 72, () => send(env, "🛡 <b>Sicurezza dei siti: qualcosa è peggiorato</b>\n" +
+      worse.map(([k, v]) => `• ${h(k.split("|")[0])}: ${h(k.split("|")[1])} — ${h(v.info)}`).join("\n") + "\n\nDettagli sulla TV: 🛡 Cyber."));
+  }
+  await env.KV.put("cyber_seen", JSON.stringify(now));
+}
+
+/** Dal cron ogni 5 minuti. */
+export async function urgentAlerts(env, send, deps = {}) {
+  for (const [name, fn] of [["terremoti", () => quakes(env, send)], ["meteo", () => weather(env, send, deps.meteo)], ["grandine", () => hail(env, send)], ["cyber", () => cyber(env, send)]]) {
+    await fn().catch((e) => console.log("urgenti " + name, e));
+  }
+}
