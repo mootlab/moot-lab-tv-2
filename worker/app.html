@@ -164,7 +164,7 @@ async function sheet(on){$("st").classList.toggle("on",!!on);if(!on)return;
  else state='<button class="btn" onclick="enableP()">🔔 Attiva le notifiche</button>';
  let t={};try{t=(await api("/api/push/key")).telegram||{}}catch(e){}
  const tgH=!t.configured?'<div class="note" style="margin-top:14px">💬 <b>Telegram</b>: il bot non è ancora configurato. Crea il bot con @BotFather e metti il token su GitHub (secret TELEGRAM_BOT_TOKEN): poi qui compare il tasto per collegarlo.</div>'
-  :t.linked?'<div class="note" style="margin-top:14px">💬 <b>Telegram collegato</b>'+(t.bot?' (@'+esc(t.bot)+')':'')+': avvisi su notizie importanti, gol e risultati dell\'Hellas, The Singletracks. Comandi: /notizie, /hellas, /sito, /meteo.</div>'
+  :t.linked?'<div class="note" style="margin-top:14px">💬 <b>Telegram collegato</b>'+(t.bot?' (@'+esc(t.bot)+')':'')+': avvisi su notizie importanti, gol e risultati dell\'Hellas, The Singletracks. Turni di Giulia, /oggi, treni, bus, smog e il buongiorno delle 6:30: scrivi /aiuto al bot.</div>'
   :'<a class="btn" style="margin-top:14px" href="'+esc(t.link)+'">💬 Collega Telegram</a><div class="note">Si apre Telegram: premi <b>Avvia</b> e il bot è collegato.</div>';
  $("sheet").innerHTML='<h3>Impostazioni</h3>'+state+tgH+'<button class="btn sec2" onclick="localStorage.clear();location.reload()">Ricarica tutto</button>'}
 async function swReg(){return navigator.serviceWorker.register("/app-sw.js?k="+encodeURIComponent(KEY),{scope:"/"})}
