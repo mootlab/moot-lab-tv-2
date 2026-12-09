@@ -37,7 +37,7 @@ public class WeatherFx extends View {
         if (code >= 95) k = STORM;
         else if ((code >= 71 && code <= 77) || code == 85 || code == 86) k = SNOW;
         else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) k = RAIN;
-        else if (code == 45 || code == 48) k = FOG;
+        else if (code == 45 || code == 48) k = FOG; // nebbia (frequente a Verona d'inverno)
         else if (code <= 1) k = CLEAR;
         else k = CLOUDS;
         boolean changed = k != kind || isDay != day;
@@ -89,7 +89,7 @@ public class WeatherFx extends View {
                 }
                 break;
             case CLOUDS:
-                p.setShader(new LinearGradient(0, 0, 0, h * 0.45f, Color.argb(day ? 45 : 30, 160, 170, 185), Color.TRANSPARENT, Shader.TileMode.CLAMP));
+                p.setShader(new LinearGradient(0, 0, 0, h * 0.45f, Color.argb(day ? 35 : 14, 150, 160, 175), Color.TRANSPARENT, Shader.TileMode.CLAMP));
                 c.drawRect(0, 0, w, h * 0.45f, p);
                 p.setShader(null);
                 break;
@@ -97,7 +97,8 @@ public class WeatherFx extends View {
                 for (int i = 0; i < px.length; i++) {
                     px[i] += pv[i];
                     if (px[i] - ps[i] * 2 > w) px[i] = -ps[i] * 2;
-                    p.setShader(new RadialGradient(px[i], py[i], ps[i] * 2, Color.argb(38, 210, 215, 225), Color.TRANSPARENT, Shader.TileMode.CLAMP));
+                    // nebbia discreta: non deve schiarire lo sfondo scelto (antracite, nero…), soprattutto di sera
+                    p.setShader(new RadialGradient(px[i], py[i], ps[i] * 2, day ? Color.argb(20, 190, 195, 205) : Color.argb(11, 120, 130, 150), Color.TRANSPARENT, Shader.TileMode.CLAMP));
                     c.drawCircle(px[i], py[i], ps[i] * 2, p);
                 }
                 p.setShader(null);
@@ -128,8 +129,8 @@ public class WeatherFx extends View {
         }
         // ghiaccio: brina sugli angoli bassi quando si è sotto zero
         if (ice && (kind == SNOW || kind == CLEAR || kind == CLOUDS || kind == FOG)) {
-            p.setShader(new LinearGradient(0, h, 0, h * 0.82f, Color.argb(55, 200, 230, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP));
-            c.drawRect(0, h * 0.82f, w, h, p);
+            p.setShader(new LinearGradient(0, h, 0, h * 0.86f, day ? Color.argb(38, 200, 230, 255) : Color.argb(20, 150, 190, 230), Color.TRANSPARENT, Shader.TileMode.CLAMP));
+            c.drawRect(0, h * 0.86f, w, h, p);
             p.setShader(null);
         }
         if (kind == RAIN || kind == STORM || kind == SNOW || kind == FOG || (kind == CLEAR && !day)) postInvalidateDelayed(40);
