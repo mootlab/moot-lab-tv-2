@@ -31,16 +31,17 @@ public class NerdScreen extends Screen {
         root.addView(main);
         main.addView(header("Nerd", "Giochi gratis · hardware, software e cybersecurity (ogni 10 minuti) · lanci spaziali", 0xFF8E7CFF));
         LinearLayout nbar = Ui.row(a);
-        topChip = Ui.chip(a, "🌐 Siti più visitati al mondo", v -> a.open(new TopSitesScreen(a)));
+        topChip = Ui.chip(a, "🌐 Siti top", v -> a.open(new TopSitesScreen(a)));
         nbar.addView(topChip);
         nbar.addView(Ui.space(a, 8, 1));
-        nbar.addView(Ui.chip(a, "🛡 Cyber sicurezza", v -> a.open(new CyberScreen(a))));
+        nbar.addView(Ui.chip(a, "🛡 Cyber", v -> a.open(new CyberScreen(a))));
         nbar.addView(Ui.space(a, 8, 1));
-        nbar.addView(Ui.chip(a, "🎮 Il mio Steam", v -> a.open(new SteamScreen(a))));
-        for (String[] x : new String[][]{{NerdExtraScreen.FAIRS, "🎪 Fiere"}, {NerdExtraScreen.MOVIES, "🛸 Film nerd"}, {NerdExtraScreen.CS, "🔫 Counter-Strike"}, {NerdExtraScreen.ESL, "🏆 ESL e tornei"}}) {
+        nbar.addView(Ui.chip(a, "🎮 Steam", v -> a.open(new SteamScreen(a))));
+        for (String[] x : new String[][]{{NerdExtraScreen.FAIRS, "🎪 Fiere"}, {NerdExtraScreen.MOVIES, "🛸 Film"}, {NerdExtraScreen.CS, "🔫 CS2"}, {NerdExtraScreen.ESL, "🏆 ESL"}}) {
             nbar.addView(Ui.space(a, 8, 1));
             nbar.addView(Ui.chip(a, x[1], v -> a.open(new NerdExtraScreen(a, x[0]))));
         }
+        Ui.equal(nbar);
         main.addView(nbar);
         main.addView(Ui.space(a, 1, 8));
         LinearLayout cols = Ui.row(a);

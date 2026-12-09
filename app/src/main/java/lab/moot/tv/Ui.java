@@ -171,10 +171,20 @@ public final class Ui {
     public static TextView chip(Context c, String label, View.OnClickListener click) {
         TextView t = bold(c, label, 13, TEXT);
         t.setGravity(Gravity.CENTER);
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.setPadding(dp(c, 14), dp(c, 7), dp(c, 14), dp(c, 7));
         focusable(t, 18, SURFACE_2);
         t.setOnClickListener(click);
         return t;
+    }
+
+    /** Barra di pulsanti tutti uguali: ogni pulsante prende la stessa larghezza, una riga sola e la stessa altezza. */
+    public static void equal(LinearLayout row) {
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View v = row.getChildAt(i);
+            if (v instanceof TextView) v.setLayoutParams(new LinearLayout.LayoutParams(0, dp(v.getContext(), 40), 1));
+        }
     }
 
     public static TextView badge(Context c, String label, int bg, int fg) {

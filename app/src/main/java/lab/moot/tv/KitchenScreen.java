@@ -43,25 +43,26 @@ public class KitchenScreen extends Screen {
         LinearLayout bar = Ui.row(a);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         Calendar now = Calendar.getInstance();
-        TextView season = Ui.chip(a, "🧺 Di stagione · " + now.get(Calendar.DAY_OF_MONTH) + " " + SeasonScreen.MONTHS[now.get(Calendar.MONTH)].toLowerCase(Locale.ITALY), v -> a.open(new SeasonScreen(a)));
+        TextView season = Ui.chip(a, "🧺 Di stagione", v -> a.open(new SeasonScreen(a)));
         first = season;
-        bar.addView(Ui.chip(a, "🍽 Ricette del giorno", v -> { showMine = false; listKey = "daily"; render(); }));
+        bar.addView(Ui.chip(a, "🍽 Del giorno", v -> { showMine = false; listKey = "daily"; render(); }));
         bar.addView(Ui.space(a, 8, 1));
-        bar.addView(Ui.chip(a, Config.GENITORI ? "✅ Per Cri: senza uova e lattosio" : "✅ Per me: senza uova e lattosio", v -> { showMine = false; listKey = "safe"; render(); }));
+        bar.addView(Ui.chip(a, Config.GENITORI ? "✅ Per Cri" : "✅ Per me", v -> { showMine = false; listKey = "safe"; render(); }));
         bar.addView(Ui.space(a, 8, 1));
         if (!Config.GENITORI) {
-            mineChip = Ui.chip(a, "📖 Le mie ricette", v -> { showMine = true; listKey = "mine"; render(); });
+            mineChip = Ui.chip(a, "📖 Le mie", v -> { showMine = true; listKey = "mine"; render(); });
             bar.addView(mineChip);
             bar.addView(Ui.space(a, 8, 1));
         }
         bar.addView(season);
         bar.addView(Ui.space(a, 8, 1));
-        bar.addView(Ui.chip(a, Config.GENITORI ? "🍷 Vino" : "🍷 Vino e la mia cantina", v -> a.open(new WineScreen(a))));
+        bar.addView(Ui.chip(a, "🍷 Vino", v -> a.open(new WineScreen(a))));
         bar.addView(Ui.space(a, 8, 1));
-        bar.addView(Ui.chip(a, "📰 Notizie di cucina", v -> a.open(new TopicTabsScreen(a, "📰 Notizie di cucina", "Articoli, ricette e curiosità dai siti più famosi: da leggere per spunti e passatempo", 0xFFE67E22,
+        bar.addView(Ui.chip(a, "📰 Notizie", v -> a.open(new TopicTabsScreen(a, "📰 Notizie di cucina", "Articoli, ricette e curiosità dai siti più famosi: da leggere per spunti e passatempo", 0xFFE67E22,
                 new String[][]{{"🟡 GialloZafferano", "Cucina: GialloZafferano", "Le ricette e gli articoli più recenti del sito di ricette più famoso d'Italia."},
                         {"🦐 Gambero Rosso", "Cucina: Gambero Rosso", "Ristoranti, vino, chef, guide e tendenze dalla rivista storica della cucina italiana."},
                         {"📖 Altre riviste", "Cucina: riviste e spunti", "La Cucina Italiana, Il Cucchiaio d'Argento, Dissapore, Agrodolce, Scatti di Gusto, Identità Golose, Cookist e Benedetta."}}))));
+        Ui.equal(bar);
         main.addView(bar);
         main.addView(Ui.space(a, 1, 10));
         ScrollView sv = new ScrollView(a);
@@ -86,7 +87,7 @@ public class KitchenScreen extends Screen {
             data = o;
             setUpdated(saved, true);
             JSONArray mine = o.optJSONArray("mine");
-            if (mineChip != null) mineChip.setText("📖 Le mie ricette" + (mine != null && mine.length() > 0 ? " (" + mine.length() + ")" : ""));
+            if (mineChip != null) mineChip.setText("📖 Le mie" + (mine != null && mine.length() > 0 ? " (" + mine.length() + ")" : ""));
             render();
         });
     }

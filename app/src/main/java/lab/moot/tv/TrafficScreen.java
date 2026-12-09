@@ -92,14 +92,27 @@ public class TrafficScreen extends Screen {
         side.removeAllViews();
         first = null;
         if (items == null || items.length() == 0) { list.addView(empty("Nessuna segnalazione nelle ultime ore 👍")); renderSide(null); return; }
-        int route = 0;
-        for (int i = 0; i < items.length(); i++) if (items.optJSONObject(i).optBoolean("route")) route++;
-        if (route > 0) {
-            list.addView(SportViews.section(a, "🛵 Sul tuo tragitto (casa → Borgo Trento)"));
-            for (int i = 0; i < items.length(); i++) if (items.optJSONObject(i).optBoolean("route")) list.addView(row(items.optJSONObject(i), true));
-            list.addView(SportViews.section(a, "📍 Verona e provincia"));
+        // in alto solo le cose fresche (ultime 3 ore), prima quelle sul mio tragitto; il resto scende sotto
+        long fresh = System.currentTimeMillis() - 3 * 3600_000L;
+        list.addView(SportViews.section(a, "⚡ In tempo reale · ultime 3 ore"));
+        int nf = 0;
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject it = items.optJSONObject(i);
+                if (it.optLong("time") < fresh || it.optBoolean("route") != (pass == 0)) continue;
+                list.addView(row(it, it.optBoolean("route")));
+                nf++;
+            }
+        if (nf == 0) {
+            TextView ok = Ui.bold(a, "✅ Nessun incidente o coda segnalati nelle ultime 3 ore", 13, Ui.GREEN);
+            ok.setPadding(dp(10), dp(4), 0, dp(8));
+            list.addView(ok);
         }
-        for (int i = 0; i < items.length(); i++) if (!items.optJSONObject(i).optBoolean("route")) list.addView(row(items.optJSONObject(i), false));
+        list.addView(SportViews.section(a, "📍 Verona e provincia · ultime 48 ore"));
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it.optLong("time") < fresh) list.addView(row(it, false));
+        }
         renderSide(items);
     }
 
@@ -108,13 +121,14 @@ public class TrafficScreen extends Screen {
         r.setGravity(Gravity.TOP);
         r.setPadding(dp(10), dp(7), dp(10), dp(7));
         String k = it.optString("kind");
+        if (mine) r.setTag("route");
         int bg = mine ? 0xFF3A2A16 : k.equals("incidente") ? 0xFF2E1C1C : Ui.SURFACE;
         Ui.focusable(r, 10, bg);
         if (first == null) first = r;
         r.addView(Ui.text(a, it.optString("icon", "📰"), 18, Ui.TEXT), new LinearLayout.LayoutParams(dp(30), ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout t = Ui.col(a);
         t.addView(Ui.lines(Ui.bold(a, it.optString("title"), 13, Ui.TEXT), 2));
-        t.addView(Ui.oneLine(Ui.text(a, it.optString("source") + " · " + Rss.ago(it.optLong("time")), 10, Ui.MUTED)));
+        t.addView(Ui.oneLine(Ui.text(a, (it.optBoolean("route") ? "🛵 sul tuo tragitto · " : "") + it.optString("source") + " · " + Rss.ago(it.optLong("time")), 10, Ui.MUTED)));
         r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         r.setOnClickListener(v -> {
             Rss.Item x = new Rss.Item();

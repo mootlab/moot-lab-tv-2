@@ -70,7 +70,7 @@ export default {
       if (reqKey && reqKey !== env.APP_KEY && !family && !url.pathname.startsWith("/tg/")) await env.KV.put(badKey, String(n + 1), { expirationTtl: 3700 });
     }
     if (family) {
-      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/api/games", "/api/version", "/api/status", "/api/visits", "/impostazioni/calendario", "/impostazioni/calendario/api", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
+      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/api/games", "/api/version", "/api/status", "/api/visits", "/impostazioni/calendario", "/impostazioni/calendario/api", "/impostazioni/album", "/impostazioni/album/api", "/api/album", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
       if (!ok) return new Response("Non disponibile in questa versione", { status: 404 });
       env = new Proxy(env, { get: (t, p) => (p === "APP_KEY" ? famKey : p === "FAMILY" ? true : p === "__realKey" ? t.APP_KEY : t[p]) });
     }
@@ -358,6 +358,41 @@ export default {
       return new Response(garageHtml(key, data), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
 
+    // ---- Album per il salvaschermo: foto caricate dal PC o dal telefono (album separati per le due TV)
+    if (url.pathname.startsWith("/impostazioni/album") || url.pathname === "/api/album" || url.pathname.startsWith("/album/")) {
+      const key = req.headers.get("X-App-Key") || url.searchParams.get("key");
+      if (!env.APP_KEY || key !== env.APP_KEY) return new Response("Non autorizzato", { status: 401 });
+      const pre = env.FAMILY ? "albumg" : "album";
+      const idx = (await env.KV.get(pre + "_index", "json")) || [];
+      if (url.pathname.startsWith("/album/")) {
+        const id = url.pathname.slice(7).replace(/[^a-z0-9]/g, "");
+        const { value, metadata } = await env.KV.getWithMetadata(pre + ":" + id, "arrayBuffer");
+        if (!value) return new Response("non trovata", { status: 404 });
+        return new Response(value, { headers: { "content-type": metadata?.type || "image/jpeg", "cache-control": "private, max-age=2592000, immutable" } });
+      }
+      if (url.pathname === "/api/album") return json({ at: Date.now(), photos: idx });
+      if (url.pathname === "/impostazioni/album/api" && req.method === "POST") {
+        const ct = req.headers.get("content-type") || "";
+        if (ct.startsWith("image/")) {
+          if (idx.length >= 300) return json({ error: "album pieno (300 foto): cancellane qualcuna" }, 400);
+          const buf = await req.arrayBuffer();
+          if (buf.byteLength < 1000 || buf.byteLength > 1.8 * 1024 * 1024) return json({ error: "foto troppo grande" }, 400);
+          const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+          await env.KV.put(pre + ":" + id, buf, { metadata: { type: ct } });
+          idx.push({ id, at: Date.now(), name: (url.searchParams.get("name") || "").slice(0, 60) });
+          await env.KV.put(pre + "_index", JSON.stringify(idx));
+          return json({ ok: true, id, count: idx.length });
+        }
+        const b = await req.json().catch(() => ({}));
+        const ids = b.op === "delAll" ? idx.map((x) => x.id) : b.op === "del" ? [String(b.id || "")] : [];
+        for (const id of ids) await env.KV.delete(pre + ":" + id);
+        const left = idx.filter((x) => !ids.includes(x.id));
+        await env.KV.put(pre + "_index", JSON.stringify(left));
+        return json({ ok: true, count: left.length });
+      }
+      return new Response(albumHtml(key, idx), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    }
+
     // ---- Dal telefono: calendario, turni di Giulia, compleanni (anche i genitori, solo i loro eventi) e cantina (solo mia)
     if (url.pathname.startsWith("/impostazioni/calendario") || url.pathname.startsWith("/impostazioni/cantina")) {
       const key = req.headers.get("X-App-Key") || url.searchParams.get("key");
@@ -444,6 +479,7 @@ button{background:#ffd23f;color:#000;border:0;border-radius:10px;padding:11px 14
 <button onclick="cod('genitori')">Versione genitori</button> <button onclick="cod('casa')" style="background:#2a2f38;color:#eef">Versione nostra</button><p id="cd" style="word-break:break-all;color:#eef"></p></div>
 <script>let LU="";async function cod(p){const r=await fetch("/impostazioni/codice?key="+encodeURIComponent(${JSON.stringify(key)}),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({per:p})});const j=await r.json();LU=j.url;document.getElementById("cd").innerHTML="Link ("+j.per+", valido fino a "+new Date(j.exp).toLocaleString("it-IT")+"):<br><b>"+j.url+"</b>";document.getElementById("cp").style.display="inline-block"}
 function cpy(b){navigator.clipboard.writeText(LU);b.textContent="✓ Copiato"}</script><button id="cp" style="display:none" onclick="cpy(this)">Copia link</button>
+<div class="c"><h2>📷 Foto per il salvaschermo</h2><p>Carica una cartella intera di foto dal PC o le foto del telefono: girano sulla TV quando è ferma.</p><a href="/impostazioni/album?key=${encodeURIComponent(key)}"><button>Apri l'album</button></a></div>
 <div class="c"><h2>📅 Calendario e turni</h2><p>Eventi, turni di Giulia, compleanni e anniversari: si vedono subito sulla TV.</p><a href="/impostazioni/calendario?key=${encodeURIComponent(key)}"><button>Apri il calendario</button></a></div>
 <div class="c"><h2>🍷 La mia cantina</h2><p>Aggiungi bottiglie, cambia le quantità quando ne apri una.</p><a href="/impostazioni/cantina?key=${encodeURIComponent(key)}"><button>Apri la cantina</button></a></div>
 <div class="c"><h2>🚲 Il mio garage</h2><p>Bici, km e manutenzione (catena, freni, copertoni, tagliando).</p><a href="/impostazioni/garage?key=${encodeURIComponent(key)}"><button>Apri il garage</button></a></div>
@@ -1791,7 +1827,7 @@ async function steamApi(env) {
 
 
 // ------------------------------------------------------------------ stato dei dati e backup
-const BACKUP_KEYS = ["visits_log", "calendar", "cellar", "garage", "deadlines", "games", "manual", "recipes", "energy", "extmeta"];
+const BACKUP_KEYS = ["album_index", "albumg_index", "visits_log", "calendar", "cellar", "garage", "deadlines", "games", "manual", "recipes", "energy", "extmeta"];
 
 /** {nome, dove si legge il momento dell'aggiornamento, ore oltre le quali è "fermo", solo mio} */
 const SOURCES = [
@@ -1986,4 +2022,29 @@ async function csServers(env) {
   out.players = cur?.response?.player_count || 0;
   await env.KV.put("cs_servers", JSON.stringify(out));
   return out;
+}
+
+
+/** Pagina per caricare le foto del salvaschermo: scegli una cartella (PC) o più foto (telefono); le rimpicciolisco prima di caricarle. */
+function albumHtml(key, idx) {
+  const J = (o) => JSON.stringify(o).replace(/</g, "\\u003c");
+  const thumbs = idx.slice().reverse().map((p) => `<div class="t"><img loading="lazy" src="/album/${p.id}?key=${encodeURIComponent(key)}"><button class="x" onclick='del(${J(p.id)})'>🗑</button></div>`).join("");
+  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MOOT LAB · Album</title>
+<style>body{font-family:-apple-system,system-ui,sans-serif;background:#0f1115;color:#eef;margin:0 auto;padding:16px;max-width:900px}.c{background:#1a1d23;border-radius:14px;padding:14px;margin:12px 0}
+h1{font-size:22px}p{color:#9aa;font-size:14px}button,label.b{background:#ffd23f;color:#000;border:0;border-radius:10px;padding:12px 16px;font-size:15px;font-weight:700;margin:6px 6px 0 0;display:inline-block;cursor:pointer}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}.t{position:relative}.t img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:#222}
+.x{position:absolute;top:4px;right:4px;background:#000a;color:#fff;padding:4px 8px;margin:0}#m{color:#2ecc71;min-height:20px}progress{width:100%}input{display:none}a{color:#ffd23f}</style></head><body>
+<a href="/impostazioni?key=${encodeURIComponent(key)}">‹ Impostazioni</a><h1>📷 Le nostre foto · salvaschermo</h1>
+<div class="c"><p>Dal <b>PC</b>: "Scegli una cartella" e carica tutte le foto dentro. Dal <b>telefono</b>: "Scegli le foto". Le rimpicciolisco per la TV (Full HD), quindi vanno su veloci. Sulla TV: ⚙️ Impostazioni → Salvaschermo → Sfondo "Le nostre foto".</p>
+<label class="b">📁 Scegli una cartella<input id="dir" type="file" webkitdirectory multiple accept="image/*"></label><label class="b">🖼 Scegli le foto<input id="files" type="file" multiple accept="image/*"></label>
+<div id="m"></div><progress id="pg" value="0" max="1" style="display:none"></progress></div>
+<div class="c"><p><b>${idx.length}</b> foto nell'album (massimo 300). ${idx.length ? `<button class="x" style="position:static;background:#2a2f38" onclick='if(confirm("Cancellare TUTTE le foto?"))api({op:"delAll"})'>Svuota l'album</button>` : ""}</p><div class="g">${thumbs}</div></div>
+<script>const K=${J(key)};const m=t=>document.getElementById("m").textContent=t;
+async function api(b){await fetch("/impostazioni/album/api?key="+encodeURIComponent(K),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});location.reload()}
+function del(id){api({op:"del",id})}
+async function shrink(f){const bmp=await createImageBitmap(f,{imageOrientation:"from-image"}).catch(()=>null);if(!bmp)return null;const s=Math.min(1,1920/Math.max(bmp.width,bmp.height));const cv=document.createElement("canvas");cv.width=Math.round(bmp.width*s);cv.height=Math.round(bmp.height*s);cv.getContext("2d").drawImage(bmp,0,0,cv.width,cv.height);return await new Promise(r=>cv.toBlob(r,"image/jpeg",.85))}
+async function up(list){const fs=[...list].filter(f=>/^image\\//.test(f.type)||/\\.(jpe?g|png|heic|webp)$/i.test(f.name));if(!fs.length)return m("Nessuna foto trovata");const pg=document.getElementById("pg");pg.style.display="block";pg.max=fs.length;let ok=0,ko=0;
+for(let i=0;i<fs.length;i++){m("Carico "+(i+1)+" di "+fs.length+"…");try{const b=await shrink(fs[i]);if(!b){ko++;continue}const r=await fetch("/impostazioni/album/api?key="+encodeURIComponent(K)+"&name="+encodeURIComponent(fs[i].name),{method:"POST",headers:{"content-type":"image/jpeg"},body:b});if(r.ok)ok++;else{ko++;const j=await r.json().catch(()=>({}));if(j.error){m(j.error);break}}}catch(e){ko++}pg.value=i+1}
+m("✓ Caricate "+ok+" foto"+(ko?" ("+ko+" non riuscite, ad es. formati non supportati)":""));setTimeout(()=>location.reload(),1500)}
+document.getElementById("dir").onchange=e=>up(e.target.files);document.getElementById("files").onchange=e=>up(e.target.files);</script></body></html>`;
 }

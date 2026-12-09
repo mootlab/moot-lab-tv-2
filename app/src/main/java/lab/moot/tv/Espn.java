@@ -243,12 +243,18 @@ public final class Espn {
         return DOW[c.get(Calendar.DAY_OF_WEEK)] + " " + c.get(Calendar.DAY_OF_MONTH) + "/" + (c.get(Calendar.MONTH) + 1);
     }
 
-    /** "dom 6/12 · 15:00" (sempre con la data, mai "ieri/oggi"). */
+    /** "dom 6/12 · 15:00"; se è oggi "Oggi · 19:00" (gli altri giorni sempre con la data). */
     public static String when(long t) {
         if (t <= 0) return "";
         Calendar c = Calendar.getInstance();
         c.setTimeInMillis(t);
-        return date(c) + " · " + String.format(Locale.ROOT, "%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
+        return (isToday(t) ? "Oggi" : date(c)) + " · " + String.format(Locale.ROOT, "%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
+    }
+
+    public static boolean isToday(long t) {
+        Calendar c = Calendar.getInstance(), n = Calendar.getInstance();
+        c.setTimeInMillis(t);
+        return c.get(Calendar.YEAR) == n.get(Calendar.YEAR) && c.get(Calendar.DAY_OF_YEAR) == n.get(Calendar.DAY_OF_YEAR);
     }
 
     public static String hour(long t) {

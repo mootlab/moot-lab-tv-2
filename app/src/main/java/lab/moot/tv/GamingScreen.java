@@ -33,12 +33,13 @@ public class GamingScreen extends Screen {
         main.addView(header("Gaming", "GTA · Battlefield · CoD · Counter-Strike · ESL · World of Warcraft — notizie in italiano, server e offerte", 0xFF8E7CFF));
         LinearLayout gbar = Ui.row(a);
         if (!Config.GENITORI) {
-            gbar.addView(Ui.chip(a, "👤 ku84 · il mio profilo Steam", v -> a.open(new SteamScreen(a))));
+            gbar.addView(Ui.chip(a, "👤 ku84 · Steam", v -> a.open(new SteamScreen(a))));
             gbar.addView(Ui.space(a, 8, 1));
         }
-        gbar.addView(Ui.chip(a, "🔫 Counter-Strike: giocatori e aggiornamenti", v -> a.open(new NerdExtraScreen(a, NerdExtraScreen.CS))));
+        gbar.addView(Ui.chip(a, "🔫 Counter-Strike", v -> a.open(new NerdExtraScreen(a, NerdExtraScreen.CS))));
         gbar.addView(Ui.space(a, 8, 1));
-        gbar.addView(Ui.chip(a, "🏆 ESL: partite e dove vederle", v -> a.open(new NerdExtraScreen(a, NerdExtraScreen.ESL))));
+        gbar.addView(Ui.chip(a, "🏆 ESL e tornei", v -> a.open(new NerdExtraScreen(a, NerdExtraScreen.ESL))));
+        Ui.equal(gbar);
         main.addView(gbar);
         main.addView(Ui.space(a, 1, 8));
         LinearLayout cols = Ui.row(a);

@@ -149,7 +149,7 @@ public class HellasScreen extends Screen {
         r.addView(names, Ui.weightW(1));
         r.addView(w);
         c.addView(r);
-        TextView when = Ui.oneLine(Ui.bold(a, Espn.when(m.time) + (m.venue.isEmpty() ? "" : "  ·  " + m.venue), 12, Ui.ACCENT));
+        TextView when = Ui.oneLine(Ui.bold(a, Espn.when(m.time) + (m.venue.isEmpty() ? "" : "  ·  " + m.venue), 12, Espn.isToday(m.time) ? Ui.GREEN : Ui.ACCENT));
         when.setPadding(0, dp(5), 0, dp(2));
         c.addView(when);
         String tv = Espn.whereToWatch(l.code);

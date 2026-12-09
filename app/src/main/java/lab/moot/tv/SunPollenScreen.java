@@ -149,7 +149,7 @@ public class SunPollenScreen extends Screen {
         // --- pollini
         pollenBox.removeAllViews();
         pollenBox.addView(Ui.bold(a, "🌾 Pollini · prossimi 4 giorni", 16, Ui.TEXT));
-        TextView note = Ui.text(a, "Granuli per m³ d'aria, massimo del giorno (modello europeo Copernicus). Nei giorni alti e molto alti segui la terapia che ti ha dato il medico (antistaminico, spray nasale), meglio prima di uscire.", 11, Ui.MUTED);
+        TextView note = Ui.text(a, "Livello massimo del giorno (— = assente; modello europeo Copernicus). Nei giorni alti e molto alti segui la terapia che ti ha dato il medico (antistaminico, spray nasale), meglio prima di uscire.", 11, Ui.MUTED);
         note.setPadding(0, dp(4), 0, dp(8));
         pollenBox.addView(note);
         Object[][] P = {
@@ -162,8 +162,9 @@ public class SunPollenScreen extends Screen {
         };
         // intestazione giorni
         LinearLayout hd = Ui.row(a);
-        hd.addView(Ui.text(a, "", 11, Ui.FAINT), new LinearLayout.LayoutParams(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT));
-        for (int k = 0; k < nd; k++) hd.addView(Ui.bold(a, k == 0 ? "Oggi" : k == 1 ? "Domani" : Espn.date(parse(days[k])), 11, Ui.FAINT), Ui.weightW(1));
+        hd.setPadding(dp(6), 0, dp(6), 0);
+        hd.addView(Ui.text(a, "", 11, Ui.FAINT), new LinearLayout.LayoutParams(dp(130), ViewGroup.LayoutParams.WRAP_CONTENT));
+        for (int k = 0; k < nd; k++) { TextView dh = Ui.oneLine(Ui.bold(a, k == 0 ? "Oggi" : k == 1 ? "Domani" : Espn.date(parse(days[k])), 11, Ui.FAINT)); dh.setGravity(Gravity.CENTER); hd.addView(dh, Ui.weightW(1)); }
         pollenBox.addView(hd);
         boolean any = false;
         for (Object[] p : P) {
@@ -174,15 +175,17 @@ public class SunPollenScreen extends Screen {
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(6), dp(6), dp(6), dp(6));
             if (mine) row.setBackground(Ui.round(0xFF2A2412, dp(8)));
-            row.addView(Ui.bold(a, (mine ? "⚠️ " : "") + p[1], 14, mine ? Ui.ACCENT : Ui.TEXT), new LinearLayout.LayoutParams(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT));
+            row.addView(Ui.oneLine(Ui.bold(a, (mine ? "⚠️ " : "") + p[1], 14, mine ? Ui.ACCENT : Ui.TEXT)), new LinearLayout.LayoutParams(dp(130), ViewGroup.LayoutParams.WRAP_CONTENT));
             for (int k = 0; k < nd; k++) {
                 double m = 0;
                 for (int i = 0; arr != null && i < time.length(); i++) if (time.optString(i).startsWith(days[k])) m = Math.max(m, arr.optDouble(i, 0));
                 int lv = m < 1 ? 0 : m < th[0] ? 1 : m < th[1] ? 2 : m < th[2] ? 3 : 4;
                 if (lv >= 3 && mine) any = true;
-                String[] L = {"Assente", "Basso", "Medio", "Alto", "Molto alto"};
+                String[] L = {"—", "Basso", "Medio", "Alto", "Altissimo"};
                 int[] C = {Ui.FAINT, Ui.GREEN, Ui.YELLOW, Ui.ORANGE, Ui.RED};
-                row.addView(Ui.bold(a, L[lv] + (m >= 1 ? String.format(Locale.ITALY, " · %.0f", m) : ""), 12, C[lv]), Ui.weightW(1));
+                TextView cell = Ui.oneLine(Ui.bold(a, L[lv], 12, C[lv]));
+                cell.setGravity(Gravity.CENTER);
+                row.addView(cell, Ui.weightW(1));
             }
             pollenBox.addView(row);
         }

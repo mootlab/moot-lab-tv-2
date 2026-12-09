@@ -198,6 +198,7 @@ public class UtmbScreen extends Screen {
         sexBar.addView(chip("Uomini", sex.equals("H"), () -> { sex = "H"; renderCenter(); }));
         sexBar.addView(Ui.space(a, 6, 1));
         sexBar.addView(chip("Donne", sex.equals("F"), () -> { sex = "F"; renderCenter(); }));
+        Ui.equal(sexBar);
         center.addView(sexBar);
         catBar = Ui.row(a);
         catBar.setPadding(0, dp(6), 0, dp(6));
@@ -205,6 +206,7 @@ public class UtmbScreen extends Screen {
             catBar.addView(chip(c[1], cat.equals(c[0]), () -> { cat = c[0]; renderCenter(); }));
             catBar.addView(Ui.space(a, 5, 1));
         }
+        Ui.equal(catBar);
         center.addView(catBar);
         // classifica scorrevole: si scende col telecomando fino al 50°
         ScrollView ts = new ScrollView(a);

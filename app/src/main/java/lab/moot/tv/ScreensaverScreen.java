@@ -32,6 +32,30 @@ public class ScreensaverScreen extends Screen {
     private TextView clock, date, weather, agenda;
     private View dim;
     private int pos;
+    private final android.widget.ImageView[] slides = new android.widget.ImageView[2];
+    private final List<String> photos = new ArrayList<>();
+    private int slideIdx, front;
+    private final Runnable slideTimer = this::nextSlide;
+
+    static int slideSeconds() { try { return Integer.parseInt(Prefs.str("saverSlide", "20")); } catch (Exception e) { return 20; } }
+
+    /** Foto successiva dell'album: la carico dietro e poi dissolvo. */
+    private void nextSlide() {
+        if (photos.isEmpty() || root == null || !root.isAttachedToWindow() && slideIdx > 0) return;
+        String id = photos.get(slideIdx++ % photos.size());
+        String url = Config.WORKER_URL.replaceAll("/+$", "") + "/album/" + id + "?key=" + Net.enc(Config.WORKER_KEY);
+        Img.get(url, 1280, (bmp, lm) -> {
+            if (bmp != null) {
+                android.widget.ImageView back = slides[1 - front], fr = slides[front];
+                back.setImageBitmap(bmp);
+                back.animate().alpha(1f).setDuration(1500).start();
+                fr.animate().alpha(0f).setDuration(1500).withEndAction(() -> fr.setImageDrawable(null)).start();
+                front = 1 - front;
+            }
+            root.removeCallbacks(slideTimer);
+            root.postDelayed(slideTimer, slideSeconds() * 1000L);
+        });
+    }
 
     public ScreensaverScreen(MainActivity a) { super(a); }
 
@@ -40,7 +64,25 @@ public class ScreensaverScreen extends Screen {
         root = new FrameLayout(a);
         root.setBackgroundColor(0xFF000000);
         String b = bg();
-        if (!"black".equals(b)) {
+        if ("album".equals(b)) {
+            for (int i = 0; i < 2; i++) {
+                android.widget.ImageView iv = new android.widget.ImageView(a);
+                iv.setScaleType("fit".equals(Prefs.str("saverFit", "fill")) ? android.widget.ImageView.ScaleType.FIT_CENTER : android.widget.ImageView.ScaleType.CENTER_CROP);
+                iv.setAlpha(0f);
+                slides[i] = iv;
+                root.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+            }
+            View shade = new View(a);
+            shade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x00000000, 0x00000000, 0x88000000}));
+            root.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+            Backend.api("/api/album", 10 * 60_000, (o, s2) -> {
+                org.json.JSONArray ps = o != null ? o.optJSONArray("photos") : null;
+                photos.clear();
+                for (int i = 0; ps != null && i < ps.length(); i++) photos.add(ps.optJSONObject(i).optString("id"));
+                java.util.Collections.shuffle(photos);
+                nextSlide();
+            });
+        } else if (!"black".equals(b)) {
             Wallpaper w = "photo".equals(b) ? new Wallpaper(a, Wallpaper.PHOTO) : new Wallpaper(a);
             root.addView(w, new FrameLayout.LayoutParams(-1, -1));
             View shade = new View(a);
@@ -70,6 +112,13 @@ public class ScreensaverScreen extends Screen {
     }
 
     @Override public View firstFocus() { return root; }
+
+    @Override
+    public void onHide() {
+        super.onHide();
+        if (root != null) root.removeCallbacks(slideTimer);
+        for (android.widget.ImageView iv : slides) if (iv != null) iv.setImageDrawable(null);
+    }
 
     @Override
     public void tick() {

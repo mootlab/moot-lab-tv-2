@@ -157,7 +157,7 @@ public class SettingsScreen extends Screen {
         }
         content.addView(Ui.bold(a, "Sfondo", 13, Ui.TEXT));
         LinearLayout b = chipRow();
-        String[][] bgs = Config.GENITORI ? new String[][]{{"home", "Come la Home"}, {"black", "Nero (risparmio)"}} : new String[][]{{"home", "Come la Home"}, {"photo", "La mia foto"}, {"black", "Nero (risparmio)"}};
+        String[][] bgs = Config.GENITORI ? new String[][]{{"album", "📷 Le nostre foto"}, {"home", "Come la Home"}, {"black", "Nero (risparmio)"}} : new String[][]{{"album", "📷 Le nostre foto"}, {"home", "Come la Home"}, {"photo", "La mia foto"}, {"black", "Nero (risparmio)"}};
         for (String[] g : bgs) {
             boolean on = ScreensaverScreen.bg().equals(g[0]);
             TextView t = Ui.chip(a, (on ? "✓ " : "") + g[1], x -> { Prefs.put("saverBg", g[0]); show(); refocusChip(g[1]); });
@@ -165,6 +165,7 @@ public class SettingsScreen extends Screen {
             b.addView(t);
             b.addView(Ui.space(a, 6, 1));
         }
+        if ("album".equals(ScreensaverScreen.bg())) album();
         content.addView(Ui.bold(a, "Cosa mostra", 13, Ui.TEXT));
         LinearLayout t1 = chipRow();
         toggle(t1, "Meteo di adesso", "saverWeather", true, null);
@@ -174,6 +175,45 @@ public class SettingsScreen extends Screen {
         LinearLayout go = chipRow();
         go.addView(Ui.chip(a, "▶ Prova adesso", v -> a.startScreensaver()));
         content.addView(Ui.text(a, "Non parte mentre giochi o guardi le telecamere. Il riquadro cambia angolo ogni due minuti per non segnare lo schermo.", 11, Ui.FAINT));
+    }
+
+    /** Le nostre foto: quante sono, ogni quanto cambiano, e il QR per caricarle dal PC (una cartella intera) o dal telefono. */
+    private void album() {
+        content.addView(Ui.bold(a, "📷 Le nostre foto", 13, Ui.TEXT));
+        LinearLayout row = Ui.row(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(4), 0, dp(8));
+        ImageView qr = new ImageView(a);
+        String url = Config.WORKER_URL.replaceAll("/+$", "") + "/impostazioni/album?key=" + Config.WORKER_KEY;
+        try { qr.setImageBitmap(Ui.qr(url, dp(150))); } catch (Exception ignored) { }
+        qr.setBackgroundColor(0xFFFFFFFF);
+        qr.setPadding(dp(6), dp(6), dp(6), dp(6));
+        row.addView(qr, new LinearLayout.LayoutParams(dp(160), dp(160)));
+        LinearLayout tx = Ui.col(a);
+        tx.setPadding(dp(16), 0, 0, 0);
+        TextView count = Ui.bold(a, "Conto le foto…", 14, Ui.ACCENT);
+        tx.addView(count);
+        tx.addView(Ui.text(a, "Inquadra il QR col telefono, oppure apri lo stesso indirizzo dal PC:\n" + Config.WORKER_URL.replaceAll("/+$", "").replace("https://", "") + "/impostazioni/album\n(dal PC scegli una cartella e le carica tutte; le rimpicciolisco per la TV).", 12, Ui.TEXT));
+        row.addView(tx, Ui.weightW(1));
+        content.addView(row);
+        Backend.api("/api/album", 0, (o, s2) -> {
+            int n = o != null && o.optJSONArray("photos") != null ? o.optJSONArray("photos").length() : 0;
+            count.setText(n == 0 ? "L'album è vuoto: carica le prime foto" : n + (n == 1 ? " foto nell'album" : " foto nell'album · in ordine casuale"));
+        });
+        content.addView(Ui.bold(a, "Cambia foto ogni", 13, Ui.TEXT));
+        LinearLayout sec = chipRow();
+        for (int v : new int[]{10, 20, 30, 60}) {
+            boolean on = ScreensaverScreen.slideSeconds() == v;
+            String lab = v + " secondi";
+            TextView t = Ui.chip(a, (on ? "✓ " : "") + lab, x -> { Prefs.put("saverSlide", String.valueOf(v)); show(); refocusChip(lab); });
+            if (on) { t.setTextColor(0xFF000000); Ui.focusable(t, 18, Ui.ACCENT); }
+            sec.addView(t);
+            sec.addView(Ui.space(a, 6, 1));
+        }
+        LinearLayout fit = chipRow();
+        TextView ft = Ui.chip(a, ("fit".equals(Prefs.str("saverFit", "fill")) ? "✓ " : "✗ ") + "Mostra la foto intera (con bande nere) invece di riempire lo schermo", null);
+        ft.setOnClickListener(v -> { Prefs.put("saverFit", "fit".equals(Prefs.str("saverFit", "fill")) ? "fill" : "fit"); show(); });
+        fit.addView(ft);
     }
 
     private void refocusChip(String label) {

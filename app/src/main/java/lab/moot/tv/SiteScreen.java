@@ -48,6 +48,7 @@ public class SiteScreen extends Screen {
             sbar.addView(Ui.space(a, 8, 1));
             sbar.addView(Ui.chip(a, "📝 Programmati e bozze", v -> a.open(new WpScreen(a))));
         }
+        Ui.equal(sbar);
         main.addView(sbar);
         main.addView(Ui.space(a, 1, 6));
         LinearLayout cols = Ui.row(a);

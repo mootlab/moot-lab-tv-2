@@ -38,6 +38,9 @@ public final class Img {
         fetch(url, maxPx, true, cb);
     }
 
+    /** Scarica una foto e la restituisce (senza tenerla nella cache in memoria: per il salvaschermo). */
+    public static void get(String url, int maxPx, BitmapCb cb) { fetch(url, maxPx, false, cb); }
+
     private static void fetch(String url, int maxPx, boolean noCache, BitmapCb cb) {
         Net.POOL.execute(() -> {
             Bitmap out = null;
