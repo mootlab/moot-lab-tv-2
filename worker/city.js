@@ -194,8 +194,14 @@ async function osmCameras(env) {
   if (!c || Date.now() - c.at > 7 * 86400000) {
     try {
       const q = "[out:json][timeout:25];(node[highway=speed_camera](around:14000,45.438,10.993);node[enforcement=maxspeed](around:14000,45.438,10.993););out body 80;";
-      const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "MootLabTV/2" } });
-      const j = await r.json();
+      let j = null;
+      for (const ep of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]) {
+        try {
+          const r = await fetch(ep, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "MootLabTV/2 (tv di casa, Verona)" } });
+          if (r.ok) { j = await r.json(); if (j && j.elements) break; }
+        } catch (e) { }
+      }
+      if (!j || !j.elements) throw new Error("overpass");
       const old = new Map(((c && c.list) || []).map((x) => [x.lat + "," + x.lon, x]));
       const list = (j.elements || []).filter((e) => e.lat).map((e) => old.get(e.lat + "," + e.lon) || { lat: e.lat, lon: e.lon, max: e.tags?.maxspeed || "", name: e.tags?.name || e.tags?.description || "", dir: e.tags?.direction || "" });
       c = { at: Date.now(), list };
