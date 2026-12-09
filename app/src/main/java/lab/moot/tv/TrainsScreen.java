@@ -96,6 +96,18 @@ public class TrainsScreen extends Screen {
         if (System.currentTimeMillis() - loadedAt < 60_000) return;
         loadedAt = System.currentTimeMillis();
         final int st = station;
+        // prima il Worker (ora di Roma, cache 45 s, uguale per le due TV); se non risponde, Viaggiatreno diretto
+        Backend.api("/api/trains?st=" + (st == 0 ? "pn" : "pv"), 40_000, (o, saved) -> {
+            if (st != station) return;
+            if (o != null && o.optBoolean("ok") && (o.optJSONArray("dep") != null)) {
+                fill(dep, o.optJSONArray("dep").toString(), true);
+                fill(arr, o.optJSONArray("arr") == null ? "[]" : o.optJSONArray("arr").toString(), false);
+                setUpdated(o.optLong("at", System.currentTimeMillis()), !o.optBoolean("stale"));
+            } else direct(st);
+        });
+    }
+
+    private void direct(final int st) {
         Net.POOL.execute(() -> {
             String code = Prefs.str("vt-" + st, "");
             if (code.isEmpty()) {
@@ -106,10 +118,14 @@ public class TrainsScreen extends Screen {
                 }
             }
             if (code.isEmpty()) { Net.MAIN.post(() -> { dep.removeAllViews(); dep.addView(empty("Viaggiatreno non risponde, riprovo tra poco")); }); return; }
-            String when = Net.enc(new SimpleDateFormat("EEE MMM dd yyyy HH:mm:ss 'GMT'Z", Locale.US).format(new Date())).replace("+", "%20");
-            String d = Net.sync("vt-dep-" + st, API + "partenze/" + code + "/" + when, null, 50_000);
-            String r = Net.sync("vt-arr-" + st, API + "arrivi/" + code + "/" + when, null, 50_000);
+            // sempre ora italiana, anche se la chiavetta ha il fuso sbagliato
+            SimpleDateFormat f = new SimpleDateFormat("EEE MMM dd yyyy HH:mm:ss 'GMT'Z", Locale.US);
+            f.setTimeZone(java.util.TimeZone.getTimeZone("Europe/Rome"));
+            String when = Net.enc(f.format(new Date())).replace("+", "%20");
+            String d = Net.sync("vt-dep-" + st + "-" + System.currentTimeMillis() / 60_000, API + "partenze/" + code + "/" + when, null, 50_000);
+            String r = Net.sync("vt-arr-" + st + "-" + System.currentTimeMillis() / 60_000, API + "arrivi/" + code + "/" + when, null, 50_000);
             Net.MAIN.post(() -> {
+                if (st != station) return;
                 fill(dep, d, true);
                 fill(arr, r, false);
                 setUpdated(System.currentTimeMillis(), d != null);
@@ -123,9 +139,12 @@ public class TrainsScreen extends Screen {
         JSONArray arr;
         try { arr = new JSONArray(body); } catch (Exception e) { box.addView(Ui.text(a, "Tabellone non disponibile ora", 11, Ui.FAINT)); return; }
         if (arr.length() == 0) box.addView(Ui.text(a, "Nessun treno nella prossima ora e mezza", 11, Ui.FAINT));
-        for (int i = 0; i < Math.min(18, arr.length()); i++) {
+        int shown = 0;
+        for (int i = 0; i < arr.length() && shown < 18; i++) {
             JSONObject x = arr.optJSONObject(i);
             int late = x.optInt("ritardo", 0);
+            long sched = departures ? x.optLong("orarioPartenza", 0) : x.optLong("orarioArrivo", 0);
+            if (sched > 0 && sched + Math.max(0, late) * 60_000L < System.currentTimeMillis() - 60_000) continue; // già partito/arrivato
             boolean cancelled = x.optInt("provvedimento", 0) == 1 || String.valueOf(x.opt("compRitardo")).toLowerCase(Locale.ROOT).contains("soppress");
             String time = departures ? x.optString("compOrarioPartenza") : x.optString("compOrarioArrivo");
             String place = departures ? x.optString("destinazione") : x.optString("origine");
@@ -147,6 +166,7 @@ public class TrainsScreen extends Screen {
             LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, 0, 0, dp(4));
             box.addView(r, lp);
+            shown++;
         }
     }
 }

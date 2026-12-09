@@ -1,0 +1,442 @@
+package lab.moot.tv;
+
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
+
+/**
+ * Utili in città (dentro Verona Live): tragitto per il lavoro con andata e ritorno, antismog e ZTL
+ * ("per noi è un problema?"), pronto soccorso e guardia medica, rifiuti, autovelox e numeri utili con QR.
+ * Tutti i dati arrivano da /api/city; quelli personali (tragitto, giorni dei rifiuti, veicoli) stanno nel Worker.
+ */
+public class CityScreen extends Screen {
+
+    private static final String[][] SECTIONS = {
+            {"work", "🚌 Al lavoro"}, {"smog", "🚫 Antismog e ZTL"}, {"ps", "🏥 Pronto soccorso"},
+            {"waste", "♻️ Rifiuti"}, {"speed", "📸 Autovelox"}, {"num", "☎️ Numeri utili"}};
+    private static final int TEAL = 0xFF1ABC9C;
+    private final String start;
+    private String section;
+    private LinearLayout nav, content, side;
+    private View first;
+    private JSONObject data;
+
+    public CityScreen(MainActivity a) { this(a, Config.GENITORI ? "smog" : "work"); }
+    public CityScreen(MainActivity a, String section) { super(a); this.start = section; this.section = section; }
+
+    @Override
+    protected View build() {
+        FrameLayout root = Ui.safeRoot(a);
+        root.setBackgroundColor(Ui.BG);
+        LinearLayout main = Ui.col(a);
+        root.addView(main);
+        main.addView(header("🧭 Utili in città", "Bus per il lavoro · antismog · pronto soccorso · rifiuti · autovelox · numeri con QR", TEAL));
+        LinearLayout cols = Ui.row(a);
+        cols.setGravity(Gravity.TOP);
+        nav = Ui.col(a);
+        cols.addView(nav, new LinearLayout.LayoutParams(dp(210), ViewGroup.LayoutParams.WRAP_CONTENT));
+        cols.addView(Ui.space(a, 12, 1));
+        ScrollView sv = new ScrollView(a);
+        sv.setFocusable(false);
+        sv.setVerticalScrollBarEnabled(false);
+        content = Ui.col(a);
+        sv.addView(content);
+        cols.addView(sv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        cols.addView(Ui.space(a, 12, 1));
+        side = Ui.panel(a);
+        side.setGravity(Gravity.CENTER_HORIZONTAL);
+        cols.addView(side, new LinearLayout.LayoutParams(dp(210), ViewGroup.LayoutParams.WRAP_CONTENT));
+        main.addView(cols, Ui.weightV(1));
+        for (String[] sct : SECTIONS) {
+            if (Config.GENITORI && sct[0].equals("work")) continue;
+            TextView t = Ui.bold(a, sct[1], 14, Ui.TEXT);
+            t.setPadding(dp(14), dp(10), dp(14), dp(10));
+            Ui.focusable(t, 12, Ui.SURFACE);
+            t.setOnFocusChangeListener((v, has) -> { if (has && !section.equals(sct[0])) { section = sct[0]; show(); } });
+            t.setOnClickListener(v -> { section = sct[0]; show(); });
+            if (first == null || sct[0].equals(start)) first = t;
+            LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, 0, dp(6));
+            nav.addView(t, lp);
+        }
+        content.addView(empty("Carico…"));
+        return root;
+    }
+
+    @Override public View firstFocus() { return first; }
+
+    @Override
+    public void refresh() {
+        Backend.api("/api/city", 10 * 60_000, (o, saved) -> {
+            if (o == null) { if (data == null) { content.removeAllViews(); content.addView(empty("Dati non disponibili ora, riprovo tra poco")); } return; }
+            boolean firstLoad = data == null;
+            data = o;
+            setUpdated(o.optLong("at", saved), true);
+            if (firstLoad || !content.hasFocus()) show(); // non ricostruisco mentre stai scorrendo
+        });
+    }
+
+    private long lastLoad;
+
+    @Override public void tick() {
+        super.tick();
+        if (System.currentTimeMillis() - lastLoad > 5 * 60_000) { lastLoad = System.currentTimeMillis(); refresh(); }
+        else if ("work".equals(section) && data != null && !content.hasFocus()) show(); // aggiorna il conto alla rovescia
+    }
+
+    // ---------- utilità ----------
+    private static Calendar rome() { return Calendar.getInstance(TimeZone.getTimeZone("Europe/Rome")); }
+    private static int mins(String hhmm) { try { String[] p = hhmm.split(":"); return Integer.parseInt(p[0]) * 60 + Integer.parseInt(p[1]); } catch (Exception e) { return 0; } }
+    private static String hm(int m) { m = ((m % 1440) + 1440) % 1440; return String.format(Locale.ITALY, "%02d:%02d", m / 60, m % 60); }
+
+    private void add(View v) {
+        LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 0, 0, dp(6));
+        content.addView(v, lp);
+    }
+
+    private LinearLayout card(int bg) {
+        LinearLayout c = Ui.col(a);
+        c.setPadding(dp(12), dp(8), dp(12), dp(8));
+        Ui.focusable(c, 12, bg);
+        return c;
+    }
+
+    private void qr(String target, String title, String caption) {
+        side.removeAllViews();
+        side.addView(Ui.lines(Ui.bold(a, title, 14, Ui.TEXT), 2));
+        ImageView q = new ImageView(a);
+        try { q.setImageBitmap(Ui.qr(target, dp(160))); } catch (Exception ignored) { }
+        q.setBackgroundColor(0xFFFFFFFF);
+        q.setPadding(dp(6), dp(6), dp(6), dp(6));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(170), dp(170));
+        lp.setMargins(0, dp(8), 0, dp(6));
+        side.addView(q, lp);
+        side.addView(Ui.text(a, caption, 11, Ui.FAINT));
+    }
+
+    private void onFocus(View v, Runnable r) {
+        v.setOnFocusChangeListener((x, has) -> { if (has) r.run(); });
+        v.setOnClickListener(x -> r.run());
+    }
+
+    private static String maps(String from, String to) {
+        return "https://www.google.com/maps/dir/?api=1&origin=" + Net.enc(from) + "&destination=" + Net.enc(to) + "&travelmode=transit";
+    }
+
+    private void show() {
+        content.removeAllViews();
+        side.removeAllViews();
+        if (data == null) { content.addView(empty("Carico…")); return; }
+        switch (section) {
+            case "work": work(); break;
+            case "smog": smog(); break;
+            case "ps": ps(); break;
+            case "waste": waste(); break;
+            case "speed": speed(); break;
+            default: numbers();
+        }
+    }
+
+    // ---------- tragitto casa-lavoro ----------
+    /** Minuti totali: a piedi + viaggio + attesa media (metà frequenza) + 5 di margine. */
+    private static int total(JSONObject r) {
+        int t = r.optInt("walk", 0) + 5;
+        JSONArray legs = r.optJSONArray("legs");
+        for (int i = 0; legs != null && i < legs.length(); i++) {
+            JSONObject l = legs.optJSONObject(i);
+            t += l.optInt("min") + (l.optInt("every") + 1) / 2;
+        }
+        return t;
+    }
+
+    private View legsView(JSONObject r, boolean back) {
+        LinearLayout c = Ui.col(a);
+        JSONArray legs = r.optJSONArray("legs");
+        if (legs == null) return c;
+        List<JSONObject> list = new ArrayList<>();
+        for (int i = 0; i < legs.length(); i++) list.add(legs.optJSONObject(i));
+        if (back) Collections.reverse(list);
+        for (JSONObject l : list) {
+            boolean h = l.optBoolean("hosp");
+            String from = back ? l.optString("to") : l.optString("from"), to = back ? l.optString("from") : l.optString("to");
+            String s = (h ? "🏥 " : "🚌 ") + "Linea " + l.optString("line") + "   " + from + " → " + to + " · ~" + l.optInt("min") + " min · ogni ~" + l.optInt("every") + "'";
+            TextView t = h ? Ui.bold(a, s, 13, Ui.GREEN) : Ui.text(a, s, 12, Ui.MUTED);
+            c.addView(Ui.oneLine(t));
+        }
+        return c;
+    }
+
+    private void work() {
+        JSONObject c = data.optJSONObject("commute");
+        if (c == null) { content.addView(empty("Tragitto non impostato")); return; }
+        Calendar now = rome();
+        int nowM = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        int wd = now.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY ? 7 : now.get(Calendar.DAY_OF_WEEK) - 1;
+        int startM = mins(c.optString("start", "08:00")), endM = mins(c.optString("end", "16:00"));
+        int target = startM - c.optInt("arriveBefore", 10);
+        String fromDate = c.optString("from");
+        boolean notYet = false;
+        try { notYet = !fromDate.isEmpty() && new SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(fromDate).getTime() > System.currentTimeMillis(); } catch (Exception ignored) { }
+        boolean workday = false;
+        JSONArray ds = c.optJSONArray("days");
+        for (int i = 0; ds != null && i < ds.length(); i++) if (ds.optInt(i) == wd) workday = true;
+
+        content.addView(SportViews.section(a, "🌅 Andata · inizio alle " + c.optString("start") + " → " + c.optString("dest")));
+        content.addView(Ui.text(a, (notYet ? "Dal " + fromDate.substring(8) + "/" + fromDate.substring(5, 7) + "/" + fromDate.substring(0, 4) + " · " : "")
+                + "Orari stimati: frequenza tipica delle linee nell'ora di punta + attesa media + 5 min di margine. Obiettivo: in ospedale alle " + hm(target) + ".", 11, Ui.FAINT));
+        JSONObject strike = data.optJSONObject("strike");
+        if (strike != null) content.addView(Ui.lines(Ui.bold(a, "⚠️ Sciopero ATV: " + strike.optString("title"), 13, Ui.RED), 2));
+        JSONObject rain = data.optJSONObject("rain");
+        if (rain != null && rain.optInt("prob") >= 50) content.addView(Ui.bold(a, "🌧 Pioggia probabile al mattino (" + rain.optInt("prob") + "%): esci 5-10 minuti prima, i bus rallentano.", 12, Ui.ORANGE));
+
+        JSONArray rs = c.optJSONArray("routes");
+        boolean live = workday && !notYet && nowM < startM;
+        for (int i = 0; rs != null && i < rs.length(); i++) {
+            JSONObject r = rs.optJSONObject(i);
+            int leave = target - total(r);
+            LinearLayout k = card(Ui.SURFACE);
+            LinearLayout top = Ui.row(a);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout tt = Ui.col(a);
+            tt.addView(Ui.oneLine(Ui.bold(a, r.optString("name"), 14, Ui.TEXT)));
+            tt.addView(Ui.oneLine(Ui.text(a, r.optString("tag") + " · ~" + total(r) + " min porta a porta", 11, Ui.MUTED)));
+            top.addView(tt, Ui.weightW(1));
+            LinearLayout rt = Ui.col(a);
+            rt.setGravity(Gravity.END);
+            rt.addView(Ui.bold(a, "esci entro " + hm(leave), 16, Ui.ACCENT));
+            if (live) {
+                int left = leave - nowM;
+                rt.addView(Ui.bold(a, left > 0 ? "hai ancora " + left + " min" : "sei in ritardo di " + (-left) + " min", 12, left > 10 ? Ui.GREEN : left > 0 ? Ui.ORANGE : Ui.RED));
+            }
+            top.addView(rt);
+            k.addView(top);
+            k.addView(legsView(r, false));
+            final JSONObject rr = r;
+            onFocus(k, () -> qr(maps(rr.optString("q"), c.optString("destQ")), "📱 Orari veri sul telefono", "Inquadra: Google Maps con i bus da " + rr.optString("q").replace(", Verona", "") + " all'ospedale, in tempo reale."));
+            if (i == 0) qr(maps(r.optString("q"), c.optString("destQ")), "📱 Orari veri sul telefono", "Inquadra: Google Maps con i bus in tempo reale.");
+            add(k);
+        }
+
+        JSONObject tram = c.optJSONObject("tram");
+        if (tram != null) {
+            LinearLayout k = card(0xFF1A1F2B);
+            LinearLayout top = Ui.row(a);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout tt = Ui.col(a);
+            tt.addView(Ui.oneLine(Ui.bold(a, "🚎 " + tram.optString("name"), 14, Ui.TEXT)));
+            tt.addView(Ui.lines(Ui.text(a, tram.optString("note"), 11, Ui.MUTED), 2));
+            top.addView(tt, Ui.weightW(1));
+            LinearLayout rt = Ui.col(a);
+            rt.setGravity(Gravity.END);
+            rt.addView(Ui.badge(a, "NON ANCORA ATTIVA", 0xFF5B2C2C, 0xFFFFB4A9));
+            rt.addView(Ui.bold(a, "stima: esci " + hm(target - total(tram)), 14, Ui.MUTED));
+            top.addView(rt);
+            k.addView(top);
+            k.addView(legsView(tram, false));
+            add(k);
+        }
+
+        content.addView(SportViews.section(a, "🏠 Ritorno · fine turno alle " + c.optString("end")));
+        for (int i = 0; rs != null && i < rs.length(); i++) {
+            JSONObject r = rs.optJSONObject(i);
+            int home = endM + total(r);
+            LinearLayout k = card(Ui.SURFACE);
+            LinearLayout top = Ui.row(a);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            String to = r.optString("id").equals("zev") ? "Alla macchina dai miei" : r.optString("id").equals("pv") ? "A Porta Vescovo" : "A casa (Madonna di Campagna)";
+            top.addView(Ui.oneLine(Ui.bold(a, to, 14, Ui.TEXT)), Ui.weightW(1));
+            top.addView(Ui.bold(a, "arrivo verso " + hm(home), 15, Ui.ACCENT));
+            k.addView(top);
+            k.addView(legsView(r, true));
+            final JSONObject rr = r;
+            onFocus(k, () -> qr(maps(c.optString("destQ"), rr.optString("q")), "📱 Bus del ritorno", "Inquadra: Google Maps dall'ospedale a " + rr.optString("q").replace(", Verona", "") + "."));
+            add(k);
+        }
+        JSONArray tips = c.optJSONArray("tips");
+        for (int i = 0; tips != null && i < tips.length(); i++) content.addView(Ui.text(a, "• " + tips.optString(i), 11, Ui.FAINT));
+    }
+
+    // ---------- antismog e ZTL ----------
+    private static int levelColor(String l) { return "rosso".equals(l) ? Ui.RED : "arancio".equals(l) ? Ui.ORANGE : Ui.GREEN; }
+
+    private void smog() {
+        JSONObject s = data.optJSONObject("smog");
+        if (s != null) {
+            String l = s.optString("level", "verde");
+            LinearLayout k = card(Ui.SURFACE);
+            LinearLayout top = Ui.row(a);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            top.addView(Ui.dot(a, levelColor(l), 22));
+            top.addView(Ui.space(a, 10, 1));
+            LinearLayout tt = Ui.col(a);
+            tt.addView(Ui.bold(a, "Semaforo smog: " + l.toUpperCase(Locale.ITALY) + (s.optBoolean("estimated") ? "  (stima)" : ""), 18, levelColor(l)));
+            tt.addView(Ui.text(a, !s.optBoolean("season") ? "Fuori stagione: nessun blocco fino al 1° ottobre" : s.optBoolean("now") ? "🔴 Blocco in corso adesso" : s.optBoolean("workday") ? "Blocco attivo 8:30-19:30 nei feriali" : "Oggi festivo o weekend: niente blocco", 12, Ui.MUTED));
+            top.addView(tt, Ui.weightW(1));
+            k.addView(top);
+            k.addView(Ui.space(a, 1, 6));
+            k.addView(Ui.bold(a, "Per noi è un problema? " + s.optString("forUs"), 14, Ui.TEXT));
+            k.addView(Ui.text(a, s.optString("current"), 12, Ui.MUTED));
+            k.addView(Ui.text(a, s.optString("hours"), 11, Ui.FAINT));
+            add(k);
+            JSONArray cars = s.optJSONArray("cars");
+            for (int i = 0; cars != null && i < cars.length(); i++) {
+                JSONObject v = cars.optJSONObject(i);
+                LinearLayout r = Ui.row(a);
+                r.setGravity(Gravity.CENTER_VERTICAL);
+                r.setPadding(dp(12), dp(6), dp(12), dp(6));
+                Ui.focusable(r, 10, Ui.SURFACE);
+                String spec = v.optString("fuel").isEmpty() ? "alimentazione ?" : v.optString("fuel") + (v.isNull("euro") ? "" : " Euro " + v.optInt("euro")) + (v.optBoolean("guess") ? " (da confermare)" : "");
+                r.addView(Ui.oneLine(Ui.bold(a, ("moto".equals(v.optString("kind")) ? "🛵 " : "🚗 ") + v.optString("name") + "  ·  " + spec, 13, Ui.TEXT)), Ui.weightW(1));
+                r.addView(Ui.bold(a, v.optString("text"), 12, v.isNull("blocked") ? Ui.ORANGE : v.optBoolean("blocked") ? Ui.RED : Ui.GREEN));
+                add(r);
+            }
+            String est = "Stima dai dati PM10: " + s.optInt("streak") + " giorni di fila sopra 50 µg/m³ (4 = arancio, 10 = rosso).";
+            JSONObject n = s.optJSONObject("news");
+            if (n != null) est += "  Ultima notizia: " + n.optString("title") + " (" + n.optString("src") + ")";
+            content.addView(Ui.lines(Ui.text(a, est, 11, Ui.FAINT), 3));
+            JSONObject rules = s.optJSONObject("rules");
+            if (rules != null) {
+                content.addView(SportViews.section(a, "Cosa vale per ogni colore"));
+                for (String c : new String[]{"verde", "arancio", "rosso"}) content.addView(Ui.text(a, "● " + c + ": " + rules.optString(c), 11, levelColor(c)));
+            }
+        }
+        JSONObject z = data.optJSONObject("ztl");
+        if (z != null) {
+            content.addView(SportViews.section(a, "🏛 " + z.optString("title")));
+            LinearLayout k = card(Ui.SURFACE);
+            k.addView(Ui.bold(a, z.optString("forUs"), 14, Ui.ACCENT));
+            JSONArray ls = z.optJSONArray("lines");
+            for (int i = 0; ls != null && i < ls.length(); i++) k.addView(Ui.text(a, "• " + ls.optString(i), 12, Ui.MUTED));
+            add(k);
+        }
+        qr("https://www.comune.verona.it/", "📱 Comune di Verona", "Inquadra per le ordinanze ufficiali su smog e ZTL.");
+    }
+
+    // ---------- pronto soccorso e guardia medica ----------
+    private static double km(double la1, double lo1, double la2, double lo2) {
+        double r = Math.PI / 180, dl = (la2 - la1) * r, dn = (lo2 - lo1) * r;
+        double h = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(dn / 2) * Math.sin(dn / 2);
+        return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+    }
+
+    private void ps() {
+        JSONObject g = data.optJSONObject("guardia");
+        LinearLayout gk = card(0xFF14261F);
+        gk.addView(Ui.bold(a, "👩‍⚕️ Guardia medica · 116117", 17, Ui.GREEN));
+        JSONArray gl = g != null ? g.optJSONArray("lines") : null;
+        for (int i = 0; gl != null && i < gl.length(); i++) gk.addView(Ui.text(a, "• " + gl.optString(i), 12, Ui.MUTED));
+        onFocus(gk, () -> qr("tel:116117", "📞 116117", "Inquadra col telefono per chiamare la guardia medica."));
+        add(gk);
+        qr("tel:116117", "📞 116117", "Inquadra col telefono per chiamare la guardia medica.");
+        content.addView(SportViews.section(a, "🏥 Pronto soccorso più vicini"));
+        JSONArray ps = data.optJSONArray("ps");
+        List<JSONObject> list = new ArrayList<>();
+        for (int i = 0; ps != null && i < ps.length(); i++) list.add(ps.optJSONObject(i));
+        Collections.sort(list, (x, y) -> Double.compare(km(Config.LAT, Config.LON, x.optDouble("lat"), x.optDouble("lon")), km(Config.LAT, Config.LON, y.optDouble("lat"), y.optDouble("lon"))));
+        for (JSONObject p : list) {
+            double d = km(Config.LAT, Config.LON, p.optDouble("lat"), p.optDouble("lon"));
+            LinearLayout r = Ui.row(a);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.setPadding(dp(12), dp(8), dp(12), dp(8));
+            Ui.focusable(r, 10, Ui.SURFACE);
+            LinearLayout t = Ui.col(a);
+            t.addView(Ui.oneLine(Ui.bold(a, p.optString("name"), 14, Ui.TEXT)));
+            t.addView(Ui.oneLine(Ui.text(a, p.optString("sub") + " · " + p.optString("kind"), 11, Ui.MUTED)));
+            r.addView(t, Ui.weightW(1));
+            r.addView(Ui.bold(a, String.format(Locale.ITALY, "%.1f km", d), 14, Ui.ACCENT));
+            final String dest = p.optDouble("lat") + "," + p.optDouble("lon");
+            onFocus(r, () -> qr("https://www.google.com/maps/dir/?api=1&destination=" + dest + "&travelmode=driving", "🧭 " + p.optString("name"), "Inquadra per la strada con Maps."));
+            add(r);
+        }
+        content.addView(Ui.text(a, "Attese in tempo reale: app regionale \"Info Pronto Soccorso\" del Veneto (aggiornata ogni 5 minuti). In caso di urgenza chiama il 112/118.", 11, Ui.FAINT));
+    }
+
+    // ---------- rifiuti ----------
+    private void waste() {
+        JSONObject w = data.optJSONObject("waste");
+        JSONArray pl = w != null ? w.optJSONArray("places") : null;
+        boolean evening = w != null && w.optBoolean("evening");
+        for (int i = 0; pl != null && i < pl.length(); i++) {
+            JSONObject p = pl.optJSONObject(i);
+            content.addView(SportViews.section(a, "♻️ " + p.optString("label")));
+            LinearLayout k = card(Ui.SURFACE);
+            if (!p.optBoolean("set")) {
+                k.addView(Ui.text(a, "Giorni non ancora inseriti: dimmeli e li aggiungo.", 13, Ui.MUTED));
+            } else {
+                String tm = p.optString("tomorrow"), td = p.optString("today");
+                if (!tm.isEmpty()) k.addView(Ui.bold(a, (evening ? "🌙 Stasera fuori il bidone: domani " : "Domani passa: ") + tm, 17, Ui.ACCENT));
+                if (!td.isEmpty()) k.addView(Ui.bold(a, "Oggi è passato/passa: " + td, 13, Ui.GREEN));
+                if (tm.isEmpty() && td.isEmpty()) k.addView(Ui.text(a, "Né oggi né domani ci sono ritiri.", 13, Ui.MUTED));
+                JSONArray wk = p.optJSONArray("week");
+                StringBuilder sb = new StringBuilder();
+                for (int j = 0; wk != null && j < wk.length(); j++) sb.append(j > 0 ? "   ·   " : "").append(wk.optJSONObject(j).optString("day")).append(": ").append(wk.optJSONObject(j).optString("what"));
+                k.addView(Ui.text(a, sb.toString(), 12, Ui.MUTED));
+            }
+            add(k);
+        }
+        if (w != null) content.addView(Ui.text(a, w.optString("hint") + (Config.GENITORI ? "" : " La sera prima, verso le 19, ti arriva anche un promemoria su Telegram."), 11, Ui.FAINT));
+    }
+
+    // ---------- autovelox ----------
+    private void speed() {
+        JSONObject s = data.optJSONObject("speed");
+        JSONArray l = s != null ? s.optJSONArray("list") : null;
+        if (l == null || l.length() == 0) content.addView(empty("Nessuna notizia di controlli negli ultimi giorni"));
+        SimpleDateFormat f = new SimpleDateFormat("EEE d MMM", Locale.ITALY);
+        for (int i = 0; l != null && i < l.length(); i++) {
+            JSONObject it = l.optJSONObject(i);
+            LinearLayout k = card(Ui.SURFACE);
+            k.addView(Ui.lines(Ui.bold(a, "📸 " + it.optString("title"), 13, Ui.TEXT), 2));
+            k.addView(Ui.text(a, it.optString("src") + " · " + f.format(new Date(it.optLong("at"))), 11, Ui.MUTED));
+            final String link = it.optString("link");
+            onFocus(k, () -> qr(link, "📱 Leggi sul telefono", "Inquadra per aprire l'articolo con l'elenco."));
+            add(k);
+        }
+        if (s != null) content.addView(Ui.text(a, s.optString("note"), 11, Ui.FAINT));
+    }
+
+    // ---------- numeri utili ----------
+    private void numbers() {
+        JSONArray n = data.optJSONArray("numbers");
+        for (int i = 0; n != null && i < n.length(); i++) {
+            JSONObject x = n.optJSONObject(i);
+            LinearLayout r = Ui.row(a);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.setPadding(dp(12), dp(7), dp(12), dp(7));
+            Ui.focusable(r, 10, Ui.SURFACE);
+            LinearLayout t = Ui.col(a);
+            t.addView(Ui.oneLine(Ui.bold(a, x.optString("name"), 14, Ui.TEXT)));
+            if (!x.optString("note").isEmpty()) t.addView(Ui.oneLine(Ui.text(a, x.optString("note"), 11, Ui.MUTED)));
+            r.addView(t, Ui.weightW(1));
+            String tel = x.optString("tel");
+            r.addView(Ui.bold(a, pretty(tel), 17, Ui.ACCENT));
+            onFocus(r, () -> qr("tel:" + tel, "📞 " + x.optString("name"), "Inquadra col telefono per chiamare " + pretty(tel) + "."));
+            if (i == 0) qr("tel:" + tel, "📞 " + x.optString("name"), "Inquadra col telefono per chiamare.");
+            add(r);
+        }
+    }
+
+    private static String pretty(String t) {
+        if (t.startsWith("800") && t.length() == 9) return t.substring(0, 3) + " " + t.substring(3, 6) + " " + t.substring(6);
+        if (t.startsWith("045") && t.length() > 6) return "045 " + t.substring(3);
+        return t;
+    }
+}

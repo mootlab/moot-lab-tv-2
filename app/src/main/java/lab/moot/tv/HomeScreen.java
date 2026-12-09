@@ -229,8 +229,6 @@ public class HomeScreen extends Screen {
         addChip(sc, "Film e musica", () -> a.open(new FunScreen(a)));
         addChip(sc, "Cucina", () -> a.open(new KitchenScreen(a)));
         if (!Config.GENITORI) addChip(sc, "Fotografia", () -> a.open(new PhotoScreen(a)));
-        addChip(sc, "🍕 Pizza", () -> a.open(new PizzaScreen(a)));
-        addChip(sc, "💊 Farmacie", () -> a.open(new PharmacyScreen(a)));
         addChip(sc, "🎮 Giochi", () -> a.open(new GamesScreen(a)));
         addChip(sc, "Gaming", () -> a.open(new GamingScreen(a)));
         if (!Config.GENITORI) addChip(sc, "Nerd", () -> a.open(new NerdScreen(a)));

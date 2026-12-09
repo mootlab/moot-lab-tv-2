@@ -1,0 +1,264 @@
+// Utili in città (Verona Live): antismog e ZTL, pronto soccorso e guardia medica, rifiuti, autovelox,
+// numeri utili, tragitto casa-lavoro e tabellone treni via proxy. I dati personali (tragitto, giorni
+// dei rifiuti, veicoli) stanno solo nel KV, mai nel codice.
+
+const ROME = "Europe/Rome";
+
+function romeParts(d = new Date()) {
+  const f = new Intl.DateTimeFormat("en-GB", { timeZone: ROME, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hour12: false });
+  const p = Object.fromEntries(f.formatToParts(d).map((x) => [x.type, x.value]));
+  const wd = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }[p.weekday];
+  return { y: +p.year, m: +p.month, d: +p.day, hh: +p.hour % 24, mm: +p.minute, wd, iso: `${p.year}-${p.month}-${p.day}` };
+}
+
+function easter(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(Date.UTC(y, month - 1, day));
+}
+
+function holiday(p) {
+  const md = String(p.m).padStart(2, "0") + "-" + String(p.d).padStart(2, "0");
+  if (["01-01", "01-06", "04-25", "05-01", "06-02", "08-15", "11-01", "12-08", "12-25", "12-26", "05-21"].includes(md)) return true; // 21/5 San Zeno, patrono
+  const e = easter(p.y);
+  e.setUTCDate(e.getUTCDate() + 1);
+  return e.getUTCMonth() + 1 === p.m && e.getUTCDate() === p.d;
+}
+
+async function gnews(q, days) {
+  try {
+    const r = await fetch("https://news.google.com/rss/search?q=" + encodeURIComponent(q + " when:" + days + "d") + "&hl=it&gl=IT&ceid=IT:it", { cf: { cacheTtl: 900 } });
+    const x = await r.text();
+    const out = [];
+    for (const m of x.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+      const g = (t) => ((m[1].match(new RegExp("<" + t + "[^>]*>([\\s\\S]*?)</" + t + ">")) || [])[1] || "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
+      let title = g("title");
+      const src = g("source");
+      if (src && title.endsWith(" - " + src)) title = title.slice(0, -(src.length + 3));
+      out.push({ title, link: g("link"), src, at: Date.parse(g("pubDate")) || 0 });
+    }
+    return out.sort((a, b) => b.at - a.at);
+  } catch (e) { return []; }
+}
+
+// ---------- antismog ----------
+const SMOG_RULES = {
+  verde: "Fermi lun-ven 8:30-19:30: benzina Euro 0-1, diesel Euro 0-4, GPL/metano Euro 0-1, moto Euro 0",
+  arancio: "Fermi lun-ven 8:30-19:30: benzina, GPL e metano Euro 0-2, diesel auto Euro 0-5, diesel merci Euro 0-4",
+  rosso: "Come arancio, in più i diesel merci fino a Euro 5 (e stop a riscaldamento a legna ≤ 3 stelle)",
+};
+
+function blocked(v, level) {
+  const fuel = String(v.fuel || "").toLowerCase();
+  const e = v.euro;
+  if (!fuel || e == null) return null; // non so
+  if (v.kind === "moto") return e <= 0;
+  const diesel = fuel.includes("diesel") || fuel.includes("gasolio");
+  const gas = fuel.includes("gpl") || fuel.includes("metano");
+  if (level === "verde") return diesel ? e <= 4 : e <= 1;
+  return diesel ? e <= 5 : e <= 2; // arancio e rosso per le auto
+}
+
+async function smog(env, family) {
+  const p = romeParts();
+  const season = p.m >= 10 || p.m <= 4;
+  const workday = p.wd <= 5 && !holiday(p);
+  const hm = p.hh * 100 + p.mm;
+  const now = season && workday && hm >= 830 && hm < 1930;
+  // stima ARPAV: giorni consecutivi sopra 50 µg/m³ di PM10 (4 = arancio, 10 = rosso)
+  let est = "verde", streak = 0, days = [];
+  try {
+    const r = await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=45.4384&longitude=10.9916&hourly=pm10&past_days=14&forecast_days=2&timezone=Europe%2FRome", { cf: { cacheTtl: 1800 } });
+    const j = await r.json();
+    const by = {};
+    (j.hourly?.time || []).forEach((t, i) => { const v = j.hourly.pm10[i]; if (v != null) (by[t.slice(0, 10)] ||= []).push(v); });
+    days = Object.keys(by).sort().map((d) => ({ d, v: Math.round(by[d].reduce((s, x) => s + x, 0) / by[d].length) }));
+    const upto = days.filter((x) => x.d <= p.iso);
+    for (let i = upto.length - 1; i >= 0 && upto[i].v > 50; i--) streak++;
+    est = streak >= 10 ? "rosso" : streak >= 4 ? "arancio" : "verde";
+  } catch (e) { }
+  // conferma dalle notizie (il Comune e i giornali riportano il semaforo ARPAV)
+  let news = null;
+  const items = await gnews("Verona smog PM10 semaforo OR allerta OR livello", 5);
+  for (const it of items) {
+    const t = it.title.toLowerCase();
+    if (!/verona/.test(t) || !/(pm10|smog|semaforo|allerta|polveri)/.test(t)) continue;
+    const lv = /rosso|livello 2/.test(t) ? "rosso" : /arancio|livello 1/.test(t) ? "arancio" : /verde|rientr|revoc|cessat/.test(t) ? "verde" : null;
+    if (lv) { news = { level: lv, title: it.title, src: it.src, at: it.at }; break; }
+  }
+  const level = news && Date.now() - news.at < 4 * 86400000 ? news.level : est;
+  const cars = family ? [] : ((await env.KV.get("veicoli", "json")) || []);
+  const verdict = cars.map((v) => {
+    const b = blocked(v, level);
+    return { name: v.name, kind: v.kind, fuel: v.fuel || "", euro: v.euro, guess: !!v.guess, blocked: b,
+      text: b == null ? "dimmi alimentazione e classe Euro" : b ? (season ? "❌ fermo nelle ore del blocco" : "❌ sarebbe fermo (fuori stagione ora)") : "✅ può circolare" };
+  });
+  const anyBlocked = verdict.some((v) => v.blocked === true);
+  const unknown = verdict.some((v) => v.blocked == null);
+  const forUs = !season ? "Ora non ci sono blocchi: le limitazioni valgono dal 1° ottobre al 30 aprile."
+    : anyBlocked ? "Sì, oggi qualche nostro mezzo è fermo nelle ore del blocco: guarda sotto."
+    : unknown ? "Lo scooter va. Per le auto mi servono alimentazione e classe Euro per dirtelo con certezza."
+    : "No, per noi oggi nessun problema: tutti i nostri mezzi possono circolare.";
+  return { level, estimated: !(news && Date.now() - news.at < 4 * 86400000), streak, days: days.slice(-9), news, season, workday, now, rules: SMOG_RULES, current: SMOG_RULES[level], cars: verdict, forUs,
+    hours: "Lun-ven 8:30-19:30, festivi esclusi · 1 ottobre - 30 aprile · stazione ARPAV di riferimento: Giarol Grande",
+    source: "https://www.comune.verona.it/" };
+}
+
+const ZTL = {
+  title: "ZTL Città Antica",
+  lines: [
+    "Niente più fasce libere dal 28 ottobre 2024: con l'auto si entra solo con permesso o prenotazione (app Tap&Park o portale Citypass, max 4 ingressi al mese).",
+    "Prenotabile lun-ven 10-18 e 20-23 · sabato e festivi 10-13:30.",
+    "Moto, scooter e ciclomotori entrano liberi (ma non sulle nuove corsie riservate di Piazza Bra).",
+    "Nuovi varchi in sanzione: Piazza Bra, Ponte Aleardi, Ponte Navi, Via San Paolo (dal 21/9/2026) e ZTL Santo Stefano a Veronetta (dal 19/10/2026).",
+    "Multa per ingresso senza permesso: da 83 a 332 € più spese.",
+  ],
+  forUs: "Per noi: con il Beverly entri; con Mitsubishi e Fiesta in centro serve prenotare l'ingresso.",
+};
+
+const PS = [
+  { name: "Pronto Soccorso Borgo Trento", sub: "Ospedale Maggiore · P.le Stefani 1", lat: 45.4498, lon: 10.9928, tel: "", kind: "Generale · trauma center" },
+  { name: "Pronto Soccorso Pediatrico", sub: "Ospedale della Donna e del Bambino · Borgo Trento", lat: 45.4489, lon: 10.9912, tel: "", kind: "Bambini" },
+  { name: "Pronto Soccorso Borgo Roma", sub: "Policlinico G.B. Rossi · P.le Scuro 10", lat: 45.4036, lon: 10.9997, tel: "", kind: "Generale" },
+  { name: "Pronto Soccorso Negrar", sub: "IRCCS Sacro Cuore Don Calabria", lat: 45.5268, lon: 10.9427, tel: "", kind: "Generale" },
+];
+
+const GUARDIA = {
+  lines: [
+    "Guardia medica (continuità assistenziale): chiama il 116117, gratuito e attivo 24 ore su 24 in tutto il Veneto.",
+    "Il medico di guardia copre le notti feriali (20-8), il weekend e i festivi; ti consiglia, ti visita o ti manda dove serve.",
+    "Farmaco Pronto 045 509892: consegna a casa i farmaci prescritti dalla guardia medica (notti feriali e weekend).",
+    "Per un'urgenza vera: 112 o 118, non aspettare.",
+  ],
+};
+
+const NUMBERS = [
+  { name: "Emergenze", tel: "112", note: "Numero unico, sempre" },
+  { name: "Ambulanza", tel: "118", note: "Verona Emergenza" },
+  { name: "Guardia medica", tel: "116117", note: "24 ore, gratuito" },
+  { name: "Vigili del Fuoco", tel: "115", note: "" },
+  { name: "Polizia", tel: "113", note: "" },
+  { name: "Polizia Locale Verona", tel: "0458078411", note: "tasto 1 per le emergenze" },
+  { name: "Farmaco Pronto", tel: "045509892", note: "farmaci della guardia medica a casa" },
+  { name: "Acque Veronesi · guasti", tel: "800734300", note: "pronto intervento, sempre" },
+  { name: "Acque Veronesi · info", tel: "800735300", note: "lun-ven 8-20, sab 8-13" },
+  { name: "Comune di Verona · URP", tel: "800202525", note: "lun-ven 9-13, mar e gio 15-17" },
+  { name: "Sportello Sì (servizi sociali)", tel: "800085570", note: "lun-ven 9-13" },
+];
+
+const WD = ["", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
+
+async function waste(env, family) {
+  const all = (await env.KV.get("rifiuti", "json")) || {};
+  const p = romeParts();
+  const tomorrow = (p.wd % 7) + 1;
+  const mk = (who, label) => {
+    const m = all[who] || {};
+    const week = Object.keys(m).sort((a, b) => ((+a + 6) % 7) - ((+b + 6) % 7)).map((d) => ({ wd: +d, day: WD[+d], what: m[d] }));
+    return { who, label, week, today: m[p.wd] || "", tomorrow: m[tomorrow] || "", set: week.length > 0 };
+  };
+  const out = family ? [mk("genitori", "A casa vostra")] : [mk("casa", "A casa nostra"), mk("genitori", "Dai miei")];
+  // AMIA: i bidoni si espongono la sera prima
+  const evening = p.hh >= 17;
+  return { places: out, evening, hint: "Bidoni fuori la sera prima del ritiro." };
+}
+
+async function speed() {
+  const a = await gnews("autovelox Verona", 8);
+  const b = await gnews("autovelox Veneto postazioni settimana", 8);
+  const seen = new Set(), list = [];
+  for (const it of [...a, ...b]) {
+    const k = it.title.toLowerCase().slice(0, 60);
+    if (seen.has(k) || !/autovelox|velocit|tutor|telelaser/i.test(it.title)) continue;
+    seen.add(k);
+    list.push(it);
+  }
+  return { list: list.slice(0, 12), note: "La Polizia Stradale pubblica ogni settimana le postazioni mobili (A4, A22, statali); la Polizia Locale può aggiungere controlli in città. Rispetta i limiti sempre." };
+}
+
+async function strike() {
+  const it = await gnews("sciopero ATV Verona autobus", 7);
+  const s = it.find((x) => /sciopero/i.test(x.title) && /atv|verona|bus|trasport/i.test(x.title));
+  return s ? { title: s.title, src: s.src, at: s.at } : null;
+}
+
+async function rainMorning() {
+  try {
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=45.44&longitude=11.0&hourly=precipitation_probability,precipitation&forecast_days=2&timezone=Europe%2FRome", { cf: { cacheTtl: 1800 } });
+    const j = await r.json();
+    const p = romeParts();
+    const target = p.hh >= 9 ? (() => { const d = new Date(Date.now() + 86400000); return romeParts(d).iso; })() : p.iso;
+    let max = 0;
+    (j.hourly?.time || []).forEach((t, i) => { if (t.startsWith(target) && +t.slice(11, 13) >= 6 && +t.slice(11, 13) <= 8) max = Math.max(max, j.hourly.precipitation_probability[i] || 0); });
+    return { day: target, prob: max };
+  } catch (e) { return null; }
+}
+
+export async function cityApi(env, family) {
+  const key = "city_cache_" + (family ? "f" : "o");
+  const c = await env.KV.get(key, "json");
+  if (c && Date.now() - c.at < 10 * 60000) return c;
+  const [sm, ws, sp, st, rain] = await Promise.all([smog(env, family), waste(env, family), speed(), strike(), rainMorning()]);
+  const commute = family ? null : await env.KV.get("commute", "json");
+  const out = { at: Date.now(), smog: sm, ztl: ZTL, ps: PS, guardia: GUARDIA, numbers: NUMBERS, waste: ws, speed: sp, commute, strike: st, rain };
+  await env.KV.put(key, JSON.stringify(out), { expirationTtl: 3600 });
+  return out;
+}
+
+/** Promemoria Telegram la sera prima del ritiro (19:00-19:59, una volta). */
+export async function wasteReminder(env, tgSend) {
+  const p = romeParts();
+  if (p.hh !== 19) return;
+  const flag = "waste_sent_" + p.iso;
+  if (await env.KV.get(flag)) return;
+  const all = (await env.KV.get("rifiuti", "json")) || {};
+  const tomorrow = (p.wd % 7) + 1;
+  const what = (all.casa || {})[tomorrow];
+  if (!what) return;
+  await env.KV.put(flag, "1", { expirationTtl: 86400 });
+  await tgSend(env, "♻️ Stasera fuori il bidone: domani " + WD[tomorrow] + " passa " + what);
+}
+
+// ---------- treni: proxy di Viaggiatreno con l'ora di Roma ----------
+const STATIONS = { pn: "VERONA PORTA NUOVA", pv: "VERONA PORTA VESCOVO" };
+async function stationCode(env, name) {
+  const k = "vt_code_" + name.replace(/ /g, "_");
+  const c = await env.KV.get(k);
+  if (c) return c;
+  try {
+    const r = await fetch("https://www.viaggiatreno.it/infomobilita/resteasy/viaggiatreno/autocompletaStazione/" + encodeURIComponent(name), { headers: { "user-agent": "Mozilla/5.0 (MootLab TV)" } });
+    for (const line of (await r.text()).split("\n")) {
+      const [n, code] = line.split("|");
+      if (n && code && n.trim().toUpperCase() === name) { await env.KV.put(k, code.trim()); return code.trim(); }
+    }
+  } catch (e) { }
+  return name === STATIONS.pn ? "S02430" : null;
+}
+export async function trainsApi(env, st) {
+  const code = await stationCode(env, STATIONS[st] || STATIONS.pn);
+  if (!code) return { at: Date.now(), dep: [], arr: [], ok: false };
+  const key = "trains_" + code;
+  const c = await env.KV.get(key, "json");
+  if (c && Date.now() - c.at < 45000) return c;
+  const d = new Date();
+  const p = romeParts(d);
+  const off = (() => { const u = new Date(d.toLocaleString("en-US", { timeZone: "UTC" })), r = new Date(d.toLocaleString("en-US", { timeZone: ROME })); return Math.round((r - u) / 3600000); })();
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], mons = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const local = new Date(Date.UTC(p.y, p.m - 1, p.d, p.hh, p.mm));
+  const pad = (n) => String(n).padStart(2, "0");
+  const when = `${days[local.getUTCDay()]} ${mons[p.m - 1]} ${pad(p.d)} ${p.y} ${pad(p.hh)}:${pad(p.mm)}:00 GMT+0${off}00`;
+  const base = "https://www.viaggiatreno.it/infomobilita/resteasy/viaggiatreno/";
+  const get = async (k) => {
+    try {
+      const r = await fetch(base + k + "/" + code + "/" + encodeURIComponent(when), { headers: { "user-agent": "Mozilla/5.0 (MootLab TV)" } });
+      if (!r.ok) return null;
+      return await r.json();
+    } catch (e) { return null; }
+  };
+  const [dep, arr] = await Promise.all([get("partenze"), get("arrivi")]);
+  if (!dep && !arr && c) return { ...c, stale: true };
+  const out = { at: Date.now(), dep: dep || [], arr: arr || [], ok: !!(dep || arr) };
+  if (out.ok) await env.KV.put(key, JSON.stringify(out), { expirationTtl: 600 });
+  return out;
+}

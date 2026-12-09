@@ -60,6 +60,13 @@ public class TrafficScreen extends Screen {
         tbar.addView(Ui.chip(a, "💊 Farmacie di turno", v -> a.open(new PharmacyScreen(a))));
         tbar.addView(Ui.space(a, 8, 1));
         tbar.addView(Ui.chip(a, "🍕 Pizza a casa", v -> a.open(new PizzaScreen(a))));
+        tbar.addView(Ui.space(a, 8, 1));
+        tbar.addView(Ui.chip(a, "🧭 Utili in città", v -> a.open(new CityScreen(a, "smog"))));
+        if (!Config.GENITORI) {
+            tbar.addView(Ui.space(a, 8, 1));
+            tbar.addView(Ui.chip(a, "🚌 Al lavoro", v -> a.open(new CityScreen(a, "work"))));
+        }
+        Ui.equal(tbar);
         main.addView(tbar);
         main.addView(Ui.space(a, 1, 6));
         main.addView(works());
