@@ -202,6 +202,13 @@ public class CityScreen extends Screen {
         content.addView(SportViews.section(a, "🌅 Andata · inizio alle " + c.optString("start") + " → " + c.optString("dest")));
         content.addView(Ui.text(a, (notYet ? "Dal " + fromDate.substring(8) + "/" + fromDate.substring(5, 7) + "/" + fromDate.substring(0, 4) + " · " : "")
                 + "Orari stimati: frequenza tipica delle linee nell'ora di punta + attesa media + 5 min di margine. Obiettivo: in ospedale alle " + hm(target) + ".", 11, Ui.FAINT));
+        JSONObject sm = data.optJSONObject("smog");
+        if (sm != null && sm.optBoolean("season") && !"verde".equals(sm.optString("level"))) {
+            JSONArray cs = sm.optJSONArray("cars");
+            boolean dieselStop = false;
+            for (int i = 0; cs != null && i < cs.length(); i++) if (cs.optJSONObject(i).optBoolean("blocked") && !"genitori".equals(cs.optJSONObject(i).optString("who"))) dieselStop = true;
+            if (dieselStop) content.addView(Ui.lines(Ui.bold(a, "🚫 Semaforo " + sm.optString("level") + ": Mitsubishi e Fiesta ferme 8:30-19:30. Se vai in macchina dai tuoi prima delle 8:30 puoi lasciarla lì, ma al ritorno delle 15:42 non potresti guidarla: oggi meglio Beverly o bus da casa.", 12, Ui.ORANGE), 3));
+        }
         JSONObject strike = data.optJSONObject("strike");
         if (strike != null) content.addView(Ui.lines(Ui.bold(a, "⚠️ Sciopero ATV: " + strike.optString("title"), 13, Ui.RED), 2));
         JSONObject rain = data.optJSONObject("rain");
@@ -304,7 +311,11 @@ public class CityScreen extends Screen {
                 r.setPadding(dp(12), dp(6), dp(12), dp(6));
                 Ui.focusable(r, 10, Ui.SURFACE);
                 String spec = v.optString("fuel").isEmpty() ? "alimentazione ?" : v.optString("fuel") + (v.isNull("euro") ? "" : " Euro " + v.optInt("euro")) + (v.optBoolean("guess") ? " (da confermare)" : "");
-                r.addView(Ui.oneLine(Ui.bold(a, ("moto".equals(v.optString("kind")) ? "🛵 " : "🚗 ") + v.optString("name") + "  ·  " + spec, 13, Ui.TEXT)), Ui.weightW(1));
+                LinearLayout vt = Ui.col(a);
+                vt.addView(Ui.oneLine(Ui.bold(a, ("moto".equals(v.optString("kind")) ? "🛵 " : "🚗 ") + v.optString("name") + "  ·  " + spec, 13, Ui.TEXT)));
+                String sub = v.optString("rule") + (v.optString("note").isEmpty() ? "" : " · " + v.optString("note"));
+                if (!sub.trim().isEmpty()) vt.addView(Ui.oneLine(Ui.text(a, sub, 10, Ui.FAINT)));
+                r.addView(vt, Ui.weightW(1));
                 r.addView(Ui.bold(a, v.optString("text"), 12, v.isNull("blocked") ? Ui.ORANGE : v.optBoolean("blocked") ? Ui.RED : Ui.GREEN));
                 add(r);
             }

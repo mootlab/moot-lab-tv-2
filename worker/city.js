@@ -88,16 +88,19 @@ async function smog(env, family) {
     if (lv) { news = { level: lv, title: it.title, src: it.src, at: it.at }; break; }
   }
   const level = news && Date.now() - news.at < 4 * 86400000 ? news.level : est;
-  const cars = family ? [] : ((await env.KV.get("veicoli", "json")) || []);
+  const cars = ((await env.KV.get("veicoli", "json")) || []).filter((v) => !family || v.who === "genitori");
   const verdict = cars.map((v) => {
     const b = blocked(v, level);
-    return { name: v.name, kind: v.kind, fuel: v.fuel || "", euro: v.euro, guess: !!v.guess, blocked: b,
+    const atOrange = blocked(v, "arancio");
+    return { name: v.name, kind: v.kind, fuel: v.fuel || "", euro: v.euro, guess: !!v.guess, blocked: b, note: v.note || "", who: v.who || "",
+      rule: b == null ? "" : atOrange ? (blocked(v, "verde") ? "ferma con ogni colore" : "va col verde, ferma con arancio e rosso") : "va sempre",
       text: b == null ? "dimmi alimentazione e classe Euro" : b ? (season ? "❌ fermo nelle ore del blocco" : "❌ sarebbe fermo (fuori stagione ora)") : "✅ può circolare" };
   });
   const anyBlocked = verdict.some((v) => v.blocked === true);
   const unknown = verdict.some((v) => v.blocked == null);
+  const stopped = verdict.filter((v) => v.blocked === true).map((v) => v.name.split(" (")[0]);
   const forUs = !season ? "Ora non ci sono blocchi: le limitazioni valgono dal 1° ottobre al 30 aprile."
-    : anyBlocked ? "Sì, oggi qualche nostro mezzo è fermo nelle ore del blocco: guarda sotto."
+    : anyBlocked ? "Sì: " + stopped.join(" e ") + (stopped.length > 1 ? " sono ferme" : " è ferma") + " lun-ven 8:30-19:30. " + (family ? "" : "Usa il Beverly o il bus; parcheggiate prima delle 8:30 possono restare ferme, ma non guidarle fino alle 19:30.")
     : unknown ? "Lo scooter va. Per le auto mi servono alimentazione e classe Euro per dirtelo con certezza."
     : "No, per noi oggi nessun problema: tutti i nostri mezzi possono circolare.";
   return { level, estimated: !(news && Date.now() - news.at < 4 * 86400000), streak, days: days.slice(-9), news, season, workday, now, rules: SMOG_RULES, current: SMOG_RULES[level], cars: verdict, forUs,
