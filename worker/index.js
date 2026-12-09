@@ -70,7 +70,7 @@ export default {
       if (reqKey && reqKey !== env.APP_KEY && !family && !url.pathname.startsWith("/tg/")) await env.KV.put(badKey, String(n + 1), { expirationTtl: 3700 });
     }
     if (family) {
-      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/api/games", "/api/version", "/api/status", "/api/visits", "/impostazioni/calendario", "/impostazioni/calendario/api", "/impostazioni/album", "/impostazioni/album/api", "/api/album", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
+      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/api/games", "/api/version", "/api/status", "/api/visits", "/impostazioni/calendario", "/impostazioni/calendario/api", "/impostazioni/album", "/impostazioni/album/api", "/api/album", "/api/pharmacies", "/api/pizze", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
       if (!ok) return new Response("Non disponibile in questa versione", { status: 404 });
       env = new Proxy(env, { get: (t, p) => (p === "APP_KEY" ? famKey : p === "FAMILY" ? true : p === "__realKey" ? t.APP_KEY : t[p]) });
     }
@@ -213,6 +213,17 @@ export default {
       const cached = await env.KV.get("portscan:" + ip, "json");
       if (cached && Date.now() - cached.at < 30 * 60000) return json(cached);
       return json(await portScan(ip, env));
+    }
+
+    // ---- farmacie di turno (Federfarma Verona) e pizzerie di casa
+    if (url.pathname === "/api/pharmacies") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      const lat = +url.searchParams.get("lat") || 45.43, lon = +url.searchParams.get("lon") || 11.04;
+      return json(await pharmacies(env, lat, lon));
+    }
+    if (url.pathname === "/api/pizze") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      return json((await env.KV.get("pizze", "json")) || { list: [] });
     }
 
     if (url.pathname === "/api/air") {
@@ -2047,4 +2058,40 @@ async function up(list){const fs=[...list].filter(f=>/^image\\//.test(f.type)||/
 for(let i=0;i<fs.length;i++){m("Carico "+(i+1)+" di "+fs.length+"…");try{const b=await shrink(fs[i]);if(!b){ko++;continue}const r=await fetch("/impostazioni/album/api?key="+encodeURIComponent(K)+"&name="+encodeURIComponent(fs[i].name),{method:"POST",headers:{"content-type":"image/jpeg"},body:b});if(r.ok)ok++;else{ko++;const j=await r.json().catch(()=>({}));if(j.error){m(j.error);break}}}catch(e){ko++}pg.value=i+1}
 m("✓ Caricate "+ok+" foto"+(ko?" ("+ko+" non riuscite, ad es. formati non supportati)":""));setTimeout(()=>location.reload(),1500)}
 document.getElementById("dir").onchange=e=>up(e.target.files);document.getElementById("files").onchange=e=>up(e.target.files);</script></body></html>`;
+}
+
+
+// ------------------------------------------------------------------ farmacie di turno (farmamiaverona.it, Federfarma Verona)
+async function pharmacies(env, lat, lon) {
+  let all = await env.KV.get("pharm_cache", "json");
+  if (!all || Date.now() - all.at > 20 * 60000) {
+    try {
+      const r = await fetch("https://www.farmamiaverona.it/", { headers: { "user-agent": "Mozilla/5.0 (MootLab TV)" } });
+      const s = await r.text();
+      const i = s.indexOf("window.locationData = ");
+      const e = s.indexOf("];", i);
+      let js = s.slice(i + 22, e + 1).replace(/\/\/[^\n]*/g, "").replace(/,\s*([\]}])/g, "$1");
+      const arr = JSON.parse(js);
+      const dec = (t) => String(t || "").replace(/&amp;/g, "&").replace(/&#039;|&apos;/g, "'").replace(/&quot;/g, '"').trim();
+      const list = arr.filter((a) => a.show !== false && a.lat && a.lng).map((a) => ({
+        name: dec(a.name), address: dec(a.address), location: dec(a.location), city: dec(a.city), phone: dec(a.phone),
+        lat: +a.lat, lng: +a.lng, duty: !!(a.state && (a.state.shift === 1 || a.state.type === "SHIFT")),
+        openings: (a.openings || []).map((o) => [o.weekday, o.closed ? 1 : 0, o.nonstop ? 1 : 0, o.morning_start, o.morning_end, o.afternoon_start, o.afternoon_end]),
+      }));
+      all = { at: Date.now(), list };
+      await env.KV.put("pharm_cache", JSON.stringify(all));
+    } catch (e) { if (!all) return { at: 0, error: "farmacie non disponibili ora", duty: [], open: [] }; }
+  }
+  const km = (a) => { const R = 6371, d1 = (a.lat - lat) * Math.PI / 180, d2 = (a.lng - lon) * Math.PI / 180; const x = Math.sin(d1 / 2) ** 2 + Math.cos(lat * Math.PI / 180) * Math.cos(a.lat * Math.PI / 180) * Math.sin(d2 / 2) ** 2; return Math.round(R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)) * 10) / 10; };
+  // ora di Roma
+  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Rome" }));
+  const wd = now.getDay() === 0 ? 7 : now.getDay(), hm = now.getHours() * 100 + now.getMinutes();
+  const t = (x) => (x ? +x.slice(0, 2) * 100 + +x.slice(3, 5) : null);
+  const today = (a) => a.openings.find((o) => o[0] === wd);
+  const hoursTxt = (o) => !o ? "" : o[1] ? "chiusa oggi" : o[2] ? `${(o[3] || "").slice(0, 5)}–${(o[6] || o[4] || "").slice(0, 5)} continuato` : [o[3] && o[4] ? `${o[3].slice(0, 5)}–${o[4].slice(0, 5)}` : "", o[5] && o[6] ? `${o[5].slice(0, 5)}–${o[6].slice(0, 5)}` : ""].filter(Boolean).join(" · ");
+  const isOpen = (o) => { if (!o || o[1]) return false; const ms = t(o[3]), me = t(o[4]), as = t(o[5]), ae = t(o[6]); if (o[2] && ms != null) return hm >= ms && hm < (ae ?? me); return (ms != null && hm >= ms && hm < me) || (as != null && hm >= as && hm < ae); };
+  const out = (a) => ({ name: a.name, address: a.address, place: a.location && a.location.toUpperCase() !== a.city.toUpperCase() ? a.location : "", city: a.city, phone: a.phone, km: km(a), lat: a.lat, lng: a.lng, hours: a.duty ? "di turno: aperta giorno e notte" : hoursTxt(today(a)) });
+  const duty = all.list.filter((a) => a.duty).map(out).sort((x, y) => x.km - y.km);
+  const open = all.list.filter((a) => !a.duty && isOpen(today(a))).map(out).sort((x, y) => x.km - y.km).slice(0, 12);
+  return { at: all.at, duty, open, now: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` };
 }
