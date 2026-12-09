@@ -29,11 +29,12 @@ export const BOT_COMMANDS = [
   { command: "promemoria", description: "I promemoria in attesa" },
   { command: "spesa", description: "Lista della spesa: /spesa latte, pane" },
   { command: "menu", description: "Tasti rapidi" },
+  { command: "app", description: "Link dell'app MOOT per telefono e TV" },
   { command: "nometurni", description: "Come è scritta Giulia sul foglio turni" },
   { command: "codice", description: "Sigla del foglio turni: /codice M 7-14" },
   { command: "buongiorno", description: "Messaggio delle 6:30 on/off" },
 ];
-export const BOT_COMMANDS_VER = "4";
+export const BOT_COMMANDS_VER = "5";
 export const BOT_HOOK_VER = "3";
 
 const MENU = { inline_keyboard: [
@@ -320,6 +321,12 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
     return true;
   }
   if (cmd === "aiuto" || cmd === "help" || cmd === "start") { await send(env, HELP, MENU); return true; }
+  if (cmd === "app") {
+    // link con la chiave: solo qui, nella chat privata di Cri (il bot risponde solo a lui)
+    const o = "https://mootlab-tv.mootlab.workers.dev", k = encodeURIComponent(String(env.APP_KEY || "").trim());
+    await send(env, `📱 <b>App MOOT sul telefono</b>\n${o}/app?key=${k}\nAprilo col telefono → menu del browser → <i>Aggiungi a schermata Home</i>.\n\n📺 <b>App per la chiavetta (APK)</b>\n${o}/tv/${k}.apk\n\n🔒 Link personali: non inoltrarli a nessuno.`);
+    return true;
+  }
   if (cmd === "menu") { await send(env, "🏠 Cosa ti serve?", MENU); return true; }
   if (cmd === "ricordami") return remindAdd(env, arg, send);
   if (cmd === "promemoria") return remindList(env, send);
