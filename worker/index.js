@@ -4,6 +4,7 @@ import { airWatch, airLog } from "./air.js";
 import { cityApi, trainsApi, wasteReminder } from "./city.js";
 import { morningBriefing, reminderTick } from "./bot.js";
 import { urgentAlerts } from "./urgent.js";
+import { pcHandle } from "./pc.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend } from "./mobile.js";
@@ -652,7 +653,14 @@ function secure(res) {
 export default {
   ...worker,
   async fetch(req, env, ctx) {
-    try { return secure(await worker.fetch(req, env, ctx)); }
+    try {
+      const p = new URL(req.url).pathname;
+      if (p === "/pc" || p.startsWith("/pc/")) {
+        const e2 = withStore(env);
+        return secure(await pcHandle(req, e2, ctx, (r) => worker.fetch(r, env, ctx), tgSend));
+      }
+      return secure(await worker.fetch(req, env, ctx));
+    }
     catch (e) { console.log("errore", e); return secure(new Response("Errore interno", { status: 500 })); }
   },
 };

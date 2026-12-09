@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>MOOT LAB · Verona Panel</title>
+<link rel="manifest" href="/pc/manifest.webmanifest">
+<link rel="icon" href="/pc/icon.svg">
+<style>
+:root{--bg:#0b0f14;--card:#121922;--card2:#18212c;--line:#223040;--tx:#e7eef6;--mut:#8ea0b4;--acc:#7cc4ff;--ok:#5fd39a;--warn:#ffc25c;--bad:#ff6b6b;--r:14px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}button.pri{background:var(--acc);color:#04121f;border-color:var(--acc);font-weight:600}
+button.x{padding:2px 8px;font-size:12px;color:var(--mut)}button.x:hover{color:var(--bad);border-color:var(--bad)}
+input,select{background:#0e141b;border:1px solid var(--line);border-radius:10px;padding:7px 10px;min-width:0}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.hide{display:none!important}
+/* login */
+#login{min-height:100vh;display:grid;place-items:center;padding:20px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px;width:min(420px,100%)}
+.box h1{margin:0 0 4px;font-size:22px}.box p{color:var(--mut);margin:6px 0 16px}
+.box .row{display:flex;gap:8px;margin:10px 0}.box input{flex:1;font-size:20px;letter-spacing:6px;text-align:center}
+#msg{min-height:20px;color:var(--warn);font-size:13px}
+/* app */
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:16px;padding:10px 20px;background:rgba(11,15,20,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header .logo{font-weight:800;letter-spacing:.5px}header .logo span{color:var(--acc)}
+#clock{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}#date{color:var(--mut)}
+#wx{margin-left:auto;color:var(--mut)}#chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--card2);border:1px solid var(--line);white-space:nowrap}
+.chip.ok{color:var(--ok);border-color:#24533f}.chip.warn{color:var(--warn);border-color:#5a4720}.chip.bad{color:var(--bad);border-color:#5a2a2a}
+.layout{display:grid;grid-template-columns:190px 1fr;gap:0}
+nav{position:sticky;top:57px;align-self:start;height:calc(100vh - 57px);padding:16px 10px;border-right:1px solid var(--line)}
+nav a{display:block;padding:8px 12px;border-radius:10px;color:var(--tx);margin-bottom:2px}nav a:hover{background:var(--card);text-decoration:none}
+nav .foot{position:absolute;bottom:14px;left:10px;right:10px;font-size:12px;color:var(--mut)}
+main{padding:18px 20px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;scroll-margin-top:72px}
+.card.wide{grid-column:span 2}@media(max-width:900px){.card.wide{grid-column:auto}.layout{grid-template-columns:1fr}nav{display:none}}
+.card h2{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px}.card h2 .sp{flex:1}.card h2 small{color:var(--mut);font-weight:400}
+.mut{color:var(--mut)}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.list{display:flex;flex-direction:column;gap:4px}.li{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;background:var(--card2)}
+.li .t{flex:1;min-width:0}.li .tm{font-variant-numeric:tabular-nums;font-weight:700;min-width:44px}
+.form{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.form input[type=text]{flex:1;min-width:140px}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.pills button{padding:3px 10px;font-size:12px}
+.big{font-size:26px;font-weight:800}.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
+.tabs{display:flex;gap:6px}.tabs button.on{background:var(--acc);color:#04121f;border-color:var(--acc)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}.today{outline:1px solid var(--acc)}
+.small{font-size:12px}
+</style>
+</head>
+<body>
+<section id="login" class="hide">
+  <div class="box">
+    <h1>🖥 MOOT LAB · Verona Panel</h1>
+    <p>Per entrare ti mando un codice sul bot Telegram di casa. Senza quel codice non entra nessuno.</p>
+    <button class="pri" id="sendCode" style="width:100%">📲 Mandami il codice su Telegram</button>
+    <div class="row"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" disabled></div>
+    <div class="row"><input id="pcname" placeholder="Nome di questo PC (es. PC studio)" style="font-size:14px;letter-spacing:0;text-align:left" disabled></div>
+    <button class="pri" id="enter" style="width:100%" disabled>Entra</button>
+    <p id="msg"></p>
+    <p class="small">Il PC resta collegato per 90 giorni. Da Telegram puoi buttare fuori tutti i PC con /escipc.</p>
+  </div>
+</section>
+
+<section id="app" class="hide">
+  <header>
+    <div class="logo">MOOT <span>LAB</span> · Verona</div>
+    <div id="clock">--:--</div><div id="date"></div>
+    <div id="chips"></div>
+    <div id="wx"></div>
+    <button id="refresh" title="Aggiorna">⟳</button>
+    <button id="logout" title="Esci da questo PC">Esci</button>
+  </header>
+  <div class="layout">
+    <nav>
+      <a href="#c-work">🚌 Al lavoro</a><a href="#c-train">🚆 Treni</a><a href="#c-smog">🚦 Smog e rifiuti</a>
+      <a href="#c-shift">👩‍⚕️ Turni di Giulia</a><a href="#c-cal">📅 Calendario</a><a href="#c-spesa">🛒 Spesa</a>
+      <a href="#c-rem">⏰ Promemoria</a><a href="#c-site">🌲 The Singletracks</a><a href="#c-cyber">🛡 Cyber</a>
+      <div class="foot">Stessi dati della TV, sempre sincronizzati.<br><span id="upd"></span></div>
+    </nav>
+    <main>
+      <div class="card" id="c-work"><h2>🚌 Al lavoro <span class="sp"></span><small id="workday"></small></h2><div id="work" class="mut">…</div></div>
+      <div class="card" id="c-train"><h2>🚆 Treni <span class="sp"></span><span class="tabs"><button data-st="pn" class="on">Porta Nuova</button><button data-st="pv">Porta Vescovo</button></span></h2><div id="trainAlerts"></div><div id="trains" class="list mut">…</div></div>
+      <div class="card" id="c-smog"><h2>🚦 Smog e rifiuti</h2><div id="smog" class="mut">…</div><hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><div id="waste" class="mut">…</div></div>
+      <div class="card" id="c-shift"><h2>👩‍⚕️ Turni di Giulia <span class="sp"></span><small>finiscono subito sulle TV</small></h2>
+        <div id="shifts" class="list mut">…</div>
+        <div class="form"><input type="date" id="sd"><input type="text" id="st" placeholder="es. 7-14, notte, riposo"><button class="pri" id="saveShift">Salva</button></div>
+        <div class="pills" id="presets"></div>
+      </div>
+      <div class="card" id="c-cal"><h2>📅 Prossimi 30 giorni</h2><div id="cal" class="list mut">…</div>
+        <div class="form"><input type="date" id="ed"><input type="text" id="et" placeholder="Evento (es. Cena dai miei)"><button class="pri" id="addEvent">Aggiungi</button></div>
+      </div>
+      <div class="card" id="c-spesa"><h2>🛒 Spesa <span class="sp"></span><button class="x" id="clearSpesa">Svuota</button></h2><div id="spesa" class="list mut">…</div>
+        <div class="form"><input type="text" id="sp" placeholder="latte, pane, uova"><button class="pri" id="addSpesa">Aggiungi</button></div>
+      </div>
+      <div class="card" id="c-rem"><h2>⏰ Promemoria <span class="sp"></span><small>arrivano su Telegram</small></h2><div id="rem" class="list mut">…</div>
+        <div class="form"><input type="datetime-local" id="rw"><input type="text" id="rt" placeholder="Cosa ricordarti"><button class="pri" id="addRem">Aggiungi</button></div>
+      </div>
+      <div class="card" id="c-site"><h2>🌲 The Singletracks</h2><div id="site" class="mut">…</div></div>
+      <div class="card" id="c-cyber"><h2>🛡 Cyber</h2><div id="cyber" class="mut">…</div></div>
+    </main>
+  </div>
+</section>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const E = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const WD = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
+const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
+const romeISO = (d = new Date()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(d);
+const addDays = (iso, n) => new Date(Date.parse(iso + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+const shortD = (iso) => { const d = new Date(iso + "T12:00:00Z"); return `${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MESI[d.getUTCMonth()]}`; };
+const hm = (ms) => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+
+async function api(path, body) {
+  const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "x-pc": "1", ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined, credentials: "same-origin" });
+  if (r.status === 401 && !path.startsWith("/pc/login")) { showLogin(); throw new Error("401"); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || "HTTP " + r.status), { j });
+  return j;
+}
+
+// ---------- accesso ----------
+function showLogin() { $("app").classList.add("hide"); $("login").classList.remove("hide"); }
+$("sendCode").onclick = async () => {
+  $("msg").textContent = "";
+  try {
+    const j = await api("/pc/login/code", {});
+    $("msg").textContent = j.wait ? "Codice già mandato da poco: guarda Telegram." : "Codice mandato su Telegram ✔ (vale 5 minuti)";
+    ["code", "pcname", "enter"].forEach((i) => ($(i).disabled = false)); $("code").focus();
+  } catch (e) { $("msg").textContent = e.message; }
+};
+$("code").addEventListener("keydown", (e) => { if (e.key === "Enter") $("enter").click(); });
+$("enter").onclick = async () => {
+  try { await api("/pc/login", { code: $("code").value, name: $("pcname").value }); $("code").value = ""; start(); }
+  catch (e) { $("msg").textContent = e.message; }
+};
+$("logout").onclick = async () => { if (!confirm("Uscire da questo PC?")) return; await api("/pc/logout", {}).catch(() => {}); showLogin(); };
+
+// ---------- orologio e meteo ----------
+function tick() {
+  const n = new Date();
+  $("clock").textContent = n.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+  $("date").textContent = n.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
+}
+const WMO = (c) => c === 0 ? "☀️" : c <= 2 ? "🌤" : c === 3 ? "☁️" : c <= 48 ? "🌫" : c <= 57 ? "🌦" : c <= 67 ? "🌧" : c <= 77 ? "🌨" : c <= 82 ? "🌧" : c <= 86 ? "🌨" : "⛈";
+async function weather() {
+  try {
+    const w = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=45.44&longitude=11&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FRome&forecast_days=2", { referrerPolicy: "no-referrer" })).json();
+    const d = w.daily;
+    $("wx").innerHTML = `${WMO(w.current.weather_code)} <b>${Math.round(w.current.temperature_2m)}°</b> · oggi ${Math.round(d.temperature_2m_min[0])}°/${Math.round(d.temperature_2m_max[0])}° 💧${d.precipitation_probability_max[0]}% · domani ${Math.round(d.temperature_2m_min[1])}°/${Math.round(d.temperature_2m_max[1])}°`;
+  } catch (e) { $("wx").textContent = ""; }
+}
+
+// ---------- sezioni ----------
+let station = "pn";
+document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => { station = b.dataset.st; document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b)); trains(); }));
+
+async function work(city) {
+  try {
+    const w = await api("/pc/api/work");
+    $("workday").textContent = w.day ? shortD(w.day) + (w.start ? " · inizio " + w.start : "") : "";
+    const notYet = w.from && romeISO() < w.from ? `<p class="mut small">Si parte dal ${E(shortD(w.from))}: per ora sono stime per prepararti.</p>` : "";
+    // le righe arrivano già pronte (con <b>) dal server, che le compone con testo ripulito
+    $("work").innerHTML = notYet + (w.lines || []).map((l) => `<div class="li"><span class="t">${l.replace(/^• /, "")}</span></div>`).join("") +
+      (city && city.strike ? `<p class="warn">⚠️ ${E(city.strike.title)}</p>` : "") +
+      (city && city.rain && city.rain.day === romeISO() && city.rain.prob >= 50 ? `<p class="warn">🌧 Pioggia probabile al mattino (${city.rain.prob}%): esci qualche minuto prima.</p>` : "") +
+      (w.end ? `<p class="mut small">🏠 Fine turno ${E(w.end)} · stime: per gli orari veri usa Google Maps.</p>` : "");
+  } catch (e) { $("work").textContent = "Non disponibile"; }
+}
+
+async function trains() {
+  try {
+    const t = await api("/pc/api/trains?st=" + station);
+    $("trainAlerts").innerHTML = (t.strike ? `<p class="warn">⚠️ ${E(t.strike.title)}</p>` : "") + (t.alerts || []).slice(0, 2).map((a) => `<p class="small mut">• ${E(a.title)}</p>`).join("");
+    $("trains").innerHTML = (t.dep || []).slice(0, 10).map((x) => {
+      const late = +x.ritardo > 0 ? `<span class="warn">+${E(x.ritardo)}'</span>` : `<span class="ok small">in orario</span>`;
+      return `<div class="li"><span class="tm">${E(x.compOrarioPartenza)}</span><span class="t">${E(x.categoriaDescrizione)} ${E(x.numeroTreno)} → <b>${E(x.destinazione)}</b>${x.provvedimento ? ` <span class="bad">❌ ${E(x.provvedimento)}</span>` : ""}</span>${late}<span class="mut small">${x.binarioEffettivoPartenzaDescrizione ? "bin " + E(x.binarioEffettivoPartenzaDescrizione) : ""}</span></div>`;
+    }).join("") || "Tabellone non disponibile ora";
+  } catch (e) { $("trains").textContent = "Non disponibile"; }
+}
+
+function smogWaste(c) {
+  const s = c.smog || {};
+  const col = { verde: "var(--ok)", arancio: "var(--warn)", rosso: "var(--bad)" }[s.level] || "var(--mut)";
+  $("smog").innerHTML = `<div style="display:flex;align-items:center;gap:10px"><span class="dot" style="background:${col};width:16px;height:16px"></span><span class="big" style="font-size:20px">${E(s.level || "?")}</span><span class="mut small">${s.estimated ? "stima dai dati PM10" : "bollettino"}</span></div>
+    <p>${E(s.forUs || "")}</p><div class="list">${(s.cars || []).map((v) => `<div class="li"><span>${v.blocked ? "❌" : v.blocked === false ? "✅" : "❓"}</span><span class="t">${E(v.name)}</span><span class="mut small">${E(v.rule || "")}</span></div>`).join("")}</div><p class="mut small">${E(s.hours || "")}</p>`;
+  const w = c.waste || {};
+  $("waste").innerHTML = "<b>♻️ Rifiuti</b>" + (w.places || []).map((p) => p.set ? `<p>${E(p.label)}: ${p.week.map((d) => `${E(d.day)} <b>${E(d.what)}</b>`).join(" · ")}${p.tomorrow ? `<br><span class="warn">👉 Stasera fuori: <b>${E(p.tomorrow)}</b></span>` : ""}</p>` : `<p class="mut">${E(p.label)}: giorni non impostati</p>`).join("");
+}
+
+let cal = {};
+const PRESETS = ["7-14", "14-21", "21-7", "8-20", "20-8", "Riposo", "Ferie", "Smonto"];
+$("presets").innerHTML = PRESETS.map((p) => `<button data-p="${E(p)}">${E(p)}</button>`).join("");
+$("presets").onclick = (e) => { const p = e.target.dataset && e.target.dataset.p; if (p) { $("st").value = p; $("saveShift").click(); } };
+async function calendar() {
+  cal = await api("/pc/api/calendar");
+  const today = romeISO();
+  const days = (cal.shifts && cal.shifts.days) || {};
+  const rows = [];
+  for (let i = 0; i < 21; i++) { const iso = addDays(today, i); if (days[iso]) rows.push(`<div class="li ${i === 0 ? "today" : ""}"><span class="tm" style="min-width:90px">${E(shortD(iso))}</span><span class="t"><b>${E(days[iso])}</b></span><button class="x" data-del="${iso}" title="Togli">✕</button></div>`); }
+  $("shifts").innerHTML = rows.join("") || `<span class="mut">Nessun turno nelle prossime 3 settimane.</span>`;
+  const ev = [];
+  for (let i = 0; i <= 30; i++) {
+    const iso = addDays(today, i);
+    for (const e of cal.events || []) if (e.date === iso) ev.push(`<div class="li"><span class="tm" style="min-width:90px">${E(shortD(iso))}</span><span class="t">📌 ${E(e.title)}</span><button class="x" data-ev="${E(iso)}" data-t="${E(e.title)}">✕</button></div>`);
+    for (const b of cal.birthdays || []) if (b.md === iso.slice(5)) ev.push(`<div class="li"><span class="tm" style="min-width:90px">${E(shortD(iso))}</span><span class="t">${b.kind === "anniversary" ? "💍" : "🎂"} ${E(b.name)}${b.year ? ` <span class="mut">(${+iso.slice(0, 4) - b.year})</span>` : ""}</span></div>`);
+  }
+  $("cal").innerHTML = ev.join("") || `<span class="mut">Niente in programma.</span>`;
+}
+$("shifts").onclick = async (e) => { const d = e.target.dataset && e.target.dataset.del; if (d) { await api("/pc/api/cal", { op: "setShift", date: d, text: "" }); calendar(); } };
+$("cal").onclick = async (e) => { const d = e.target.dataset && e.target.dataset.ev; if (d && confirm("Togliere l'evento?")) { await api("/pc/api/cal", { op: "delEvent", date: d, title: e.target.dataset.t }); calendar(); } };
+$("saveShift").onclick = async () => { if (!$("sd").value) return alert("Scegli il giorno"); await api("/pc/api/cal", { op: "setShift", date: $("sd").value, text: $("st").value }); $("st").value = ""; $("sd").value = addDays($("sd").value, 1); calendar(); };
+$("addEvent").onclick = async () => { if (!$("ed").value || !$("et").value.trim()) return; await api("/pc/api/cal", { op: "addEvent", date: $("ed").value, title: $("et").value.trim() }); $("et").value = ""; calendar(); };
+
+async function spesa(body) {
+  const j = await api("/pc/api/spesa", body);
+  $("spesa").innerHTML = j.items.map((x) => `<div class="li"><span class="t">⬜ ${E(x.t)}</span><button class="x" data-id="${E(x.id)}">preso ✓</button></div>`).join("") || `<span class="mut">Lista vuota.</span>`;
+}
+$("spesa").onclick = (e) => { const id = e.target.dataset && e.target.dataset.id; if (id) spesa({ del: id }); };
+$("addSpesa").onclick = () => { if ($("sp").value.trim()) { spesa({ add: $("sp").value }); $("sp").value = ""; } };
+$("sp").addEventListener("keydown", (e) => { if (e.key === "Enter") $("addSpesa").click(); });
+$("clearSpesa").onclick = () => { if (confirm("Svuotare la lista della spesa?")) spesa({ clear: true }); };
+
+async function rem(body) {
+  const j = await api("/pc/api/promemoria", body);
+  $("rem").innerHTML = j.items.map((x) => `<div class="li"><span class="tm" style="min-width:120px">${E(shortD(romeISO(new Date(x.at))))} ${E(hm(x.at))}</span><span class="t">${E(x.text)}</span><button class="x" data-id="${E(x.id)}">✕</button></div>`).join("") || `<span class="mut">Nessun promemoria.</span>`;
+}
+$("rem").onclick = (e) => { const id = e.target.dataset && e.target.dataset.id; if (id) rem({ del: id }); };
+$("addRem").onclick = () => { if (!$("rw").value || !$("rt").value.trim()) return; rem({ when: $("rw").value, text: $("rt").value }); $("rt").value = ""; };
+
+async function site(st) {
+  const s = st.site || {}, a = st.analytics || {}, w = st.wordpress || {};
+  let wp = {};
+  try { wp = await api("/pc/api/data?name=wp"); } catch (e) {}
+  const c = wp.counts || {};
+  $("site").innerHTML = `<div style="display:flex;gap:10px;align-items:center"><span class="dot" style="background:${s.up === false ? "var(--bad)" : "var(--ok)"}"></span><b>${s.up === false ? "OFFLINE" : "Online"}</b><span class="mut">${s.ms ? s.ms + " ms" : ""}</span></div>
+    <div class="kv" style="margin-top:10px"><span class="mut">Oggi</span><span><b>${a.today ? a.today.users : "–"}</b> utenti · ${a.today ? a.today.views : "–"} visite${typeof a.realtime === "number" ? ` · <span class="ok">${a.realtime} ora</span>` : ""}</span>
+    <span class="mut">Ultimi 30 gg</span><span>${a.d30 ? a.d30.users + " utenti · " + a.d30.views + " visite" : "–"}</span>
+    <span class="mut">Articoli</span><span>${c.publish ?? w.posts ?? "–"} pubblicati · ${c.future ?? "–"} programmati · ${c.draft ?? "–"} bozze</span>
+    <span class="mut">Commenti</span><span>${c.comments_hold ? `<span class="warn">${c.comments_hold} da approvare</span>` : "nessuno da approvare"}</span></div>
+    <div class="list" style="margin-top:10px">${(w.latestPosts || []).slice(0, 4).map((p) => `<div class="li"><span class="t"><a href="${E(p.link)}" target="_blank" rel="noopener noreferrer">${E(p.title)}</a></span></div>`).join("")}</div>
+    <p class="small"><a href="https://thesingletracks.com/wp-admin/" target="_blank" rel="noopener noreferrer">Apri WordPress ↗</a></p>`;
+}
+
+async function cyber() {
+  try {
+    const c = await api("/pc/api/data?name=cyber");
+    $("cyber").innerHTML = (c.sites || []).map((s) => {
+      const bad = (s.checks || []).filter((x) => !x.ok), tot = (s.checks || []).length;
+      return `<div class="li" style="flex-direction:column;align-items:stretch"><div style="display:flex;gap:8px"><b class="t">${E(s.host)}</b><span class="${bad.length ? "warn" : "ok"}">${tot - bad.length}/${tot}</span></div>${bad.map((x) => `<div class="small warn">• ${E(x.what)}: ${E(x.info)}</div>`).join("")}${s.ssl_days ? `<div class="small mut">SSL valido ancora ${s.ssl_days} giorni</div>` : ""}</div>`;
+    }).join("") + (c.at ? `<p class="mut small">Controllo del ${E(new Date(c.at).toLocaleString("it-IT", { timeZone: "Europe/Rome" }))}</p>` : "");
+  } catch (e) { $("cyber").textContent = "Non disponibile"; }
+}
+
+function chips(st, city) {
+  const out = [];
+  const s = st.site || {};
+  out.push(s.up === false ? `<span class="chip bad">🌲 sito offline</span>` : `<span class="chip ok">🌲 sito ok</span>`);
+  const al = st.alerts || {};
+  if (al.level === "red" || al.level === "orange") out.push(`<span class="chip bad">⚠️ ${E(al.items && al.items[0] ? al.items[0].event : "allerta meteo")}</span>`);
+  if (city && city.smog && city.smog.season) out.push(`<span class="chip ${city.smog.level === "verde" ? "ok" : "warn"}">🚦 smog ${E(city.smog.level)}</span>`);
+  if (city && city.strike) out.push(`<span class="chip warn">✊ sciopero</span>`);
+  $("chips").innerHTML = out.join("");
+}
+
+async function loadAll() {
+  const [st, city] = await Promise.all([api("/pc/api/state").catch(() => ({})), api("/pc/api/city").catch(() => null)]);
+  chips(st, city);
+  if (city) smogWaste(city);
+  await Promise.all([work(city), trains(), calendar().catch(() => {}), spesa().catch(() => {}), rem().catch(() => {}), site(st).catch(() => {}), cyber(), weather()]);
+  $("upd").textContent = "Aggiornato alle " + hm(Date.now());
+}
+$("refresh").onclick = () => loadAll();
+
+let timers = [];
+async function start() {
+  $("login").classList.add("hide"); $("app").classList.remove("hide");
+  $("sd").value = romeISO(); $("ed").value = romeISO();
+  tick(); timers.forEach(clearInterval);
+  timers = [setInterval(tick, 1000), setInterval(() => { if (!document.hidden) loadAll(); }, 60000), setInterval(() => { if (!document.hidden) trains(); }, 30000)];
+  loadAll();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("app").classList.contains("hide")) loadAll(); });
+api("/pc/me").then((j) => (j.ok ? start() : showLogin())).catch(showLogin);
+</script>
+</body>
+</html>

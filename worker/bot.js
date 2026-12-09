@@ -30,11 +30,13 @@ export const BOT_COMMANDS = [
   { command: "spesa", description: "Lista della spesa: /spesa latte, pane" },
   { command: "menu", description: "Tasti rapidi" },
   { command: "app", description: "Link dell'app MOOT per telefono e TV" },
+  { command: "pc", description: "Pannello di controllo per il PC" },
+  { command: "escipc", description: "Butta fuori tutti i PC dal pannello" },
   { command: "nometurni", description: "Come è scritta Giulia sul foglio turni" },
   { command: "codice", description: "Sigla del foglio turni: /codice M 7-14" },
   { command: "buongiorno", description: "Messaggio delle 6:30 on/off" },
 ];
-export const BOT_COMMANDS_VER = "5";
+export const BOT_COMMANDS_VER = "6";
 export const BOT_HOOK_VER = "3";
 
 const MENU = { inline_keyboard: [
@@ -106,7 +108,7 @@ function afterFirstBus(steps) {
 const mins = (s) => { const m = String(s || "").match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : 0; };
 const hm = (x) => `${String(Math.floor(((x % 1440) + 1440) % 1440 / 60)).padStart(2, "0")}:${String(((x % 60) + 60) % 60).padStart(2, "0")}`;
 
-function commuteLines(c, iso) {
+export function commuteLines(c, iso) {
   if (!c || !c.routes) return { work: false, lines: [] };
   const work = (c.days || []).includes(wdOf(iso)) && !(c.from && iso < c.from);
   const target = mins(c.start || "08:00") - (+c.arriveBefore || 10);
@@ -327,6 +329,16 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
     await send(env, `📱 <b>App MOOT sul telefono</b>\n${o}/app?key=${k}\nAprilo col telefono → menu del browser → <i>Aggiungi a schermata Home</i>.\n\n📺 <b>App per la chiavetta (APK)</b>\n${o}/tv/${k}.apk\n\n🔒 Link personali: non inoltrarli a nessuno.`);
     return true;
   }
+  if (cmd === "pc") {
+    await send(env, "🖥 <b>Pannello PC</b>\nhttps://mootlab-tv.mootlab.workers.dev/pc\nAprilo dal PC, premi <i>Mandami il codice</i> e ti arriva qui.\nPer buttare fuori tutti i PC: /escipc");
+    return true;
+  }
+  if (cmd === "escipc") {
+    const g = (+(await env.KV.get("pc_gen")) || 0) + 1;
+    await env.KV.put("pc_gen", String(g));
+    await send(env, "🔒 Fatto: tutti i PC sono stati scollegati dal pannello. Per rientrare serve un nuovo codice.");
+    return true;
+  }
   if (cmd === "menu") { await send(env, "🏠 Cosa ti serve?", MENU); return true; }
   if (cmd === "ricordami") return remindAdd(env, arg, send);
   if (cmd === "promemoria") return remindList(env, send);
@@ -512,7 +524,7 @@ Rispondi SOLO con la riga del comando. Se non c'entra niente rispondi NO.`;
 }
 
 // ---------- promemoria ----------
-function romeMs(iso, hh, mm) {
+export function romeMs(iso, hh, mm) {
   const guess = Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10), hh, mm);
   const r = romeParts(new Date(guess));
   const asUtc = Date.UTC(r.y, r.m - 1, r.d, r.hh, r.mm);
