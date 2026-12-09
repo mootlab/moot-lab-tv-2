@@ -167,7 +167,59 @@ async function waste(env, family) {
   return { places: out, evening, hint: "Bidoni fuori la sera prima del ritiro." };
 }
 
-async function speed() {
+// Photored (passaggio col rosso) attivi a Verona: 4 da luglio 2025, il 5° da maggio 2026
+const PHOTORED = [
+  { name: "Corso Venezia · svolta per Porto San Pancrazio", sub: "direzione centro / Porta Vescovo", q: "Via Porto San Michele, Verona", since: "luglio 2025" },
+  { name: "Corso Venezia · incrocio via Porto San Michele", sub: "direzione San Michele / via Unità d'Italia", q: "Via Porto San Michele, Verona", since: "maggio 2026", isNew: true },
+  { name: "Via Barana · Porta Vescovo", sub: "incrocio: a sinistra verso il centro, a destra Borgo Venezia", q: "Via Barana, Verona", since: "luglio 2025" },
+  { name: "Viale Colombo · via Da Vico", sub: "zona San Zeno / Ponte Catena", q: "Via Da Vico, Verona", since: "luglio 2025" },
+  { name: "Via Faccio · Breccia Cappuccini", sub: "incrocio semaforico", q: "Via Franco Faccio, Verona", since: "luglio 2025" },
+];
+
+async function geocode(env, q) {
+  const k = "geo_" + q.toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 80);
+  const c = await env.KV.get(k, "json");
+  if (c) return c.lat ? c : null;
+  try {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=it&q=" + encodeURIComponent(q), { headers: { "user-agent": "MootLabTV/2 (tv di casa, Verona)" } });
+    const j = await r.json();
+    const g = j && j[0] ? { lat: +(+j[0].lat).toFixed(5), lon: +(+j[0].lon).toFixed(5) } : { lat: 0 };
+    await env.KV.put(k, JSON.stringify(g), { expirationTtl: g.lat ? 90 * 86400 : 7 * 86400 });
+    return g.lat ? g : null;
+  } catch (e) { return null; }
+}
+
+async function osmCameras(env) {
+  let c = await env.KV.get("osm_speedcams", "json");
+  if (!c || Date.now() - c.at > 7 * 86400000) {
+    try {
+      const q = "[out:json][timeout:25];(node[highway=speed_camera](around:14000,45.438,10.993);node[enforcement=maxspeed](around:14000,45.438,10.993););out body 80;";
+      const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "MootLabTV/2" } });
+      const j = await r.json();
+      const old = new Map(((c && c.list) || []).map((x) => [x.lat + "," + x.lon, x]));
+      const list = (j.elements || []).filter((e) => e.lat).map((e) => old.get(e.lat + "," + e.lon) || { lat: e.lat, lon: e.lon, max: e.tags?.maxspeed || "", name: e.tags?.name || e.tags?.description || "", dir: e.tags?.direction || "" });
+      c = { at: Date.now(), list };
+    } catch (e) { if (!c) return []; }
+  }
+  // nome della via: pochi alla volta (limite di richieste del Worker e regola di Nominatim), si completa nei giri successivi
+  let done = 0;
+  for (const x of c.list) {
+    if (x.street !== undefined || done >= 4) continue;
+    try {
+      const rr = await fetch("https://nominatim.openstreetmap.org/reverse?format=json&zoom=17&lat=" + x.lat + "&lon=" + x.lon, { headers: { "user-agent": "MootLabTV/2 (tv di casa, Verona)" } });
+      const ad = (await rr.json()).address || {};
+      x.street = ad.road || x.name || "";
+      x.area = ad.suburb || ad.quarter || ad.village || ad.town || ad.city || "";
+    } catch (e) { x.street = x.name || ""; }
+    done++;
+  }
+  await env.KV.put("osm_speedcams", JSON.stringify(c));
+  return c.list;
+}
+
+const STREET_RE = /\b((?:[Vv]ia|[Vv]iale|[Cc]orso|[Ss]trada|[Ss]tradone|[Ll]ungadige|[Cc]irconvallazione|[Tt]angenziale|[Pp]iazzale|[Ll]argo)\s+[A-ZÀ-Ü][\wÀ-ü'’.]*(?:\s+(?:d[ei'’]l?l?[aeo]?|di|della|dei|degli|San|Santa|[A-ZÀ-Ü][\wÀ-ü'’.]*)){0,4})/;
+
+async function speed(env) {
   const a = await gnews("autovelox Verona", 8);
   const b = await gnews("autovelox Veneto postazioni settimana", 8);
   const seen = new Set(), list = [];
@@ -175,9 +227,24 @@ async function speed() {
     const k = it.title.toLowerCase().slice(0, 60);
     if (seen.has(k) || !/autovelox|velocit|tutor|telelaser/i.test(it.title)) continue;
     seen.add(k);
+    const m = it.title.match(STREET_RE);
+    if (m && /verona/i.test(it.title)) {
+      it.street = m[1];
+      const g = await geocode(env, m[1] + ", Verona");
+      if (g) { it.lat = g.lat; it.lon = g.lon; }
+    }
     list.push(it);
   }
-  return { list: list.slice(0, 12), note: "La Polizia Stradale pubblica ogni settimana le postazioni mobili (A4, A22, statali); la Polizia Locale può aggiungere controlli in città. Rispetta i limiti sempre." };
+  const red = [];
+  for (const p of PHOTORED) {
+    const g = await geocode(env, p.q);
+    red.push({ ...p, lat: g?.lat, lon: g?.lon });
+  }
+  const fixed = await osmCameras(env);
+  return { list: list.slice(0, 12), red, fixed,
+    note: "La Polizia Stradale pubblica ogni settimana le postazioni mobili (A4, A22, statali); la Polizia Locale aggiunge controlli in città col Telelaser. Rispetta i limiti sempre.",
+    redNote: "Photored: fotografano chi passa col rosso, giorno e notte. Multa da circa 167 € e 6 punti in meno sulla patente.",
+    fixedNote: "Autovelox e tutor fissi mappati su OpenStreetMap entro 14 km: posizioni indicative, controlla sempre la segnaletica." };
 }
 
 async function strike() {
@@ -202,7 +269,7 @@ export async function cityApi(env, family) {
   const key = "city_cache_" + (family ? "f" : "o");
   const c = await env.KV.get(key, "json");
   if (c && Date.now() - c.at < 10 * 60000) return c;
-  const [sm, ws, sp, st, rain] = await Promise.all([smog(env, family), waste(env, family), speed(), strike(), rainMorning()]);
+  const [sm, ws, sp, st, rain] = await Promise.all([smog(env, family), waste(env, family), speed(env), strike(), rainMorning()]);
   const commute = family ? null : await env.KV.get("commute", "json");
   const out = { at: Date.now(), smog: sm, ztl: ZTL, ps: PS, guardia: GUARDIA, numbers: NUMBERS, waste: ws, speed: sp, commute, strike: st, rain };
   await env.KV.put(key, JSON.stringify(out), { expirationTtl: 3600 });

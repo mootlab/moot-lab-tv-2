@@ -156,30 +156,58 @@ public class CityScreen extends Screen {
     }
 
     // ---------- tragitto casa-lavoro ----------
-    /** Minuti totali: a piedi + viaggio + attesa media (metà frequenza) + 5 di margine. */
-    private static int total(JSONObject r) {
-        int t = r.optInt("walk", 0) + 5;
-        JSONArray legs = r.optJSONArray("legs");
-        for (int i = 0; legs != null && i < legs.length(); i++) {
-            JSONObject l = legs.optJSONObject(i);
-            t += l.optInt("min") + (l.optInt("every") + 1) / 2;
+    /** Minuti porta a porta: a piedi + viaggio + attesa media di ogni bus (metà frequenza) + 5 di margine. */
+    private static int total(JSONArray steps) {
+        int t = 5;
+        for (int i = 0; steps != null && i < steps.length(); i++) {
+            JSONObject l = steps.optJSONObject(i);
+            t += l.optInt("min") + ("bus".equals(l.optString("t")) ? (l.optInt("every") + 1) / 2 : 0);
         }
         return t;
     }
 
-    private View legsView(JSONObject r, boolean back) {
+    /** Minuti dalla salita sul primo bus all'arrivo (viaggio, attese ai cambi, ultimo tratto a piedi). */
+    private static int afterFirstBus(JSONArray steps) {
+        int t = 0;
+        boolean seen = false;
+        for (int i = 0; steps != null && i < steps.length(); i++) {
+            JSONObject l = steps.optJSONObject(i);
+            boolean bus = "bus".equals(l.optString("t"));
+            if (!seen) { if (bus) { seen = true; t += l.optInt("min"); } continue; }
+            t += l.optInt("min") + (bus ? (l.optInt("every") + 1) / 2 : 0);
+        }
+        return t;
+    }
+
+    private static JSONObject firstBus(JSONArray steps) {
+        for (int i = 0; steps != null && i < steps.length(); i++) if ("bus".equals(steps.optJSONObject(i).optString("t"))) return steps.optJSONObject(i);
+        return null;
+    }
+
+    /** Passi numerati: 🚶 a piedi, 🚌 bus con direzione, fermata di salita e discesa, 🔁 cambio. */
+    private View stepsView(JSONArray steps) {
         LinearLayout c = Ui.col(a);
-        JSONArray legs = r.optJSONArray("legs");
-        if (legs == null) return c;
-        List<JSONObject> list = new ArrayList<>();
-        for (int i = 0; i < legs.length(); i++) list.add(legs.optJSONObject(i));
-        if (back) Collections.reverse(list);
-        for (JSONObject l : list) {
-            boolean h = l.optBoolean("hosp");
-            String from = back ? l.optString("to") : l.optString("from"), to = back ? l.optString("from") : l.optString("to");
-            String s = (h ? "🏥 " : "🚌 ") + "Linea " + l.optString("line") + "   " + from + " → " + to + " · ~" + l.optInt("min") + " min · ogni ~" + l.optInt("every") + "'";
-            TextView t = h ? Ui.bold(a, s, 13, Ui.GREEN) : Ui.text(a, s, 12, Ui.MUTED);
-            c.addView(Ui.oneLine(t));
+        int n = 1;
+        for (int i = 0; steps != null && i < steps.length(); i++) {
+            JSONObject l = steps.optJSONObject(i);
+            String t = l.optString("t");
+            if ("walk".equals(t) && l.optInt("min") == 0) continue;
+            LinearLayout r = Ui.row(a);
+            r.setGravity(Gravity.TOP);
+            r.addView(Ui.bold(a, n++ + ".", 12, Ui.FAINT), new LinearLayout.LayoutParams(dp(20), ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout col = Ui.col(a);
+            if ("bus".equals(t)) {
+                boolean h = l.optBoolean("hosp");
+                col.addView(Ui.oneLine(Ui.bold(a, (h ? "🏥 " : "🚌 ") + "Linea " + l.optString("line") + "  ·  " + l.optString("dir"), 13, h ? Ui.GREEN : Ui.TEXT)));
+                String st = l.optInt("stops") > 0 ? l.optInt("stops") + " fermate, " : "";
+                col.addView(Ui.oneLine(Ui.text(a, "Sali a " + l.optString("from") + "  →  scendi a " + l.optString("to") + "   (" + st + "~" + l.optInt("min") + " min · passa ogni ~" + l.optInt("every") + " min)", 11, Ui.MUTED)));
+            } else if ("change".equals(t)) {
+                col.addView(Ui.oneLine(Ui.bold(a, "🔁 " + l.optString("text"), 12, Ui.ORANGE)));
+            } else {
+                col.addView(Ui.oneLine(Ui.text(a, "🚶 " + l.optString("text") + (l.optInt("min") > 0 ? "  · " + l.optInt("min") + " min" : ""), 12, Ui.MUTED)));
+            }
+            r.addView(col, Ui.weightW(1));
+            c.addView(r);
         }
         return c;
     }
@@ -199,9 +227,9 @@ public class CityScreen extends Screen {
         JSONArray ds = c.optJSONArray("days");
         for (int i = 0; ds != null && i < ds.length(); i++) if (ds.optInt(i) == wd) workday = true;
 
-        content.addView(SportViews.section(a, "🌅 Andata · inizio alle " + c.optString("start") + " → " + c.optString("dest")));
-        content.addView(Ui.text(a, (notYet ? "Dal " + fromDate.substring(8) + "/" + fromDate.substring(5, 7) + "/" + fromDate.substring(0, 4) + " · " : "")
-                + "Orari stimati: frequenza tipica delle linee nell'ora di punta + attesa media + 5 min di margine. Obiettivo: in ospedale alle " + hm(target) + ".", 11, Ui.FAINT));
+        content.addView(SportViews.section(a, "🌅 Andata · lunedì-venerdì · inizio alle " + c.optString("start") + " → " + c.optString("dest")));
+        content.addView(Ui.lines(Ui.text(a, (notYet ? "Dal " + fromDate.substring(8) + "/" + fromDate.substring(5, 7) + "/" + fromDate.substring(0, 4) + " · " : "")
+                + "Obiettivo: in ospedale alle " + hm(target) + " (10 min prima del turno). " + c.optString("note"), 11, Ui.FAINT), 2));
         JSONObject sm = data.optJSONObject("smog");
         if (sm != null && sm.optBoolean("season") && !"verde".equals(sm.optString("level"))) {
             JSONArray cs = sm.optJSONArray("cars");
@@ -218,27 +246,33 @@ public class CityScreen extends Screen {
         boolean live = workday && !notYet && nowM < startM;
         for (int i = 0; rs != null && i < rs.length(); i++) {
             JSONObject r = rs.optJSONObject(i);
-            int leave = target - total(r);
+            JSONArray steps = r.optJSONArray("steps");
+            int tot = total(steps);
+            int leave = target - tot;
+            JSONObject fb = firstBus(steps);
+            int lastBus = target - afterFirstBus(steps);
             LinearLayout k = card(Ui.SURFACE);
             LinearLayout top = Ui.row(a);
             top.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout tt = Ui.col(a);
-            tt.addView(Ui.oneLine(Ui.bold(a, r.optString("name"), 14, Ui.TEXT)));
-            tt.addView(Ui.oneLine(Ui.text(a, r.optString("tag") + " · ~" + total(r) + " min porta a porta", 11, Ui.MUTED)));
+            tt.addView(Ui.oneLine(Ui.bold(a, r.optString("name"), 15, Ui.TEXT)));
+            tt.addView(Ui.oneLine(Ui.text(a, r.optString("tag") + " · ~" + tot + " min porta a porta", 11, Ui.MUTED)));
             top.addView(tt, Ui.weightW(1));
             LinearLayout rt = Ui.col(a);
             rt.setGravity(Gravity.END);
-            rt.addView(Ui.bold(a, "esci entro " + hm(leave), 16, Ui.ACCENT));
+            rt.addView(Ui.bold(a, "esci entro " + hm(leave), 17, Ui.ACCENT));
             if (live) {
                 int left = leave - nowM;
                 rt.addView(Ui.bold(a, left > 0 ? "hai ancora " + left + " min" : "sei in ritardo di " + (-left) + " min", 12, left > 10 ? Ui.GREEN : left > 0 ? Ui.ORANGE : Ui.RED));
             }
             top.addView(rt);
             k.addView(top);
-            k.addView(legsView(r, false));
+            if (fb != null) k.addView(Ui.lines(Ui.bold(a, "👉 Prendi il " + fb.optString("line").replace(" · ", "/") + " a " + fb.optString("from") + " entro le " + hm(lastBus) + " (meglio quello prima, verso le " + hm(lastBus - fb.optInt("every")) + ")", 13, 0xFFFFE08A), 2));
+            k.addView(Ui.space(a, 1, 4));
+            k.addView(stepsView(steps));
             final JSONObject rr = r;
-            onFocus(k, () -> qr(maps(rr.optString("q"), c.optString("destQ")), "📱 Orari veri sul telefono", "Inquadra: Google Maps con i bus da " + rr.optString("q").replace(", Verona", "") + " all'ospedale, in tempo reale."));
-            if (i == 0) qr(maps(r.optString("q"), c.optString("destQ")), "📱 Orari veri sul telefono", "Inquadra: Google Maps con i bus in tempo reale.");
+            onFocus(k, () -> qr(maps(rr.optString("q"), c.optString("destQ")), "📱 Orari veri sul telefono", "Inquadra: Google Maps con i bus da " + rr.optString("q").replace(", Verona", "") + " all'ospedale, con gli orari di oggi."));
+            if (i == 0) qr(maps(r.optString("q"), c.optString("destQ")), "📱 Orari veri sul telefono", "Inquadra: Google Maps con i bus e gli orari di oggi.");
             add(k);
         }
 
@@ -254,31 +288,34 @@ public class CityScreen extends Screen {
             LinearLayout rt = Ui.col(a);
             rt.setGravity(Gravity.END);
             rt.addView(Ui.badge(a, "NON ANCORA ATTIVA", 0xFF5B2C2C, 0xFFFFB4A9));
-            rt.addView(Ui.bold(a, "stima: esci " + hm(target - total(tram)), 14, Ui.MUTED));
+            rt.addView(Ui.bold(a, "stima: esci " + hm(target - total(tram.optJSONArray("steps"))), 14, Ui.MUTED));
             top.addView(rt);
             k.addView(top);
-            k.addView(legsView(tram, false));
+            k.addView(stepsView(tram.optJSONArray("steps")));
             add(k);
         }
 
         content.addView(SportViews.section(a, "🏠 Ritorno · fine turno alle " + c.optString("end")));
         for (int i = 0; rs != null && i < rs.length(); i++) {
             JSONObject r = rs.optJSONObject(i);
-            int home = endM + total(r);
+            JSONArray back = r.optJSONArray("back");
+            if (back == null) continue;
+            int home = endM + total(back);
             LinearLayout k = card(Ui.SURFACE);
             LinearLayout top = Ui.row(a);
             top.setGravity(Gravity.CENTER_VERTICAL);
             String to = r.optString("id").equals("zev") ? "Alla macchina dai miei" : r.optString("id").equals("pv") ? "A Porta Vescovo" : "A casa (Madonna di Campagna)";
-            top.addView(Ui.oneLine(Ui.bold(a, to, 14, Ui.TEXT)), Ui.weightW(1));
-            top.addView(Ui.bold(a, "arrivo verso " + hm(home), 15, Ui.ACCENT));
+            top.addView(Ui.oneLine(Ui.bold(a, to, 15, Ui.TEXT)), Ui.weightW(1));
+            top.addView(Ui.bold(a, "arrivo verso " + hm(home), 16, Ui.ACCENT));
             k.addView(top);
-            k.addView(legsView(r, true));
+            k.addView(stepsView(back));
             final JSONObject rr = r;
             onFocus(k, () -> qr(maps(c.optString("destQ"), rr.optString("q")), "📱 Bus del ritorno", "Inquadra: Google Maps dall'ospedale a " + rr.optString("q").replace(", Verona", "") + "."));
             add(k);
         }
         JSONArray tips = c.optJSONArray("tips");
         for (int i = 0; tips != null && i < tips.length(); i++) content.addView(Ui.text(a, "• " + tips.optString(i), 11, Ui.FAINT));
+        content.addView(Ui.text(a, "Orari stimati da frequenze e numero di fermate: ATV non pubblica dati aperti. Per l'orario esatto di oggi usa il QR a destra.", 10, Ui.FAINT));
     }
 
     // ---------- antismog e ZTL ----------
@@ -407,21 +444,82 @@ public class CityScreen extends Screen {
     }
 
     // ---------- autovelox ----------
+    private String speedTab = "week";
+    private boolean tabFocus;
+
     private void speed() {
         JSONObject s = data.optJSONObject("speed");
-        JSONArray l = s != null ? s.optJSONArray("list") : null;
-        if (l == null || l.length() == 0) content.addView(empty("Nessuna notizia di controlli negli ultimi giorni"));
+        if (s == null) { content.addView(empty("Dati non disponibili")); return; }
+        LinearLayout tabs = Ui.row(a);
+        String[][] T = {{"week", "📸 Questa settimana"}, {"red", "🚦 Photored (rosso)"}, {"fixed", "📍 Autovelox fissi"}};
+        for (int i = 0; i < T.length; i++) {
+            final String id = T[i][0];
+            TextView t = Ui.chip(a, T[i][1], v -> { speedTab = id; tabFocus = true; show(); });
+            t.setTextColor(speedTab.equals(id) ? Ui.ACCENT : Ui.TEXT);
+            if (tabFocus && speedTab.equals(id)) { tabFocus = false; t.post(t::requestFocus); }
+            tabs.addView(t);
+            if (i < T.length - 1) tabs.addView(Ui.space(a, 8, 1));
+        }
+        Ui.equal(tabs);
+        add(tabs);
         SimpleDateFormat f = new SimpleDateFormat("EEE d MMM", Locale.ITALY);
+        if ("red".equals(speedTab)) {
+            content.addView(Ui.lines(Ui.text(a, s.optString("redNote"), 12, Ui.MUTED), 2));
+            JSONArray l = s.optJSONArray("red");
+            for (int i = 0; l != null && i < l.length(); i++) {
+                JSONObject x = l.optJSONObject(i);
+                add(place(x.optString("name"), x.optString("sub") + " · attivo da " + x.optString("since"), x.optBoolean("isNew") ? "NUOVO" : "", x, 0xFFE74C3C));
+            }
+            return;
+        }
+        if ("fixed".equals(speedTab)) {
+            content.addView(Ui.lines(Ui.text(a, s.optString("fixedNote"), 12, Ui.MUTED), 2));
+            JSONArray l = s.optJSONArray("fixed");
+            List<JSONObject> list = new ArrayList<>();
+            for (int i = 0; l != null && i < l.length(); i++) list.add(l.optJSONObject(i));
+            Collections.sort(list, (x, y) -> Double.compare(km(Config.LAT, Config.LON, x.optDouble("lat"), x.optDouble("lon")), km(Config.LAT, Config.LON, y.optDouble("lat"), y.optDouble("lon"))));
+            if (list.isEmpty()) content.addView(empty("Elenco in preparazione, riprova tra qualche minuto"));
+            for (JSONObject x : list) {
+                double d = km(Config.LAT, Config.LON, x.optDouble("lat"), x.optDouble("lon"));
+                String street = Ui.or(x.optString("street"), Ui.or(x.optString("name"), "Postazione fissa"));
+                String sub = (x.optString("area").isEmpty() ? "" : x.optString("area") + " · ") + (x.optString("max").isEmpty() ? "" : "limite " + x.optString("max") + " km/h · ") + String.format(Locale.ITALY, "%.1f km da casa", d);
+                add(place("📍 " + street, sub, "", x, 0xFFFF9F1C));
+            }
+            return;
+        }
+        JSONArray l = s.optJSONArray("list");
+        if (l == null || l.length() == 0) content.addView(empty("Nessuna notizia di controlli negli ultimi giorni"));
         for (int i = 0; l != null && i < l.length(); i++) {
             JSONObject it = l.optJSONObject(i);
-            LinearLayout k = card(Ui.SURFACE);
-            k.addView(Ui.lines(Ui.bold(a, "📸 " + it.optString("title"), 13, Ui.TEXT), 2));
-            k.addView(Ui.text(a, it.optString("src") + " · " + f.format(new Date(it.optLong("at"))), 11, Ui.MUTED));
+            String sub = it.optString("src") + " · " + f.format(new Date(it.optLong("at"))) + (it.optString("street").isEmpty() ? "" : " · " + it.optString("street"));
+            LinearLayout row = place("📸 " + it.optString("title"), sub, "", it.has("lat") ? it : null, 0xFFFFD23F);
             final String link = it.optString("link");
-            onFocus(k, () -> qr(link, "📱 Leggi sul telefono", "Inquadra per aprire l'articolo con l'elenco."));
-            add(k);
+            onFocus(row, () -> qr(link, "📱 Leggi sul telefono", "Inquadra per aprire l'articolo con l'elenco completo delle vie."));
+            add(row);
         }
-        if (s != null) content.addView(Ui.text(a, s.optString("note"), 11, Ui.FAINT));
+        content.addView(Ui.text(a, s.optString("note"), 11, Ui.FAINT));
+    }
+
+    /** Riga con anteprima della mappa a sinistra (se c'è la posizione), titolo e dettagli. */
+    private LinearLayout place(String title, String sub, String badge, JSONObject geo, int color) {
+        LinearLayout r = Ui.row(a);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(dp(8), dp(6), dp(12), dp(6));
+        Ui.focusable(r, 10, Ui.SURFACE);
+        if (geo != null && geo.has("lat") && !geo.isNull("lat")) {
+            MapThumb m = new MapThumb(a, geo.optDouble("lat"), geo.optDouble("lon"), color);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(150), dp(84));
+            lp.setMargins(0, 0, dp(10), 0);
+            r.addView(m, lp);
+            final double la = geo.optDouble("lat"), lo = geo.optDouble("lon");
+            onFocus(r, () -> qr("https://www.google.com/maps/search/?api=1&query=" + la + "," + lo, "🧭 " + title.replaceAll("^\\S+ ", ""), "Inquadra per vedere il punto esatto su Maps."));
+        }
+        LinearLayout t = Ui.col(a);
+        t.addView(Ui.lines(Ui.bold(a, title, 14, Ui.TEXT), 2));
+        t.addView(Ui.lines(Ui.text(a, sub, 11, Ui.MUTED), 2));
+        r.addView(t, Ui.weightW(1));
+        if (!badge.isEmpty()) r.addView(Ui.badge(a, badge, 0xFF5B2C2C, 0xFFFFB4A9));
+        return r;
     }
 
     // ---------- numeri utili ----------

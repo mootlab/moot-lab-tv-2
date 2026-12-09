@@ -208,9 +208,11 @@ public class HomeScreen extends Screen {
         // ---------- scorciatoie
         LinearLayout sc = Ui.row(a);
         sc.setGravity(Gravity.CENTER);
-        // in ordine: sport · Verona e info · svago · casa e vita
+        // in ordine: Verona Live · Live · Hellas · Notizie, poi sport · info · svago · casa e vita
+        addChip(sc, "Verona Live", () -> a.open(new TrafficScreen(a)));
         addChip(sc, "● Live", () -> a.open(new LiveScreen(a)));
         addChip(sc, "Hellas", () -> a.open(new HellasScreen(a)));
+        addChip(sc, "Notizie", () -> a.open(new NewsScreen(a)));
         addChip(sc, "Sport", () -> a.open(new SportScreen(a)));
         if (Config.GENITORI) addChip(sc, "Il mio sport", () -> a.open(new FamilySportScreen(a)));
         else {
@@ -218,9 +220,7 @@ public class HomeScreen extends Screen {
             addChip(sc, "Bici", () -> a.open(new BikeScreen(a)));
             addChip(sc, "UTMB", () -> a.open(new UtmbScreen(a)));
         }
-        addChip(sc, "Notizie", () -> a.open(new NewsScreen(a)));
         addChip(sc, "🛡 Truffe", () -> a.open(new ScamScreen(a)));
-        addChip(sc, "Verona Live", () -> a.open(new TrafficScreen(a)));
         addChip(sc, "Meteo", () -> a.open(new WeatherScreen(a)));
         addChip(sc, "Voli e treni", () -> a.open(new FlightsScreen(a)));
         addChip(sc, "Webcam", () -> a.open(new WebcamScreen(a)));
