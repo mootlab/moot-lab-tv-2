@@ -9,7 +9,7 @@ const BASE = "https://docs.aovr.veneto.it/";
 
 const RULES = [
   { tag: "📦 Magazzino e logistica", w: 5, re: /magazzin|logistic|economato|movimentazione|scaffal|carrell|automazione|trasporti? interni|beni di consumo|approvvigion|stoccaggio|deposito/i },
-  { tag: "👷 Operatori tecnici", w: 5, re: /operator[ei] tecnic|o\.?t\.?s\.?\b|magazzinier|autist|collaborator[ei] tecnic|ruolo tecnico|area degli operatori|personale tecnico/i },
+  { tag: "👷 Operatori tecnici", w: 5, re: /operator[ei] tecnic|o\.?t\.?s\.?\b|magazzinier|autist|collaborator[ei] tecnic|ruolo tecnico|personale tecnico/i },
   { tag: "📈 Concorsi e mobilità", w: 3, re: /concors|avviso (pubblico|interno|di mobilit)|mobilit[aà]|graduatori|selezion|assunzion|tempo indeterminato|stabilizzazion|reclutamento|incarich[io] di funzione|progression/i },
   { tag: "🧓 Pensioni e cessazioni", w: 2, re: /collocamento a riposo|quiescenza|pensionament|cessazion|dimission|risoluzione del rapporto/i },
   { tag: "💶 Contratto e soldi", w: 4, re: /ccnl|contratt[oi] (collettivo|integrativ)|contrattazione|comparto sanit|fondi? contrattual|produttivit|premial|differenzial|fasc[ei] (retributiv|economic)|arretrat|indennit|buoni pasto|welfare|sindacal|rsu\b|sciopero|straordinar/i },
