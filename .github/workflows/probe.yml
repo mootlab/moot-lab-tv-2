@@ -7,14 +7,17 @@ jobs:
       - run: |
           curl -sL -A "Mozilla/5.0 Chrome/124" https://www.farmamiaverona.it/ -o f.html
           python3 - <<'PY'
-          import re
+          import re, json, collections
           s=open('f.html',encoding='utf-8',errors='replace').read()
-          i=s.find('window.locationData = ')
-          seg=s[i:i+900000]
-          j=seg.find('"openings"'); k=seg.find(']', j); 
-          print("OBJ1", re.sub(r'\s+',' ', seg[k:k+1500]))
-          print("KEYS", sorted(set(re.findall(r'"([a-z_]+)":', seg[:200000]))))
-          for w in ['shift','turn','status','holiday','ferie']:
-              m=re.search(r'"[a-z_]*'+w+r'[a-z_]*":\s*[^,]{0,120}', seg); print("W",w, m.group(0) if m else None)
-          m=re.search(r'\]\s*;', seg); print("END", m.start() if m else None, re.sub(r'\s+',' ', seg[m.start()-300:m.start()+1500]) if m else '')
+          i=s.find('window.locationData = ')+len('window.locationData = ')
+          e=s.find('];', i)+1
+          js=s[i:e]
+          js=re.sub(r'//[^\n]*','',js); js=re.sub(r',\s*([\]}])',r'\1',js)
+          arr=json.loads(js)
+          print("N",len(arr))
+          c=collections.Counter((a['state'] or {}).get('type') for a in arr); print("TYPES",c)
+          c2=collections.Counter((a['state'] or {}).get('shift') for a in arr); print("SHIFT",c2)
+          for a in arr:
+              st=a['state'] or {}
+              if st.get('type')!='OPENING' and a['city'].upper()=='VERONA': print("EX", a['name'], a['address'], json.dumps(st)[:300]); 
           PY
