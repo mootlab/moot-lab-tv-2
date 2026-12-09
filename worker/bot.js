@@ -31,12 +31,13 @@ export const BOT_COMMANDS = [
   { command: "menu", description: "Tasti rapidi" },
   { command: "app", description: "Link dell'app MOOT per telefono e TV" },
   { command: "pc", description: "Pannello di controllo per il PC" },
+  { command: "follower", description: "Aggiorna follower: /follower thesingletracks 1520" },
   { command: "escipc", description: "Butta fuori tutti i PC dal pannello" },
   { command: "nometurni", description: "Come è scritta Giulia sul foglio turni" },
   { command: "codice", description: "Sigla del foglio turni: /codice M 7-14" },
   { command: "buongiorno", description: "Messaggio delle 6:30 on/off" },
 ];
-export const BOT_COMMANDS_VER = "6";
+export const BOT_COMMANDS_VER = "7";
 export const BOT_HOOK_VER = "3";
 
 const MENU = { inline_keyboard: [
@@ -331,6 +332,21 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
   }
   if (cmd === "pc") {
     await send(env, "🖥 <b>Pannello PC</b>\nhttps://mootlab-tv.mootlab.workers.dev/pc\nAprilo dal PC, premi <i>Mandami il codice</i> e ti arriva qui.\nPer buttare fuori tutti i PC: /escipc");
+    return true;
+  }
+  if (cmd === "follower") {
+    const list = (await env.KV.get("social", "json")) || [];
+    const m = arg.match(/^@?([\w.]+)\s+([\d.,]+\s*[kKmM]?)$/);
+    if (m) {
+      let n = m[2].replace(/\s/g, "").toLowerCase(), mul = n.endsWith("k") ? 1000 : n.endsWith("m") ? 1e6 : 1;
+      n = Math.round(parseFloat(n.replace(/[km]$/, "").replace(/\./g, "").replace(",", ".")) * mul);
+      let it = list.find((x) => x.h.toLowerCase() === m[1].toLowerCase());
+      if (!it) { it = { h: m[1], net: "ig" }; list.push(it); }
+      it.hist = (it.hist || []).concat([{ d: romeParts().iso, n }]).slice(-60);
+      it.followers = n; it.at = Date.now();
+      await env.KV.put("social", JSON.stringify(list));
+    }
+    await send(env, "📸 <b>Follower</b>\n" + (list.map((x) => `@${h(x.h)}: <b>${x.followers != null ? x.followers.toLocaleString("it-IT") : "–"}</b>`).join("\n") || "nessun profilo") + "\n\nPer aggiornare: /follower thesingletracks 1520");
     return true;
   }
   if (cmd === "escipc") {

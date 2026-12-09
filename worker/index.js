@@ -4,7 +4,8 @@ import { airWatch, airLog } from "./air.js";
 import { cityApi, trainsApi, wasteReminder } from "./city.js";
 import { morningBriefing, reminderTick } from "./bot.js";
 import { urgentAlerts } from "./urgent.js";
-import { pcHandle } from "./pc.js";
+import { pcHandle, pcWarm } from "./pc.js";
+import { alboTick } from "./aovr.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend } from "./mobile.js";
@@ -767,6 +768,8 @@ async function run(env, all) {
   await ensureWebhook(env).catch((e) => console.log("webhook", e));
   await statusAlerts(env).catch((e) => console.log("stato", e));
   await urgentAlerts(env, tgSend, { meteo: alerts }).catch((e) => console.log("urgenti", e));
+  await alboTick(env, tgSend).catch((e) => console.log("albo", e));
+  await pcWarm(env).catch((e) => console.log("pc", e));
   await wasteReminder(env, tgSend).catch((e) => console.log("rifiuti", e));
   await morningBriefing(env, tgSend).catch((e) => console.log("buongiorno", e));
   state.updatedAt = Date.now();

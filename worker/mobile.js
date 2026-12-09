@@ -383,15 +383,17 @@ export async function newsAlerts(env, state) {
   if (rome.getHours() >= 8) {
     const cal = (await env.KV.get("calendar", "json")) || {};
     const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    for (const [off, word] of [[0, "Oggi"], [1, "Domani"]]) {
+    const fedi = new Set((await env.KV.get("fedi", "json")) || []);
+    for (const [off, word] of [[0, "Oggi"], [1, "Domani"], [7, "Tra una settimana"]]) {
       const d = new Date(rome); d.setDate(d.getDate() + off);
       const k = ymd(d), md = k.slice(5);
       for (const b of cal.birthdays || []) if (b.md === md) {
         const age = b.year ? ` (${d.getFullYear() - b.year} anni)` : "";
+        if (off === 7 && !(b.kind === "anniversary" && fedi.has(md))) continue; // una settimana prima: solo il nostro anniversario
         if (b.kind === "anniversary") { await alert(env, "an:" + k + ":" + b.name + ":" + off, `💍 <b>${word}</b> è l'anniversario di matrimonio di <b>${h(b.name)}</b>${age}`, { title: "💍 Anniversario", body: `${word}: ${b.name}${age}`, tag: "an" + k }, 48); continue; }
         await alert(env, "bd:" + k + ":" + b.name + ":" + off, `🎂 <b>${word}</b> è il compleanno di <b>${h(b.name)}</b>${age}`, { title: "🎂 Compleanno", body: `${word}: ${b.name}${age}`, tag: "bd" + k }, 48);
       }
-      for (const e of cal.events || []) if (e.date === k) {
+      for (const e of cal.events || []) if (off < 7 && e.date === k) {
         await alert(env, "ev:" + k + ":" + hash(e.title) + ":" + off, `📌 <b>${word}</b>${e.time ? " alle " + h(e.time) : ""}: ${h(e.title)}`, { title: "📌 Promemoria", body: `${word}${e.time ? " alle " + e.time : ""}: ${e.title}`, tag: "ev" + k }, 48);
       }
     }

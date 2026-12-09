@@ -6,6 +6,7 @@
 import PC_HTML from "./pc.html";
 import { romeParts } from "./city.js";
 import { commuteLines, romeMs } from "./bot.js";
+import { alboApi } from "./aovr.js";
 
 const SESSION_DAYS = 90;
 const te = new TextEncoder();
@@ -16,7 +17,7 @@ const h = (s) => String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": 
 
 // API del Worker che il pannello può leggere (solo lettura, con la chiave aggiunta qui dentro)
 const READ = { state: "/api/state", city: "/api/city", trains: "/api/trains", calendar: "/api/calendar", data: "/api/data", air: "/api/air", hotflights: "/api/hotflights", news: "/api/news", pharmacies: "/api/pharmacies", sitehealth: "/api/sitehealth", visits: "/api/visits", status: "/api/status",
-  traffic: "/api/traffic", sports: "/api/sports", markets: "/api/markets", down: "/api/down", editorial: "/api/editorial", gaming: "/api/gaming", steam: "/api/steam", energy: "/api/energy", utmb: "/api/utmb", tornado: "/api/tornado", csservers: "/api/csservers", kitchen: "/api/kitchen" };
+  traffic: "/api/traffic", sports: "/api/sports", markets: "/api/markets", down: "/api/down", editorial: "/api/editorial", gaming: "/api/gaming", steam: "/api/steam", energy: "/api/energy", utmb: "/api/utmb", tornado: "/api/tornado", csservers: "/api/csservers", kitchen: "/api/kitchen", wine: "/api/wine", epg: "/api/epg" };
 
 // ---- Hellas (ESPN, come la TV): classifica, risultati, prossime partite
 async function espn(url, ttl) {
@@ -34,9 +35,15 @@ function ev(e, teamId) {
 async function hellas(env) {
   const c = await env.KV.get("pc_hellas", "json");
   if (c && Date.now() - c.at < 5 * 60000) return c;
+  const errs = [];
   for (const lg of ["ita.2", "ita.1"]) {
-    const sj = await espn(`https://site.web.api.espn.com/apis/v2/sports/soccer/${lg}/standings?lang=it&region=it`, 300).catch(() => null);
-    let st = sj && (sj.standings || ((sj.children || [])[0] || {}).standings);
+    let st = null;
+    for (const host of ["site.api.espn.com", "site.web.api.espn.com"]) {
+      const sj = await espn(`https://${host}/apis/v2/sports/soccer/${lg}/standings?lang=it&region=it`, 300).catch((e) => { errs.push(host + " " + e); return null; });
+      st = sj && (sj.standings || ((sj.children || [])[0] || {}).standings);
+      if (st && st.entries) break;
+      errs.push(`${lg} ${host}: ${sj ? "senza classifica" : "nessuna risposta"}`);
+    }
     if (!st || !st.entries) continue;
     const table = st.entries.map((e) => { const o = { id: e.team.id, name: e.team.shortDisplayName || e.team.displayName, logo: (e.team.logos || [])[0]?.href || "", note: (e.note || {}).description || "", color: (e.note || {}).color || "" }; for (const x of e.stats || []) o[x.name] = Math.round(x.value || 0); return o; }).sort((a, b) => (a.rank || 99) - (b.rank || 99) || b.points - a.points);
     const us = table.find((t) => /verona/i.test(t.name));
@@ -49,7 +56,33 @@ async function hellas(env) {
     await env.KV.put("pc_hellas", JSON.stringify(out), { expirationTtl: 86400 });
     return out;
   }
-  return c || { at: Date.now(), table: [], past: [], next: [] };
+  await env.KV.put("pc_hellas_err", JSON.stringify({ at: Date.now(), errs })).catch(() => {});
+  return c || { at: Date.now(), table: [], past: [], next: [], err: errs.join(" · ") };
+}
+
+// ---- Valanghe (bollettino ARPAV Veneto, rete EAWS) per le zone vicine a Verona
+const AV_ZONES = [["IT-34-VR-01", "Baldo e Lessinia"], ["IT-34-VI-01", "Pasubio e Carega"], ["IT-34-BL-01", "Dolomiti (Agordino, Zoldano)"], ["IT-34-BL-02", "Cortina e Cadore"]];
+const AV_PROB = { new_snow: "neve fresca", wind_slab: "neve ventata", persistent_weak_layers: "strati deboli persistenti", wet_snow: "neve bagnata", gliding_snow: "slittamento", favourable_situation: "situazione favorevole" };
+const AV_LV = { low: 1, moderate: 2, considerable: 3, high: 4, very_high: 5 };
+async function avalanche(env) {
+  const c = await env.KV.get("pc_aval", "json");
+  if (c && Date.now() - c.at < 3 * 3600000) return c;
+  const iso = romeParts().iso;
+  let bs = null;
+  for (const d of [iso, new Date(Date.parse(iso + "T12:00:00Z") - 86400000).toISOString().slice(0, 10)]) {
+    const r = await fetch(`https://static.avalanche.report/eaws_bulletins/${d}/${d}-IT-34.json`).catch(() => null);
+    if (r && r.ok) { const j = await r.json().catch(() => null); if (j && j.bulletins) { bs = { day: d, list: j.bulletins }; break; } }
+  }
+  const zones = [];
+  if (bs) for (const [id, name] of AV_ZONES) {
+    const b = bs.list.find((x) => (x.regions || []).some((r) => r.regionID === id));
+    if (!b) continue;
+    const lv = Math.max(0, ...(b.dangerRatings || []).map((x) => AV_LV[x.mainValue] || 0));
+    zones.push({ name, lv, problems: [...new Set((b.avalancheProblems || []).map((x) => AV_PROB[x.problemType] || x.problemType))], tendency: ((b.tendency || [])[0] || {}).tendencyType || "" });
+  }
+  const out = { at: Date.now(), day: bs ? bs.day : "", zones };
+  await env.KV.put("pc_aval", JSON.stringify(out), { expirationTtl: 86400 });
+  return out;
 }
 
 // ---- Terremoti: Italia (INGV, ultimi 7 giorni) e mondo (USGS)
@@ -167,6 +200,12 @@ export async function pcHandle(req, env, ctx, inner, send) {
     return new Response(res.body, { status: res.status, headers: { "content-type": "application/json; charset=utf-8" } });
   }
   if (p === "/pc/api/hellas") return json(await hellas(env));
+  if (p === "/pc/api/aval") return json(await avalanche(env));
+  if (p === "/pc/api/albo") return json(await alboApi(env, url.searchParams.get("force") === "1"));
+  // profili social (follower aggiornati a mano dal bot con /follower) e attrezzatura foto: nel KV, non nel codice
+  if (p === "/pc/api/social") return json({ list: (await env.KV.get("social", "json")) || [] });
+  if (p === "/pc/api/gear") return json({ list: (await env.KV.get("gear", "json")) || [] });
+  if (p === "/pc/api/fedi") return json({ list: (await env.KV.get("fedi", "json")) || [] });
   if (p === "/pc/api/quakes") return json(await quakes(env));
   // tragitto: quando uscire (stesse stime della TV e del bot)
   if (p === "/pc/api/work") {
@@ -213,4 +252,10 @@ export async function pcLogoutAll(env) {
   const g = (+(await env.KV.get("pc_gen")) || 0) + 1;
   await env.KV.put("pc_gen", String(g));
   return g;
+}
+
+/** Dal cron: tengo pronti Hellas e albo, così il pannello si apre subito. */
+export async function pcWarm(env) {
+  await hellas(env).catch((e) => console.log("pc hellas", e));
+  await alboApi(env, false).catch((e) => console.log("pc albo", e));
 }

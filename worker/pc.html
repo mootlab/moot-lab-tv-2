@@ -40,8 +40,18 @@ nav{position:sticky;top:57px;align-self:start;height:calc(100vh - 57px);overflow
 nav a{display:flex;gap:8px;padding:7px 12px;border-radius:10px;color:var(--tx);margin-bottom:1px;white-space:nowrap}nav a:hover{background:var(--card);text-decoration:none}
 nav a.on{background:var(--card2);color:var(--acc);font-weight:600}
 nav .foot{margin-top:14px;padding:0 12px;font-size:12px;color:var(--mut)}
-.page{padding:18px 20px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px;align-items:start}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;min-width:0}
+.page{padding:18px 20px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;align-items:stretch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;min-width:0;display:flex;flex-direction:column}
+.scroll{max-height:360px;overflow:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin}.scroll.s2{max-height:520px}
+.nh{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.8px;padding:10px 12px 4px}
+.mail{font-size:11px;color:var(--mut);font-weight:400;letter-spacing:0;display:block}
+.chip.live{color:#fff;background:#b3261e;border-color:#b3261e}
+.rec{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card2)}.rec summary{cursor:pointer;font-weight:600}.rec ol,.rec ul{margin:6px 0 0;padding-left:18px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px}
+.cam{border-radius:10px;overflow:hidden;background:#000;position:relative}.cam img{width:100%;display:block;aspect-ratio:16/9;object-fit:cover}.cam span{position:absolute;left:0;right:0;bottom:0;padding:6px 10px;background:linear-gradient(transparent,rgba(0,0,0,.8));font-size:13px}
+canvas.game{width:100%;max-width:820px;aspect-ratio:16/10;background:#05080c;border-radius:12px;display:block;margin:0 auto;touch-action:none}
+.pad{display:none;gap:8px;justify-content:center;margin-top:10px}.pad button{font-size:22px;padding:10px 18px}
+@media(pointer:coarse){.pad{display:flex}}
 .card.wide{grid-column:span 2}.card.full{grid-column:1/-1}
 .card h2{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.card h2 .sp{flex:1}.card h2 small{color:var(--mut);font-weight:400}
 .card h3{font-size:13px;color:var(--mut);margin:14px 0 6px;text-transform:uppercase;letter-spacing:.5px}
@@ -98,7 +108,7 @@ svg.chart{width:100%;height:auto;display:block}
 
 <section id="app" class="hide">
   <header>
-    <div class="logo">MOOT <span>LAB</span></div>
+    <div class="logo">MOOT <span>LAB</span><a class="mail" href="mailto:mootlab@proton.me">mootlab@proton.me</a></div>
     <div id="clock">--:--</div><div id="date"></div>
     <div id="chips"></div>
     <div id="wx"></div>
@@ -174,7 +184,7 @@ let WX = null;
 async function weather() {
   if (WX && Date.now() - WX.t < 600000) return WX.d;
   try {
-    const d = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=45.44&longitude=11&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m,is_day&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,sunrise,sunset,uv_index_max&timezone=Europe%2FRome&forecast_days=7", { referrerPolicy: "no-referrer" })).json();
+    const d = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=45.44&longitude=11&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m,is_day&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,snowfall,weather_code,wind_gusts_10m,relative_humidity_2m,visibility&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,sunrise,sunset,uv_index_max,apparent_temperature_max,apparent_temperature_min,snowfall_sum&timezone=Europe%2FRome&forecast_days=7", { referrerPolicy: "no-referrer" })).json();
     if (d && d.current) WX = { t: Date.now(), d };
     return d;
   } catch (e) { return WX && WX.d; }
@@ -200,53 +210,117 @@ function festa() {
 
 // ==================================================================== PAGINE
 const PAGES = [
-  ["dash", "🎛", "Cruscotto"], ["verona", "📍", "Verona Live"], ["casa", "🏠", "Casa e turni"], ["treni", "🚆", "Treni"],
-  ["meteo", "🌤", "Meteo"], ["terremoti", "🌍", "Terremoti"], ["hellas", "💛", "Hellas Verona"], ["voli", "✈️", "Voli"],
-  ["sito", "🌲", "The Singletracks"], ["cyber", "🛡", "Cyber"], ["corsa", "🏃", "Corsa"], ["bici", "🚴", "Bici"],
-  ["borsa", "📈", "Borsa e prezzi"], ["down", "🔌", "Down"], ["nerd", "🤓", "Nerd"], ["gaming", "🎮", "Gaming"],
-];
+  ["Oggi"], ["dash", "🎛", "Cruscotto"], ["verona", "📍", "Verona Live"], ["casa", "🏠", "Casa e turni"], ["lavoro", "🏥", "Lavoro AOUI"], ["meteo", "🌤", "Meteo"], ["treni", "🚆", "Treni"],
+  ["Mondo"], ["notizie", "📰", "Notizie"], ["terremoti", "🌍", "Terremoti"], ["hellas", "💛", "Hellas Verona"], ["voli", "✈️", "Voli"], ["webcam", "📷", "Webcam"],
+  ["Miei"], ["sito", "🌲", "The Singletracks"], ["social", "📸", "Social"], ["cyber", "🛡", "Cyber"], ["smart", "🔌", "Casa smart"],
+  ["Sport"], ["corsa", "🏃", "Corsa"], ["bici", "🚴", "Bici"],
+  ["Tempo libero"], ["cucina", "🍳", "Cucina"], ["cantina", "🍷", "Cantina"], ["foto", "📷", "Fotografia"], ["film", "🎬", "Film e musica"], ["tv", "📺", "Stasera in TV"], ["giochi", "🕹", "Giochi"], ["gaming", "🎮", "Gaming"], ["nerd", "🤓", "Nerd"],
+  ["Soldi"], ["borsa", "📈", "Borsa"], ["benzina", "⛽", "Benzina"], ["bollette", "💡", "Bollette"], ["down", "🚦", "Down"],
+].map((x) => (x.length === 1 ? { head: x[0] } : { id: x[0], ic: x[1], nm: x[2] }));
 const R = {};
+const LIVE = { hellas: null };
 
-// ---------- 🎛 Cruscotto ----------
+// ---------- meteo per il tragitto (8:00-15:42: andata 7-8, ritorno 15-17) ----------
+function commuteWx(w) {
+  if (!w || !w.hourly) return [];
+  const H = w.hourly, out = [];
+  const today = romeISO(), tom = addDays(today, 1);
+  for (const [day, label] of [[today, "Oggi"], [tom, "Domani"]]) {
+    for (const [from, to, leg] of [[6, 8, "andata"], [15, 17, "ritorno"]]) {
+      const idx = H.time.map((t, i) => [t, i]).filter(([t]) => t.startsWith(day) && +t.slice(11, 13) >= from && +t.slice(11, 13) <= to).map(([, i]) => i);
+      if (!idx.length) continue;
+      if (day === today && +new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Rome" }) > to) continue;
+      const tmin = Math.min(...idx.map((i) => H.temperature_2m[i])), amin = Math.min(...idx.map((i) => H.apparent_temperature[i])), amax = Math.max(...idx.map((i) => H.apparent_temperature[i]));
+      const pp = Math.max(...idx.map((i) => H.precipitation_probability[i])), mm = idx.reduce((a, i) => a + (H.precipitation[i] || 0), 0), sn = idx.reduce((a, i) => a + (H.snowfall[i] || 0), 0);
+      const gust = Math.max(...idx.map((i) => H.wind_gusts_10m[i] || 0)), vis = Math.min(...idx.map((i) => (H.visibility ? H.visibility[i] : 99999)));
+      const codes = idx.map((i) => H.weather_code[i]);
+      const flags = [];
+      if (sn > 0.2 || codes.some((c) => (c >= 71 && c <= 77) || c === 85 || c === 86)) flags.push(["bad", "❄️ neve"]);
+      if (tmin <= 1 && (mm > 0 || pp >= 40 || H.relative_humidity_2m[idx[0]] >= 90)) flags.push(["bad", "🧊 rischio ghiaccio"]);
+      else if (tmin <= 0) flags.push(["warn", "🧊 sotto zero, possibile brina"]);
+      if (codes.some((c) => c >= 95)) flags.push(["bad", "⛈ temporale"]);
+      else if (pp >= 60 || mm >= 2) flags.push(["warn", `🌧 pioggia (${pp}%)`]);
+      else if (pp >= 35) flags.push(["", `☂️ forse pioggia (${pp}%)`]);
+      if (vis < 1000 || codes.some((c) => c === 45 || c === 48)) flags.push(["warn", "🌫 nebbia"]);
+      if (gust >= 50) flags.push(["warn", `💨 raffiche ${Math.round(gust)} km/h`]);
+      if (amax >= 33) flags.push(["bad", "🥵 caldo forte"]);
+      else if (amax >= 29) flags.push(["warn", "☀️ caldo"]);
+      if (amin <= -2 && !flags.length) flags.push(["warn", "🥶 freddo intenso"]);
+      out.push({ label, leg, day, tmin, amin, flags, worst: flags.some((f) => f[0] === "bad") ? "bad" : flags.some((f) => f[0] === "warn") ? "warn" : "ok" });
+    }
+  }
+  return out;
+}
+function commuteWxHtml(w) {
+  const cw = commuteWx(w);
+  if (!cw.length) return empty("Previsione non disponibile");
+  return `<div class="list">${cw.map((x) => li(`<span class="tm" style="min-width:110px">${x.label} · ${x.leg}</span><span class="t">${x.flags.length ? x.flags.map((f) => `<span class="${f[0]}">${f[1]}</span>`).join(" · ") : '<span class="ok">✅ tutto tranquillo</span>'}</span><span class="small mut">${Math.round(x.tmin)}° (perc. ${Math.round(x.amin)}°)</span>`)).join("")}</div><p class="small mut">Fasce: andata 6-8, ritorno 15-17 (turno 8:00-15:42). Con neve o ghiaccio valuta il bus invece di scooter o bici.</p>`;
+}
+
+// ---------- 🎛 Cruscotto: in ordine di importanza ----------
 R.dash = async () => {
   const today = romeISO(), tom = addDays(today, 1);
-  const [w, st, city, work, tr, cal, sp, rem, wp, cy, traf, ph, hel, qk, mk, dn, hot, nv] = await Promise.all([
+  const [w, st, city, work, tr, cal, sp, rem, wp, cy, traf, ph, hel, qk, mk, dn, hot, nv, aq, albo] = await Promise.all([
     weather(), get("state", 60), get("city", 120), get("work", 300), get("trains", 30, "/pc/api/trains?st=pn"), get("calendar", 60), get("spesa", 30), get("promemoria", 30),
-    data("wp"), data("cyber"), get("traffic", 120), get("pharmacies", 900, "/pc/api/pharmacies?lat=45.438&lon=10.992"), get("hellas", 300), get("quakes", 300), get("markets", 120), get("down", 120), get("hotflights", 300), news("Verona")]);
+    data("wp"), data("cyber"), get("traffic", 120), get("pharmacies", 900, "/pc/api/pharmacies?lat=45.438&lon=10.992"), get("hellas", 120), get("quakes", 300), get("markets", 120), get("down", 120), get("hotflights", 300), news("Verona"), airq(), get("albo", 1800)]);
+  const [ni, nm] = await Promise.all([news("Italia"), news("Mondo")]);
   const T = [];
-  const tile = (pg, k, v, s, cls = "") => T.push(`<a class="tile ${cls}" href="#/${pg}"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s || ""}</span></a>`);
-  if (w && w.current) { const d = w.daily; tile("meteo", "Meteo Verona", `${WMO(w.current.weather_code)} ${Math.round(w.current.temperature_2m)}°`, `oggi ${Math.round(d.temperature_2m_min[0])}°/${Math.round(d.temperature_2m_max[0])}° · 💧${d.precipitation_probability_max[0]}% · domani ${Math.round(d.temperature_2m_min[1])}°/${Math.round(d.temperature_2m_max[1])}° ${WMO(d.weather_code[1])}`, d.temperature_2m_min[0] <= 1 ? "warn" : ""); }
-  const al = (st && st.alerts) || {};
-  tile("meteo", "Allerta meteo", al.level === "red" ? "🟥 Rossa" : al.level === "orange" ? "🟧 Arancione" : al.level === "yellow" ? "🟨 Gialla" : "✅ Nessuna", al.items && al.items[0] ? E(al.items[0].event) : "Veneto", al.level === "red" || al.level === "orange" ? "bad" : al.level === "yellow" ? "warn" : "ok");
-  const sh = (cal && cal.shifts && cal.shifts.days) || {};
-  tile("casa", "Giulia", sh[today] ? E(sh[today]) : "–", `oggi · domani: <b>${E(sh[tom] || "–")}</b>`);
-  if (work) { const m = ((work.lines || [])[0] || "").match(/esci entro <b>([\d:]+)<\/b>/); tile("verona", "Al lavoro", m ? "esci " + m[1] : "–", work.day ? shortD(work.day) + (work.from && today < work.from ? " · dal " + shortD(work.from) : "") : ""); }
+  // pr: importanza (più alta = prima); i riquadri rossi o gialli salgono da soli
+  const tile = (pr, pg, k, v, s, cls = "") => T.push({ pr: pr + (cls === "bad" ? 100 : cls === "warn" ? 40 : 0), h: `<a class="tile ${cls}" href="#/${pg}"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s || ""}</span></a>` });
   const c = city || {};
-  tile("verona", "Scioperi", c.strike ? "⚠️ Sì" : "✅ No", c.strike ? E(c.strike.title).slice(0, 90) : "bus e treni regolari", c.strike ? "warn" : "ok");
-  if (tr) { const x = (tr.dep || [])[0]; tile("treni", "Prossimo treno P. Nuova", x ? E(x.compOrarioPartenza) + (+x.ritardo > 0 ? ` <span class="warn" style="font-size:15px">+${E(x.ritardo)}'</span>` : "") : "–", x ? `${E(x.categoriaDescrizione)} → ${E(x.destinazione)}` : "", tr.strike ? "warn" : ""); }
-  if (c.smog) tile("verona", "Semaforo smog", ({ verde: "🟢", arancio: "🟠", rosso: "🔴" }[c.smog.level] || "⚪") + " " + E(c.smog.level), c.smog.season ? E((c.smog.forUs || "").slice(0, 80)) : "fuori stagione", c.smog.level === "rosso" ? "bad" : c.smog.level === "arancio" ? "warn" : "ok");
+  const s = (st && st.site) || {}, a = (st && st.analytics) || {};
+  // urgenze
+  const al = (st && st.alerts) || {};
+  tile(60, "meteo", "Allerta meteo", al.level === "red" ? "🟥 Rossa" : al.level === "orange" ? "🟧 Arancione" : al.level === "yellow" ? "🟨 Gialla" : "✅ Nessuna", al.items && al.items[0] ? E(al.items[0].event) : "Veneto", al.level === "red" || al.level === "orange" ? "bad" : al.level === "yellow" ? "warn" : "");
+  tile(70, "sito", "The Singletracks", s.up === false ? "🔴 Offline" : `🟢 ${typeof a.realtime === "number" ? a.realtime + " online" : "Online"}`, `${a.today ? a.today.users + " utenti oggi" : ""}${s.ms ? " · " + s.ms + " ms" : ""}${s.uptime24h ? " · uptime " + E(s.uptime24h) : ""}`, s.up === false ? "bad" : "");
+  tile(55, "verona", "Scioperi", c.strike ? "⚠️ Sì" : "✅ No", c.strike ? E(c.strike.title).slice(0, 90) : "bus e treni regolari", c.strike ? "warn" : "");
+  if (qk) { const big = (qk.italy || []).filter((q) => Date.now() - q.time < 86400000).sort((x, y) => y.mag - x.mag)[0]; tile(20, "terremoti", "Terremoti 24 h", big ? "M " + N(big.mag, 1) : "–", big ? E(big.place) + " · " + ago(big.time) : "niente di rilevante", big && big.mag >= 4.5 ? "bad" : big && big.mag >= 4 ? "warn" : ""); }
+  // la giornata
+  if (w && w.current) { const d = w.daily; tile(90, "meteo", "Meteo Verona", `${WMO(w.current.weather_code)} ${Math.round(w.current.temperature_2m)}°`, `oggi ${Math.round(d.temperature_2m_min[0])}°/${Math.round(d.temperature_2m_max[0])}° · 💧${d.precipitation_probability_max[0]}% · domani ${Math.round(d.temperature_2m_min[1])}°/${Math.round(d.temperature_2m_max[1])}° ${WMO(d.weather_code[1])}`); }
+  const cw = commuteWx(w);
+  if (cw.length) { const worst = cw.find((x) => x.worst === "bad") || cw.find((x) => x.worst === "warn") || cw[0]; tile(85, "lavoro", "Meteo per il lavoro", worst.flags.length ? worst.flags[0][1] : "✅ tranquillo", `${worst.label} ${worst.leg} · ${Math.round(worst.tmin)}°`, worst.worst === "ok" ? "" : worst.worst); }
+  const sh = (cal && cal.shifts && cal.shifts.days) || {};
+  tile(88, "casa", "Giulia", sh[today] ? E(sh[today]) : "–", `oggi · domani: <b>${E(sh[tom] || "–")}</b>`);
+  // eventi di oggi e anniversario in arrivo
+  if (cal) {
+    const todayEv = [...(cal.events || []).filter((e) => e.date === today).map((e) => "📌 " + e.title), ...(cal.birthdays || []).filter((b) => b.md === today.slice(5)).map((b) => (b.kind === "anniversary" ? "💍 " : "🎂 ") + b.name)];
+    if (todayEv.length) tile(95, "casa", "Oggi", E(todayEv[0]), E(todayEv.slice(1).join(" · ")), "warn");
+    const fedi = ((await get("fedi", 3600)) || {}).list || [];
+    for (let i = 0; i <= 30; i++) { const iso = addDays(today, i); const b = (cal.birthdays || []).find((x) => x.kind === "anniversary" && x.md === iso.slice(5) && fedi.includes(x.md)); if (b) { const yrs = b.year ? ` · ${+iso.slice(0, 4) - b.year} anni` : ""; tile(i <= 7 ? 92 : 30, "casa", "💍 Anniversario di matrimonio", i === 0 ? "Oggi! 🎉" : i === 1 ? "Domani" : "tra " + i + " giorni", shortD(iso) + yrs, i <= 7 ? "warn" : ""); break; } }
+    let nx = null; for (let i = 1; i <= 60 && !nx; i++) { const iso = addDays(today, i); const e = (cal.events || []).find((x) => x.date === iso); const b = (cal.birthdays || []).find((x) => x.md === iso.slice(5)); if (e) nx = [iso, "📌 " + e.title]; else if (b) nx = [iso, (b.kind === "anniversary" ? "💍 " : "🎂 ") + b.name]; }
+    if (nx) tile(40, "casa", "Prossimo in calendario", nx[0] === tom ? "Domani" : shortD(nx[0]), E(nx[1]));
+  }
+  if (work) { const m = ((work.lines || [])[0] || "").match(/esci entro <b>([\d:]+)<\/b>/); tile(80, "lavoro", "Al lavoro", m ? "esci " + m[1] : "–", work.day ? shortD(work.day) + (work.from && today < work.from ? " · dal " + shortD(work.from) : "") : ""); }
+  if (tr) { const x = (tr.dep || [])[0]; tile(35, "treni", "Prossimo treno P. Nuova", x ? E(x.compOrarioPartenza) + (+x.ritardo > 0 ? ` <span class="warn" style="font-size:15px">+${E(x.ritardo)}'</span>` : "") : "–", x ? `${E(x.categoriaDescrizione)} → ${E(x.destinazione)}` : "", tr.strike ? "warn" : ""); }
   const casa = ((c.waste || {}).places || [])[0];
-  if (casa) tile("verona", "Bidone stasera", casa.tomorrow ? "♻️ " + E(casa.tomorrow) : "niente", casa.tomorrow ? "domani passa il ritiro" : "nessun ritiro domani", casa.tomorrow ? "warn" : "");
-  if (traf) { const its = (traf.items || []).filter((x) => Date.now() - x.time < 12 * 3600000); tile("verona", "Verona Live", its.length ? its.length + " avvisi" : "tranquillo", its[0] ? E(its[0].icon || "🚧") + " " + E(its[0].title).slice(0, 80) : "nessun avviso nelle ultime 12 ore", its.some((x) => /incident|chius|coda/i.test(x.title)) ? "warn" : "ok"); }
-  if (ph && ph.duty && ph.duty[0]) { const f = ph.duty[0]; tile("verona", "Farmacia di turno", "💊 " + E(f.name).replace(/^farmacia\s+/i, ""), `${E(f.address)}${f.hours ? " · " + E(f.hours) : ""}`); }
-  if (hel && hel.table && hel.table.length) { const us = hel.table.find((t) => String(t.id) === String(hel.teamId)) || {}; const n = (hel.next || [])[0]; tile("hellas", "Hellas · " + E(hel.league || ""), `${us.pos || "–"}° · ${us.pts ?? "–"} pt`, n ? `${n.state === "in" ? "🔴 LIVE " : ""}${E(n.home.name)}–${E(n.away.name)} · ${n.state === "in" ? E(n.home.score) + "-" + E(n.away.score) : E(dt(n.date))}` : ""); }
-  if (qk) { const big = (qk.italy || []).filter((q) => Date.now() - q.time < 86400000).sort((a, b) => b.mag - a.mag)[0], n = (qk.near || [])[0]; tile("terremoti", "Terremoti 24 h", big ? "M " + N(big.mag, 1) : "–", big ? E(big.place) + " · " + ago(big.time) : n ? "vicino: M " + N(n.mag, 1) + " " + E(n.place) : "niente di rilevante", big && big.mag >= 4 ? "warn" : ""); }
-  if (st) { const s = st.site || {}, a = st.analytics || {}; tile("sito", "The Singletracks", s.up === false ? "🔴 Offline" : "🟢 Online", `${a.today ? a.today.users + " utenti oggi" : ""}${typeof a.realtime === "number" ? " · " + a.realtime + " ora" : ""}${s.uptime24h ? " · uptime " + E(s.uptime24h) : ""}`, s.up === false ? "bad" : "ok"); if (a.seo) tile("sito", "Google (SEO)", N(a.seo.clicks) + " clic", `${N(a.seo.impressions)} impressioni · pos. media ${N(a.seo.position, 1)}`); }
-  if (wp && wp.counts) tile("sito", "Articoli", wp.counts.future + " programmati", `${wp.counts.draft} bozze · ${wp.counts.publish} pubblicati${wp.counts.comments_hold ? " · " + wp.counts.comments_hold + " commenti da approvare" : ""}`, wp.counts.comments_hold ? "warn" : "");
-  if (cy && cy.sites) { let ok = 0, tot = 0; for (const s of cy.sites) for (const x of s.checks || []) { tot++; if (x.ok) ok++; } tile("cyber", "Sicurezza siti", ok + "/" + tot, cy.sites.map((s) => E(s.host.split(".")[0]) + " " + (s.checks || []).filter((x) => x.ok).length + "/" + (s.checks || []).length).join(" · "), ok === tot ? "ok" : ok / tot > 0.8 ? "warn" : "bad"); }
-  if (mk && mk.items) { const pick = (re) => mk.items.find((x) => re.test(x.sym + " " + x.name)); const b = pick(/btc|bitcoin/i), f = pick(/ftse|mib/i); const one = (x) => (x ? `${E(x.name)} ${N(x.price, x.price < 100 ? 2 : 0)} <span class="${x.change >= 0 ? "ok" : "bad"}">${sgn(x.change)}%</span>` : ""); tile("borsa", "Mercati", b ? "₿ " + N(b.price, 0) : "📈", [one(b), one(f)].filter(Boolean).join(" · ")); }
-  if (dn) tile("down", "Servizi online", dn.problems ? "⚠️ " + dn.problems + " problemi" : "✅ tutto ok", (dn.items || []).filter((x) => x.level > 0).slice(0, 3).map((x) => E(x.name)).join(", ") || "app e servizi regolari", dn.problems ? "warn" : "ok");
-  if (hot && hot.top && hot.top[0]) { const h0 = hot.top[0]; tile("voli", "Volo più seguito", `${E(h0.flag || "")} ${E(h0.cs || h0.flight || h0.reg)}`, `${E(h0.model || h0.desc || "")}${h0.from || h0.to ? " · " + E(h0.from) + "→" + E(h0.to) : ""}`); }
-  if (st && st.strava) { const s = st.strava; tile("corsa", "Corsa", N(s.monthKm) + " km nel mese", `${N(s.monthRuns)} uscite · anno ${N(s.yearKm)} km · VO2 ${st.garmin && st.garmin.vo2max ? st.garmin.vo2max : "–"}`); if (s.bike && s.bike.last30) tile("bici", "Bici", N(s.bike.last30.km) + " km in 30 gg", `${s.bike.last30.rides} uscite · ${N(s.bike.last30.elev)} m D+`); }
-  if (cal) { let nx = null; for (let i = 0; i <= 60 && !nx; i++) { const iso = addDays(today, i); const e = (cal.events || []).find((x) => x.date === iso); const b = (cal.birthdays || []).find((x) => x.md === iso.slice(5)); if (e) nx = [iso, "📌 " + e.title]; else if (b) nx = [iso, (b.kind === "anniversary" ? "💍 " : "🎂 ") + b.name]; } if (nx) tile("casa", "Prossimo in calendario", nx[0] === today ? "Oggi" : nx[0] === tom ? "Domani" : shortD(nx[0]), E(nx[1])); }
-  if (st && st.deadlines && st.deadlines.length) { const d = [...st.deadlines].sort((a, b) => a.days - b.days)[0]; tile("casa", "Scadenza", d.days <= 0 ? "oggi" : "tra " + d.days + " gg", E(d.title), d.days <= 7 ? "warn" : ""); }
-  tile("casa", "Prossima festa", festa(), "");
-  if (sp && sp.items) tile("casa", "Spesa", sp.items.length ? sp.items.length + " cose" : "vuota", sp.items.slice(0, 5).map((x) => E(x.t)).join(", "));
-  if (rem && rem.items) { const r = rem.items[0]; tile("casa", "Promemoria", r ? hm(r.at) : "–", r ? shortD(romeISO(new Date(r.at))) + " · " + E(r.text) : "nessuno"); }
-  chips(st, city);
-  return card("🎛 Pannello di controllo", `<div class="tiles">${T.join("")}</div>`, { cls: "full", right: `<small>${E(festa())}</small>` }) +
-    card("🚨 Verona adesso", newsList((traf && traf.items) || [], 6)) + card("📰 Notizie Verona", newsList(nv && nv.items, 6));
+  if (casa) tile(casa.tomorrow ? 78 : 15, "verona", "Bidone stasera", casa.tomorrow ? "♻️ " + E(casa.tomorrow) : "niente", casa.tomorrow ? "domani passa il ritiro" : "nessun ritiro domani");
+  if (c.smog) tile(c.smog.season ? 65 : 5, "verona", "Semaforo smog", ({ verde: "🟢", arancio: "🟠", rosso: "🔴" }[c.smog.level] || "⚪") + " " + E(c.smog.level), c.smog.season ? E((c.smog.forUs || "").slice(0, 80)) : "fuori stagione", c.smog.level === "rosso" ? "bad" : c.smog.level === "arancio" ? "warn" : "");
+  if (aq && aq.current) { const v = aq.current.european_aqi; tile(50, "meteo", "Qualità dell'aria", `${v <= 40 ? "🟢" : v <= 60 ? "🟡" : v <= 80 ? "🟠" : "🔴"} ${N(v)}`, `${v <= 40 ? "buona" : v <= 60 ? "discreta" : v <= 80 ? "scarsa" : "pessima"} · PM10 ${N(aq.current.pm10)} · PM2.5 ${N(aq.current.pm2_5)}`, v > 80 ? "bad" : v > 60 ? "warn" : ""); }
+  // città
+  if (traf) { const its = (traf.items || []).filter((x) => Date.now() - x.time < 12 * 3600000); tile(45, "verona", "Verona Live", its.length ? its.length + " avvisi" : "tranquillo", its[0] ? E(its[0].icon || "🚧") + " " + E(its[0].title).slice(0, 80) : "nessun avviso nelle ultime 12 ore", its.some((x) => /incident|chius|coda/i.test(x.title)) ? "warn" : ""); }
+  if (ph && ph.duty && ph.duty[0]) { const f = ph.duty[0]; tile(25, "verona", "Farmacia di turno", "💊 " + E(f.name).replace(/^farmacia\s+/i, ""), `${E(f.address)}${f.hours ? " · " + E(f.hours) : ""}`); }
+  if (albo && albo.items && albo.items.length) { const x = albo.items[0]; tile(42, "lavoro", "Albo AOUI", albo.items.length + " atti utili", `${E(x.kind)} n. ${E(x.n)}: ${E(x.title).slice(0, 70)}`); }
+  // passioni
+  if (hel && hel.table && hel.table.length) { const us = hel.table.find((t) => String(t.id) === String(hel.teamId)) || {}; const n = (hel.next || [])[0]; const live = n && n.state === "in"; tile(live ? 99 : 38, "hellas", "Hellas · " + E(hel.league || ""), live ? `🔴 ${E(n.home.score)}-${E(n.away.score)}` : `${us.pos || "–"}° · ${us.pts ?? "–"} pt`, n ? `${E(n.home.name)}–${E(n.away.name)} · ${live ? E(n.detail) : E(dt(n.date))}` : "", live ? "warn" : ""); }
+  if (wp && wp.counts) tile(32, "sito", "Articoli", wp.counts.future + " programmati", `${wp.counts.draft} bozze · ${wp.counts.publish} pubblicati${wp.counts.comments_hold ? " · " + wp.counts.comments_hold + " commenti da approvare" : ""}`, wp.counts.comments_hold ? "warn" : "");
+  if (a.seo) tile(28, "sito", "Google (SEO)", N(a.seo.clicks) + " clic", `${N(a.seo.impressions)} impressioni · pos. ${N(a.seo.position, 1)}`);
+  if (cy && cy.sites) { let ok = 0, tot = 0; for (const x of cy.sites) for (const k of x.checks || []) { tot++; if (k.ok) ok++; } tile(22, "cyber", "Sicurezza siti", ok + "/" + tot, cy.sites.map((x) => E(x.host.split(".")[0]) + " " + (x.checks || []).filter((k) => k.ok).length + "/" + (x.checks || []).length).join(" · "), ok === tot ? "" : ok / tot > 0.8 ? "warn" : "bad"); }
+  if (dn) tile(18, "down", "Servizi online", dn.problems ? "⚠️ " + dn.problems + " problemi" : "✅ tutto ok", (dn.items || []).filter((x) => x.level > 0).slice(0, 3).map((x) => E(x.name)).join(", ") || "app e servizi regolari", dn.problems ? "warn" : "");
+  if (mk && mk.items) { const pick = (re) => mk.items.find((x) => re.test(x.sym + " " + x.name)); const b = pick(/btc|bitcoin/i), f = pick(/ftse|mib/i); const one = (x) => (x ? `${E(x.name)} ${N(x.price, x.price < 100 ? 2 : 0)} <span class="${x.change >= 0 ? "ok" : "bad"}">${sgn(x.change)}%</span>` : ""); tile(16, "borsa", "Mercati", b ? "₿ " + N(b.price, 0) : "📈", [one(b), one(f)].filter(Boolean).join(" · ")); }
+  if (st && st.strava) { const sv = st.strava; tile(14, "corsa", "Corsa", N(sv.monthKm) + " km nel mese", `${N(sv.monthRuns)} uscite · anno ${N(sv.yearKm)} km`); if (sv.bike && sv.bike.last30) tile(12, "bici", "Bici", N(sv.bike.last30.km) + " km in 30 gg", `${sv.bike.last30.rides} uscite · ${N(sv.bike.last30.elev)} m D+`); }
+  if (hot && hot.top && hot.top[0]) { const h0 = hot.top[0]; tile(10, "voli", "Volo più seguito", `${E(h0.flag || "")} ${E(h0.cs || h0.flight || h0.reg)}`, `${E(h0.model || h0.desc || "")}${h0.from || h0.to ? " · " + E(h0.from) + "→" + E(h0.to) : ""}`); }
+  if (st && st.deadlines && st.deadlines.length) { const d = [...st.deadlines].sort((x, y) => x.days - y.days)[0]; tile(d.days <= 7 ? 60 : 24, "casa", "Scadenza", d.days <= 0 ? "oggi" : "tra " + d.days + " gg", E(d.title), d.days <= 7 ? "warn" : ""); }
+  if (sp && sp.items) tile(26, "casa", "Spesa", sp.items.length ? sp.items.length + " cose" : "vuota", sp.items.slice(0, 5).map((x) => E(x.t)).join(", "));
+  if (rem && rem.items && rem.items[0]) { const r = rem.items[0]; tile(36, "casa", "Promemoria", hm(r.at), shortD(romeISO(new Date(r.at))) + " · " + E(r.text)); }
+  tile(8, "casa", "Prossima festa", festa(), "");
+  T.sort((x, y) => y.pr - x.pr);
+  return card("🎛 Pannello di controllo", `<div class="tiles">${T.map((t) => t.h).join("")}</div>`, { cls: "full", right: `<small>${E(festa())}</small>` }) +
+    card("🚨 Verona adesso", `<div class="scroll">${newsList((traf && traf.items) || [], 8)}</div>`) + card("📰 Notizie Verona", `<div class="scroll">${newsList(nv && nv.items, 10)}</div>`) +
+    card("🇮🇹 Ultim'ora Italia", `<div class="scroll">${newsList(ni && ni.items, 10)}</div>`, { right: '<small>ANSA, Adnkronos e altri</small>' }) + card("🌍 Dal mondo", `<div class="scroll">${newsList(nm && nm.items, 10)}</div>`) + card("🚌 Meteo per il lavoro", commuteWxHtml(w));
 };
+function airq() {
+  return extJson("aq", 1800, "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=45.44&longitude=11&current=european_aqi,pm10,pm2_5,nitrogen_dioxide,ozone,grass_pollen,olive_pollen,birch_pollen,alder_pollen,mugwort_pollen,ragweed_pollen&timezone=Europe%2FRome");
+}
 
 // ---------- 📍 Verona Live ----------
 function workHtml(w, c) {
@@ -261,203 +335,36 @@ R.verona = async () => {
   const c = city || {}, s = c.smog || {}, sp = c.speed || {}, wst = c.waste || {};
   const col = { verde: "var(--ok)", arancio: "var(--warn)", rosso: "var(--bad)" }[s.level] || "var(--mut)";
   const o = [];
-  o.push(card("🚨 Traffico, incidenti e cantieri", `<div class="list">${((traf && traf.items) || []).slice(0, 15).map((x) => li(`<span>${E(x.icon || "🚧")}</span><span class="t">${ext(x.link, E(x.title))}${x.summary ? `<br><span class="small mut">${E(x.summary).slice(0, 180)}</span>` : ""}<br><span class="small mut">${E(x.source)} · ${ago(x.time)}</span></span>`)).join("") || empty("Nessun avviso")}</div>`, { cls: "wide" }));
-  o.push(card("💊 Farmacie di turno", `<p class="small mut">${E((ph && ph.now) || "")}</p><div class="list">${((ph && ph.duty) || []).slice(0, 10).map((f) => li(`<span class="t"><b>${E(f.name)}</b><br><span class="small">${E(f.address)}${f.place ? " · " + E(f.place) : ""}${f.hours ? " · " + E(f.hours) : ""}</span></span><span class="small mut">${f.km != null ? N(f.km, 1) + " km" : ""}</span>${f.phone ? `<a href="tel:${E(String(f.phone).replace(/\s/g, ""))}">📞</a>` : ""}${f.lat ? ext(gmap(f.lat, f.lng), "🗺") : ""}`)).join("") || empty()}</div>`));
+  o.push(card("🚨 Traffico, incidenti e cantieri", `<div class="list scroll s2">${((traf && traf.items) || []).slice(0, 20).map((x) => li(`<span>${E(x.icon || "🚧")}</span><span class="t">${ext(x.link, E(x.title))}${x.summary ? `<br><span class="small mut">${E(x.summary).slice(0, 160)}</span>` : ""}<br><span class="small mut">${E(x.source)} · ${ago(x.time)}</span></span>`)).join("") || empty("Nessun avviso")}</div>`, { cls: "wide" }));
+  o.push(card("💊 Farmacie di turno", `<p class="small mut">${E((ph && ph.now) || "")}</p><div class="list scroll s2">${((ph && ph.duty) || []).slice(0, 12).map((f) => li(`<span class="t"><b>${E(f.name)}</b><br><span class="small">${E(f.address)}${f.place ? " · " + E(f.place) : ""}${f.hours ? " · " + E(f.hours) : ""}</span></span><span class="small mut">${f.km != null ? N(f.km, 1) + " km" : ""}</span>${f.phone ? `<a href="tel:${E(String(f.phone).replace(/\s/g, ""))}">📞</a>` : ""}${f.lat ? ext(gmap(f.lat, f.lng), "🗺") : ""}`)).join("") || empty()}</div>`));
+  o.push(card("🚦 Semaforo antismog", `<div style="display:flex;align-items:center;gap:10px"><span class="dot" style="background:${col};width:16px;height:16px"></span><span class="big" style="font-size:20px">${E(s.level || "?")}</span><span class="mut small">${s.estimated ? "stima dai dati PM10" : "bollettino"}</span></div><p>${E(s.forUs || "")}</p><div class="list">${(s.cars || []).map((v) => li(`<span>${v.blocked ? "❌" : v.blocked === false ? "✅" : "❓"}</span><span class="t">${E(v.name)}</span><span class="mut small">${E(v.rule || "")}</span>`)).join("")}</div><p class="mut small">${E(s.hours || "")}</p>`));
   o.push(card("🚌 Al lavoro", workHtml(work, c)));
-  const pm = (s.days || []).map((d) => (typeof d === "object" ? d.v ?? d.pm10 ?? d.value : d));
-  o.push(card("🚦 Semaforo antismog", `<div style="display:flex;align-items:center;gap:10px"><span class="dot" style="background:${col};width:16px;height:16px"></span><span class="big" style="font-size:20px">${E(s.level || "?")}</span><span class="mut small">${s.estimated ? "stima dai dati PM10" : "bollettino"}</span></div><p>${E(s.forUs || "")}</p><div class="list">${(s.cars || []).map((v) => li(`<span>${v.blocked ? "❌" : v.blocked === false ? "✅" : "❓"}</span><span class="t">${E(v.name)}</span><span class="mut small">${E(v.rule || "")}</span>`)).join("")}</div>${pm.length > 1 && pm.every((x) => !isNaN(x)) ? `<h3>PM10 ultimi giorni</h3>${bars(pm, (s.days || []).map((d) => String((d && (d.d || d.date)) || "").slice(5)), 70, "var(--warn)")}` : ""}<p class="mut small">${E(s.hours || "")}</p>`));
   o.push(card("♻️ Rifiuti", (wst.places || []).map((p) => (p.set ? `<p><b>${E(p.label)}</b>: ${p.week.map((d) => `${E(d.day)} <b>${E(d.what)}</b>`).join(" · ")}${p.tomorrow ? `<br><span class="warn">👉 Stasera fuori: <b>${E(p.tomorrow)}</b></span>` : ""}</p>` : `<p class="mut">${E(p.label)}: giorni non impostati</p>`)).join("") + `<p class="small mut">${E(wst.hint || "")}</p>`));
   o.push(card("🏥 Pronto soccorso e guardia medica", `<div class="list">${(c.ps || []).map((p) => li(`<span class="t"><b>${E(p.name)}</b><br><span class="small mut">${E(p.sub)} · ${E(p.kind)}</span></span>${ext(gmap(p.lat, p.lon), "🗺")}`)).join("")}</div>${((c.guardia || {}).lines || []).map((l) => `<p class="small">${E(l)}</p>`).join("")}`));
-  o.push(card("☎️ Numeri utili", `<div class="list">${(c.numbers || []).map((n) => li(`<span class="t"><b>${E(n.name)}</b> <span class="small mut">${E(n.note || "")}</span></span><a href="tel:${E(n.tel)}">${E(n.tel)}</a>`)).join("")}</div>`));
-  o.push(card("📸 Autovelox e photored", `<h3>Questa settimana</h3><div class="list">${(sp.list || []).slice(0, 8).map((x) => li(`<span class="t">${ext(x.link, E(x.title))}${x.street ? `<br><span class="small warn">📍 ${E(x.street)}</span>` : ""}</span>`)).join("") || empty()}</div><h3>Photored</h3><div class="list">${(sp.red || []).map((r) => li(`<span class="t">🚦 ${E(r.name || r.label || r.q)}</span>${r.lat ? ext(gmap(r.lat, r.lon), "🗺") : ""}`)).join("") || empty()}</div><h3>Fissi (OpenStreetMap)</h3><div class="list">${(sp.fixed || []).slice(0, 15).map((r) => li(`<span class="t">📷 ${E(r.street || r.name || "postazione")}${r.maxspeed ? ` · ${E(r.maxspeed)} km/h` : ""}</span>${r.lat ? ext(gmap(r.lat, r.lon), "🗺") : ""}`)).join("") || empty("Nessuna postazione trovata")}</div><p class="small mut">${E(sp.fixedNote || "")}</p>`));
+  o.push(card("☎️ Numeri utili", `<div class="list scroll">${(c.numbers || []).map((n) => li(`<span class="t"><b>${E(n.name)}</b> <span class="small mut">${E(n.note || "")}</span></span><a href="tel:${E(n.tel)}">${E(n.tel)}</a>`)).join("")}</div>`));
+  o.push(card("📸 Autovelox e photored", `<div class="scroll s2"><h3>Questa settimana</h3><div class="list">${(sp.list || []).slice(0, 8).map((x) => li(`<span class="t">${ext(x.link, E(x.title))}${x.street ? `<br><span class="small warn">📍 ${E(x.street)}</span>` : ""}</span>`)).join("") || empty()}</div><h3>Photored</h3><div class="list">${(sp.red || []).map((r) => li(`<span class="t">🚦 ${E(r.name || r.label || r.q)}</span>${r.lat ? ext(gmap(r.lat, r.lon), "🗺") : ""}`)).join("") || empty()}</div><h3>Fissi (OpenStreetMap)</h3><div class="list">${(sp.fixed || []).slice(0, 15).map((r) => li(`<span class="t">📷 ${E(r.street || r.name || "postazione")}${r.maxspeed ? ` · ${E(r.maxspeed)} km/h` : ""}</span>${r.lat ? ext(gmap(r.lat, r.lon), "🗺") : ""}`)).join("") || empty("Nessuna postazione trovata")}</div></div>`));
   o.push(card("🚗 " + E((c.ztl || {}).title || "ZTL"), ((c.ztl || {}).lines || []).map((l) => `<p class="small">${E(l)}</p>`).join("") || empty()));
-  o.push(card("📰 Notizie Verona", newsList(nv && nv.items, 12), { cls: "wide" }));
+  o.push(card("📰 Notizie Verona", `<div class="scroll s2">${newsList(nv && nv.items, 15)}</div>`, { cls: "wide" }));
   return o.join("");
 };
 
-// ---------- 🚆 Treni ----------
-let station = "pn";
-R.treni = async () => {
-  const t = (await get("trains", 30, "/pc/api/trains?st=" + station)) || {};
-  const row = (x, dep) => `<tr><td class="n"><b>${E(dep ? x.compOrarioPartenza : x.compOrarioArrivo)}</b></td><td>${E(x.categoriaDescrizione)} ${E(x.numeroTreno)}</td><td class="w"><b>${E(dep ? x.destinazione : x.origine)}</b>${x.provvedimento ? ` <span class="bad">❌ ${E(x.provvedimento)}</span>` : ""}${x.info ? `<br><span class="small mut">${E(x.info).slice(0, 140)}</span>` : ""}</td><td class="n">${+x.ritardo > 0 ? `<span class="warn">+${E(x.ritardo)}'</span>` : `<span class="ok small">ok</span>`}</td><td class="n">${E(dep ? x.binarioEffettivoPartenzaDescrizione : x.binarioEffettivoArrivoDescrizione) || ""}</td></tr>`;
-  const tabs = `<span class="tabs"><button data-st="pn" class="${station === "pn" ? "on" : ""}">Porta Nuova</button><button data-st="pv" class="${station === "pv" ? "on" : ""}">Porta Vescovo</button></span>`;
-  const al = (t.strike ? `<p class="warn">⚠️ ${E(t.strike.title)}</p>` : "") + (t.alerts || []).map((a) => `<p class="small">• ${ext(a.link, E(a.title))}</p>`).join("");
-  return card("🚆 Partenze", al + tbl(["Ora", "Treno", "Destinazione", "n:Ritardo", "n:Bin."], (t.dep || []).slice(0, 25).map((x) => row(x, true))), { cls: "wide", right: tabs }) +
-    card("🚉 Arrivi", tbl(["Ora", "Treno", "Da", "n:Ritardo", "n:Bin."], (t.arr || []).slice(0, 25).map((x) => row(x, false))), { cls: "wide" });
-};
-
-// ---------- 🌤 Meteo ----------
-R.meteo = async () => {
-  const [w, st, aq, tor] = await Promise.all([weather(), get("state", 60), fetch("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=45.44&longitude=11&current=european_aqi,pm10,pm2_5,nitrogen_dioxide,ozone&timezone=Europe%2FRome", { referrerPolicy: "no-referrer" }).then((r) => r.json()).catch(() => null), get("tornado", 900)]);
-  const o = [];
-  if (w && w.current) {
-    const c = w.current, d = w.daily, H = w.hourly;
-    o.push(card("🌤 Adesso a Verona", `<div style="display:flex;gap:16px;align-items:center"><span style="font-size:54px">${WMO(c.weather_code)}</span><div><div class="big">${Math.round(c.temperature_2m)}°</div><div class="mut">${WMOT(c.weather_code)} · percepita ${Math.round(c.apparent_temperature)}°</div><div class="small mut">💨 ${Math.round(c.wind_speed_10m)} km/h · 💧 umidità ${c.relative_humidity_2m}% · 🌅 ${E(String(d.sunrise[0]).slice(11))} 🌇 ${E(String(d.sunset[0]).slice(11))} · UV ${N(d.uv_index_max[0])}</div></div></div>`));
-    const idx = []; for (let i = 0; i < H.time.length && idx.length < 24; i++) if (Date.parse(H.time[i] + ":00+01:00") >= Date.now() - 3600000) idx.push(i);
-    o.push(card("🕐 Prossime 24 ore", `<div class="tw"><table><tr>${idx.map((i) => `<th class="n">${E(H.time[i].slice(11, 13))}</th>`).join("")}</tr><tr>${idx.map((i) => `<td class="n">${WMO(H.weather_code[i])}</td>`).join("")}</tr><tr>${idx.map((i) => `<td class="n"><b>${Math.round(H.temperature_2m[i])}°</b></td>`).join("")}</tr><tr>${idx.map((i) => `<td class="n small ${H.precipitation_probability[i] >= 50 ? "warn" : "mut"}">${H.precipitation_probability[i]}%</td>`).join("")}</tr></table></div>`, { cls: "wide" }));
-    o.push(card("📅 Prossimi 7 giorni", tbl(["Giorno", "", "n:Min", "n:Max", "n:Pioggia", "n:mm", "n:Vento"], d.time.map((t, i) => `<tr><td>${i === 0 ? "oggi" : shortD(t)}</td><td>${WMO(d.weather_code[i])} <span class="small mut">${WMOT(d.weather_code[i])}</span></td><td class="n">${Math.round(d.temperature_2m_min[i])}°</td><td class="n"><b>${Math.round(d.temperature_2m_max[i])}°</b></td><td class="n ${d.precipitation_probability_max[i] >= 50 ? "warn" : ""}">${d.precipitation_probability_max[i]}%</td><td class="n">${N(d.precipitation_sum[i], 1)}</td><td class="n">${Math.round(d.wind_speed_10m_max[i])}</td></tr>`)), { cls: "wide" }));
-  }
-  if (aq && aq.current) { const a = aq.current, v = a.european_aqi; o.push(card("😷 Qualità dell'aria", `<div class="kpis">${kpi("Indice EU", N(v), v <= 40 ? "buona" : v <= 60 ? "discreta" : v <= 80 ? "scarsa" : "pessima", v <= 40 ? "ok" : v <= 60 ? "" : "warn")}${kpi("PM10", N(a.pm10), "µg/m³", a.pm10 > 50 ? "bad" : "")}${kpi("PM2.5", N(a.pm2_5), "µg/m³", a.pm2_5 > 25 ? "warn" : "")}${kpi("NO₂", N(a.nitrogen_dioxide), "µg/m³")}${kpi("Ozono", N(a.ozone), "µg/m³")}</div>`)); }
-  const al = (st && st.alerts) || {};
-  o.push(card("⚠️ Allerte meteo · Veneto", `<div class="list">${(al.items || []).map((x) => li(`<span>${x.level === "red" ? "🟥" : x.level === "orange" ? "🟧" : "🟨"}</span><span class="t"><b>${E(x.event)}</b><br><span class="small mut">${E(x.when)}</span></span>`)).join("") || empty("✅ Nessuna allerta")}</div><p class="small mut">${E(al.source || "")}</p>`));
-  if (tor) o.push(card("🌪 Tornado e fenomeni estremi", newsList([...(tor.italy || []), ...(tor.europe || []), ...(tor.world || [])].map((x) => ({ ...x, time: x.at, source: x.src })), 8)));
-  return o.join("");
-};
-
-// ---------- 🌍 Terremoti ----------
-R.terremoti = async () => {
-  const q = (await get("quakes", 300)) || {};
-  const row = (x) => `<tr><td class="n"><b class="${x.mag >= 5 ? "bad" : x.mag >= 4 ? "warn" : ""}">${N(x.mag, 1)}</b></td><td class="w">${ext(x.url, E(x.place))}${x.tsunami ? " 🌊" : ""}</td><td class="n small">${E(dt(x.time))}</td><td class="n small">${N(x.depth)} km</td><td class="n small">${N(x.km)} km</td></tr>`;
-  const it = q.italy || [], day = it.filter((x) => Date.now() - x.time < 86400000);
-  const H = ["n:M", "Dove", "n:Quando", "n:Prof.", "n:Da VR"];
-  return card("🇮🇹 Italia · ultime 24 ore", `<div class="kpis">${kpi("Scosse 24 h", day.length)}${kpi("Più forte", day.length ? "M " + N(Math.max(...day.map((x) => x.mag)), 1) : "–")}${kpi("M≥3 in 7 gg", it.filter((x) => x.mag >= 3).length)}${kpi("Vicino a VR (30 gg)", (q.near || []).length)}</div>`) +
-    card("📍 Vicino a Verona (100 km, 30 giorni)", tbl(H, (q.near || []).map(row)), { cls: "wide" }) +
-    card("🇮🇹 Italia · ultimi 7 giorni (M≥2)", tbl(H, it.slice(0, 60).map(row)), { cls: "wide" }) +
-    card("🌍 Mondo · M4.5+ ultima settimana", tbl(H, (q.world || []).map(row)), { cls: "wide" }) +
-    `<p class="small mut" style="grid-column:1/-1">Fonti: INGV e USGS · aggiornato ${ago(q.at)}</p>`;
-};
-
-// ---------- 💛 Hellas ----------
-R.hellas = async () => {
-  const [h, nw] = await Promise.all([get("hellas", 120), news("Hellas")]);
-  if (!h) return card("💛💙 Hellas", empty("Non disponibile"));
-  const team = (t) => `${t.logo ? `<img src="${U(t.logo)}" alt="" width="18" height="18" style="vertical-align:-4px" referrerpolicy="no-referrer"> ` : ""}${E(t.name)}`;
-  const logo = (t) => (t.logo ? `<img src="${U(t.logo)}" width="56" height="56" referrerpolicy="no-referrer" alt="">` : "");
-  const n = (h.next || [])[0];
-  const big = n ? `<div style="display:flex;align-items:center;justify-content:center;gap:18px;padding:10px 0;text-align:center"><div>${logo(n.home)}<div><b>${E(n.home.name)}</b></div></div><div><div class="big">${n.state === "in" ? E(n.home.score) + " – " + E(n.away.score) : "vs"}</div><div class="${n.state === "in" ? "bad" : "mut"} small">${n.state === "in" ? "🔴 " + E(n.detail) : E(dt(n.date))}</div><div class="small mut">${E(n.venue)}</div></div><div>${logo(n.away)}<div><b>${E(n.away.name)}</b></div></div></div>` : empty("Nessuna partita in programma");
-  return card("💛💙 Prossima partita", big, { right: `<small>${E(h.league)}</small>` }) +
-    card("📋 Ultimi risultati", `<div class="list">${(h.past || []).map((m) => li(`<span class="badge b-${m.res || "N"}">${m.res || "–"}</span><span class="t">${team(m.home)} <b>${E(m.home.score)}–${E(m.away.score)}</b> ${team(m.away)}</span><span class="small mut">${shortD(new Date(m.date).toISOString())}</span>`)).join("") || empty()}</div>`) +
-    card("🗓 Prossime partite", `<div class="list">${(h.next || []).map((m) => li(`<span class="tm" style="min-width:110px">${E(dt(m.date))}</span><span class="t">${team(m.home)} – ${team(m.away)}</span>`)).join("") || empty()}</div>`) +
-    card("🏆 Classifica " + E(h.league), tbl(["#", "Squadra", "n:Pt", "n:G", "n:V", "n:N", "n:P", "n:DR"], (h.table || []).map((t) => `<tr class="${String(t.id) === String(h.teamId) ? "us" : ""}"><td class="n" style="border-left:3px solid ${/^[0-9a-f]{6}$/i.test(t.color || "") ? "#" + t.color : "transparent"}">${t.pos}</td><td>${team(t)}</td><td class="n"><b>${t.pts}</b></td><td class="n">${t.gp}</td><td class="n">${t.w}</td><td class="n">${t.d}</td><td class="n">${t.l}</td><td class="n">${sgn(t.gd, 0)}</td></tr>`)), { cls: "wide" }) +
-    card("📰 Notizie Hellas", newsList(nw && nw.items, 12), { cls: "wide" });
-};
-
-// ---------- ✈️ Voli ----------
-R.voli = async () => {
-  const [hot, air] = await Promise.all([get("hotflights", 120), get("air", 120)]);
-  const h = hot || {}, a = air || {};
-  const why = (x) => ((x.why || []).length ? `<br><span class="small hv">${E(x.why.join(" · "))}</span>` : "");
-  return card("🔥 I voli più seguiti al mondo", `<div class="list">${(h.top || []).map((x) => li(`<span style="font-size:20px">${E(x.flag || "✈️")}</span><span class="t"><b>${E(x.cs || x.flight || x.reg)}</b> ${E(x.model || x.desc || x.type || "")}${x.from || x.to ? ` · ${E(x.from || "?")} → ${E(x.to || "?")}` : ""}<br><span class="small mut">${E(x.owner || "")}${x.reg ? " · " + E(x.reg) : ""}${x.year ? " · " + E(x.year) : ""}${x.country ? " · " + E(x.country) : ""}</span>${why(x)}</span>${x.url ? ext(x.url, "🗺") : ""}`)).join("") || empty(E(h.topErr || ""))}</div>`, { cls: "wide" }) +
-    card("🪖 Voli militari vicini", `<div class="list">${(h.mil || []).map((x) => li(`<span>${E(x.flag || "🪖")}</span><span class="t"><b>${E(x.cs || x.reg)}</b> ${E(x.desc || x.type)}<br><span class="small mut">${E(x.owner || x.country || "")} · ${N(x.km)} km · ${N(x.alt)} ft</span>${why(x)}</span>${x.url ? ext(x.url, "🗺") : ""}`)).join("") || empty()}</div>`) +
-    card("🛬 Passati sopra Verona", tbl(["Ora", "Volo", "Aereo", "Tipo", "Rotta"], (a.flights || []).slice(0, 40).map((x) => `<tr><td class="n">${E(hm(x.t))}</td><td><b>${E(x.cs)}</b> <span class="small mut">${E(x.reg)}</span></td><td>${E(x.type)}</td><td class="small">${E(x.kind)}</td><td class="small w">${E(x.route || "")}</td></tr>`)), { cls: "wide" }) +
-    card("🚁 Elisoccorso", `${bars((a.heliDays || []).map((d) => d.trips), (a.heliDays || []).map((d) => String(d.d).slice(5)), 60, "var(--bad)")}<div class="list">${(a.heli || []).map((x) => li(`<span class="tm">${E(hm(x.t))}</span><span class="t">${E(x.cs)} ${E(x.type)}</span><span class="small mut">${E(x.kind)}</span>`)).join("") || empty()}</div>`);
-};
-
-// ---------- 🌲 The Singletracks ----------
-R.sito = async () => {
-  const [st, hl, ed, wp, ts, vis] = await Promise.all([get("state", 60), get("sitehealth", 600), get("editorial", 300), data("wp", 300), data("topsites", 3600), get("visits", 3600)]);
-  const s = (st && st.site) || {}, a = (st && st.analytics) || {}, w = (st && st.wordpress) || {}, h = hl || {}, c = (wp && wp.counts) || {};
-  const o = [];
-  const delta = (x, y) => (y ? `<span class="${x >= y ? "ok" : "bad"}">${sgn(pct(x, y), 0)}%</span>` : "");
-  o.push(card("🟢 Stato del sito", `<div class="kpis">${kpi("Stato", s.up === false ? "🔴 Offline" : "🟢 Online", E(s.reason || ""), s.up === false ? "bad" : "ok")}${kpi("Risposta", N(s.ms) + " ms", "controllo " + ago(s.checkedAt))}${kpi("Uptime 24 h", E(s.uptime24h || "–"))}${kpi("Uptime 7 gg", E(s.uptime7d || "–"))}${kpi("Velocità", h.speed ? h.speed.score + "/100" : "–", h.speed ? "LCP " + E(h.speed.lcp) + " · CLS " + E(h.speed.cls) : "", h.speed && h.speed.score >= 90 ? "ok" : "warn")}${kpi("SSL", h.sslExpires ? shortD(h.sslExpires) : "–", "scadenza certificato")}${kpi("Dominio", h.domainExpires ? shortD(h.domainExpires) : "–", "scadenza")}${kpi("WordPress", E(h.wpVersion || "nascosta ✓"), "ultima " + E(h.wpLatest || "–"))}</div>${(s.incidents || []).length ? `<h3>Interruzioni</h3>${s.incidents.slice(0, 5).map((i) => `<p class="small">🔴 ${E(dt(i.start))}${i.end ? " → " + E(hm(i.end)) : " (in corso)"} · ${E(i.reason)}</p>`).join("")}` : ""}${(s.checks || []).length > 1 ? `<h3>Tempi di risposta 24 h (ms)</h3>${spark(s.checks.map((x) => x.ms), 600, 60, "var(--acc)", "chart")}` : ""}`, { cls: "wide" }));
-  o.push(card("👥 Visitatori", `<div class="kpis">${kpi("Adesso", N(a.realtime), "in tempo reale", "ok")}${kpi("Oggi", N(a.today && a.today.users), N(a.today && a.today.views) + " visite")}${kpi("Ieri", N(a.yesterday && a.yesterday.users), N(a.yesterday && a.yesterday.views) + " visite")}${kpi("7 giorni", N(a.d7 && a.d7.users), N(a.d7 && a.d7.views) + " visite")}${kpi("30 giorni", N(a.d30 && a.d30.users), a.d30 ? delta(a.d30.users, a.d30.prevUsers) + " vs mese prima" : "")}${kpi("Anno " + E((a.year && a.year.year) || ""), N(a.year && a.year.users), a.year ? delta(a.year.users, a.year.prevUsers) + " vs anno prima" : "")}${kpi("Totale", N(a.total && a.total.users), "dal " + E((a.total && a.total.since) || ""))}</div><h3>Ultimi 30 giorni</h3>${bars((a.days || []).map((d) => d.users), (a.days || []).map((d) => String(d.d).slice(-2)), 110)}<h3>Mesi</h3>${bars((a.months || []).map((m) => m.users), (a.months || []).map((m) => MESI[+String(m.ym).slice(4) - 1] || m.ym), 90, "var(--ok)")}`, { cls: "wide" }));
-  const pages = (lst) => `<div class="list">${(lst || []).map((x) => li(`<span class="t">${ext("https://thesingletracks.com" + x.path, E(x.title))}</span><span class="tm">${N(x.views)}</span>`)).join("") || empty()}</div>`;
-  o.push(card("🚀 Più letti oggi", pages(a.topToday)));
-  o.push(card("🏆 Più letti (30 giorni)", pages(a.top)));
-  const sm = (lst, k) => `<div class="list">${(lst || []).map((x) => li(`<span class="t">${E(x.name)}</span><span class="tm">${N(x[k])}</span>`)).join("") || empty()}</div>`;
-  o.push(card("🧭 Da dove arrivano", `<div class="cols2"><div><h3>Canali</h3>${sm(a.channels, "sessions")}</div><div><h3>Sorgenti</h3>${sm(a.sources, "sessions")}</div><div><h3>Dispositivi</h3>${sm(a.devices, "users")}</div><div><h3>Paesi</h3>${sm(a.countries, "users")}</div></div>`));
-  if (a.seo) {
-    const q = a.seo, P = (v) => N((v || 0) * (v < 1 ? 100 : 1), 1) + "%";
-    o.push(card("🔎 Google Search · " + E(q.period || ""), `<div class="kpis">${kpi("Clic", N(q.clicks))}${kpi("Impressioni", N(q.impressions))}${kpi("CTR", P(q.ctr))}${kpi("Posizione", N(q.position, 1))}</div><h3>Ricerche principali</h3>${tbl(["Ricerca", "n:Clic", "n:Impr.", "n:Pos."], (q.queries || []).map((x) => `<tr><td class="w">${E(x.q)}</td><td class="n">${N(x.clicks)}</td><td class="n">${N(x.impressions)}</td><td class="n">${N(x.position, 1)}</td></tr>`))}<h3>Opportunità (tante impressioni, pochi clic)</h3>${tbl(["Ricerca", "n:Impr.", "n:Pos.", "n:CTR"], (q.opportunities || []).map((x) => `<tr><td class="w">${E(x.q)}</td><td class="n">${N(x.impressions)}</td><td class="n">${N(x.position, 1)}</td><td class="n">${P(x.ctr)}</td></tr>`))}<h3>Pagine</h3>${tbl(["Pagina", "n:Clic", "n:Pos."], (q.pages || []).map((x) => `<tr><td class="small w">${ext(x.url, E(String(x.url).replace(/^https?:\/\/[^/]+/, "").slice(0, 70)))}</td><td class="n">${N(x.clicks)}</td><td class="n">${N(x.position, 1)}</td></tr>`))}`, { cls: "wide" }));
-  }
-  const elist = (lst, withLink) => `<div class="list">${(lst || []).map((x) => li(`<span class="tm" style="min-width:110px">${x.date ? E(dt(Date.parse(x.date))) : ""}</span><span class="t">${withLink && x.link ? ext(x.link, E(x.title)) : E(x.title)}</span>`)).join("") || empty()}</div>`;
-  o.push(card("🗓 Redazione", `<div class="kpis">${kpi("Pubblicati", N(c.publish))}${kpi("Programmati", N(c.future), "", "ok")}${kpi("Bozze", N(c.draft))}${kpi("In revisione", N(c.pending))}${kpi("Commenti", N(c.comments), c.comments_hold ? c.comments_hold + " da approvare" : "", c.comments_hold ? "warn" : "")}${kpi("Media", N(c.media))}${kpi("Tag", N(c.tags))}${kpi("Pagine", N(c.pages))}</div><h3>Programmati</h3>${elist((wp && wp.scheduled) || (ed && ed.scheduled), true)}<h3>Bozze</h3>${elist((wp && wp.drafts) || (ed && ed.drafts), true)}`, { cls: "wide" }));
-  o.push(card("📝 Ultimi pubblicati", `<div class="list">${(w.latestPosts || []).map((p) => li(`${thumb(p.image)}<span class="t">${ext(p.link, E(p.title))}<br><span class="small mut">${E(dt(p.date))}</span></span>`)).join("") || empty()}</div>`));
-  o.push(card("💬 Ultimi commenti", `<div class="list">${(w.latestComments || []).map((x) => li(`<span class="t"><b>${E(x.author)}</b> <span class="small mut">${ago(x.date)}</span><br><span class="small">${ext(x.link, E(x.excerpt).slice(0, 160))}</span></span>`)).join("") || empty()}</div>`));
-  if (ts && ts.trail) { const T = (l) => tbl(["#", "Sito", "n:Var."], (l || []).map((x, i) => `<tr class="${x.us ? "us" : ""}"><td>${i + 1}</td><td>${E(x.domain)}</td><td class="n">${x.change ? sgn(x.change, 0) : ""}</td></tr>`)); o.push(card("🥊 Siti di trail rivali", `<div class="cols2"><div><h3>Italia</h3>${T(ts.trail.it)}</div><div><h3>Mondo</h3>${T(ts.trail.world)}</div></div><p class="small mut">${E(ts.trail.note || "")}</p>`, { cls: "wide" })); }
-  if (vis && vis.days) o.push(card("📈 Storico visite (120 giorni)", bars(vis.days.slice(-120).map((d) => d.users), vis.days.slice(-120).map((d) => String(d.d).slice(5)), 110), { cls: "full" }));
-  o.push(`<p class="small" style="grid-column:1/-1">${ext("https://thesingletracks.com/wp-admin/", "Apri WordPress ↗")} · ${ext("https://thesingletracks.com", "Apri il sito ↗")}</p>`);
-  return o.join("");
-};
-
-// ---------- 🛡 Cyber ----------
-R.cyber = async () => {
-  const [c, it, wo, sky] = await Promise.all([data("cyber", 600), news("Cyber: Italia"), news("Cyber: mondo"), news("Sky Wifi: guasti")]);
-  const cy = c || {};
-  return card("🛡 I nostri siti", (cy.sites || []).map((s) => { const ok = (s.checks || []).filter((x) => x.ok).length, tot = (s.checks || []).length; return `<h3>${E(s.host)} · <span class="${ok === tot ? "ok" : "warn"}">${ok}/${tot}</span></h3><div class="list">${(s.checks || []).map((x) => li(`<span>${x.ok ? "✅" : "❌"}</span><span class="t">${E(x.what)}</span><span class="small ${x.ok ? "mut" : "warn"}">${E(x.info)}</span>`)).join("")}</div>`; }).join("") + `<p class="small mut">Controllo ${ago(cy.at)}</p>`, { cls: "wide" }) +
-    card("🦠 Vulnerabilità sfruttate davvero (CISA)", `<div class="list">${(cy.kev || []).map((v) => li(`<span class="t"><b>${E(v.cve)}</b> ${v.ransomware ? '<span class="bad small">ransomware</span>' : ""}<br><span class="small">${E(v.vendor)} ${E(v.product)}</span><br><span class="small mut">${E(v.name)}</span></span><span class="small mut">${E(v.date)}</span>`)).join("") || empty()}</div>`, { cls: "wide" }) +
-    card("🇮🇹 Cyber Italia", newsList(it && it.items, 8)) + card("🌍 Cyber mondo", newsList(wo && wo.items, 8)) + card("📡 Sky Wifi: guasti", newsList(sky && sky.items, 6));
-};
-
-// ---------- 🏃 Corsa ----------
-R.corsa = async () => {
-  const [st, me, nw] = await Promise.all([get("state", 300), data("utmbme", 3600), news("Trail & run")]);
-  const s = (st && st.strava) || {}, g = (st && st.garmin) || {};
-  const o = [];
-  o.push(card("🏃 La tua corsa", `<div class="kpis">${kpi("Mese", N(s.monthKm) + " km", N(s.monthRuns) + " uscite")}${kpi("Anno", N(s.yearKm) + " km", N(s.yearRuns) + " uscite · l'anno scorso a oggi " + N(s.prevYearToDateKm) + " km", s.yearKm >= s.prevYearToDateKm ? "ok" : "")}${kpi("VDOT", N(s.vdot, 1), E(s.vdotTrend || ""))}${kpi("Livello", N(s.level), N(s.levelProgress) + "% al prossimo")}${kpi("Passo medio", s.avgPace ? mins(s.avgPace) + "/km" : "–")}${kpi("FC media", N(s.avgHr))}${kpi("Totale", N(s.allKm) + " km")}</div><h3>Ultime 12 settimane (km)</h3>${bars((s.weeks || []).map((w) => w.km), (s.weeks || []).map((w) => w.label), 100)}`, { cls: "wide" }));
-  if (s.predictions) o.push(card("⏱ Tempi previsti", `<div class="kpis">${Object.entries(s.predictions).map(([k, v]) => kpi(E(k), mins(v))).join("")}</div>`));
-  if (s.verdict) o.push(card("🧭 Come stai andando", `<p><b>${E(s.verdict.status)}</b> · ${N(s.verdict.score)}/100</p><div class="list">${(s.verdict.reasons || []).map((r) => li(`<span>${r.good ? "✅" : "⚠️"}</span><span class="t">${E(r.text)}</span>`)).join("")}</div>${s.load ? `<h3>Carico</h3><p>Acuto ${N(s.load.acute)} · cronico ${N(s.load.chronic)} · rapporto ${N(s.load.ratio)}% · <b>${E(s.load.status)}</b>${s.load.idleDays ? " · fermo da " + s.load.idleDays + " gg" : ""}</p>` : ""}`));
-  if (s.attributes && s.attributes.now) { const A = s.attributes; o.push(card("📊 Le tue qualità", tbl(["", "n:Ora", "n:Prima"], [["speed", "Velocità"], ["endurance", "Resistenza"], ["hill", "Salita"], ["consistency", "Costanza"]].map(([k, n]) => `<tr><td>${n}</td><td class="n"><b>${N(A.now[k])}</b></td><td class="n mut">${A.prev ? N(A.prev[k]) : ""}</td></tr>`)))); }
-  o.push(card("🏁 Ultime attività", tbl(["Data", "Attività", "n:km", "n:Tempo", "n:D+", "n:FC"], (s.activities || []).map((x) => `<tr><td class="small">${E(dt(x.date))}</td><td class="w">${E(x.name)}</td><td class="n"><b>${N(x.distance, 1)}</b></td><td class="n">${mins(x.moving)}</td><td class="n">${N(x.elev)}</td><td class="n">${N(x.hr)}</td></tr>`)), { cls: "wide" }));
-  o.push(card("👟 Scarpe", `<div class="list">${(s.shoes || []).filter((x) => !x.retired).map((x) => li(`<span class="t">${x.primary ? "⭐ " : ""}${E(x.name)}</span><span class="tm ${x.km > 700 ? "warn" : ""}">${N(x.km)} km</span>`)).join("") || empty()}</div>`));
-  if (g.steps != null || g.vo2max) o.push(card("⌚ Garmin", `<div class="kpis">${kpi("VO2max", N(g.vo2max), E(g.vo2maxDate || ""))}${kpi("Passi", N(g.steps), "obiettivo " + N(g.stepGoal))}${kpi("FC a riposo", N(g.restingHr), "media 7 gg " + N(g.restingHr7))}${kpi("Sonno", N(g.sleepHours, 1) + " h", "punteggio " + N(g.sleepScore))}${kpi("HRV", N(g.hrvLast), E(g.hrvStatus || ""))}${kpi("Body Battery", N(g.bodyBattery), "max " + N(g.bodyBatteryHigh))}${kpi("Stress", N(g.stress))}</div>${(g.vo2maxTrend || []).length > 1 ? `<h3>VO2max</h3>${bars(g.vo2maxTrend.map((x) => x.v), g.vo2maxTrend.map((x) => String(x.d).slice(5)), 60, "var(--ok)")}` : ""}`, { cls: "wide" }));
-  if (me && me.index) o.push(card("🏔 UTMB Index · " + E(me.name || ""), `<div class="kpis">${Object.entries(me.index).map(([k, v]) => kpi(E(k), N(v))).join("")}</div><h3>Gare</h3>${tbl(["Data", "Gara", "n:Tempo", "n:Pos.", "n:Index"], (me.results || []).map((r) => `<tr><td class="small">${E(r.date)}</td><td class="w">${ext(r.uri, E(r.race + " · " + r.event))}</td><td class="n">${E(r.time)}</td><td class="n">${r.rank}/${r.total}</td><td class="n">${N(r.index)}</td></tr>`))}`));
-  o.push(card("📰 Trail & run", newsList(nw && nw.items, 8)));
-  return o.join("");
-};
-
-// ---------- 🚴 Bici ----------
-R.bici = async () => {
-  const st = await get("state", 300);
-  const b = (st && st.strava && st.strava.bike) || null, gar = (st && st.garage) || [];
-  if (!b) return card("🚴 Bici", empty("Nessun dato da Strava"));
-  const blk = (n, x) => (x ? kpi(n, N(x.km) + " km", `${N(x.rides)} uscite · ${N(x.hours, 1)} h · ${N(x.elev)} m D+`) : "");
-  return card("🚴 Le tue uscite", `<div class="kpis">${blk("Settimana", b.week)}${blk("30 giorni", b.last30)}${blk("30 gg prima", b.prev30)}${blk("Rulli (30 gg)", b.indoor30)}${blk("Fuori (30 gg)", b.outdoor30)}${blk("Totale", b.total)}${kpi("Velocità media", N(b.speed30) + " km/h", "prima " + N(b.speedPrev) + " km/h")}${b.form ? kpi("Forma", E(b.form.status), "acuto " + N(b.form.acute) + " · cronico " + N(b.form.chronic)) : ""}</div><h3>Ultime 8 settimane (km)</h3>${bars((b.weeks || []).map((w) => w.km), (b.weeks || []).map((_, i) => "s" + (i + 1)), 90, "var(--ok)")}`, { cls: "wide" }) +
-    card("🏁 Ultime uscite", tbl(["Data", "Uscita", "n:km", "n:min", "n:D+", "n:W", "n:FC"], (b.last || []).map((x) => `<tr><td class="small">${E(String(x.date).slice(0, 10))}</td><td class="w">${x.indoor ? "🏠 " : "🌄 "}${E(x.name)}</td><td class="n"><b>${N(x.km, 1)}</b></td><td class="n">${N(x.min)}</td><td class="n">${N(x.elev)}</td><td class="n">${N(x.watts)}</td><td class="n">${N(x.hr)}</td></tr>`)), { cls: "wide" }) +
-    gar.map((g) => card("🔧 " + E(g.name) + (g.model ? " · " + E(g.model) : ""), `<p class="small mut">${N(g.km)} km${g.since ? " · dal " + E(g.since) : ""}</p><div class="list">${(g.items || []).map((x) => li(`<span>${x.status === "due" ? "🔴" : x.status === "soon" ? "🟡" : "🟢"}</span><span class="t">${E(x.what)}</span><span class="small mut">${x.leftKm != null ? N(x.leftKm) + " km" : ""}${x.leftDays != null ? " · " + N(x.leftDays) + " gg" : ""}</span>`)).join("") || empty()}</div>`)).join("");
-};
-
-// ---------- 📈 Borsa e prezzi ----------
-R.borsa = async () => {
-  const [m, pr, en] = await Promise.all([get("markets", 60), data("prices", 1800), get("energy", 3600)]);
-  const o = [], groups = {};
-  for (const x of (m && m.items) || []) (groups[x.cat || "Altro"] = groups[x.cat || "Altro"] || []).push(x);
-  for (const [cat, items] of Object.entries(groups)) o.push(card("📈 " + E(cat), tbl(["Nome", "n:Prezzo", "n:Var.", "Andamento"], items.map((x) => `<tr><td><b>${E(x.name)}</b> <span class="small mut">${E(x.sym)}</span></td><td class="n">${N(x.price, x.price < 10 ? 4 : x.price < 1000 ? 2 : 0)} <span class="small mut">${E(x.currency || "")}</span></td><td class="n ${x.change >= 0 ? "ok" : "bad"}">${sgn(x.change, 2)}%</td><td>${spark(x.spark, 110, 26)}</td></tr>`)), { cls: items.length > 6 ? "wide" : "" }));
-  if (m && m.ipos && m.ipos.length) o.push(card("🆕 IPO", `<div class="list">${m.ipos.map((x) => li(`<span class="t"><b>${E(x.name)}</b> ${E(x.ticker)} · ${E(x.exchange)}</span><span class="small mut">${E(x.date)} · ${E(x.price)}</span>`)).join("")}</div>`));
-  if (pr && pr.fuel) o.push(card("⛽ Carburanti a Verona", tbl(["", "n:Self", "n:Servito", "n:Minimo", "Più economico vicino"], Object.entries(pr.fuel).map(([k, v]) => `<tr><td><b>${E(k)}</b></td><td class="n">${N(v.self, 3)}</td><td class="n">${N(v.servito, 3)}</td><td class="n ok">${N(v.min, 3)}</td><td class="small w">${v.near && v.near[0] ? `${N(v.near[0].price, 3)} · ${E(v.near[0].name)} ${E(v.near[0].addr)} (${N(v.near[0].km, 1)} km)` : ""}</td></tr>`)), { cls: "wide" }));
-  if (en) o.push(card("⚡ Energia", `<div class="kpis">${en.power ? kpi("Luce (PUN)", N(en.power.avg30, 3), E(en.power.unit) + " · media 30 gg") : ""}${en.ttf ? kpi(E(en.ttf.name), N(en.ttf.value, 2), E(en.ttf.unit) + " · " + E(en.ttf.date)) : ""}${en.mine && en.mine.power ? kpi("La tua luce", N(en.mine.power.price, 3), E(en.mine.power.supplier) + " · " + E(en.mine.power.unit)) : ""}${en.mine && en.mine.gas ? kpi("Il tuo gas", N(en.mine.gas.price, 3), E(en.mine.gas.supplier) + " · " + E(en.mine.gas.unit)) : ""}</div><div class="list" style="margin-top:8px">${(en.costs || []).map((x) => li(`<span class="t">${E(x.name)}</span><span class="tm">${N(x.value, 2)} <span class="small mut">${E(x.unit)}</span></span><span class="small ${x.value > x.prev ? "bad" : "ok"}">${x.prev ? sgn(pct(x.value, x.prev), 0) + "%" : ""}</span>`)).join("")}</div>`));
-  return o.join("") || card("📈 Borsa", empty("Non disponibile"));
-};
-
-// ---------- 🔌 Down ----------
-R.down = async () => {
-  const d = (await get("down", 60)) || {};
-  const lv = (l) => (l >= 2 ? "🔴" : l === 1 ? "🟡" : "🟢");
-  const groups = {};
-  for (const x of d.items || []) (groups[x.cat || "Altro"] = groups[x.cat || "Altro"] || []).push(x);
-  return card("🔌 Servizi online", `<p>${d.problems ? `<span class="warn">⚠️ ${d.problems} servizi con problemi</span>` : '<span class="ok">✅ Tutto funziona</span>'} · <span class="small mut">${ago(d.at)}</span></p>`, { cls: "full" }) +
-    Object.entries(groups).map(([cat, items]) => card(E(cat), `<div class="list">${items.sort((a, b) => b.level - a.level).map((x) => li(`<span>${lv(x.level)}</span><span class="t">${E(x.name)}${x.text ? `<br><span class="small mut">${E(x.text)}</span>` : ""}</span><span class="small mut">${x.ms ? N(x.ms) + " ms" : ""}</span>`)).join("")}</div>`)).join("");
-};
-
-// ---------- 🤓 Nerd ----------
-R.nerd = async () => {
-  const [f, tech] = await Promise.all([data("fun", 3600), news("Tech")]);
-  const x = f || {};
-  const o = [card("💻 Tech", newsList(tech && tech.items, 12), { cls: "wide" })];
-  if (x.netflix) o.push(card("🍿 Netflix Top 10 · " + E(x.netflix.week || ""), `<div class="cols2"><div><h3>Film</h3>${tbl(["#", "Titolo"], (x.netflix.films || []).map((m) => `<tr><td>${m.rank}</td><td class="w">${E(m.title)}${m.weeks > 1 ? ` <span class="small mut">${m.weeks} sett.</span>` : ""}</td></tr>`))}</div><div><h3>Serie</h3>${tbl(["#", "Titolo"], (x.netflix.series || []).map((m) => `<tr><td>${m.rank}</td><td class="w">${E(m.title)} <span class="small mut">${E(m.season || "")}</span></td></tr>`))}</div></div>`, { cls: "wide" }));
-  if (x.platforms) o.push(card("📺 Più visti sulle piattaforme", `<div class="cols2">${Object.entries(x.platforms).map(([k, v]) => `<div><h3>${E(k)}</h3><ol class="small" style="margin:0;padding-left:18px">${(v || []).map((t) => `<li>${E(t)}</li>`).join("")}</ol></div>`).join("")}</div>`, { cls: "wide" }));
-  if (x.spotify) o.push(card("🎧 Spotify Top Italia", tbl(["#", "Brano", "Artista"], x.spotify.map((s) => `<tr><td>${s.rank}</td><td class="w">${E(s.title)}</td><td class="mut w">${E(s.artist)}</td></tr>`))));
-  if (x.nerd) o.push(card("🤓 Uscite nerd", `<ul class="small" style="margin:0;padding-left:18px">${x.nerd.map((t) => `<li>${E(t)}</li>`).join("")}</ul>`));
-  return o.join("");
-};
-
-// ---------- 🎮 Gaming ----------
-let gTab = null;
-R.gaming = async () => {
-  const [g, s, es, cs] = await Promise.all([get("gaming", 900), get("steam", 600), data("esports", 900), get("csservers", 300)]);
-  const o = [];
-  if (s && s.name) o.push(card("🎮 Steam · " + E(s.name), `<div style="display:flex;gap:12px;align-items:center">${s.avatar ? `<img src="${U(s.avatar)}" width="56" height="56" style="border-radius:10px" referrerpolicy="no-referrer" alt="">` : ""}<div><b>${s.playing ? "🟢 Sta giocando a " + E(s.playing) : s.state ? "🟢 Online" : "⚫ Offline"}</b><div class="small mut">livello ${N(s.level)} · ${N(s.count)} giochi · ${N(s.totalHours)} ore totali</div></div></div><h3>Ultime 2 settimane</h3><div class="list">${(s.recent || []).map((r) => li(`<span class="t">${E(r.name)}</span><span class="small mut">${N(r.h2w, 1)} h</span>`)).join("") || empty()}</div><h3>I più giocati</h3>${tbl(["Gioco", "n:Ore"], (s.top || []).map((t) => `<tr><td class="w">${E(t.name)}</td><td class="n">${N(t.h)}</td></tr>`))}`));
-  if (g && g.deals) o.push(card("💸 Offerte", `<div class="list">${g.deals.map((d) => li(`${thumb(d.thumb)}<span class="t">${ext(d.link, E(d.title))}<br><span class="small mut">${E(d.store)}${d.metacritic ? " · metacritic " + d.metacritic : ""}</span></span><span class="tm ok">${N(d.sale, 2)}</span><span class="small mut"><s>${N(d.normal, 2)}</s> −${N(d.savings)}%</span>`)).join("")}</div>`));
-  if (es && es.matches) o.push(card("🏆 Esport", `<div class="list">${es.matches.slice(0, 15).map((m) => li(`<span class="tm" style="min-width:110px">${E(dt(m.time))}</span><span class="t"><b>${E(m.a)}</b> ${m.score ? E(m.score) : "vs"} <b>${E(m.b)}</b><br><span class="small mut">${E(m.event)} · ${E(m.stage)}${m.bo ? " · Bo" + m.bo : ""}</span></span>`)).join("")}</div>`));
-  if (cs && cs.servers) o.push(card("🔫 Server Counter-Strike", tbl(["Server", "Mappa", "n:Giocatori"], cs.servers.map((x) => `<tr><td class="w">${E(x.name)}</td><td>${E(x.map)}</td><td class="n">${x.players}/${x.max}${x.bots ? ` <span class="small mut">(${x.bots} bot)</span>` : ""}</td></tr>`))));
-  if (g && g.news) { const keys = Object.keys(g.news); if (!gTab || !keys.includes(gTab)) gTab = keys[0]; o.push(card("📰 Notizie", `<div class="tabs" style="margin-bottom:10px">${keys.map((k) => `<button data-gt="${E(k)}" class="${k === gTab ? "on" : ""}">${E(k)}</button>`).join("")}</div>${newsList(g.news[gTab], 10)}`, { cls: "wide" })); }
-  return o.join("") || card("🎮 Gaming", empty("Non disponibile"));
+// ---------- 🏥 Lavoro AOUI ----------
+let alboFilter = "";
+R.lavoro = async () => {
+  const [albo, work, city, w, nl, ns] = await Promise.all([get("albo", 600), get("work", 300), get("city", 120), weather(), news("Lavoro AOUI"), news("Sanità")]);
+  const items = ((albo && albo.items) || []).filter((x) => !alboFilter || x.tags.some((t) => t.includes(alboFilter)));
+  const tags = ["Magazzino", "Operatori", "Concorsi", "Pensioni", "Contratto", "Borgo Trento"];
+  const row = (x) => li(`<span class="t"><b>${E(x.kind === "Delibere" ? "Delibera" : x.kind === "Determine" ? "Determina" : x.kind)} n. ${E(x.n)}</b> <span class="small mut">del ${E(x.date)}</span> ${x.tags.map((t) => `<span class="chip">${E(t)}</span>`).join(" ")}<br>${E(x.title)}<br><span class="small mut">${E(x.office)} · in pubblicazione fino al ${E(x.to)}</span></span>${x.pdf ? ext(x.pdf, "📄 PDF") : ""}`);
+  return card("🏥 Albo AOUI Verona · atti che ci riguardano", `<div class="tabs" style="margin-bottom:8px"><button data-af="" class="${!alboFilter ? "on" : ""}">Tutti</button>${tags.map((t) => `<button data-af="${t}" class="${alboFilter === t ? "on" : ""}">${t}</button>`).join("")}</div><div class="list scroll s2">${items.map(row).join("") || empty("Nessun atto rilevante in pubblicazione adesso")}</div><p class="small mut">Controllo alle 14 e alle 20 (ti avviso su Telegram delle novità) · ${albo ? albo.all + " atti in pubblicazione, aggiornato " + ago(albo.at) : ""} · ${ext("https://docs.aovr.veneto.it/pubblicazione.xml", "albo completo ↗")}</p>`, { cls: "full" }) +
+    card("🚌 Al lavoro", workHtml(work, city)) + card("🌦 Meteo per il tragitto", commuteWxHtml(w)) +
+    card("💼 Lavoro, contratto e AOUI", `<div class="scroll s2">${newsList(nl && nl.items, 15)}</div>`, { cls: "wide" }) + card("🩺 Sanità", `<div class="scroll s2">${newsList(ns && ns.items, 10)}</div>`) +
+    card("📄 Ultimi atti pubblicati", `<div class="list scroll s2">${((albo && albo.latest) || []).map((x) => li(`<span class="t"><b>${E(x.kind === "Delibere" ? "Del." : "Det.")} ${E(x.n)}</b> <span class="small mut">${E(x.date)}</span><br><span class="small">${E(x.title).slice(0, 160)}</span></span>${x.pdf ? ext(x.pdf, "📄") : ""}`)).join("") || empty()}</div>`, { cls: "wide" });
 };
 
 // ---------- 🏠 Casa e turni ----------
 const PRESETS = ["7-14", "14-21", "21-7", "8-20", "20-8", "Riposo", "Ferie", "Smonto"];
 R.casa = async () => {
-  const [cal, sp, rem, st] = await Promise.all([get("calendar", 30), get("spesa", 15), get("promemoria", 15), get("state", 300)]);
+  const [cal, sp, rem, st, out] = await Promise.all([get("calendar", 30), get("spesa", 15), get("promemoria", 15), get("state", 300), extJson("o37132", 600, "https://api.open-meteo.com/v1/forecast?latitude=45.428&longitude=11.053&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code&timezone=Europe%2FRome")]);
   const today = romeISO(), days = (cal && cal.shifts && cal.shifts.days) || {};
   const rows = [];
   for (let i = 0; i < 35; i++) { const iso = addDays(today, i); if (days[iso]) rows.push(li(`<span class="tm" style="min-width:90px">${shortD(iso)}</span><span class="t"><b>${E(days[iso])}</b></span><button class="x" data-del="${iso}" title="Togli">✕</button>`, i === 0 ? "today" : "")); }
@@ -467,11 +374,417 @@ R.casa = async () => {
     for (const e of (cal && cal.events) || []) if (e.date === iso) ev.push(li(`<span class="tm" style="min-width:90px">${shortD(iso)}</span><span class="t">📌 ${E(e.title)}</span><button class="x" data-ev="${E(iso)}" data-t="${E(e.title)}">✕</button>`));
     for (const b of (cal && cal.birthdays) || []) if (b.md === iso.slice(5)) ev.push(li(`<span class="tm" style="min-width:90px">${shortD(iso)}</span><span class="t">${b.kind === "anniversary" ? "💍" : "🎂"} ${E(b.name)}${b.year ? ` <span class="mut">(${+iso.slice(0, 4) - b.year})</span>` : ""}</span>`));
   }
-  return card("👩‍⚕️ Turni di Giulia", `<div class="list">${rows.join("") || empty("Nessun turno nelle prossime 5 settimane.")}</div><div class="form"><input type="date" id="sd" value="${today}"><input type="text" id="st" placeholder="es. 7-14, notte, riposo"><button class="pri" id="saveShift">Salva</button></div><div class="pills">${PRESETS.map((p) => `<button data-p="${E(p)}">${E(p)}</button>`).join("")}</div><p class="small mut">Finiscono subito sulle TV. Puoi anche mandare la foto del foglio turni al bot Telegram.</p>`) +
-    card("📅 Prossimi 45 giorni", `<div class="list">${ev.join("") || empty()}</div><div class="form"><input type="date" id="ed" value="${today}"><input type="text" id="et" placeholder="Evento (es. Cena dai miei)"><button class="pri" id="addEvent">Aggiungi</button></div>`) +
-    card("🛒 Spesa", `<div class="list">${((sp && sp.items) || []).map((x) => li(`<span class="t">⬜ ${E(x.t)}</span><button class="x" data-sp="${E(x.id)}">preso ✓</button>`)).join("") || empty("Lista vuota.")}</div><div class="form"><input type="text" id="spi" placeholder="latte, pane, uova"><button class="pri" id="addSpesa">Aggiungi</button><button class="x" id="clearSpesa">Svuota</button></div>`) +
-    card("⏰ Promemoria", `<div class="list">${((rem && rem.items) || []).map((x) => li(`<span class="tm" style="min-width:120px">${shortD(romeISO(new Date(x.at)))} ${E(hm(x.at))}</span><span class="t">${E(x.text)}</span><button class="x" data-rm="${E(x.id)}">✕</button>`)).join("") || empty("Nessun promemoria.")}</div><div class="form"><input type="datetime-local" id="rw"><input type="text" id="rt" placeholder="Cosa ricordarti"><button class="pri" id="addRem">Aggiungi</button></div><p class="small mut">Arrivano su Telegram all'ora giusta.</p>`) +
-    card("📆 Scadenze", `<div class="list">${[...((st && st.deadlines) || [])].sort((a, b) => a.days - b.days).map((d) => li(`<span class="tm ${d.days <= 7 ? "warn" : ""}" style="min-width:70px">${d.days <= 0 ? "oggi" : d.days + " gg"}</span><span class="t">${E(d.title)}<br><span class="small mut">${E(d.group)} · ${shortD(d.date)}${d.note ? " · " + E(d.note) : ""}</span></span>`)).join("") || empty()}</div>`);
+  const oc = out && out.current;
+  const net = st && st.netatmo;
+  return card("👩‍⚕️ Turni di Giulia", `<div class="list scroll">${rows.join("") || empty("Nessun turno nelle prossime 5 settimane.")}</div><div class="form"><input type="date" id="sd" value="${today}"><input type="text" id="st" placeholder="es. 7-14, notte, riposo"><button class="pri" id="saveShift">Salva</button></div><div class="pills">${PRESETS.map((p) => `<button data-p="${E(p)}">${E(p)}</button>`).join("")}</div><p class="small mut">Finiscono subito sulle TV. Puoi anche mandare la foto del foglio turni al bot.</p>`) +
+    card("📅 Prossimi 45 giorni", `<div class="list scroll">${ev.join("") || empty()}</div><div class="form"><input type="date" id="ed" value="${today}"><input type="text" id="et" placeholder="Evento (es. Cena dai miei)"><button class="pri" id="addEvent">Aggiungi</button></div>`) +
+    card("🌡 Temperature di casa", `<div class="kpis">${kpi("Fuori · 37132", oc ? Math.round(oc.temperature_2m) + "°" : "–", oc ? `percepiti ${Math.round(oc.apparent_temperature)}° · umidità ${oc.relative_humidity_2m}%` : "")}${net && net.indoor ? kpi("Dentro", N(net.indoor.temp, 1) + "°", `umidità ${N(net.indoor.hum)}% · CO₂ ${N(net.indoor.co2)}`) : kpi("Dentro", "–", "Netatmo da collegare")}</div><h3>Termosifoni e stanze</h3><div class="list">${["Soggiorno", "Camera", "Cameretta", "Bagno"].map((r) => li(`<span class="t">${r}</span><span class="small mut">valvola da installare</span>`)).join("")}</div><p class="small mut">Quando metteremo le valvole smart sui termosifoni, qui vedrai temperatura e comando per ogni stanza.</p>`) +
+    card("🛒 Spesa", `<div class="list scroll">${((sp && sp.items) || []).map((x) => li(`<span class="t">⬜ ${E(x.t)}</span><button class="x" data-sp="${E(x.id)}">preso ✓</button>`)).join("") || empty("Lista vuota.")}</div><div class="form"><input type="text" id="spi" placeholder="latte, pane, uova"><button class="pri" id="addSpesa">Aggiungi</button><button class="x" id="clearSpesa">Svuota</button></div>`) +
+    card("⏰ Promemoria", `<div class="list scroll">${((rem && rem.items) || []).map((x) => li(`<span class="tm" style="min-width:120px">${shortD(romeISO(new Date(x.at)))} ${E(hm(x.at))}</span><span class="t">${E(x.text)}</span><button class="x" data-rm="${E(x.id)}">✕</button>`)).join("") || empty("Nessun promemoria.")}</div><div class="form"><input type="datetime-local" id="rw"><input type="text" id="rt" placeholder="Cosa ricordarti"><button class="pri" id="addRem">Aggiungi</button></div><p class="small mut">Arrivano su Telegram all'ora giusta.</p>`) +
+    card("📆 Scadenze", `<div class="list scroll">${[...((st && st.deadlines) || [])].sort((x, y) => x.days - y.days).map((d) => li(`<span class="tm ${d.days <= 7 ? "warn" : ""}" style="min-width:70px">${d.days <= 0 ? "oggi" : d.days + " gg"}</span><span class="t">${E(d.title)}<br><span class="small mut">${E(d.group)} · ${shortD(d.date)}${d.note ? " · " + E(d.note) : ""}</span></span>`)).join("") || empty()}</div>`);
+};
+const XC = {};
+async function extJson(key, ttl, url) {
+  const c = XC[key];
+  if (c && Date.now() - c.t < ttl * 1000) return c.d;
+  try { const d = await (await fetch(url, { referrerPolicy: "no-referrer" })).json(); XC[key] = { t: Date.now(), d }; return d; } catch (e) { return c ? c.d : null; }
+}
+
+// ---------- 🔌 Casa smart ----------
+R.smart = async () => {
+  const items = [
+    ["📹 Telecamere Tapo", "La Tapo C410 la vedi sulla TV (rete di casa). Da fuori casa usa l'app Tapo: le telecamere non si possono mostrare qui senza esporre la rete.", "https://www.tapo.com/it/"],
+    ["📹 Telecamere EZVIZ", "Stesso discorso: in casa sulla TV, da fuori con l'app EZVIZ o il portale web.", "https://ieu.ezvizlife.com/"],
+    ["🚨 Allarme", "Da collegare: dimmi marca e modello e vediamo se ha un'integrazione sicura (stato inserito/disinserito, avvisi).", ""],
+    ["💡 Luci e prese", "Presa Tapo e luci: da collegare tramite il cloud Tapo o Alexa per vedere stato e accenderle da qui.", ""],
+    ["🌡 Netatmo", "Stazione meteo di casa: quando colleghiamo l'account vedrai temperatura, umidità e CO₂ dentro casa.", ""],
+    ["♨️ Valvole termosifoni", "Quando le installiamo: temperatura e comando stanza per stanza, con orari.", ""],
+  ];
+  return items.map(([t, d, u]) => card(t, `<p class="small">${E(d)}</p>${u ? `<p class="small">${ext(u, "Apri ↗")}</p>` : ""}<p class="small mut">Stato: da collegare</p>`)).join("") + `<p class="small mut" style="grid-column:1/-1">Per sicurezza le password delle telecamere restano solo sulla TV, cifrate, e non passano mai da internet.</p>`;
+};
+
+// ---------- 🚆 Treni ----------
+let station = "pn";
+R.treni = async () => {
+  const t = (await get("trains", 30, "/pc/api/trains?st=" + station)) || {};
+  const row = (x, dep) => `<tr><td class="n"><b>${E(dep ? x.compOrarioPartenza : x.compOrarioArrivo)}</b></td><td>${E(x.categoriaDescrizione)} ${E(x.numeroTreno)}</td><td class="w"><b>${E(dep ? x.destinazione : x.origine)}</b>${x.provvedimento ? ` <span class="bad">❌ ${E(x.provvedimento)}</span>` : ""}${x.info ? `<br><span class="small mut">${E(x.info).slice(0, 140)}</span>` : ""}</td><td class="n">${+x.ritardo > 0 ? `<span class="warn">+${E(x.ritardo)}'</span>` : `<span class="ok small">ok</span>`}</td><td class="n">${E(dep ? x.binarioEffettivoPartenzaDescrizione : x.binarioEffettivoArrivoDescrizione) || ""}</td></tr>`;
+  const tabs = `<span class="tabs"><button data-st="pn" class="${station === "pn" ? "on" : ""}">Porta Nuova</button><button data-st="pv" class="${station === "pv" ? "on" : ""}">Porta Vescovo</button></span>`;
+  const al = (t.strike ? `<p class="warn">⚠️ ${E(t.strike.title)}</p>` : "") + (t.alerts || []).map((a) => `<p class="small">• ${ext(a.link, E(a.title))}</p>`).join("");
+  return card("🚆 Partenze", al + `<div class="scroll s2">${tbl(["Ora", "Treno", "Destinazione", "n:Ritardo", "n:Bin."], (t.dep || []).slice(0, 25).map((x) => row(x, true)))}</div>`, { cls: "wide", right: tabs }) +
+    card("🚉 Arrivi", `<div class="scroll s2">${tbl(["Ora", "Treno", "Da", "n:Ritardo", "n:Bin."], (t.arr || []).slice(0, 25).map((x) => row(x, false)))}</div>`, { cls: "wide" });
+};
+
+// ---------- 🌤 Meteo ----------
+const POLLEN = [["grass_pollen", "Graminacee"], ["olive_pollen", "Olivo"], ["birch_pollen", "Betulla"], ["alder_pollen", "Ontano"], ["mugwort_pollen", "Artemisia"], ["ragweed_pollen", "Ambrosia"]];
+R.meteo = async () => {
+  const [w, st, aq, tor, av] = await Promise.all([weather(), get("state", 60), airq(), get("tornado", 900), get("aval", 3600)]);
+  const o = [];
+  const month = +romeISO().slice(5, 7);
+  if (w && w.current) {
+    const c = w.current, d = w.daily, H = w.hourly;
+    o.push(card("🌤 Adesso a Verona", `<div style="display:flex;gap:16px;align-items:center"><span style="font-size:54px">${WMO(c.weather_code)}</span><div><div class="big">${Math.round(c.temperature_2m)}°</div><div class="mut">${WMOT(c.weather_code)} · percepita ${Math.round(c.apparent_temperature)}°</div><div class="small mut">💨 ${Math.round(c.wind_speed_10m)} km/h · 💧 umidità ${c.relative_humidity_2m}% · 🌅 ${E(String(d.sunrise[0]).slice(11))} 🌇 ${E(String(d.sunset[0]).slice(11))} · UV ${N(d.uv_index_max[0])}</div></div></div>`));
+    // pericoli: freddo, ghiaccio, caldo, grandine, acqua, vento, valanghe, zecche
+    const hz = [];
+    for (let i = 0; i < 3; i++) {
+      const day = i === 0 ? "oggi" : i === 1 ? "domani" : shortD(d.time[i]);
+      if (d.temperature_2m_min[i] <= -3) hz.push(["bad", `🥶 Freddo intenso ${day}: minima ${Math.round(d.temperature_2m_min[i])}°`]);
+      else if (d.temperature_2m_min[i] <= 1) hz.push(["warn", `🧊 Ghiaccio possibile ${day}: minima ${Math.round(d.temperature_2m_min[i])}°`]);
+      if (d.apparent_temperature_max[i] >= 35) hz.push(["bad", `🥵 Colpo di calore ${day}: percepiti ${Math.round(d.apparent_temperature_max[i])}°`]);
+      else if (d.apparent_temperature_max[i] >= 30) hz.push(["warn", `☀️ Caldo ${day}: percepiti ${Math.round(d.apparent_temperature_max[i])}°`]);
+      if (d.weather_code[i] === 96 || d.weather_code[i] === 99) hz.push(["bad", `🧊 Grandine prevista ${day}: copri la macchina`]);
+      else if (d.weather_code[i] >= 95) hz.push(["warn", `⛈ Temporali ${day}`]);
+      if (d.precipitation_sum[i] >= 30) hz.push(["bad", `🌊 Tanta acqua ${day}: ${N(d.precipitation_sum[i])} mm`]);
+      if (d.snowfall_sum && d.snowfall_sum[i] > 0.5) hz.push(["warn", `❄️ Neve ${day}: ${N(d.snowfall_sum[i], 1)} cm`]);
+      if (d.wind_speed_10m_max[i] >= 50) hz.push(["warn", `💨 Vento forte ${day}: ${Math.round(d.wind_speed_10m_max[i])} km/h`]);
+    }
+    const avMax = av && av.zones && av.zones.length ? Math.max(...av.zones.map((z) => z.lv)) : 0;
+    if (avMax >= 3) hz.push(["bad", `🏔 Valanghe grado ${avMax} in montagna`]);
+    const al = (st && st.alerts) || {};
+    for (const x of al.items || []) hz.push([x.level === "yellow" ? "warn" : "bad", `${x.level === "red" ? "🟥" : x.level === "orange" ? "🟧" : "🟨"} ${E(x.event)} · ${E(x.when)}`]);
+    o.push(card("⚠️ Pericoli e allerte (3 giorni)", `<div class="list">${hz.map(([cl, t]) => li(`<span class="t ${cl}">${t}</span>`)).join("") || li('<span class="t ok">✅ Nessun pericolo meteo previsto</span>')}</div><p class="small mut">${E(al.source || "")}</p>`));
+    o.push(card("🚌 Meteo per il lavoro", commuteWxHtml(w)));
+    const idx = []; for (let i = 0; i < H.time.length && idx.length < 24; i++) if (Date.parse(H.time[i] + ":00") >= Date.now() - 3600000) idx.push(i);
+    o.push(card("🕐 Prossime 24 ore", `<div class="tw"><table><tr>${idx.map((i) => `<th class="n">${E(H.time[i].slice(11, 13))}</th>`).join("")}</tr><tr>${idx.map((i) => `<td class="n">${WMO(H.weather_code[i])}</td>`).join("")}</tr><tr>${idx.map((i) => `<td class="n"><b>${Math.round(H.temperature_2m[i])}°</b></td>`).join("")}</tr><tr>${idx.map((i) => `<td class="n small ${H.precipitation_probability[i] >= 50 ? "warn" : "mut"}">${H.precipitation_probability[i]}%</td>`).join("")}</tr></table></div>`, { cls: "full" }));
+    o.push(card("📅 Prossimi 7 giorni", tbl(["Giorno", "", "n:Min", "n:Max", "n:Pioggia", "n:mm", "n:Vento"], d.time.map((t, i) => `<tr><td>${i === 0 ? "oggi" : shortD(t)}</td><td>${WMO(d.weather_code[i])} <span class="small mut">${WMOT(d.weather_code[i])}</span></td><td class="n ${d.temperature_2m_min[i] <= 1 ? "warn" : ""}">${Math.round(d.temperature_2m_min[i])}°</td><td class="n"><b>${Math.round(d.temperature_2m_max[i])}°</b></td><td class="n ${d.precipitation_probability_max[i] >= 50 ? "warn" : ""}">${d.precipitation_probability_max[i]}%</td><td class="n">${N(d.precipitation_sum[i], 1)}</td><td class="n">${Math.round(d.wind_speed_10m_max[i])}</td></tr>`)), { cls: "wide" }));
+  }
+  if (aq && aq.current) {
+    const a = aq.current, v = a.european_aqi;
+    const lv = (x) => (x == null ? ["mut", "–"] : x < 10 ? ["ok", "basso"] : x < 50 ? ["", "medio"] : x < 100 ? ["warn", "alto"] : ["bad", "molto alto"]);
+    const pol = POLLEN.map(([k, n]) => [n, a[k]]);
+    const any = pol.some(([, x]) => x > 1);
+    o.push(card("😷 Aria e pollini", `<div class="kpis">${kpi("Indice EU", N(v), v <= 40 ? "buona" : v <= 60 ? "discreta" : v <= 80 ? "scarsa" : "pessima", v <= 40 ? "ok" : v <= 60 ? "" : "warn")}${kpi("PM10", N(a.pm10), "µg/m³", a.pm10 > 50 ? "bad" : "")}${kpi("PM2.5", N(a.pm2_5), "µg/m³", a.pm2_5 > 25 ? "warn" : "")}${kpi("NO₂", N(a.nitrogen_dioxide), "µg/m³")}${kpi("Ozono", N(a.ozone), "µg/m³")}</div><h3>Pollini (granuli/m³)</h3>${any ? `<div class="kpis">${pol.map(([n, x]) => { const [cl, t] = lv(x); return kpi(n, N(x, 0), t, cl); }).join("")}</div>` : `<p class="small mut">Ora i pollini sono a zero: la stagione va da febbraio (ontano, betulla) a giugno (graminacee, olivo), l'ambrosia ad agosto-settembre.</p>`}`));
+  }
+  const tick = month >= 4 && month <= 10 ? (month === 5 || month === 6 || month === 9 ? 3 : 2) : month === 3 || month === 11 ? 1 : 0;
+  const TL = [["ok", "Basso"], ["", "Medio"], ["warn", "Alto"], ["bad", "Molto alto"]];
+  o.push(card("🕷 Zecche", `<p class="big ${TL[tick][0]}" style="font-size:20px">Rischio ${TL[tick][1]}</p><p class="small">${tick === 0 ? "D'inverno col freddo le zecche sono quasi ferme: tornano sopra i 7-8°." : "Attive in erba alta, sottobosco e bordi dei sentieri: Lessinia, Baldo, colline. Pantaloni lunghi chiari, repellente, e al rientro controlla bene anche bimbi e cane."}</p><p class="small mut">Stima in base alla stagione.</p>`));
+  if (av) o.push(card("🏔 Valanghe" + (av.day ? " · " + shortD(av.day) : ""), av.zones && av.zones.length ? `<div class="list">${av.zones.map((z) => li(`<span class="t">${E(z.name)}${z.problems.length ? `<br><span class="small mut">${E(z.problems.join(", "))}</span>` : ""}</span><b class="${z.lv >= 3 ? "bad" : z.lv === 2 ? "warn" : "ok"}">${["–", "1 Debole", "2 Moderato", "3 Marcato", "4 Forte", "5 Molto forte"][z.lv]}</b>`)).join("")}</div><p class="small mut">Bollettino ARPAV Veneto (rete EAWS)</p>` : `<p class="small mut">${month >= 12 || month <= 5 ? "Bollettino di oggi non ancora uscito (esce verso le 16)." : "Fuori stagione: il bollettino esce da dicembre a maggio."}</p>`));
+  if (tor) o.push(card("🌪 Tornado e fenomeni estremi", `<div class="scroll">${newsList([...(tor.italy || []), ...(tor.europe || []), ...(tor.world || [])].map((x) => ({ ...x, time: x.at, source: x.src })), 8)}</div>`));
+  return o.join("");
+};
+
+// ---------- 🌍 Terremoti ----------
+R.terremoti = async () => {
+  const q = (await get("quakes", 300)) || {};
+  const row = (x) => `<tr><td class="n"><b class="${x.mag >= 5 ? "bad" : x.mag >= 4 ? "warn" : ""}">${N(x.mag, 1)}</b></td><td class="w">${ext(x.url, E(x.place))}${x.tsunami ? " 🌊" : ""}</td><td class="n small">${E(dt(x.time))}</td><td class="n small">${N(x.depth)} km</td><td class="n small">${N(x.km)} km</td></tr>`;
+  const it = q.italy || [], day = it.filter((x) => Date.now() - x.time < 86400000);
+  const H = ["n:M", "Dove", "n:Quando", "n:Prof.", "n:Da VR"];
+  return card("🌍 Riepilogo", `<div class="kpis">${kpi("Italia 24 h", day.length, "scosse")}${kpi("Più forte 24 h", day.length ? "M " + N(Math.max(...day.map((x) => x.mag)), 1) : "–")}${kpi("M≥3 in 7 gg", it.filter((x) => x.mag >= 3).length)}${kpi("Vicino a VR", (q.near || []).length, "30 giorni, 100 km")}${kpi("Mondo M4.5+", (q.world || []).length, "ultima settimana")}</div><p class="small mut">Fonti: INGV e USGS · aggiornato ${ago(q.at)}</p>`, { cls: "full" }) +
+    card("📍 Vicino a Verona", `<div class="scroll s2">${tbl(H, (q.near || []).map(row))}</div>`) +
+    card("🇮🇹 Italia · 7 giorni (M≥2)", `<div class="scroll s2">${tbl(H, it.slice(0, 80).map(row))}</div>`) +
+    card("🌍 Mondo · M4.5+", `<div class="scroll s2">${tbl(H, (q.world || []).map(row))}</div>`);
+};
+
+// ---------- 📰 Notizie ----------
+const TOPICS = ["Verona", "Italia", "Mondo", "Hellas", "Sport", "Tech", "Lavoro AOUI", "Sanità", "Trail & run", "Montagna", "Cucina", "Vino", "Fotografia", "Cinema & serie", "Crypto & borsa", "Eventi & bimbi", "Libri", "Fake news"];
+let nTopic = "Verona";
+R.notizie = async () => {
+  const n = await news(nTopic);
+  return card("📰 Notizie", `<div class="tabs" style="margin-bottom:10px">${TOPICS.map((t) => `<button data-nt="${E(t)}" class="${t === nTopic ? "on" : ""}">${E(t)}</button>`).join("")}</div><div class="grid2">${((n && n.items) || []).slice(0, 40).map((x) => li(`${thumb(x.img)}<span class="t">${ext(x.link, E(x.title))}<br><span class="small mut">${E(x.source || "")} · ${ago(x.time)}</span></span>`)).join("") || empty()}</div>`, { cls: "full" });
+};
+
+// ---------- 💛 Hellas ----------
+const ZONE = (t) => { const d = String(t.note || "").toLowerCase(); return /retroc|releg/.test(d) ? ["var(--bad)", "Retrocessione"] : /playout|play-out|spareggio/.test(d) ? ["#ff9f43", "Playout"] : /playoff|play-off/.test(d) ? ["#5ac8fa", "Playoff"] : /promo|serie a|champions|campion/.test(d) ? ["var(--ok)", "Promozione"] : /europa|conference/.test(d) ? ["#5ac8fa", "Coppe europee"] : t.color ? ["#" + String(t.color).replace(/[^0-9a-f]/gi, "").slice(0, 6), E(t.note || "")] : ["transparent", ""]; };
+R.hellas = async () => {
+  const [h, nw] = await Promise.all([get("hellas", 60), news("Hellas")]);
+  if (!h || !(h.table || []).length) return card("💛💙 Hellas", `<p>Dati non disponibili in questo momento.</p><p class="small mut">${E((h && h.err) || "")}</p>`, { cls: "full" }) + card("📰 Notizie Hellas", `<div class="scroll s2">${newsList(nw && nw.items, 12)}</div>`);
+  const team = (t) => `${t.logo ? `<img src="${U(t.logo)}" alt="" width="18" height="18" style="vertical-align:-4px" referrerpolicy="no-referrer"> ` : ""}${E(t.name)}`;
+  const logo = (t) => (t.logo ? `<img src="${U(t.logo)}" width="56" height="56" referrerpolicy="no-referrer" alt="">` : "");
+  const n = (h.next || [])[0];
+  const us = h.table.find((t) => String(t.id) === String(h.teamId)) || {};
+  const big = n ? `<div style="display:flex;align-items:center;justify-content:center;gap:18px;padding:6px 0;text-align:center"><div>${logo(n.home)}<div><b>${E(n.home.name)}</b></div></div><div><div class="big">${n.state === "in" ? E(n.home.score) + " – " + E(n.away.score) : "vs"}</div><div class="${n.state === "in" ? "bad" : "mut"} small">${n.state === "in" ? "🔴 LIVE " + E(n.detail) : E(dt(n.date))}</div><div class="small mut">${E(n.venue)}</div></div><div>${logo(n.away)}<div><b>${E(n.away.name)}</b></div></div></div>` : empty("Nessuna partita in programma");
+  const zones = [...new Map(h.table.map((t) => ZONE(t)).filter((z) => z[1]).map((z) => [z[1], z])).values()];
+  const form = (h.past || []).slice(0, 5).map((m) => `<span class="badge b-${m.res || "N"}">${m.res || "–"}</span>`).join(" ");
+  return card("💛💙 Prossima partita", big + `<div class="kpis" style="margin-top:8px">${kpi("Posizione", (us.pos || "–") + "°", E(ZONE(us)[1] || ""))}${kpi("Punti", N(us.pts), `${N(us.gp)} partite`)}${kpi("V · N · P", `${N(us.w)}·${N(us.d)}·${N(us.l)}`)}${kpi("Diff. reti", sgn(us.gd, 0))}</div><p class="small">Forma: ${form}</p>`, { right: `<small>${E(h.league)}</small>` }) +
+    card("🏆 Classifica " + E(h.league), `<div class="scroll s2">${tbl(["#", "Squadra", "n:Pt", "n:G", "n:V", "n:N", "n:P", "n:DR"], (h.table || []).map((t) => `<tr class="${String(t.id) === String(h.teamId) ? "us" : ""}"><td class="n" style="border-left:4px solid ${ZONE(t)[0]}">${t.pos}</td><td>${team(t)}</td><td class="n"><b>${t.pts}</b></td><td class="n">${t.gp}</td><td class="n">${t.w}</td><td class="n">${t.d}</td><td class="n">${t.l}</td><td class="n">${sgn(t.gd, 0)}</td></tr>`))}</div><p class="small">${zones.map((z) => `<span style="border-left:4px solid ${z[0]};padding-left:6px;margin-right:12px">${E(z[1])}</span>`).join("")}</p>`, { cls: "wide" }) +
+    card("📋 Ultimi risultati", `<div class="list">${(h.past || []).map((m) => li(`<span class="badge b-${m.res || "N"}">${m.res || "–"}</span><span class="t">${team(m.home)} <b>${E(m.home.score)}–${E(m.away.score)}</b> ${team(m.away)}</span><span class="small mut">${shortD(new Date(m.date).toISOString())}</span>`)).join("") || empty()}</div>`) +
+    card("🗓 Prossime partite", `<div class="list">${(h.next || []).map((m) => li(`<span class="tm" style="min-width:120px">${E(dt(m.date))}</span><span class="t">${team(m.home)} – ${team(m.away)}</span>`)).join("") || empty()}</div>`) +
+    card("📰 Notizie Hellas", `<div class="scroll s2">${newsList(nw && nw.items, 15)}</div>`, { cls: "wide" });
+};
+
+// ---------- ✈️ Voli ----------
+R.voli = async () => {
+  const [hot, air] = await Promise.all([get("hotflights", 120), get("air", 120)]);
+  const h = hot || {}, a = air || {};
+  const why = (x) => ((x.why || []).length ? `<br><span class="small hv">${E(x.why.join(" · "))}</span>` : "");
+  return card("🔥 I voli più seguiti al mondo", `<div class="list scroll s2">${(h.top || []).map((x) => li(`<span style="font-size:20px">${E(x.flag || "✈️")}</span><span class="t"><b>${E(x.cs || x.flight || x.reg)}</b> ${E(x.model || x.desc || x.type || "")}${x.from || x.to ? ` · ${E(x.from || "?")} → ${E(x.to || "?")}` : ""}<br><span class="small mut">${E(x.owner || "")}${x.reg ? " · " + E(x.reg) : ""}${x.year ? " · " + E(x.year) : ""}${x.country ? " · " + E(x.country) : ""}</span>${why(x)}</span>${x.url ? ext(x.url, "🗺") : ""}`)).join("") || empty(E(h.topErr || ""))}</div>`, { cls: "wide" }) +
+    card("🪖 Voli militari vicini", `<div class="list scroll s2">${(h.mil || []).map((x) => li(`<span>${E(x.flag || "🪖")}</span><span class="t"><b>${E(x.cs || x.reg)}</b> ${E(x.desc || x.type)}<br><span class="small mut">${E(x.owner || x.country || "")} · ${N(x.km)} km · ${N(x.alt)} ft</span>${why(x)}</span>${x.url ? ext(x.url, "🗺") : ""}`)).join("") || empty()}</div>`) +
+    card("🛬 Passati sopra Verona", `<div class="scroll s2">${tbl(["Ora", "Volo", "Aereo", "Tipo", "Rotta"], (a.flights || []).slice(0, 40).map((x) => `<tr><td class="n">${E(hm(x.t))}</td><td><b>${E(x.cs)}</b> <span class="small mut">${E(x.reg)}</span></td><td>${E(x.type)}</td><td class="small">${E(x.kind)}</td><td class="small w">${E(x.route || "")}</td></tr>`))}</div>`, { cls: "wide" }) +
+    card("🚁 Elisoccorso", `${bars((a.heliDays || []).map((d) => d.trips), (a.heliDays || []).map((d) => String(d.d).slice(5)), 60, "var(--bad)")}<div class="list scroll">${(a.heli || []).map((x) => li(`<span class="tm">${E(hm(x.t))}</span><span class="t">${E(x.cs)} ${E(x.type)}</span><span class="small mut">${E(x.kind)}</span>`)).join("") || empty()}</div>`);
+};
+
+// ---------- 📷 Webcam ----------
+const CAMS = [
+  ["Rifugio Fraccaroli 1", "Carega", "https://fraccaroli.venetorifugi.it/webcam01/image.jpg"], ["Rifugio Fraccaroli 2", "Carega", "https://fraccaroli.venetorifugi.it/webcam02/image.jpg"],
+  ["Cima Telegrafo", "Monte Baldo", "https://stazioni.meteoproject.it/webcam/rifugiotelegrafo/puntatelegrafo.jpg"], ["Passo Fittanze", "Lessinia", "https://www.ampex.tn.it/meteofittanze/webcam.jpg"],
+  ["Bardolino", "Lago di Garda", "https://www.foto-webcam.eu/webcam/bardolino/current/720.jpg"], ["Malcesine · Val di Sogno", "Lago di Garda", "https://www.foto-webcam.eu/webcam/malcesine/current/720.jpg"],
+];
+const SKYC = [["Arena di Verona", "verona/arena-di-verona"], ["Piazza Bra", "verona/verona"], ["Piazza Erbe", "verona/piazza-erbe"], ["Piazza dei Signori", "verona/piazza-dei-signori"], ["Ponte di Castelvecchio", "verona/ponte-castelvecchio"], ["Bosco Chiesanuova", "verona/bosco-chiesanuova"], ["Malga San Giorgio", "verona/malga-san-giorgio"], ["Lungolago Cisano", "verona/lungolago-cisano-bardolino"], ["Malcesine", "verona/lago-di-garda-malcesine"]];
+R.webcam = async () => {
+  const bust = Math.floor(Date.now() / 120000);
+  return card("📷 Webcam dal vivo (immagini aggiornate)", `<div class="grid2">${CAMS.map(([n, z, u]) => `<a class="cam" href="${U(u)}" target="_blank" rel="noopener noreferrer"><img src="${U(u)}?t=${bust}" alt="${E(n)}" loading="lazy" referrerpolicy="no-referrer"><span><b>${E(n)}</b> · ${E(z)}</span></a>`).join("")}</div>`, { cls: "full" }) +
+    card("🎥 Video in diretta (SkylineWebcams)", `<div class="list">${SKYC.map(([n, p]) => li(`<span class="t">📹 ${E(n)}</span>${ext("https://www.skylinewebcams.com/it/webcam/italia/veneto/" + p + ".html", "Apri ↗")}`)).join("")}</div>`);
+};
+
+// ---------- 🌲 The Singletracks (compatto, tempo reale) ----------
+R.sito = async () => {
+  const [st, hl, ed, wp, ts, vis] = await Promise.all([get("state", 25), get("sitehealth", 600), get("editorial", 300), data("wp", 300), data("topsites", 3600), get("visits", 3600)]);
+  const s = (st && st.site) || {}, a = (st && st.analytics) || {}, w = (st && st.wordpress) || {}, h = hl || {}, c = (wp && wp.counts) || {};
+  const delta = (x, y) => (y ? `<span class="${x >= y ? "ok" : "bad"}">${sgn(pct(x, y), 0)}%</span>` : "");
+  const o = [];
+  o.push(card(`🌲 The Singletracks <span class="${s.up === false ? "bad" : "ok"}">${s.up === false ? "🔴 OFFLINE" : "🟢 online"}</span>`, `<div class="kpis">${kpi("🟢 Adesso sul sito", `<span style="font-size:34px">${N(a.realtime)}</span>`, "persone in questo momento · " + ago(a.updatedAt || (st && st.updatedAt)), "ok")}${kpi("Oggi", N(a.today && a.today.users), N(a.today && a.today.views) + " visite")}${kpi("Ieri", N(a.yesterday && a.yesterday.users), N(a.yesterday && a.yesterday.views) + " visite")}${kpi("7 giorni", N(a.d7 && a.d7.users), N(a.d7 && a.d7.views) + " visite")}${kpi("30 giorni", N(a.d30 && a.d30.users), a.d30 ? delta(a.d30.users, a.d30.prevUsers) + " vs prima" : "")}${kpi("Anno", N(a.year && a.year.users), a.year ? delta(a.year.users, a.year.prevUsers) + " vs anno prima" : "")}${kpi("Risposta", N(s.ms) + " ms", "uptime 24h " + E(s.uptime24h || "–") + " · 7gg " + E(s.uptime7d || "–"))}${kpi("Velocità", h.speed ? h.speed.score + "/100" : "–", h.speed ? "LCP " + E(h.speed.lcp) + " · CLS " + E(h.speed.cls) : "", h.speed && h.speed.score >= 90 ? "ok" : "warn")}${kpi("SSL", h.sslExpires ? shortD(h.sslExpires) : "–", "scadenza")}${kpi("Dominio", h.domainExpires ? shortD(h.domainExpires) : "–", "scadenza")}${kpi("Articoli", N(c.future), "programmati · " + N(c.draft) + " bozze")}${kpi("Commenti", N(c.comments_hold), "da approvare", c.comments_hold ? "warn" : "")}</div>${(s.incidents || []).length ? `<p class="small">Ultima interruzione: 🔴 ${E(dt(s.incidents[0].start))}${s.incidents[0].end ? " → " + E(hm(s.incidents[0].end)) : " (in corso)"} · ${E(s.incidents[0].reason)}</p>` : ""}`, { cls: "full", right: `<small>si aggiorna da solo ogni 30 secondi</small>` }));
+  o.push(card("👥 Visitatori 30 giorni", bars((a.days || []).map((d) => d.users), (a.days || []).map((d) => String(d.d).slice(-2)), 110) + `<h3>Mesi</h3>` + bars((a.months || []).map((m) => m.users), (a.months || []).map((m) => MESI[+String(m.ym).slice(4) - 1] || m.ym), 70, "var(--ok)"), { cls: "wide" }));
+  const pages = (lst) => `<div class="list scroll">${(lst || []).map((x) => li(`<span class="t">${ext("https://thesingletracks.com" + x.path, E(x.title))}</span><span class="tm">${N(x.views)}</span>`)).join("") || empty()}</div>`;
+  o.push(card("🚀 Più letti oggi", pages(a.topToday)));
+  o.push(card("🏆 Più letti 30 giorni", pages(a.top)));
+  const sm = (lst, k) => `<div class="list">${(lst || []).slice(0, 6).map((x) => li(`<span class="t">${E(x.name)}</span><span class="tm">${N(x[k])}</span>`)).join("") || empty()}</div>`;
+  o.push(card("🧭 Da dove arrivano", `<div class="cols2"><div><h3>Canali</h3>${sm(a.channels, "sessions")}</div><div><h3>Sorgenti</h3>${sm(a.sources, "sessions")}</div><div><h3>Dispositivi</h3>${sm(a.devices, "users")}</div><div><h3>Paesi</h3>${sm(a.countries, "users")}</div></div>`));
+  if (a.seo) {
+    const q = a.seo, P = (v) => N((v || 0) * (v < 1 ? 100 : 1), 1) + "%";
+    o.push(card("🔎 Google · " + E(q.period || ""), `<div class="kpis">${kpi("Clic", N(q.clicks))}${kpi("Impressioni", N(q.impressions))}${kpi("CTR", P(q.ctr))}${kpi("Posizione", N(q.position, 1))}</div><div class="scroll"><h3>Ricerche</h3>${tbl(["Ricerca", "n:Clic", "n:Impr.", "n:Pos."], (q.queries || []).map((x) => `<tr><td class="w">${E(x.q)}</td><td class="n">${N(x.clicks)}</td><td class="n">${N(x.impressions)}</td><td class="n">${N(x.position, 1)}</td></tr>`))}<h3>Opportunità</h3>${tbl(["Ricerca", "n:Impr.", "n:Pos.", "n:CTR"], (q.opportunities || []).map((x) => `<tr><td class="w">${E(x.q)}</td><td class="n">${N(x.impressions)}</td><td class="n">${N(x.position, 1)}</td><td class="n">${P(x.ctr)}</td></tr>`))}</div>`));
+  }
+  if (ts) {
+    const T = (l) => tbl(["#", "Sito", "n:Rank", "n:Var."], (l || []).map((x, i) => `<tr class="${x.us ? "us" : ""}"><td>${i + 1}</td><td>${E(x.domain)}</td><td class="n">${N(x.rank)}</td><td class="n ${x.change > 0 ? "ok" : x.change < 0 ? "bad" : ""}">${x.change ? sgn(x.change, 0) : ""}</td></tr>`));
+    const me = ((ts.trail && ts.trail.it) || []).find((x) => x.us) || ((ts.trail && ts.trail.world) || []).find((x) => x.us);
+    o.push(card("🥇 Classifica su internet", `${me ? `<p>Noi: <b>${N(me.rank)}</b>° nella classifica mondiale dei siti (Tranco)${me.change ? ` · <span class="${me.change > 0 ? "ok" : "bad"}">${sgn(me.change, 0)} posizioni</span>` : ""}</p>` : ""}<div class="cols2"><div><h3>Trail in Italia</h3><div class="scroll">${T(ts.trail && ts.trail.it)}</div></div><div><h3>Trail nel mondo</h3><div class="scroll">${T(ts.trail && ts.trail.world)}</div></div></div><p class="small mut">${E((ts.trail && ts.trail.note) || ts.source || "")}</p>`, { cls: "wide" }));
+  }
+  const elist = (lst) => `<div class="list scroll">${(lst || []).map((x) => li(`<span class="tm" style="min-width:110px">${x.date ? E(dt(Date.parse(x.date))) : ""}</span><span class="t">${x.link ? ext(x.link, E(x.title)) : E(x.title)}</span>`)).join("") || empty()}</div>`;
+  o.push(card("🗓 Programmati", elist((wp && wp.scheduled) || (ed && ed.scheduled))));
+  o.push(card("✏️ Bozze", elist((wp && wp.drafts) || (ed && ed.drafts))));
+  o.push(card("📝 Ultimi pubblicati", `<div class="list scroll">${(w.latestPosts || []).map((p) => li(`${thumb(p.image)}<span class="t">${ext(p.link, E(p.title))}<br><span class="small mut">${E(dt(p.date))}</span></span>`)).join("") || empty()}</div>`));
+  o.push(card("💬 Ultimi commenti", `<div class="list scroll">${(w.latestComments || []).map((x) => li(`<span class="t"><b>${E(x.author)}</b> <span class="small mut">${ago(x.date)}</span><br><span class="small">${ext(x.link, E(x.excerpt).slice(0, 140))}</span></span>`)).join("") || empty()}</div>`));
+  if (vis && vis.days) o.push(card("📈 Storico visite (120 giorni)", bars(vis.days.slice(-120).map((d) => d.users), vis.days.slice(-120).map((d) => String(d.d).slice(5)), 90), { cls: "full" }));
+  o.push(`<p class="small" style="grid-column:1/-1">${ext("https://thesingletracks.com/wp-admin/", "Apri WordPress ↗")} · ${ext("https://thesingletracks.com", "Apri il sito ↗")} · WordPress ${E(h.wpVersion || "nascosto")} (ultima ${E(h.wpLatest || "–")})</p>`);
+  return o.join("");
+};
+
+// ---------- 📸 Social ----------
+R.social = async () => {
+  const s = ((await get("social", 300)) || {}).list || [];
+  return card("📸 I miei profili Instagram", `<div class="kpis">${s.map((x) => { const hs = x.hist || [], prev = hs.length > 1 ? hs[hs.length - 2].n : null; return kpi(`<a href="https://www.instagram.com/${encodeURIComponent(x.h)}/" target="_blank" rel="noopener noreferrer">@${E(x.h)}</a>`, x.followers != null ? N(x.followers) : "–", x.followers != null ? `follower${prev != null ? ` · <span class="${x.followers >= prev ? "ok" : "bad"}">${sgn(x.followers - prev, 0)}</span>` : ""} · ${ago(x.at)}` : "da aggiornare"); }).join("")}</div><p class="small mut">Instagram non permette di leggere i follower senza il tuo login, quindi per ora li aggiorni tu dal bot: <b>/follower thesingletracks 1520</b>. Se passiamo i profili a "professionale" e colleghiamo la Graph API di Meta, si aggiornano da soli.</p>`, { cls: "full" }) +
+    s.filter((x) => (x.hist || []).length > 1).map((x) => card("@" + E(x.h), bars(x.hist.map((y) => y.n), x.hist.map((y) => String(y.d).slice(5)), 80, "var(--ok)"))).join("");
+};
+
+// ---------- 🛡 Cyber ----------
+R.cyber = async () => {
+  const [c, it, wo, sky] = await Promise.all([data("cyber", 600), news("Cyber: Italia"), news("Cyber: mondo"), news("Sky Wifi: guasti")]);
+  const cy = c || {};
+  let ok = 0, tot = 0; for (const s of cy.sites || []) for (const x of s.checks || []) { tot++; if (x.ok) ok++; }
+  const kevR = (cy.kev || []).filter((v) => v.ransomware).length;
+  return card("🛡 Riepilogo", `<div class="kpis">${kpi("Controlli ok", ok + "/" + tot, "sui nostri siti", ok === tot ? "ok" : "warn")}${(cy.sites || []).map((s) => { const k = (s.checks || []).filter((x) => x.ok).length, t = (s.checks || []).length; return kpi(E(s.host.split(".")[0]), k + "/" + t, s.ssl_days ? "SSL " + s.ssl_days + " gg" : "", k === t ? "ok" : "warn"); }).join("")}${kpi("Vulnerabilità sfruttate", (cy.kev || []).length, kevR ? kevR + " usate dai ransomware" : "elenco CISA", kevR ? "warn" : "")}</div><p class="small mut">Controllo ${ago(cy.at)}</p>`, { cls: "full" }) +
+    card("🇮🇹 Cyber Italia", `<div class="scroll">${newsList(it && it.items, 10)}</div>`) + card("🌍 Cyber mondo", `<div class="scroll">${newsList(wo && wo.items, 10)}</div>`) + card("📡 Sky Wifi: guasti", `<div class="scroll">${newsList(sky && sky.items, 8)}</div>`) +
+    (cy.sites || []).map((s) => card("🌐 " + E(s.host), `<div class="list">${(s.checks || []).map((x) => li(`<span>${x.ok ? "✅" : "❌"}</span><span class="t">${E(x.what)}</span><span class="small ${x.ok ? "mut" : "warn"}">${E(x.info)}</span>`)).join("")}</div>`)).join("") +
+    card("🦠 Vulnerabilità sfruttate davvero (CISA)", `<div class="list scroll s2">${(cy.kev || []).map((v) => li(`<span class="t"><b>${E(v.cve)}</b> ${v.ransomware ? '<span class="bad small">ransomware</span>' : ""}<br><span class="small">${E(v.vendor)} ${E(v.product)}</span><br><span class="small mut">${E(v.name)}</span></span><span class="small mut">${E(v.date)}</span>`)).join("") || empty()}</div>`, { cls: "wide" });
+};
+
+// ---------- 🏃 Corsa ----------
+R.corsa = async () => {
+  const [st, me, nw] = await Promise.all([get("state", 300), data("utmbme", 3600), news("Trail & run")]);
+  const s = (st && st.strava) || {}, g = (st && st.garmin) || {};
+  const o = [];
+  o.push(card("🏃 La tua corsa", `<div class="kpis">${kpi("Mese", N(s.monthKm) + " km", N(s.monthRuns) + " uscite")}${kpi("Anno", N(s.yearKm) + " km", N(s.yearRuns) + " uscite · l'anno scorso a oggi " + N(s.prevYearToDateKm) + " km", s.yearKm >= s.prevYearToDateKm ? "ok" : "")}${kpi("VDOT", N(s.vdot, 1), E(s.vdotTrend || ""))}${kpi("Livello", N(s.level), N(s.levelProgress) + "% al prossimo")}${kpi("Passo medio", s.avgPace ? mins(s.avgPace) + "/km" : "–")}${kpi("FC media", N(s.avgHr))}${kpi("Totale", N(s.allKm) + " km")}</div><h3>Ultime 12 settimane (km)</h3>${bars((s.weeks || []).map((w) => w.km), (s.weeks || []).map((w) => w.label), 90)}`, { cls: "wide" }));
+  if (s.predictions) o.push(card("⏱ Tempi previsti", `<div class="kpis">${Object.entries(s.predictions).map(([k, v]) => kpi(E(k), mins(v))).join("")}</div>`));
+  if (s.verdict) o.push(card("🧭 Come stai andando", `<p><b>${E(s.verdict.status)}</b> · ${N(s.verdict.score)}/100</p><div class="list">${(s.verdict.reasons || []).map((r) => li(`<span>${r.good ? "✅" : "⚠️"}</span><span class="t">${E(r.text)}</span>`)).join("")}</div>${s.load ? `<p class="small">Carico: acuto ${N(s.load.acute)} · cronico ${N(s.load.chronic)} · <b>${E(s.load.status)}</b>${s.load.idleDays ? " · fermo da " + s.load.idleDays + " gg" : ""}</p>` : ""}`));
+  if (s.attributes && s.attributes.now) { const A = s.attributes; o.push(card("📊 Le tue qualità", tbl(["", "n:Ora", "n:Prima"], [["speed", "Velocità"], ["endurance", "Resistenza"], ["hill", "Salita"], ["consistency", "Costanza"]].map(([k, n]) => `<tr><td>${n}</td><td class="n"><b>${N(A.now[k])}</b></td><td class="n mut">${A.prev ? N(A.prev[k]) : ""}</td></tr>`)))); }
+  if (g.steps != null || g.vo2max) o.push(card("⌚ Garmin", `<div class="kpis">${kpi("VO2max", N(g.vo2max), E(g.vo2maxDate || ""))}${kpi("Passi", N(g.steps), "obiettivo " + N(g.stepGoal))}${kpi("FC a riposo", N(g.restingHr), "media 7 gg " + N(g.restingHr7))}${kpi("Sonno", N(g.sleepHours, 1) + " h", "punteggio " + N(g.sleepScore))}${kpi("HRV", N(g.hrvLast), E(g.hrvStatus || ""))}${kpi("Body Battery", N(g.bodyBattery), "max " + N(g.bodyBatteryHigh))}</div>`));
+  o.push(card("🏁 Ultime attività", `<div class="scroll">${tbl(["Data", "Attività", "n:km", "n:Tempo", "n:D+", "n:FC"], (s.activities || []).map((x) => `<tr><td class="small">${E(dt(x.date))}</td><td class="w">${E(x.name)}</td><td class="n"><b>${N(x.distance, 1)}</b></td><td class="n">${mins(x.moving)}</td><td class="n">${N(x.elev)}</td><td class="n">${N(x.hr)}</td></tr>`))}</div>`, { cls: "wide" }));
+  o.push(card("👟 Scarpe", `<div class="list">${(s.shoes || []).filter((x) => !x.retired).map((x) => li(`<span class="t">${x.primary ? "⭐ " : ""}${E(x.name)}</span><span class="tm ${x.km > 700 ? "warn" : ""}">${N(x.km)} km</span>`)).join("") || empty()}</div>`));
+  if (me && me.index) o.push(card("🏔 UTMB Index · " + E(me.name || ""), `<div class="kpis">${Object.entries(me.index).map(([k, v]) => kpi(E(k), N(v))).join("")}</div>${tbl(["Data", "Gara", "n:Tempo", "n:Pos."], (me.results || []).map((r) => `<tr><td class="small">${E(r.date)}</td><td class="w">${ext(r.uri, E(r.race + " · " + r.event))}</td><td class="n">${E(r.time)}</td><td class="n">${r.rank}/${r.total}</td></tr>`))}`));
+  o.push(card("📰 Trail & run", `<div class="scroll">${newsList(nw && nw.items, 10)}</div>`));
+  return o.join("");
+};
+
+// ---------- 🚴 Bici ----------
+R.bici = async () => {
+  const [st, n1, n2] = await Promise.all([get("state", 300), news("Bici: gravel"), news("Bici: Zwift e rulli")]);
+  const b = (st && st.strava && st.strava.bike) || null, gar = (st && st.garage) || [];
+  const blk = (n, x) => (x ? kpi(n, N(x.km) + " km", `${N(x.rides)} uscite · ${N(x.hours, 1)} h · ${N(x.elev)} m D+`) : "");
+  return (b ? card("🚴 Le tue uscite", `<div class="kpis">${blk("Settimana", b.week)}${blk("30 giorni", b.last30)}${blk("30 gg prima", b.prev30)}${blk("Rulli (30 gg)", b.indoor30)}${blk("Fuori (30 gg)", b.outdoor30)}${blk("Totale", b.total)}${kpi("Velocità media", N(b.speed30) + " km/h", "prima " + N(b.speedPrev) + " km/h")}</div><h3>Ultime 8 settimane (km)</h3>${bars((b.weeks || []).map((w) => w.km), (b.weeks || []).map((_, i) => "s" + (i + 1)), 80, "var(--ok)")}`, { cls: "wide" }) +
+    card("🏁 Ultime uscite", `<div class="scroll">${tbl(["Data", "Uscita", "n:km", "n:min", "n:D+", "n:W"], (b.last || []).map((x) => `<tr><td class="small">${E(String(x.date).slice(0, 10))}</td><td class="w">${x.indoor ? "🏠 " : "🌄 "}${E(x.name)}</td><td class="n"><b>${N(x.km, 1)}</b></td><td class="n">${N(x.min)}</td><td class="n">${N(x.elev)}</td><td class="n">${N(x.watts)}</td></tr>`))}</div>`) : card("🚴 Bici", empty("Nessun dato da Strava"))) +
+    gar.map((g) => card("🔧 " + E(g.name), `<p class="small mut">${N(g.km)} km</p><div class="list">${(g.items || []).map((x) => li(`<span>${x.status === "due" ? "🔴" : x.status === "soon" ? "🟡" : "🟢"}</span><span class="t">${E(x.what)}</span><span class="small mut">${x.leftKm != null ? N(x.leftKm) + " km" : ""}${x.leftDays != null ? " · " + N(x.leftDays) + " gg" : ""}</span>`)).join("") || empty()}</div>`)).join("") +
+    card("📰 Gravel", `<div class="scroll">${newsList(n1 && n1.items, 8)}</div>`) + card("📰 Zwift e rulli", `<div class="scroll">${newsList(n2 && n2.items, 8)}</div>`);
+};
+
+// ---------- 🍳 Cucina ----------
+const recipe = (r, safe) => `<details class="rec"><summary>${E(r.title)} ${r.milk === "no" && r.egg === "no" ? '<span class="ok small">senza latte e uova</span>' : r.milk === "si" || r.egg === "si" ? `<span class="bad small">${r.milk === "si" ? "latte " : ""}${r.egg === "si" ? "uova" : ""}</span>` : '<span class="warn small">da controllare</span>'}</summary><p class="small mut">${[r.category, r.time ? r.time + " min" : "", r.serves ? E(r.serves) + " persone" : "", r.difficulty, r.source].filter(Boolean).map(E).join(" · ")}</p>${r.img ? `<img src="${U(r.img)}" alt="" style="width:100%;border-radius:8px" loading="lazy" referrerpolicy="no-referrer">` : ""}<h3>Ingredienti</h3><ul class="small">${(r.ingredients || []).map((i) => `<li class="${i.milk === "si" || i.egg === "si" ? "bad" : i.milk === "forse" || i.egg === "forse" ? "warn" : ""}">${E(i.t || i)}</li>`).join("")}</ul><h3>Preparazione</h3><ol class="small">${(r.steps || []).map((x) => `<li>${E(x.text || x)}${x.tip ? `<br><span class="mut">💡 ${E(x.tip)}</span>` : ""}</li>`).join("")}</ol>${r.note ? `<p class="small">${E(r.note)}</p>` : ""}${r.link ? `<p class="small">${ext(r.link, "Ricetta originale ↗")}</p>` : ""}</details>`;
+R.cucina = async () => {
+  const [k, n] = await Promise.all([get("kitchen", 1800), news("Cucina")]);
+  const x = k || {};
+  return card("🥗 Le mie ricette senza latte e uova", `<div class="list scroll s2">${(x.safe || []).map((r) => recipe(r, true)).join("") || empty()}</div>`) +
+    ((x.mine || []).length ? card("📒 Ricette salvate", `<div class="list scroll s2">${x.mine.map((r) => recipe(r)).join("")}</div>`) : "") +
+    card("🍽 Idee di oggi", `<div class="list scroll s2">${(x.daily || []).map((r) => recipe(r)).join("") || empty()}</div>`) +
+    card("📰 Cucina", `<div class="scroll s2">${newsList(n && n.items, 12)}</div>`);
+};
+
+// ---------- 🍷 Cantina ----------
+R.cantina = async () => {
+  const [w, n] = await Promise.all([get("wine", 1800), news("Vino")]);
+  const x = w || {}, g = x.guide || {};
+  const tot = (x.cellar || []).reduce((a, b) => a + (+b.qty || 0), 0);
+  return card("🍷 La mia cantina", `<p class="small mut">${(x.cellar || []).length} etichette · ${tot} bottiglie</p><div class="scroll s2">${tbl(["Vino", "Produttore", "n:Annata", "Zona", "n:Bott.", "Valore", "Da bere"], (x.cellar || []).map((v) => `<tr><td class="w"><b>${E(v.name)}</b></td><td class="w">${E(v.producer)}</td><td class="n">${v.year || ""}</td><td>${E(v.region)}</td><td class="n">${v.qty}</td><td>${E(v.value)}</td><td class="small w">${E(v.drink)}</td></tr>`))}</div>`, { cls: "full" }) +
+    card("📅 Annate", `<div class="list scroll s2">${(g.vintages || []).map((v) => li(`<span class="t"><b>${E(v.wine)}</b><br><span class="small ok">Top: ${E(v.top)}</span><br><span class="small">Buone: ${E(v.good)}</span><br><span class="small bad">Deboli: ${E(v.weak)}</span>${v.note ? `<br><span class="small mut">${E(v.note)}</span>` : ""}</span>`)).join("")}</div>`) +
+    card("💎 Vini da investimento", `<div class="list scroll s2">${(g.invest || []).map((v) => li(`<span class="t"><b>${E(v.wine)}</b><br><span class="small">${E(v.why)}</span>${v.years ? `<br><span class="small mut">Annate: ${E(v.years)}</span>` : ""}${v.price ? `<br><span class="small mut">${E(v.price)}</span>` : ""}</span>`)).join("")}</div>`) +
+    ((g.birth || []).length ? card("👶 L'annata di Edoardo", `<div class="list scroll s2">${g.birth.map((v) => li(`<span class="t"><b>${E(v.wine)}</b> <span class="small mut">${E(v.status)}</span><br><span class="small">${E(v.note)}</span><br><span class="small ok">Da bere: ${E(v.drink)}</span></span>`)).join("")}</div>`) : "") +
+    card("📰 Vino: news e storie", `<div class="scroll s2">${newsList(n && n.items, 12)}</div>`) + `<p class="small mut" style="grid-column:1/-1">${E(g.note || "")}</p>`;
+};
+
+// ---------- 📷 Fotografia ----------
+R.foto = async () => {
+  const topics = ["Fotografia", "Foto: corpi macchina", "Foto: obiettivi", "Foto: rumors", "Foto: droni e FPV", "Foto: action cam"];
+  const [gear, ...ns] = await Promise.all([get("gear", 3600), ...topics.map((t) => news(t, 900))]);
+  const all = []; const seen = new Set();
+  for (const n of ns) for (const x of (n && n.items) || []) if (!seen.has(x.link)) { seen.add(x.link); all.push(x); }
+  const list = (gear && gear.list) || [];
+  return card("🎒 La mia attrezzatura: novità", `<div class="cols2">${list.map((g) => { const re = new RegExp(g.q, "i"); const hit = all.filter((x) => re.test(x.title + " " + (x.summary || ""))).sort((a, b) => b.time - a.time); return `<div><h3>${E(g.kind)} · ${E(g.name)}</h3>${hit.length ? newsList(hit, 4) : '<p class="small mut">Nessuna novità recente: aggiornamenti firmware, offerte e rumors compaiono qui.</p>'}</div>`; }).join("")}</div>`, { cls: "full" }) +
+    topics.map((t, i) => card("📰 " + E(t.replace("Foto: ", "")), `<div class="scroll">${newsList(ns[i] && ns[i].items, 8)}</div>`)).join("");
+};
+
+// ---------- 🎬 Film e musica ----------
+R.film = async () => {
+  const [f, n] = await Promise.all([data("fun", 3600), news("Cinema & serie")]);
+  const x = f || {};
+  const o = [];
+  if (x.netflix) o.push(card("🍿 Netflix Top 10 · " + E(x.netflix.week || ""), `<div class="cols2"><div><h3>Film</h3>${tbl(["#", "Titolo"], (x.netflix.films || []).map((m) => `<tr><td>${m.rank}</td><td class="w">${E(m.title)}${m.weeks > 1 ? ` <span class="small mut">${m.weeks} sett.</span>` : ""}</td></tr>`))}</div><div><h3>Serie</h3>${tbl(["#", "Titolo"], (x.netflix.series || []).map((m) => `<tr><td>${m.rank}</td><td class="w">${E(m.title)} <span class="small mut">${E(m.season || "")}</span></td></tr>`))}</div></div>`, { cls: "wide" }));
+  if (x.platforms) o.push(card("📺 Più visti sulle piattaforme", `<div class="cols2">${Object.entries(x.platforms).map(([k, v]) => `<div><h3>${E(k)}</h3><ol class="small" style="margin:0;padding-left:18px">${(v || []).map((t) => `<li>${E(t)}</li>`).join("")}</ol></div>`).join("")}</div>`, { cls: "wide" }));
+  if (x.spotify) o.push(card("🎧 Spotify Top Italia", `<div class="scroll s2">${tbl(["#", "Brano", "Artista"], x.spotify.map((s) => `<tr><td>${s.rank}</td><td class="w">${E(s.title)}</td><td class="mut w">${E(s.artist)}</td></tr>`))}</div>`));
+  o.push(card("📰 Cinema e serie", `<div class="scroll s2">${newsList(n && n.items, 12)}</div>`));
+  return o.join("");
+};
+
+// ---------- 📺 Stasera in TV ----------
+R.tv = async () => {
+  const e = (await get("epg", 1800)) || {};
+  const now = Date.now(), d = new Date();
+  const at = (h, m) => { const x = new Date(d); x.setHours(h, m, 0, 0); return x.getTime(); };
+  const prime = (p) => (p || []).find((x) => x[0] >= at(20, 25) && x[0] <= at(22, 0)) || (p || []).find((x) => x[0] <= at(21, 15) && x[1] > at(21, 15));
+  const nowOn = (p) => (p || []).find((x) => x[0] <= now && x[1] > now);
+  const chans = (e.channels || []).filter((c) => (c.p || []).length).sort((a, b) => (a.n || 999) - (b.n || 999));
+  const groups = {};
+  for (const c of chans) (groups[c.g || "Altri"] = groups[c.g || "Altri"] || []).push(c);
+  return Object.entries(groups).map(([g, cs]) => card("📺 " + E(g), `<div class="scroll s2">${tbl(["n:Can.", "Canale", "In onda ora", "Prima serata"], cs.map((c) => { const a = nowOn(c.p), b = prime(c.p); return `<tr><td class="n">${E(c.n || "")}</td><td><b>${E(c.name)}</b></td><td class="w small">${a ? E(a[2]) : ""}</td><td class="w">${b ? `<b>${E(hm(b[0]))}</b> ${E(b[2])}` : ""}</td></tr>`; }))}</div>`, { cls: cs.length > 8 ? "wide" : "" })).join("") || card("📺 Stasera in TV", empty("Guida non disponibile"));
+};
+
+// ---------- 🕹 Giochi nel browser ----------
+let game = "snake";
+R.giochi = async () => card("🕹 Giochi", `<div class="tabs" style="margin-bottom:10px"><button data-gm="snake" class="${game === "snake" ? "on" : ""}">🐍 Serpente</button><button data-gm="astro" class="${game === "astro" ? "on" : ""}">🚀 Astro</button><button data-gm="breakout" class="${game === "breakout" ? "on" : ""}">🧱 Mattoncini</button><span class="sp"></span><b id="gscore">0</b>&nbsp;<span class="small mut">record <span id="gbest">0</span></span></div><canvas id="gc" class="game" width="800" height="500"></canvas><div class="pad"><button data-k="ArrowLeft">◀</button><button data-k="ArrowUp">▲</button><button data-k="ArrowDown">▼</button><button data-k="ArrowRight">▶</button><button data-k=" ">⏺</button></div><p class="small mut">Frecce per muoverti, spazio per sparare o ripartire. Su iPhone usa i tasti qui sotto.</p>`, { cls: "full" });
+const G = { raf: 0, keys: {}, k: null };
+function startGame() {
+  const cv = $("gc"); if (!cv) return;
+  cancelAnimationFrame(G.raf);
+  const x = cv.getContext("2d"), W = cv.width, H = cv.height;
+  let score = 0, over = false, last = performance.now();
+  const best = () => +((() => { try { return localStorage.getItem("best_" + game); } catch (e) { return 0; } })() || 0);
+  const setScore = (v) => { score = v; $("gscore").textContent = v; if (v > best()) try { localStorage.setItem("best_" + game, v); } catch (e) {} $("gbest").textContent = best(); };
+  $("gbest").textContent = best(); setScore(0);
+  let S = {};
+  const reset = () => {
+    over = false; setScore(0);
+    if (game === "snake") S = { body: [[10, 10], [9, 10], [8, 10]], dir: [1, 0], nd: [1, 0], food: [20, 12], acc: 0 };
+    if (game === "astro") S = { px: W / 2, rocks: [], shots: [], t: 0, cool: 0 };
+    if (game === "breakout") { S = { px: W / 2, bx: W / 2, by: H - 60, vx: 220, vy: -260, bricks: [] }; for (let r = 0; r < 5; r++) for (let c = 0; c < 10; c++) S.bricks.push([c * 78 + 11, r * 26 + 40, 1, r]); }
+  };
+  reset();
+  G.k = (k) => {
+    if (over && (k === " " || k === "Enter")) { reset(); return; }
+    if (game === "snake") { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k]; if (m && (m[0] !== -S.dir[0] || m[1] !== -S.dir[1])) S.nd = m; }
+    if (game === "astro" && k === " ") S.fire = true;
+  };
+  const cols = ["#ff6b6b", "#ffc25c", "#ffd23f", "#5fd39a", "#7cc4ff"];
+  const frame = (t) => {
+    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    if (!document.body.contains(cv)) return;
+    x.fillStyle = "#05080c"; x.fillRect(0, 0, W, H);
+    if (!over) {
+      if (game === "snake") {
+        S.acc += dt; const step = Math.max(0.06, 0.12 - score * 0.002);
+        if (S.acc > step) { S.acc = 0; S.dir = S.nd; const h = [S.body[0][0] + S.dir[0], S.body[0][1] + S.dir[1]]; if (h[0] < 0 || h[1] < 0 || h[0] >= 40 || h[1] >= 25 || S.body.some((b) => b[0] === h[0] && b[1] === h[1])) over = true; else { S.body.unshift(h); if (h[0] === S.food[0] && h[1] === S.food[1]) { setScore(score + 1); do { S.food = [Math.floor(Math.random() * 40), Math.floor(Math.random() * 25)]; } while (S.body.some((b) => b[0] === S.food[0] && b[1] === S.food[1])); } else S.body.pop(); } }
+      }
+      if (game === "astro") {
+        const sp = 380; if (G.keys.ArrowLeft) S.px -= sp * dt; if (G.keys.ArrowRight) S.px += sp * dt; S.px = Math.max(20, Math.min(W - 20, S.px));
+        S.cool -= dt; if ((G.keys[" "] || S.fire || true) && S.cool <= 0) { S.shots.push([S.px, H - 50]); S.cool = 0.28; S.fire = false; }
+        S.t += dt; if (Math.random() < dt * (0.9 + score / 60)) S.rocks.push([Math.random() * (W - 40) + 20, -20, 12 + Math.random() * 18, 60 + Math.random() * 80 + score]);
+        for (const s of S.shots) s[1] -= 520 * dt; S.shots = S.shots.filter((s) => s[1] > -10);
+        for (const r of S.rocks) r[1] += r[3] * dt;
+        for (const r of S.rocks) for (const s of S.shots) if (Math.hypot(r[0] - s[0], r[1] - s[1]) < r[2]) { r[2] = 0; s[1] = -99; setScore(score + 1); }
+        if (S.rocks.some((r) => r[2] && (r[1] > H - 10 || Math.hypot(r[0] - S.px, r[1] - (H - 40)) < r[2] + 14))) over = true;
+        S.rocks = S.rocks.filter((r) => r[2] && r[1] < H + 30);
+      }
+      if (game === "breakout") {
+        const sp = 460; if (G.keys.ArrowLeft) S.px -= sp * dt; if (G.keys.ArrowRight) S.px += sp * dt; S.px = Math.max(50, Math.min(W - 50, S.px));
+        S.bx += S.vx * dt; S.by += S.vy * dt;
+        if (S.bx < 8 || S.bx > W - 8) S.vx *= -1; if (S.by < 8) S.vy = Math.abs(S.vy);
+        if (S.by > H - 38 && S.by < H - 24 && Math.abs(S.bx - S.px) < 56 && S.vy > 0) { S.vy = -Math.abs(S.vy) * 1.02; S.vx = (S.bx - S.px) * 6; }
+        for (const b of S.bricks) if (b[2] && S.bx > b[0] && S.bx < b[0] + 70 && S.by > b[1] && S.by < b[1] + 20) { b[2] = 0; S.vy *= -1; setScore(score + 1); break; }
+        if (S.by > H) over = true;
+        if (S.bricks.every((b) => !b[2])) { for (const b of S.bricks) b[2] = 1; S.vy *= 1.15; }
+      }
+    }
+    // disegno
+    if (game === "snake") { x.fillStyle = "#ff6b6b"; x.beginPath(); x.arc(S.food[0] * 20 + 10, S.food[1] * 20 + 10, 8, 0, 7); x.fill(); S.body.forEach((b, i) => { x.fillStyle = i ? "#5fd39a" : "#a6f0c6"; x.fillRect(b[0] * 20 + 1, b[1] * 20 + 1, 18, 18); }); }
+    if (game === "astro") { x.fillStyle = "#7cc4ff"; x.beginPath(); x.moveTo(S.px, H - 58); x.lineTo(S.px - 16, H - 22); x.lineTo(S.px + 16, H - 22); x.fill(); x.fillStyle = "#ffd23f"; for (const s of S.shots) x.fillRect(s[0] - 2, s[1] - 8, 4, 10); x.fillStyle = "#8ea0b4"; for (const r of S.rocks) { x.beginPath(); x.arc(r[0], r[1], r[2], 0, 7); x.fill(); } }
+    if (game === "breakout") { for (const b of S.bricks) if (b[2]) { x.fillStyle = cols[b[3]]; x.fillRect(b[0], b[1], 70, 20); } x.fillStyle = "#e7eef6"; x.fillRect(S.px - 50, H - 30, 100, 10); x.beginPath(); x.arc(S.bx, S.by, 8, 0, 7); x.fill(); }
+    if (over) { x.fillStyle = "rgba(0,0,0,.6)"; x.fillRect(0, 0, W, H); x.fillStyle = "#fff"; x.font = "bold 36px system-ui"; x.textAlign = "center"; x.fillText("Partita finita · " + score, W / 2, H / 2); x.font = "18px system-ui"; x.fillText("spazio (o ⏺) per rigiocare", W / 2, H / 2 + 34); }
+    G.raf = requestAnimationFrame(frame);
+  };
+  G.raf = requestAnimationFrame(frame);
+}
+addEventListener("keydown", (e) => { if (page !== "giochi" || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName)) return; if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) e.preventDefault(); G.keys[e.key] = true; if (G.k) G.k(e.key); });
+addEventListener("keyup", (e) => { G.keys[e.key] = false; });
+
+// ---------- 🎮 Gaming ----------
+let gTab = null;
+R.gaming = async () => {
+  const [g, s, es, cs] = await Promise.all([get("gaming", 900), get("steam", 600), data("esports", 900), get("csservers", 300)]);
+  const o = [];
+  if (s && s.name) o.push(card("🎮 Steam · " + E(s.name), `<div style="display:flex;gap:12px;align-items:center">${s.avatar ? `<img src="${U(s.avatar)}" width="56" height="56" style="border-radius:10px" referrerpolicy="no-referrer" alt="">` : ""}<div><b>${s.playing ? "🟢 Sta giocando a " + E(s.playing) : s.state ? "🟢 Online" : "⚫ Offline"}</b><div class="small mut">livello ${N(s.level)} · ${N(s.count)} giochi · ${N(s.totalHours)} ore totali</div></div></div><h3>Ultime 2 settimane</h3><div class="list">${(s.recent || []).map((r) => li(`<span class="t">${E(r.name)}</span><span class="small mut">${N(r.h2w, 1)} h</span>`)).join("") || empty()}</div><h3>I più giocati</h3><div class="scroll">${tbl(["Gioco", "n:Ore"], (s.top || []).map((t) => `<tr><td class="w">${E(t.name)}</td><td class="n">${N(t.h)}</td></tr>`))}</div>`));
+  if (g && g.deals) o.push(card("💸 Offerte", `<div class="list scroll s2">${g.deals.map((d) => li(`${thumb(d.thumb)}<span class="t">${ext(d.link, E(d.title))}<br><span class="small mut">${E(d.store)}${d.metacritic ? " · metacritic " + d.metacritic : ""}</span></span><span class="tm ok">${N(d.sale, 2)}</span><span class="small mut"><s>${N(d.normal, 2)}</s> −${N(d.savings)}%</span>`)).join("")}</div>`));
+  if (es && es.matches) o.push(card("🏆 Esport", `<div class="list scroll s2">${es.matches.slice(0, 20).map((m) => li(`<span class="tm" style="min-width:110px">${E(dt(m.time))}</span><span class="t"><b>${E(m.a)}</b> ${m.score ? E(m.score) : "vs"} <b>${E(m.b)}</b><br><span class="small mut">${E(m.event)} · ${E(m.stage)}${m.bo ? " · Bo" + m.bo : ""}</span></span>`)).join("")}</div>`));
+  if (cs && cs.servers) o.push(card("🔫 Server Counter-Strike", `<div class="scroll s2">${tbl(["Server", "Mappa", "n:Giocatori"], cs.servers.map((x) => `<tr><td class="w">${E(x.name)}</td><td>${E(x.map)}</td><td class="n">${x.players}/${x.max}</td></tr>`))}</div>`));
+  if (g && g.news) { const keys = Object.keys(g.news); if (!gTab || !keys.includes(gTab)) gTab = keys[0]; o.push(card("📰 Notizie", `<div class="tabs" style="margin-bottom:10px">${keys.map((k) => `<button data-gt="${E(k)}" class="${k === gTab ? "on" : ""}">${E(k)}</button>`).join("")}</div><div class="scroll s2">${newsList(g.news[gTab], 12)}</div>`, { cls: "full" })); }
+  return o.join("") || card("🎮 Gaming", empty("Non disponibile"));
+};
+
+// ---------- 🤓 Nerd ----------
+R.nerd = async () => {
+  const [f, tech, fake, books] = await Promise.all([data("fun", 3600), news("Tech"), news("Fake news"), news("Libri")]);
+  const x = f || {};
+  return card("💻 Tech", `<div class="scroll s2">${newsList(tech && tech.items, 15)}</div>`, { cls: "wide" }) +
+    (x.nerd ? card("🤓 Uscite nerd", `<ul class="small scroll" style="margin:0;padding-left:18px">${x.nerd.map((t) => `<li>${E(t)}</li>`).join("")}</ul>`) : "") +
+    card("🧐 Bufale smascherate", `<div class="scroll">${newsList(fake && fake.items, 8)}</div>`) + card("📚 Libri", `<div class="scroll">${newsList(books && books.items, 8)}</div>`);
+};
+
+// ---------- 📈 Borsa / ⛽ Benzina / 💡 Bollette ----------
+R.borsa = async () => {
+  const [m, n] = await Promise.all([get("markets", 60), news("Crypto & borsa")]);
+  const o = [], groups = {};
+  for (const x of (m && m.items) || []) (groups[x.cat || "Altro"] = groups[x.cat || "Altro"] || []).push(x);
+  for (const [cat, items] of Object.entries(groups)) o.push(card("📈 " + E(cat), tbl(["Nome", "n:Prezzo", "n:Var.", "Andamento"], items.map((x) => `<tr><td><b>${E(x.name)}</b> <span class="small mut">${E(x.sym)}</span></td><td class="n">${N(x.price, x.price < 10 ? 4 : x.price < 1000 ? 2 : 0)} <span class="small mut">${E(x.currency || "")}</span></td><td class="n ${x.change >= 0 ? "ok" : "bad"}">${sgn(x.change, 2)}%</td><td>${spark(x.spark, 110, 26)}</td></tr>`))));
+  if (m && m.ipos && m.ipos.length) o.push(card("🆕 IPO", `<div class="list">${m.ipos.map((x) => li(`<span class="t"><b>${E(x.name)}</b> ${E(x.ticker)} · ${E(x.exchange)}</span><span class="small mut">${E(x.date)} · ${E(x.price)}</span>`)).join("")}</div>`));
+  o.push(card("📰 Crypto e borsa", `<div class="scroll s2">${newsList(n && n.items, 10)}</div>`));
+  return o.join("");
+};
+R.benzina = async () => {
+  const pr = await data("prices", 1800);
+  if (!pr || !pr.fuel) return card("⛽ Benzina", empty("Non disponibile"));
+  return card("⛽ Prezzi medi a Verona", `<div class="kpis">${Object.entries(pr.fuel).map(([k, v]) => kpi(E(k), N(v.self, 3) + " €", `servito ${N(v.servito, 3)} · minimo <span class="ok">${N(v.min, 3)}</span> · ${N(v.n)} impianti`)).join("")}</div>`, { cls: "full" }) +
+    Object.entries(pr.fuel).map(([k, v]) => card("⛽ " + E(k), `<h3>Più vicini</h3><div class="list">${(v.near || []).map((x) => li(`<span class="tm">${N(x.price, 3)}</span><span class="t">${E(x.name)}<br><span class="small mut">${E(x.addr)} · ${E(x.city)}</span></span><span class="small mut">${N(x.km, 1)} km</span>`)).join("") || empty()}</div><h3>Più economici in provincia</h3><div class="list">${(v.cheapest || []).map((x) => li(`<span class="tm ok">${N(x.price, 3)}</span><span class="t">${E(x.name)}<br><span class="small mut">${E(x.addr)} · ${E(x.city)}</span></span>`)).join("") || empty()}</div>`)).join("");
+};
+R.bollette = async () => {
+  const en = await get("energy", 3600);
+  if (!en) return card("💡 Bollette", empty("Non disponibile"));
+  const m = en.mine || {};
+  return card("💡 Le mie tariffe", `<div class="kpis">${m.power ? kpi("Luce · " + E(m.power.supplier), N(m.power.price, 4) + " " + E(m.power.unit), `${E(m.power.offer)} · quota fissa ${N(m.power.fee)} €/mese · ${N(m.power.kwhYear)} kWh/anno`) : ""}${m.gas ? kpi("Gas · " + E(m.gas.supplier), N(m.gas.price, 4) + " " + E(m.gas.unit), `${E(m.gas.offer)} · quota fissa ${N(m.gas.fee)} €/mese · ${N(m.gas.smcYear)} Smc/anno`) : ""}${m.water ? kpi("Acqua · " + E(m.water.supplier), "", E(m.water.note)) : ""}</div>`, { cls: "full" }) +
+    card("📊 Mercato all'ingrosso", `<div class="kpis">${en.power ? kpi("Luce (PUN)", N(en.power.avg30, 4), E(en.power.unit) + " · media 30 gg · ultime 24h " + N(en.power.last24, 4)) : ""}${en.ttf ? kpi(E(en.ttf.name), N(en.ttf.value, 2), `${E(en.ttf.unit)} · ${E(en.ttf.date)}${en.ttf.prev ? ` · <span class="${en.ttf.value > en.ttf.prev ? "bad" : "ok"}">${sgn(pct(en.ttf.value, en.ttf.prev), 0)}%</span>` : ""}`) : ""}</div><p class="small mut">${E((en.ttf && en.ttf.note) || "")}</p>`) +
+    card("🧾 Costi di casa", `<div class="list">${(en.costs || []).map((x) => li(`<span class="t">${E(x.name)}<br><span class="small mut">${E(x.note || "")} · ${E(x.date)}</span></span><span class="tm">${N(x.value, 2)} <span class="small mut">${E(x.unit)}</span></span><span class="small ${x.value > x.prev ? "bad" : "ok"}">${x.prev ? sgn(pct(x.value, x.prev), 0) + "%" : ""}</span>`)).join("") || empty()}</div>`);
+};
+
+// ---------- 🚦 Down ----------
+R.down = async () => {
+  const d = (await get("down", 60)) || {};
+  const lv = (l) => (l >= 2 ? "🔴" : l === 1 ? "🟡" : "🟢");
+  const groups = {};
+  for (const x of d.items || []) (groups[x.cat || "Altro"] = groups[x.cat || "Altro"] || []).push(x);
+  return card("🚦 Servizi online", `<p>${d.problems ? `<span class="warn">⚠️ ${d.problems} servizi con problemi</span>` : '<span class="ok">✅ Tutto funziona</span>'} · <span class="small mut">${ago(d.at)}</span></p>`, { cls: "full" }) +
+    Object.entries(groups).map(([cat, items]) => card(E(cat), `<div class="list">${items.sort((a, b) => b.level - a.level).map((x) => li(`<span>${lv(x.level)}</span><span class="t">${E(x.name)}${x.text ? `<br><span class="small mut">${E(x.text)}</span>` : ""}</span><span class="small mut">${x.ms ? N(x.ms) + " ms" : ""}</span>`)).join("")}</div>`)).join("");
 };
 
 // azioni (delegazione eventi)
@@ -481,6 +794,10 @@ document.addEventListener("click", async (e) => {
   try {
     if (d.st && t.closest(".tabs")) { station = d.st; render(true); return; }
     if (d.gt) { gTab = d.gt; render(true); return; }
+    if (d.nt) { nTopic = d.nt; render(true); return; }
+    if (d.af !== undefined && t.closest(".tabs")) { alboFilter = d.af; render(true); return; }
+    if (d.gm) { game = d.gm; render(true); return; }
+    if (d.k) { G.keys[d.k] = true; if (G.k) G.k(d.k); setTimeout(() => (G.keys[d.k] = false), 180); return; }
     if (d.p) { $("st").value = d.p; $("saveShift").click(); return; }
     if (d.del) { await api("/pc/api/cal", { op: "setShift", date: d.del, text: "" }); bust("calendar"); render(true); return; }
     if (d.ev) { if (!confirm("Togliere l'evento?")) return; await api("/pc/api/cal", { op: "delEvent", date: d.ev, title: d.t }); bust("calendar"); render(true); return; }
@@ -495,21 +812,30 @@ document.addEventListener("click", async (e) => {
 });
 document.addEventListener("keydown", (e) => { if (e.key !== "Enter") return; if (e.target.id === "spi") $("addSpesa").click(); if (e.target.id === "code") $("enter").click(); if (e.target.id === "et") $("addEvent").click(); if (e.target.id === "st") $("saveShift").click(); });
 
-// ---------- testata ----------
-function chips(st, city) {
-  const o = [];
-  const s = (st && st.site) || {};
-  o.push(s.up === false ? `<span class="chip bad">🌲 sito offline</span>` : `<span class="chip ok">🌲 sito ok</span>`);
-  const al = (st && st.alerts) || {};
-  if (al.level === "red" || al.level === "orange") o.push(`<span class="chip bad">⚠️ ${E(al.items && al.items[0] ? al.items[0].event : "allerta meteo")}</span>`);
-  if (city && city.smog && city.smog.season) o.push(`<span class="chip ${city.smog.level === "verde" ? "ok" : "warn"}">🚦 smog ${E(city.smog.level)}</span>`);
-  if (city && city.strike) o.push(`<span class="chip warn">✊ sciopero</span>`);
-  $("chips").innerHTML = o.join("");
-}
+// ---------- testata: semafori ----------
 async function header() {
-  const w = await weather();
+  const [w, st, city, cal, hel] = await Promise.all([weather(), get("state", 60), get("city", 120), get("calendar", 120), get("hellas", LIVE.hellas ? 30 : 120)]);
   if (w && w.current) { const d = w.daily; $("wx").innerHTML = `${WMO(w.current.weather_code)} <b>${Math.round(w.current.temperature_2m)}°</b> · ${Math.round(d.temperature_2m_min[0])}°/${Math.round(d.temperature_2m_max[0])}° 💧${d.precipitation_probability_max[0]}%`; }
-  if (page !== "dash") chips(await get("state", 60), await get("city", 120));
+  const o = [], today = romeISO();
+  const s = (st && st.site) || {}, a = (st && st.analytics) || {};
+  o.push(`<a class="chip ${s.up === false ? "bad" : "ok"}" href="#/sito">🌲 ${s.up === false ? "sito offline" : "sito ok" + (typeof a.realtime === "number" ? " · " + a.realtime + " online" : "")}</a>`);
+  const n = hel && (hel.next || [])[0];
+  LIVE.hellas = n && n.state === "in";
+  if (LIVE.hellas) o.push(`<a class="chip live" href="#/hellas">🔴 ${E(n.home.name)} ${E(n.home.score)}-${E(n.away.score)} ${E(n.away.name)} · ${E(n.detail)}</a>`);
+  else if (n && n.date - Date.now() < 86400000 && n.date > Date.now()) o.push(`<a class="chip" href="#/hellas">💛 ${E(n.home.name)}–${E(n.away.name)} alle ${E(hm(n.date))}</a>`);
+  const al = (st && st.alerts) || {};
+  if (al.level === "red" || al.level === "orange") o.push(`<a class="chip bad" href="#/meteo">⚠️ ${E(al.items && al.items[0] ? al.items[0].event : "allerta meteo")}</a>`);
+  if (city && city.smog && city.smog.season) o.push(`<a class="chip ${city.smog.level === "verde" ? "ok" : city.smog.level === "rosso" ? "bad" : "warn"}" href="#/verona">🚦 smog ${E(city.smog.level)}</a>`);
+  const casa = (((city && city.waste) || {}).places || [])[0];
+  if (casa && casa.tomorrow) o.push(`<a class="chip warn" href="#/verona">♻️ stasera ${E(casa.tomorrow)}</a>`);
+  if (city && city.strike) o.push(`<a class="chip warn" href="#/verona">✊ sciopero</a>`);
+  if (cal) {
+    for (const b of (cal.birthdays || []).filter((x) => x.md === today.slice(5))) o.push(`<a class="chip warn" href="#/casa">${b.kind === "anniversary" ? "💍" : "🎂"} ${E(b.name)}</a>`);
+    for (const e of (cal.events || []).filter((x) => x.date === today)) o.push(`<a class="chip" href="#/casa">📌 ${E(e.title)}</a>`);
+    const sh = cal.shifts && cal.shifts.days && cal.shifts.days[today];
+    if (sh) o.push(`<a class="chip" href="#/casa">👩‍⚕️ Giulia ${E(sh)}</a>`);
+  }
+  $("chips").innerHTML = o.join("");
 }
 function tick() {
   const n = new Date();
@@ -519,8 +845,9 @@ function tick() {
 
 // ---------- router ----------
 let page = "dash", busy = false;
+const REFRESH = { sito: 30, treni: 30, hellas: 30, giochi: 0 };
 function navHtml() {
-  $("nav").innerHTML = PAGES.map(([id, ic, nm]) => `<a href="#/${id}" class="${id === page ? "on" : ""}"><span>${ic}</span><span>${E(nm)}</span></a>`).join("") + `<div class="foot">Stessi dati della TV, sempre sincronizzati.<br><span id="upd"></span></div>`;
+  $("nav").innerHTML = PAGES.map((p) => (p.head ? `<div class="nh">${E(p.head)}</div>` : `<a href="#/${p.id}" class="${p.id === page ? "on" : ""}"><span>${p.ic}</span><span>${E(p.nm)}</span></a>`)).join("") + `<div class="foot">Stessi dati della TV, sempre sincronizzati.<br><span id="upd"></span></div>`;
   const on = $("nav").querySelector("a.on"); if (on && innerWidth <= 820) on.scrollIntoView({ inline: "center", block: "nearest" });
 }
 async function render(keepScroll) {
@@ -528,7 +855,11 @@ async function render(keepScroll) {
   const y = scrollY, pg = page;
   try {
     const html = await (R[pg] || R.dash)();
-    if (pg === page) { $("main").innerHTML = html; if (keepScroll) scrollTo(0, y); }
+    if (pg === page) {
+      $("main").innerHTML = html;
+      if (keepScroll) scrollTo(0, y);
+      if (pg === "giochi") startGame();
+    }
     const u = $("upd"); if (u) u.textContent = "Aggiornato alle " + hm(Date.now());
   } catch (e) { if (e.message !== "401") $("main").innerHTML = card("😕 Errore", `<p>${E(e.message)}</p>`, { cls: "full" }); }
   finally { busy = false; }
@@ -536,10 +867,12 @@ async function render(keepScroll) {
 }
 function route() {
   const p = (location.hash.match(/^#\/(\w+)/) || [])[1] || "dash";
-  page = PAGES.some((x) => x[0] === p) ? p : "dash";
+  page = PAGES.some((x) => x.id === p) ? p : "dash";
+  if (page !== "giochi") cancelAnimationFrame(G.raf);
   navHtml(); scrollTo(0, 0);
-  $("main").innerHTML = `<div class="card full"><span class="mut">Carico ${E((PAGES.find((x) => x[0] === page) || [])[2] || "")}…</span></div>`;
+  $("main").innerHTML = `<div class="card full"><span class="mut">Carico ${E((PAGES.find((x) => x.id === page) || {}).nm || "")}…</span></div>`;
   render();
+  lastRender = Date.now();
 }
 addEventListener("hashchange", route);
 
@@ -558,9 +891,9 @@ $("enter").onclick = async () => {
   catch (e) { $("msg").textContent = e.message; }
 };
 $("logout").onclick = async () => { if (!confirm("Uscire da questo dispositivo?")) return; await api("/pc/logout", {}).catch(() => {}); showLogin(); };
-$("refresh").onclick = () => { for (const k of Object.keys(CACHE)) delete CACHE[k]; WX = null; render(true); };
+$("refresh").onclick = () => { for (const k of Object.keys(CACHE)) delete CACHE[k]; WX = null; for (const k of Object.keys(XC)) delete XC[k]; render(true); };
 
-let timers = [];
+let timers = [], lastRender = 0;
 function start() {
   $("login").classList.add("hide"); $("app").classList.remove("hide");
   tick(); timers.forEach(clearInterval);
@@ -568,11 +901,15 @@ function start() {
     if (document.hidden) return;
     const a = document.activeElement;
     if (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) return; // non disturbare mentre scrivi
-    render(true);
-  }, 60000)];
+    const every = (REFRESH[page] ?? 60) * 1000;
+    if (!every) { header().catch(() => {}); return; }
+    if (LIVE.hellas && (page === "dash" || page === "hellas") && Date.now() - lastRender > 25000) { render(true); lastRender = Date.now(); return; }
+    if (Date.now() - lastRender >= every - 1000) { render(true); lastRender = Date.now(); }
+    else if (LIVE.hellas) header().catch(() => {});
+  }, 10000)];
   route();
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("app").classList.contains("hide")) render(true); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("app").classList.contains("hide") && page !== "giochi") render(true); });
 api("/pc/me").then((j) => (j.ok ? start() : showLogin())).catch(showLogin);
 </script>
 </body>
