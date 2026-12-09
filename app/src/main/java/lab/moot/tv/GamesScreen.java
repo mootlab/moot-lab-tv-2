@@ -116,6 +116,14 @@ public class GamesScreen extends Screen {
             p.setMargins(0, 0, 0, dp(10));
             games.addView(card, p);
         }
+        // gioco per il gatto: a tutto schermo, senza punteggio
+        LinearLayout cat = Ui.col(a);
+        cat.setPadding(dp(16), dp(12), dp(16), dp(12));
+        Ui.focusable(cat, 14, Ui.SURFACE);
+        cat.addView(Ui.bold(a, "🐱 Per il gatto", 20, Ui.TEXT));
+        cat.addView(Ui.text(a, "un topo (o il laser) corre a scatti su tutto lo schermo · OK cambia · ↑↓ velocità", 11, Ui.MUTED));
+        cat.setOnClickListener(v -> a.open(new CatScreen(a)));
+        games.addView(cat, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     private void renderBoard() {

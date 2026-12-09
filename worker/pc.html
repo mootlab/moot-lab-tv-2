@@ -48,6 +48,12 @@ main{padding:18px 20px 40px;display:grid;grid-template-columns:repeat(auto-fill,
 .tabs{display:flex;gap:6px}.tabs button.on{background:var(--acc);color:#04121f;border-color:var(--acc)}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block}.today{outline:1px solid var(--acc)}
 .small{font-size:12px}
+.card.full{grid-column:1/-1}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:10px}
+.tile{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;min-height:92px;display:flex;flex-direction:column;gap:2px}
+.tile:hover{border-color:var(--acc)}.tile .k{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.6px}
+.tile .v{font-size:21px;font-weight:800;line-height:1.2}.tile .s{font-size:12px;color:var(--mut)}
+.tile.ok .v{color:var(--ok)}.tile.warn .v{color:var(--warn)}.tile.bad .v{color:var(--bad)}
 </style>
 </head>
 <body>
@@ -75,12 +81,13 @@ main{padding:18px 20px 40px;display:grid;grid-template-columns:repeat(auto-fill,
   </header>
   <div class="layout">
     <nav>
-      <a href="#c-work">🚌 Al lavoro</a><a href="#c-train">🚆 Treni</a><a href="#c-smog">🚦 Smog e rifiuti</a>
+      <a href="#c-dash">🎛 Pannello</a><a href="#c-work">🚌 Al lavoro</a><a href="#c-train">🚆 Treni</a><a href="#c-smog">🚦 Smog e rifiuti</a>
       <a href="#c-shift">👩‍⚕️ Turni di Giulia</a><a href="#c-cal">📅 Calendario</a><a href="#c-spesa">🛒 Spesa</a>
       <a href="#c-rem">⏰ Promemoria</a><a href="#c-site">🌲 The Singletracks</a><a href="#c-cyber">🛡 Cyber</a>
       <div class="foot">Stessi dati della TV, sempre sincronizzati.<br><span id="upd"></span></div>
     </nav>
     <main>
+      <div class="card full" id="c-dash"><h2>🎛 Pannello di controllo <span class="sp"></span><small id="countdown"></small></h2><div id="dash" class="tiles"><span class="mut">Carico…</span></div></div>
       <div class="card" id="c-work"><h2>🚌 Al lavoro <span class="sp"></span><small id="workday"></small></h2><div id="work" class="mut">…</div></div>
       <div class="card" id="c-train"><h2>🚆 Treni <span class="sp"></span><span class="tabs"><button data-st="pn" class="on">Porta Nuova</button><button data-st="pv">Porta Vescovo</button></span></h2><div id="trainAlerts"></div><div id="trains" class="list mut">…</div></div>
       <div class="card" id="c-smog"><h2>🚦 Smog e rifiuti</h2><div id="smog" class="mut">…</div><hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><div id="waste" class="mut">…</div></div>
@@ -150,18 +157,19 @@ const WMO = (c) => c === 0 ? "☀️" : c <= 2 ? "🌤" : c === 3 ? "☁️" : c
 async function weather() {
   try {
     const w = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=45.44&longitude=11&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FRome&forecast_days=2", { referrerPolicy: "no-referrer" })).json();
-    const d = w.daily;
+    const d = w.daily; D.wx = w;
     $("wx").innerHTML = `${WMO(w.current.weather_code)} <b>${Math.round(w.current.temperature_2m)}°</b> · oggi ${Math.round(d.temperature_2m_min[0])}°/${Math.round(d.temperature_2m_max[0])}° 💧${d.precipitation_probability_max[0]}% · domani ${Math.round(d.temperature_2m_min[1])}°/${Math.round(d.temperature_2m_max[1])}°`;
   } catch (e) { $("wx").textContent = ""; }
 }
 
 // ---------- sezioni ----------
 let station = "pn";
+const D = {};
 document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => { station = b.dataset.st; document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b)); trains(); }));
 
 async function work(city) {
   try {
-    const w = await api("/pc/api/work");
+    const w = await api("/pc/api/work"); D.work = w;
     $("workday").textContent = w.day ? shortD(w.day) + (w.start ? " · inizio " + w.start : "") : "";
     const notYet = w.from && romeISO() < w.from ? `<p class="mut small">Si parte dal ${E(shortD(w.from))}: per ora sono stime per prepararti.</p>` : "";
     // le righe arrivano già pronte (con <b>) dal server, che le compone con testo ripulito
@@ -174,7 +182,7 @@ async function work(city) {
 
 async function trains() {
   try {
-    const t = await api("/pc/api/trains?st=" + station);
+    const t = await api("/pc/api/trains?st=" + station); D.trains = t; D.station = station;
     $("trainAlerts").innerHTML = (t.strike ? `<p class="warn">⚠️ ${E(t.strike.title)}</p>` : "") + (t.alerts || []).slice(0, 2).map((a) => `<p class="small mut">• ${E(a.title)}</p>`).join("");
     $("trains").innerHTML = (t.dep || []).slice(0, 10).map((x) => {
       const late = +x.ritardo > 0 ? `<span class="warn">+${E(x.ritardo)}'</span>` : `<span class="ok small">in orario</span>`;
@@ -184,6 +192,7 @@ async function trains() {
 }
 
 function smogWaste(c) {
+  D.city = c;
   const s = c.smog || {};
   const col = { verde: "var(--ok)", arancio: "var(--warn)", rosso: "var(--bad)" }[s.level] || "var(--mut)";
   $("smog").innerHTML = `<div style="display:flex;align-items:center;gap:10px"><span class="dot" style="background:${col};width:16px;height:16px"></span><span class="big" style="font-size:20px">${E(s.level || "?")}</span><span class="mut small">${s.estimated ? "stima dai dati PM10" : "bollettino"}</span></div>
@@ -197,7 +206,7 @@ const PRESETS = ["7-14", "14-21", "21-7", "8-20", "20-8", "Riposo", "Ferie", "Sm
 $("presets").innerHTML = PRESETS.map((p) => `<button data-p="${E(p)}">${E(p)}</button>`).join("");
 $("presets").onclick = (e) => { const p = e.target.dataset && e.target.dataset.p; if (p) { $("st").value = p; $("saveShift").click(); } };
 async function calendar() {
-  cal = await api("/pc/api/calendar");
+  cal = await api("/pc/api/calendar"); D.cal = cal;
   const today = romeISO();
   const days = (cal.shifts && cal.shifts.days) || {};
   const rows = [];
@@ -217,7 +226,7 @@ $("saveShift").onclick = async () => { if (!$("sd").value) return alert("Scegli 
 $("addEvent").onclick = async () => { if (!$("ed").value || !$("et").value.trim()) return; await api("/pc/api/cal", { op: "addEvent", date: $("ed").value, title: $("et").value.trim() }); $("et").value = ""; calendar(); };
 
 async function spesa(body) {
-  const j = await api("/pc/api/spesa", body);
+  const j = await api("/pc/api/spesa", body); D.spesa = j.items; overview();
   $("spesa").innerHTML = j.items.map((x) => `<div class="li"><span class="t">⬜ ${E(x.t)}</span><button class="x" data-id="${E(x.id)}">preso ✓</button></div>`).join("") || `<span class="mut">Lista vuota.</span>`;
 }
 $("spesa").onclick = (e) => { const id = e.target.dataset && e.target.dataset.id; if (id) spesa({ del: id }); };
@@ -226,7 +235,7 @@ $("sp").addEventListener("keydown", (e) => { if (e.key === "Enter") $("addSpesa"
 $("clearSpesa").onclick = () => { if (confirm("Svuotare la lista della spesa?")) spesa({ clear: true }); };
 
 async function rem(body) {
-  const j = await api("/pc/api/promemoria", body);
+  const j = await api("/pc/api/promemoria", body); D.rem = j.items; overview();
   $("rem").innerHTML = j.items.map((x) => `<div class="li"><span class="tm" style="min-width:120px">${E(shortD(romeISO(new Date(x.at))))} ${E(hm(x.at))}</span><span class="t">${E(x.text)}</span><button class="x" data-id="${E(x.id)}">✕</button></div>`).join("") || `<span class="mut">Nessun promemoria.</span>`;
 }
 $("rem").onclick = (e) => { const id = e.target.dataset && e.target.dataset.id; if (id) rem({ del: id }); };
@@ -236,7 +245,7 @@ async function site(st) {
   const s = st.site || {}, a = st.analytics || {}, w = st.wordpress || {};
   let wp = {};
   try { wp = await api("/pc/api/data?name=wp"); } catch (e) {}
-  const c = wp.counts || {};
+  const c = wp.counts || {}; D.st = st; D.wp = c;
   $("site").innerHTML = `<div style="display:flex;gap:10px;align-items:center"><span class="dot" style="background:${s.up === false ? "var(--bad)" : "var(--ok)"}"></span><b>${s.up === false ? "OFFLINE" : "Online"}</b><span class="mut">${s.ms ? s.ms + " ms" : ""}</span></div>
     <div class="kv" style="margin-top:10px"><span class="mut">Oggi</span><span><b>${a.today ? a.today.users : "–"}</b> utenti · ${a.today ? a.today.views : "–"} visite${typeof a.realtime === "number" ? ` · <span class="ok">${a.realtime} ora</span>` : ""}</span>
     <span class="mut">Ultimi 30 gg</span><span>${a.d30 ? a.d30.users + " utenti · " + a.d30.views + " visite" : "–"}</span>
@@ -248,13 +257,70 @@ async function site(st) {
 
 async function cyber() {
   try {
-    const c = await api("/pc/api/data?name=cyber");
+    const c = await api("/pc/api/data?name=cyber"); D.cy = c;
     $("cyber").innerHTML = (c.sites || []).map((s) => {
       const bad = (s.checks || []).filter((x) => !x.ok), tot = (s.checks || []).length;
       return `<div class="li" style="flex-direction:column;align-items:stretch"><div style="display:flex;gap:8px"><b class="t">${E(s.host)}</b><span class="${bad.length ? "warn" : "ok"}">${tot - bad.length}/${tot}</span></div>${bad.map((x) => `<div class="small warn">• ${E(x.what)}: ${E(x.info)}</div>`).join("")}${s.ssl_days ? `<div class="small mut">SSL valido ancora ${s.ssl_days} giorni</div>` : ""}</div>`;
     }).join("") + (c.at ? `<p class="mut small">Controllo del ${E(new Date(c.at).toLocaleString("it-IT", { timeZone: "Europe/Rome" }))}</p>` : "");
   } catch (e) { $("cyber").textContent = "Non disponibile"; }
 }
+
+// ---------- feste (come sulla TV) ----------
+function easter(y) { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1; return `${y}-${String(mo).padStart(2, "0")}-${String(da).padStart(2, "0")}`; }
+const FIX = [["01-01", "🎆", "Capodanno"], ["01-06", "🧦", "l'Epifania"], ["04-25", "🇮🇹", "la Festa della Liberazione"], ["05-01", "🛠", "la Festa dei Lavoratori"], ["05-21", "⛪", "San Zeno"], ["06-02", "🇮🇹", "la Festa della Repubblica"], ["08-15", "☀️", "Ferragosto"], ["11-01", "🕯", "Ognissanti"], ["12-08", "✨", "l'Immacolata"], ["12-13", "🕯", "Santa Lucia"], ["12-25", "🎄", "Natale"], ["12-31", "🥂", "l'ultimo dell'anno"]];
+function festa() {
+  const t = romeISO(), y = +t.slice(0, 4); let best = null;
+  const diff = (iso) => Math.round((Date.parse(iso + "T12:00:00Z") - Date.parse(t + "T12:00:00Z")) / 86400000);
+  for (const yy of [y, y + 1]) {
+    const e = easter(yy);
+    for (const [iso, ic, nm] of [...FIX.map(([md, ic, nm]) => [yy + "-" + md, ic, nm]), [addDays(e, -51), "🎭", "il Venerdì Gnocolar"], [e, "🐣", "Pasqua"], [addDays(e, 1), "🧺", "Pasquetta"]]) {
+      const d = diff(iso); if (d >= 0 && (!best || d < best.d)) best = { d, ic, nm };
+    }
+  }
+  const prep = (n) => n.startsWith("il ") ? "al " + n.slice(3) : n.startsWith("la ") ? "alla " + n.slice(3) : n.startsWith("l'") ? "all'" + n.slice(2) : "a " + n;
+  return best.d === 0 ? `${best.ic} Oggi è ${best.nm}!` : best.d === 1 ? `${best.ic} Domani è ${best.nm}` : `${best.ic} −${best.d} giorni ${prep(best.nm)}`;
+}
+
+// ---------- pannello di controllo: tutto a colpo d'occhio ----------
+function overview() {
+  const T = [];
+  const tile = (href, k, v, sub, cls = "") => T.push(`<div class="tile ${cls}" data-go="${href}"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${sub || ""}</span></div>`);
+  const today = romeISO(), tom = addDays(today, 1);
+  $("countdown").textContent = festa();
+  // meteo
+  if (D.wx) { const w = D.wx, d = w.daily; tile("#c-dash", "Meteo Verona", `${WMO(w.current.weather_code)} ${Math.round(w.current.temperature_2m)}°`, `oggi ${Math.round(d.temperature_2m_min[0])}°/${Math.round(d.temperature_2m_max[0])}° · 💧${d.precipitation_probability_max[0]}% · domani ${Math.round(d.temperature_2m_min[1])}°/${Math.round(d.temperature_2m_max[1])}°`, d.temperature_2m_min[0] <= 1 ? "warn" : ""); }
+  // allerta
+  const al = (D.st && D.st.alerts) || {};
+  tile("#c-dash", "Allerta meteo", al.level === "red" ? "🟥 Rossa" : al.level === "orange" ? "🟧 Arancione" : al.level === "yellow" ? "🟨 Gialla" : "✅ Nessuna", al.items && al.items[0] ? E(al.items[0].event) : "Veneto · Meteoalarm", al.level === "red" || al.level === "orange" ? "bad" : al.level === "yellow" ? "warn" : "ok");
+  // Giulia
+  const sh = (D.cal && D.cal.shifts && D.cal.shifts.days) || {};
+  tile("#c-shift", "Giulia", sh[today] ? E(sh[today]) : "–", `oggi · domani: <b>${E(sh[tom] || "–")}</b>`);
+  // lavoro
+  if (D.work) { const m = ((D.work.lines || [])[0] || "").match(/esci entro <b>([\d:]+)<\/b>/); tile("#c-work", "Al lavoro", m ? "esci " + m[1] : "–", D.work.day ? E(shortD(D.work.day)) + (D.work.from && today < D.work.from ? " · dal " + E(shortD(D.work.from)) : "") : ""); }
+  // treni
+  if (D.trains) { const x = (D.trains.dep || [])[0]; tile("#c-train", "Prossimo treno " + (D.station === "pv" ? "P. Vescovo" : "P. Nuova"), x ? E(x.compOrarioPartenza) + (+x.ritardo > 0 ? ` <span class="warn" style="font-size:15px">+${E(x.ritardo)}'</span>` : "") : "–", x ? `${E(x.categoriaDescrizione)} → ${E(x.destinazione)}` : "", D.trains.strike ? "warn" : ""); }
+  // città
+  const c = D.city || {};
+  if (c.smog) tile("#c-smog", "Semaforo smog", { verde: "🟢", arancio: "🟠", rosso: "🔴" }[c.smog.level] + " " + E(c.smog.level), c.smog.season ? E((c.smog.forUs || "").slice(0, 70)) : "fuori stagione", c.smog.level === "rosso" ? "bad" : c.smog.level === "arancio" ? "warn" : "ok");
+  const casa = ((c.waste || {}).places || [])[0];
+  if (casa) tile("#c-smog", "Bidone stasera", casa.tomorrow ? "♻️ " + E(casa.tomorrow) : "niente", casa.tomorrow ? "domani passa il ritiro" : "nessun ritiro domani", casa.tomorrow ? "warn" : "");
+  tile("#c-work", "Scioperi", c.strike ? "⚠️ Sì" : "✅ No", c.strike ? E(c.strike.title).slice(0, 80) : "bus e treni regolari", c.strike ? "warn" : "ok");
+  // sito
+  if (D.st) { const s = D.st.site || {}, a = D.st.analytics || {}; tile("#c-site", "The Singletracks", s.up === false ? "🔴 Offline" : "🟢 Online", `${a.today ? a.today.users + " utenti oggi" : ""}${typeof a.realtime === "number" ? " · " + a.realtime + " ora" : ""}${s.ms ? " · " + s.ms + " ms" : ""}`, s.up === false ? "bad" : "ok"); }
+  if (D.wp) tile("#c-site", "Articoli", (D.wp.future ?? "–") + " programmati", `${D.wp.draft ?? "–"} bozze · ${D.wp.publish ?? "–"} pubblicati${D.wp.comments_hold ? " · " + D.wp.comments_hold + " commenti da approvare" : ""}`, D.wp.comments_hold ? "warn" : "");
+  if (D.cy && D.cy.sites) { let ok = 0, tot = 0; for (const s of D.cy.sites) for (const x of s.checks || []) { tot++; if (x.ok) ok++; } tile("#c-cyber", "Sicurezza siti", ok + "/" + tot, D.cy.sites.map((s) => s.host.split(".")[0] + " " + (s.checks || []).filter((x) => x.ok).length + "/" + (s.checks || []).length).join(" · "), ok === tot ? "ok" : ok / tot > 0.8 ? "warn" : "bad"); }
+  // calendario
+  if (D.cal) {
+    let nx = null;
+    for (let i = 0; i <= 60 && !nx; i++) { const iso = addDays(today, i); const e = (D.cal.events || []).find((x) => x.date === iso); const b = (D.cal.birthdays || []).find((x) => x.md === iso.slice(5)); if (e) nx = [iso, "📌 " + e.title]; else if (b) nx = [iso, (b.kind === "anniversary" ? "💍 " : "🎂 ") + b.name]; }
+    if (nx) tile("#c-cal", "Prossimo in calendario", nx[0] === today ? "Oggi" : nx[0] === tom ? "Domani" : E(shortD(nx[0])), E(nx[1]));
+  }
+  tile("#c-dash", "Prossima festa", festa().replace(/^(\S+) /, "$1 "), "");
+  if (D.spesa) tile("#c-spesa", "Spesa", D.spesa.length ? D.spesa.length + " cose" : "vuota", D.spesa.slice(0, 4).map((x) => E(x.t)).join(", "));
+  if (D.rem) { const r = D.rem[0]; tile("#c-rem", "Prossimo promemoria", r ? E(hm(r.at)) : "–", r ? E(shortD(romeISO(new Date(r.at)))) + " · " + E(r.text) : "nessuno"); }
+  $("dash").innerHTML = T.join("");
+}
+$("dash").onclick = (e) => { const t = e.target.closest(".tile"); if (t && t.dataset.go && t.dataset.go !== "#c-dash") document.querySelector(t.dataset.go).scrollIntoView({ behavior: "smooth" }); };
 
 function chips(st, city) {
   const out = [];
@@ -272,6 +338,7 @@ async function loadAll() {
   chips(st, city);
   if (city) smogWaste(city);
   await Promise.all([work(city), trains(), calendar().catch(() => {}), spesa().catch(() => {}), rem().catch(() => {}), site(st).catch(() => {}), cyber(), weather()]);
+  overview();
   $("upd").textContent = "Aggiornato alle " + hm(Date.now());
 }
 $("refresh").onclick = () => loadAll();

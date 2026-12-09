@@ -21,7 +21,7 @@ import java.util.Locale;
  */
 public class HomeScreen extends Screen {
 
-    private TextView clock, date, temp, wDesc, wMinMax, alertBar, alertLine, ticker, dlLine, updLine;
+    private TextView clock, date, countdown, temp, wDesc, wMinMax, alertBar, alertLine, ticker, dlLine, updLine;
     private java.util.List<Rss.Item> headlines = new java.util.ArrayList<>();
     private int headIdx;
     private long lastNews;
@@ -81,6 +81,10 @@ public class HomeScreen extends Screen {
         date.setIncludeFontPadding(true);
         date.setPadding(dp(4), dp(2), 0, dp(4));
         left.addView(date);
+        // conto alla rovescia per la prossima festa importante (una sola, discreta)
+        countdown = Ui.text(a, Feste.next(Calendar.getInstance()), 15, 0xFFB9D7F0);
+        countdown.setPadding(dp(4), 0, 0, dp(6));
+        left.addView(countdown);
         top.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         LinearLayout right = Ui.col(a);
@@ -395,6 +399,8 @@ public class HomeScreen extends Screen {
         String[] months = {"gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"};
         String d = days[c.get(Calendar.DAY_OF_WEEK)];
         date.setText(Character.toUpperCase(d.charAt(0)) + d.substring(1) + " " + c.get(Calendar.DAY_OF_MONTH) + " " + months[c.get(Calendar.MONTH)] + " " + c.get(Calendar.YEAR));
+        String cd = Feste.next(c);
+        if (!cd.contentEquals(countdown.getText())) countdown.setText(cd);
         long checked = 0;
         try { checked = Long.parseLong(Prefs.str("upd_checked", "0")); } catch (Exception ignored) { }
         if (System.currentTimeMillis() - checked > 6 * 3600_000L) { Prefs.put("upd_checked", String.valueOf(System.currentTimeMillis())); Updater.check((o, s2) -> updBanner()); }
