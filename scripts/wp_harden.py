@@ -56,8 +56,13 @@ def headers_check():
 print("== prima ==")
 headers_check()
 
+cm, _, bm = call("GET", API + "/users/me?context=edit")
+me = js(bm) or {}
+caps = me.get("capabilities", {}) or {}
+print(f"utente collegato: HTTP {cm} | ruolo: {', '.join(me.get('roles', []) or ['?'])} | install_plugins: {bool(caps.get('install_plugins'))} | activate_plugins: {bool(caps.get('activate_plugins'))}")
 c, _, b = call("GET", API + "/plugins?context=edit")
 if c != 200:
+    print(f"plugins: HTTP {c} codice {(js(b) or {}).get('code', '?')}")
     print(f"::error::non riesco a leggere i plugin (HTTP {c}): la password applicativa deve essere di un amministratore")
     sys.exit(1)
 plugins = js(b) or []
