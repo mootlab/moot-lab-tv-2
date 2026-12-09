@@ -85,7 +85,10 @@ public class FlightsScreen extends Screen {
         bar.addView(Ui.space(a, 8, 1));
         bar.addView(Ui.chip(a, "🌍 Mappa completa", v -> a.open(new WebScreen(a, "Mappa voli", "https://adsb.lol/?lat=45.40&lon=10.89&zoom=9"))));
         bar.addView(Ui.space(a, 8, 1));
+        bar.addView(Ui.chip(a, "🔥 Voli più seguiti", v -> a.open(new HotFlightsScreen(a))));
+        bar.addView(Ui.space(a, 8, 1));
         bar.addView(Ui.chip(a, "🚆 Treni: partenze e arrivi", v -> a.open(new TrainsScreen(a))));
+        Ui.equal(bar);
         main.addView(bar);
         main.addView(Ui.space(a, 1, 8));
         LinearLayout cols = Ui.row(a);
@@ -129,6 +132,26 @@ public class FlightsScreen extends Screen {
             case "7500": return "⚠️ 7500 dirottamento";
             default: return sq.isEmpty() ? "" : "squawk " + sq;
         }
+    }
+
+    /** Spiegazione semplice dei codici squawk. */
+    static String squawkMeaning(String sq) {
+        switch (sq) {
+            case "7700": return "il pilota ha dichiarato un'emergenza (guasto, malore a bordo, fumo...): ha la precedenza su tutti";
+            case "7600": return "l'aereo non riesce a parlare via radio con il controllo: segue una procedura prestabilita";
+            case "7500": return "possibile dirottamento o interferenza illecita (a volte è un errore di digitazione)";
+            case "2000": case "7000": case "1200": return "volo normale senza codice assegnato";
+            default: return "codice assegnato dal controllo del traffico aereo, volo normale";
+        }
+    }
+
+    /** Emergenza ancora in corso? No se è già a terra, quasi fermo o il dato è vecchio (allarme rientrato o atterrato). */
+    static boolean liveEmergency(JSONObject x) {
+        if ("ground".equals(x.optString("alt_baro"))) return false;
+        int alt = x.optInt("alt_baro", 99999);
+        if (alt < 600 && x.optDouble("gs", 999) < 70) return false;
+        if (x.optDouble("seen", 0) > 90 || x.optDouble("seen_pos", 0) > 120) return false;
+        return true;
     }
 
     @Override
@@ -220,6 +243,7 @@ public class FlightsScreen extends Screen {
             List<JSONObject> vr = new ArrayList<>(), it = new ArrayList<>(), wo = new ArrayList<>();
             for (int i = 0; i < em.length(); i++) {
                 JSONObject x = em.optJSONObject(i);
+                if (!liveEmergency(x) || !x.has("lat")) continue; // atterrato o allarme rientrato: lo tolgo
                 double la = x.optDouble("lat"), lo = x.optDouble("lon");
                 if (dist(x) <= 100) vr.add(x); else if (la > 36 && la < 47.2 && lo > 6.5 && lo < 18.6) it.add(x); else wo.add(x);
             }
@@ -234,7 +258,11 @@ public class FlightsScreen extends Screen {
                 Ui.focusable(c, 8, 0xFF3A1414);
                 c.addView(Ui.bold(a, squawkText(x.optString("squawk")), 13, Ui.RED));
                 c.addView(Ui.oneLine(Ui.bold(a, Ui.or(x.optString("flight").trim(), x.optString("r")) + " · " + typeName(x.optString("t")) + (airline(x.optString("flight").trim()).isEmpty() ? "" : " · " + airline(x.optString("flight").trim())), 12, Ui.TEXT)));
-                c.addView(Ui.oneLine(Ui.text(a, String.format(Locale.ITALY, "%.2f, %.2f · %s piedi", x.optDouble("lat"), x.optDouble("lon"), x.optString("alt_baro")), 11, Ui.MUTED)));
+                c.addView(Ui.lines(Ui.text(a, squawkMeaning(x.optString("squawk")), 11, 0xFFFFB4A9), 2));
+                int altM = (int) Math.round(x.optInt("alt_baro") * 0.3048);
+                String trend = x.optInt("baro_rate") < -500 ? (altM < 3000 ? " · ↘ sta scendendo per atterrare" : " · ↘ in discesa") : x.optInt("baro_rate") > 500 ? " · ↗ in salita" : " · in volo livellato";
+                double[] fh = fromHome(x.optDouble("lat"), x.optDouble("lon"));
+                c.addView(Ui.oneLine(Ui.text(a, String.format(Locale.ITALY, "%,d m%s · a %,.0f km da casa", altM, trend, fh[0]), 11, Ui.MUTED)));
                 side.addView(c);
                 side.addView(Ui.space(a, 1, 5));
                 n++;
@@ -280,7 +308,7 @@ public class FlightsScreen extends Screen {
         for (JSONObject x : hs) side.addView(row(x, true));
         side.addView(Ui.space(a, 1, 10));
         side.addView(Ui.bold(a, "Codici squawk", 13, Ui.TEXT));
-        side.addView(Ui.text(a, "7700 emergenza generale · 7600 radio guasta · 7500 dirottamento · 2000/7000 volo normale senza codice assegnato.", 11, Ui.MUTED));
+        side.addView(Ui.text(a, "🚨 7700 = emergenza a bordo · 📻 7600 = radio guasta · ⚠️ 7500 = dirottamento · gli altri numeri sono codici normali dati dal controllo. Un aereo sparisce da qui appena atterra o quando il pilota toglie l'allarme.", 11, Ui.MUTED));
         side.addView(Ui.space(a, 1, 8));
         side.addView(Ui.text(a, "Dati aperti ADS-B (adsb.lol): gli aerei militari e alcuni elicotteri possono non comparire.", 10, Ui.FAINT));
     }
@@ -349,58 +377,97 @@ public class FlightsScreen extends Screen {
 
         @Override
         protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 * 0.86f;
+            float w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 * 0.84f;
             float kmPx = R / 60f;
             double up = Config.TV_FACING;
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(Math.max(1, w / 600));
-            p.setColor(0xFF1E3A5F);
-            for (int k = 1; k <= 3; k++) c.drawCircle(cx, cy, kmPx * 20 * k, p);
+            float ts = Math.max(14, Math.min(w, h) / 34);
+            // fondo: disco scuro con leggero alone al centro
             p.setStyle(Paint.Style.FILL);
-            float ts = Math.max(16, w / 48);
-            // punti cardinali sul bordo
+            p.setShader(new android.graphics.RadialGradient(cx, cy, R, 0xFF13243D, 0xFF0B1220, android.graphics.Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, R, p);
+            p.setShader(null);
+            // anelli e assi
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Math.max(1, w / 700));
+            for (int k = 1; k <= 3; k++) { p.setColor(k == 3 ? 0xFF2A4C75 : 0xFF1A3150); c.drawCircle(cx, cy, kmPx * 20 * k, p); }
+            p.setColor(0xFF15283F);
+            for (int k = 0; k < 4; k++) {
+                double a = Math.toRadians(k * 45 - up);
+                float dx = (float) Math.sin(a) * R, dy = (float) Math.cos(a) * R;
+                c.drawLine(cx - dx, cy + dy, cx + dx, cy - dy, p);
+            }
+            p.setStyle(Paint.Style.FILL);
+            // punti cardinali fuori dal disco
             for (int k = 0; k < 8; k++) {
-                double b = k * 45, a = Math.toRadians(b - up);
+                double a = Math.toRadians(k * 45 - up);
                 String lab = new String[]{"N", "NE", "E", "SE", "S", "SO", "O", "NO"}[k];
-                p.setTextSize(k % 2 == 0 ? ts * 1.25f : ts);
-                p.setColor(k % 2 == 0 ? 0xFF8FB8E8 : 0xFF4A6A90);
-                float tx = cx + (float) Math.sin(a) * (R + ts * 1.1f), ty = cy - (float) Math.cos(a) * (R + ts * 1.1f);
+                p.setTextSize(k % 2 == 0 ? ts * 1.15f : ts * 0.85f);
+                p.setColor(k == 0 ? 0xFFFF7A7A : k % 2 == 0 ? 0xFF8FB8E8 : 0xFF4A6A90);
+                p.setFakeBoldText(k % 2 == 0);
+                float tx = cx + (float) Math.sin(a) * (R + ts * 0.95f), ty = cy - (float) Math.cos(a) * (R + ts * 0.95f);
                 c.drawText(lab, tx - p.measureText(lab) / 2, ty + p.getTextSize() / 3, p);
             }
-            p.setTextSize(ts * 0.85f);
-            p.setColor(0xFF2B4A70);
-            for (int k = 1; k <= 3; k++) c.drawText((20 * k) + " km", cx + 4, cy - kmPx * 20 * k + p.getTextSize(), p);
-            // città e riferimenti (quelli lontani restano sul bordo con la distanza)
-            p.setTextSize(ts * 0.9f);
+            p.setFakeBoldText(false);
+            // distanze sugli anelli, discrete
+            p.setTextSize(ts * 0.7f);
+            p.setColor(0xFF35577F);
+            for (int k = 1; k <= 3; k++) c.drawText((20 * k) + " km", cx + 3, cy - kmPx * 20 * k - 3, p);
+            // riferimenti: solo quelli dentro il raggio, piccoli e tenui; quelli lontani come tacca sul bordo
+            p.setTextSize(ts * 0.72f);
             for (Object[] pl : PLACES) {
                 double[] fh = fromHome((Double) pl[1], (Double) pl[2]);
-                double a = Math.toRadians(fh[1] - up), d = Math.min(fh[0], 60) * kmPx;
-                float px = cx + (float) (Math.sin(a) * d), py = cy - (float) (Math.cos(a) * d);
-                boolean far = fh[0] > 60;
-                p.setColor(far ? 0xFF3E5878 : 0xFF6A86A8);
-                c.drawCircle(px, py, Math.max(2.5f, w / 300), p);
-                String t = pl[0] + (far ? " " + Math.round(fh[0]) + " km" : "");
-                c.drawText(t, px + 6, py - 4, p);
+                double a = Math.toRadians(fh[1] - up);
+                if (fh[0] > 60) {
+                    float ex = cx + (float) (Math.sin(a) * R), ey = cy - (float) (Math.cos(a) * R);
+                    p.setColor(0xFF2E4A6C);
+                    c.drawCircle(ex, ey, Math.max(2f, w / 400), p);
+                    continue;
+                }
+                float px = cx + (float) (Math.sin(a) * fh[0] * kmPx), py = cy - (float) (Math.cos(a) * fh[0] * kmPx);
+                p.setColor(0xFF56739A);
+                c.drawCircle(px, py, Math.max(2f, w / 420), p);
+                c.drawText((String) pl[0], px + 5, py - 3, p);
             }
-            // casa
-            p.setColor(0xFF4FA3FF);
-            c.drawCircle(cx, cy, Math.max(5, w / 110), p);
-            p.setTextSize(ts);
-            c.drawText("🏠 casa", cx + w / 90, cy + ts * 1.3f, p);
-            p.setTextSize(ts * 0.85f);
+            // casa: piccola e trasparente, non copre gli aerei
+            p.setColor(0x664FA3FF);
+            c.drawCircle(cx, cy, Math.max(4, w / 160), p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Math.max(1, w / 800));
+            p.setColor(0x884FA3FF);
+            c.drawCircle(cx, cy, Math.max(8, w / 90), p);
+            p.setStyle(Paint.Style.FILL);
+            p.setTextSize(ts * 0.7f);
+            p.setColor(0x994FA3FF);
+            c.drawText("casa", cx + Math.max(9, w / 80), cy + ts * 0.25f, p);
+            // titolo e legenda negli angoli
+            p.setTextSize(ts * 0.8f);
             p.setColor(0xFF8FB8E8);
-            String top = "⬆ davanti a te: " + compass(up);
-            c.drawText(top, 6, ts, p);
+            c.drawText("⬆ davanti a te: " + compass(up), 8, ts, p);
+            p.setTextSize(ts * 0.7f);
+            float ly = h - 8;
+            int[] lc = {0xFFE6EEF8, 0xFFFFD23F, 0xFFE74C3C};
+            String[] ll = {"aereo", "elicottero", "emergenza"};
+            float lx = 8;
+            for (int k = 0; k < 3; k++) { p.setColor(lc[k]); c.drawCircle(lx + 5, ly - ts * 0.25f, 5, p); p.setColor(0xFF8FA6C4); c.drawText(ll[k], lx + 14, ly, p); lx += p.measureText(ll[k]) + 34; }
+            // aerei: freccia nella direzione di volo, scia corta, etichetta su targhetta con quota
             for (JSONObject x : ac) {
                 double[] fh = fromHome(x.optDouble("lat"), x.optDouble("lon"));
                 if (fh[0] > 60) continue;
                 double a = Math.toRadians(fh[1] - up);
                 float px = cx + (float) (Math.sin(a) * fh[0] * kmPx), py = cy - (float) (Math.cos(a) * fh[0] * kmPx);
                 String sq = x.optString("squawk");
-                boolean em = sq.equals("7700") || sq.equals("7600") || sq.equals("7500");
+                boolean em = (sq.equals("7700") || sq.equals("7600") || sq.equals("7500")) && liveEmergency(x);
                 boolean hel = heli(x);
-                p.setColor(em ? 0xFFE74C3C : hel ? 0xFFFFD23F : 0xFFE6EEF8);
-                float s = Math.max(9, w / 70);
+                int col = em ? 0xFFE74C3C : hel ? 0xFFFFD23F : 0xFFE6EEF8;
+                float s = Math.max(8, Math.min(w, h) / 55);
+                double tr = Math.toRadians(x.optDouble("track", 0) - up);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(Math.max(1.5f, w / 600));
+                p.setColor((col & 0x00FFFFFF) | 0x55000000);
+                float tl = s * 2.6f;
+                c.drawLine(px, py, px - (float) Math.sin(tr) * tl, py + (float) Math.cos(tr) * tl, p);
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(col);
                 c.save();
                 c.translate(px, py);
                 c.rotate((float) (x.optDouble("track", 0) - up));
@@ -408,8 +475,22 @@ public class FlightsScreen extends Screen {
                 pa.moveTo(0, -s); pa.lineTo(s * 0.6f, s * 0.8f); pa.lineTo(0, s * 0.4f); pa.lineTo(-s * 0.6f, s * 0.8f); pa.close();
                 c.drawPath(pa, p);
                 c.restore();
-                p.setTextSize(Math.max(15, w / 55));
-                c.drawText(Ui.or(x.optString("flight").trim(), x.optString("r")), px + s, py + s, p);
+                String name = Ui.or(x.optString("flight").trim(), x.optString("r"));
+                String alt = "ground".equals(x.optString("alt_baro")) ? "a terra" : x.optInt("alt_baro") > 0 ? Math.round(x.optInt("alt_baro") * 0.3048 / 100) / 10.0 + " km" : "";
+                p.setTextSize(ts * 0.8f);
+                float nw = p.measureText(name);
+                p.setTextSize(ts * 0.62f);
+                float aw = p.measureText(alt);
+                float bw = Math.max(nw, aw) + 10, bh = ts * 1.55f, bx = px + s + 2, by = py - bh / 2;
+                if (bx + bw > w) bx = px - s - 2 - bw;
+                p.setColor(em ? 0xCC5A1414 : 0xB30B1220);
+                c.drawRoundRect(new android.graphics.RectF(bx, by, bx + bw, by + bh), 6, 6, p);
+                p.setTextSize(ts * 0.8f);
+                p.setColor(col);
+                c.drawText(name, bx + 5, by + ts * 0.8f, p);
+                p.setTextSize(ts * 0.62f);
+                p.setColor(0xFF9FB3CC);
+                c.drawText(alt, bx + 5, by + bh - 4, p);
             }
         }
     }

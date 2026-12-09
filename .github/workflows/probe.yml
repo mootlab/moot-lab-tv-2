@@ -1,0 +1,17 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          K: ${{ secrets.APP_KEY }}
+        run: |
+          W=https://mootlab-tv.mootlab.workers.dev
+          g(){ curl -s -m 60 -H "X-App-Key: $K" "$W$1"; }
+          g /api/city | python3 -c "import sys,json;d=json.load(sys.stdin);s=d['smog'];print('smog',s['level'],s['estimated'],s['streak'],s['forUs']);print('news',s.get('news'));print('cars',[(c['name'],c['text']) for c in s['cars']]);print('waste',d['waste']);print('speed',len(d['speed']['list']),[x['title'][:70] for x in d['speed']['list'][:4]]);print('strike',d['strike'],'rain',d['rain']);print('commute',bool(d['commute']))"
+          g "/api/trains?st=pn" | python3 -c "import sys,json;d=json.load(sys.stdin);print('pn ok',d.get('ok'),len(d['dep']),len(d['arr']),[x.get('compOrarioPartenza') for x in d['dep'][:5]])"
+          g "/api/trains?st=pv" | python3 -c "import sys,json;d=json.load(sys.stdin);print('pv ok',d.get('ok'),len(d['dep']),len(d['arr']))"
+          g /api/tornado | python3 -c "import sys,json;d=json.load(sys.stdin);print('tornado',len(d['alerts']),len(d['today']),len(d['yesterday']),len(d['italy']),len(d['europe']),len(d['world']))"
+          g /api/world | python3 -c "import sys,json;d=json.load(sys.stdin);l=d['list'];print('world',len(l),[ (x['n'],x['cap'],x['region'],x.get('sub')) for x in l if x['n'] in ('Italia','Francia','Brasile','Messico')])"
+          g /api/hotflights | python3 -c "import sys,json;d=json.load(sys.stdin);print('hot',len(d['top']),d['topErr'],len(d['mil']));[print(' ',x.get('flight') or x.get('cs'),x.get('type'),x['why'][0]) for x in (d['top']+d['mil'])[:10]]"

@@ -81,3 +81,77 @@ export async function worldApi(env) {
   if (list.length > 150) await env.KV.put("world_atlas", JSON.stringify(out));
   return out;
 }
+
+// ---------- voli più seguiti (Flightradar24) e militari/di Stato vicini (adsb.lol) ----------
+const CS_WHY = [
+  [/^(AF1|AF2)$/, "🇺🇸 Air Force One / Two: il presidente o il vicepresidente degli Stati Uniti"],
+  [/^(SAM|EXEC|SPAR|VENUS)/, "🇺🇸 Volo speciale di Stato USA (ministri, delegazioni, VIP)"],
+  [/^IAM(9|3)/, "🇮🇹 Volo di Stato italiano (31° Stormo: governo, Quirinale, trasporti sanitari urgenti)"],
+  [/^IAM/, "🇮🇹 Aeronautica Militare italiana"],
+  [/^(CTM|FAF|COTAM)/, "🇫🇷 Aeronautica francese / voli di governo"],
+  [/^(GAF|GAM)/, "🇩🇪 Luftwaffe / governo tedesco"],
+  [/^(RRR|ASCOT|KITTY)/, "🇬🇧 Royal Air Force: trasporti militari o della famiglia reale"],
+  [/^(RCH|REACH)/, "🇺🇸 Trasporto militare USA (Air Mobility Command)"],
+  [/^NATO|^NAEW/, "🛰 NATO: aereo radar AWACS di sorveglianza"],
+  [/^FORTE/, "🛸 Drone spia USA Global Hawk"],
+  [/^(JAKE|LAGR|QID|PYTHON|BRIX|TEXAN)/, "⛽ Rifornimento in volo o ricognizione USA"],
+  [/^(HOMER|NAVY|PELICAN)/, "⚓ Pattugliatore marittimo (caccia ai sottomarini)"],
+  [/^(DUKE|ARMY|PAT)/, "🎖 Ricognizione o trasporto dell'esercito USA"],
+  [/^(BAF|NAF|DAF|SUI|SWISS|HAF|PLF|CEF|AME|ASY|CFC|CANFORCE|KAF|RSF|UAF)/, "🎖 Aeronautica militare o volo di Stato straniero"],
+  [/^(NOAA|TEAL)/, "🌀 Cacciatori di uragani: volano dentro le tempeste"],
+  [/^(MEDEVAC|AMB|HEMS|LIFE)/, "🚑 Trasporto sanitario o elisoccorso"],
+];
+const TYPE_WHY = [
+  [/^A38/, "🐋 Airbus A380, il più grande aereo passeggeri"], [/^B74/, "👑 Boeing 747, il Jumbo (sempre più raro)"],
+  [/^A124|^A225/, "🏋️ Antonov gigante da carico"], [/^BLCF/, "🐳 Dreamlifter: trasporta pezzi di Boeing 787"], [/^A3ST|^A337/, "🐋 Airbus Beluga, cargo a forma di balena"],
+  [/^B52/, "💣 Bombardiere strategico B-52"], [/^B1|^B2/, "💣 Bombardiere strategico USA"], [/^E3|^E7|^E2/, "🛰 Aereo radar volante (AWACS)"],
+  [/^K35|^KC|^A330M|^MRTT/, "⛽ Aereo cisterna per il rifornimento in volo"], [/^C17|^C5|^A400|^C130|^C30J/, "🎖 Grande cargo militare"],
+  [/^R135|^RC135|^E6|^EP3/, "🕵️ Aereo spia / intelligence elettronica"], [/^Q4|^GLHK|^RQ4|^MQ9/, "🛸 Drone militare"], [/^P8|^P3/, "⚓ Pattugliatore antisommergibile"],
+  [/^(F|EUFI|TOR|RFAL|GR4)/, "🛩 Caccia militare"], [/^(GLF|GLEX|GL5T|GL7T|F900|FA7X|FA8X|CL60|CL35|LJ|C68A|C700|E55P|BBJ|B737BBJ|ACJ)/, "💼 Jet privato: spesso imprenditori, squadre di calcio o celebrità"],
+];
+function whyFollowed(cs, type, sq, fr) {
+  const out = [];
+  if (sq === "7700") out.push("🚨 Ha dichiarato EMERGENZA (squawk 7700): problema tecnico o malore a bordo");
+  else if (sq === "7600") out.push("📻 Ha perso il contatto radio (squawk 7600)");
+  else if (sq === "7500") out.push("⚠️ Codice dirottamento (squawk 7500)");
+  const C = String(cs || "").toUpperCase().replace(/\s/g, "");
+  for (const [re, t] of CS_WHY) if (re.test(C)) { out.push(t); break; }
+  const T = String(type || "").toUpperCase();
+  for (const [re, t] of TYPE_WHY) if (re.test(T)) { out.push(t); break; }
+  if (fr && /diverted|returning/i.test(fr)) out.push("↩️ Sta rientrando o è stato dirottato su un altro aeroporto");
+  if (!out.length) out.push("👀 Volo curioso o in cronaca in questo momento: il motivo esatto lo trovi su Flightradar24 (inquadra il QR)");
+  return out;
+}
+
+async function fr24Top() {
+  try {
+    const r = await fetch("https://www.flightradar24.com/flights/most-tracked", { headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", accept: "application/json", referer: "https://www.flightradar24.com/" } });
+    if (!r.ok) return { err: "HTTP " + r.status, list: [] };
+    const j = await r.json();
+    return { list: (j.data || []).slice(0, 12).map((x) => ({ id: x.flight_id, flight: x.flight || "", cs: x.callsign || "", sq: x.squawk || "", clicks: x.clicks || 0,
+      from: [x.from_city, x.from_iata].filter(Boolean).join(" "), to: [x.to_city, x.to_iata].filter(Boolean).join(" "), model: x.model || "", type: x.type || "",
+      url: "https://www.flightradar24.com/" + encodeURIComponent(x.callsign || x.flight || "") + "/" + (x.flight_id || ""),
+      why: whyFollowed(x.callsign, x.type, x.squawk) })) };
+  } catch (e) { return { err: String(e.message || e), list: [] }; }
+}
+
+async function milNear() {
+  try {
+    const r = await fetch("https://api.adsb.lol/v2/mil", { cf: { cacheTtl: 60 } });
+    const j = await r.json();
+    const d = (x) => Math.hypot((x.lat - 45.4) * 111, (x.lon - 10.9) * 111 * 0.7);
+    return (j.ac || []).filter((x) => x.lat > 34 && x.lat < 58 && x.lon > -12 && x.lon < 32 && x.alt_baro !== "ground")
+      .sort((a, b) => d(a) - d(b)).slice(0, 15)
+      .map((x) => ({ cs: (x.flight || "").trim() || x.r || x.hex, reg: x.r || "", type: x.t || "", desc: x.desc || "", lat: x.lat, lon: x.lon, alt: x.alt_baro, km: Math.round(d(x)), sq: x.squawk || "",
+        url: "https://adsb.lol/?icao=" + x.hex, why: whyFollowed((x.flight || "").trim(), x.t, x.squawk) }));
+  } catch (e) { return []; }
+}
+
+export async function hotFlightsApi(env) {
+  const c = await env.KV.get("hotflights", "json");
+  if (c && Date.now() - c.at < 90000) return c;
+  const [top, mil] = await Promise.all([fr24Top(), milNear()]);
+  const out = { at: Date.now(), top: top.list, topErr: top.err || "", mil };
+  await env.KV.put("hotflights", JSON.stringify(out), { expirationTtl: 900 });
+  return out;
+}
