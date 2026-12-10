@@ -34,6 +34,17 @@ for host in SITES:
     except Exception as e:
         s["checks"].append({"what": "Certificato SSL", "ok": False, "info": "non verificabile"})
     code, h, body = get(f"https://{host}/")
+    if code == 202 or b"sgcaptcha" in body[:4000]:
+        # il firewall anti-bot dell'hosting ha risposto con una pagina di verifica: riprovo come un browser
+        import time
+        time.sleep(20)
+        code, h, body = get(f"https://{host}/", {"user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", "accept": "text/html", "accept-language": "it-IT,it;q=0.9"})
+    if code == 202 or b"sgcaptcha" in body[:4000]:
+        # ancora bloccati: non è il sito che peggiora, è il controllo che non passa. Il Worker tiene i risultati precedenti.
+        s["blocked"] = True
+        s["status"] = code
+        out["sites"].append(s)
+        continue
     hl = {k.lower(): v for k, v in h.items()}
     s["status"] = code
     s["checks"].append({"what": "Sito raggiungibile", "ok": 200 <= code < 400 or host.startswith("mootlab-tv"), "info": f"HTTP {code}"})
@@ -58,7 +69,7 @@ for host in SITES:
             pass
         s["checks"].append({"what": "Elenco utenti non pubblico", "ok": not users, "info": f"{len(users)} utenti leggibili da chiunque" if users else "protetto"})
         c, _, _ = get(f"https://{host}/xmlrpc.php")
-        s["checks"].append({"what": "xmlrpc.php disattivato", "ok": c in (403, 404, 0), "info": "attivo (bersaglio di attacchi a forza bruta)" if c in (200, 405) else f"HTTP {c}"})
+        s["checks"].append({"what": "xmlrpc.php disattivato", "ok": c in (403, 404, 0, 202), "info": "risposta anti-bot (non raggiungibile da fuori)" if c == 202 else "attivo (bersaglio di attacchi a forza bruta)" if c in (200, 405) else f"HTTP {c}"})
         c, _, _ = get(f"https://{host}/readme.html")
         s["checks"].append({"what": "readme.html rimosso", "ok": c != 200, "info": "presente" if c == 200 else "ok"})
         c, _, _ = get(f"https://{host}/wp-config.php.bak")

@@ -124,50 +124,99 @@ export function commuteLines(c, iso) {
 
 async function weather() {
   try {
-    const w = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=45.44&longitude=11.0&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FRome&forecast_days=2", { cf: { cacheTtl: 1800 } })).json();
+    const w = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=45.44&longitude=11.0&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,sunrise,sunset,wind_speed_10m_max,apparent_temperature_min,uv_index_max&timezone=Europe%2FRome&forecast_days=2", { cf: { cacheTtl: 1800 } })).json();
     return w.daily || null;
   } catch (e) { return null; }
 }
+async function airToday() {
+  try {
+    const j = await (await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=45.428&longitude=11.053&hourly=european_aqi,pm10,grass_pollen,olive_pollen,birch_pollen,alder_pollen,ragweed_pollen&timezone=Europe%2FRome&forecast_days=1", { cf: { cacheTtl: 1800 } })).json();
+    const H = j.hourly || {}, mx = (k) => Math.max(0, ...(H[k] || []).filter((v) => v != null));
+    return { aqi: mx("european_aqi"), pm10: mx("pm10"), pollen: { Graminacee: mx("grass_pollen"), Olivo: mx("olive_pollen"), Betulla: mx("birch_pollen"), Ontano: mx("alder_pollen"), Ambrosia: mx("ragweed_pollen") } };
+  } catch (e) { return null; }
+}
+async function onThisDay(md) {
+  try {
+    const j = await (await fetch(`https://api.wikimedia.org/feed/v1/wikipedia/it/onthisday/selected/${md.slice(0, 2)}/${md.slice(3)}`, { headers: { "user-agent": "MootLab/1.0" }, cf: { cacheTtl: 43200 } })).json();
+    const e = (j.selected || []).filter((x) => x.text && x.text.length < 160)[0];
+    return e ? `${e.year}: ${e.text}` : "";
+  } catch (e) { return ""; }
+}
+const WCODE = (c) => c == null ? "" : c === 0 ? "☀️ sereno" : c <= 2 ? "🌤 poco nuvoloso" : c === 3 ? "☁️ nuvoloso" : c <= 48 ? "🌫 nebbia" : c <= 57 ? "🌦 pioviggine" : c <= 67 ? "🌧 pioggia" : c <= 77 ? "❄️ neve" : c <= 82 ? "🌧 rovesci" : c <= 86 ? "🌨 rovesci di neve" : "⛈ temporali";
+const AQI = (a) => a <= 20 ? ["🟢", "buona"] : a <= 40 ? ["🟢", "discreta"] : a <= 60 ? ["🟡", "moderata"] : a <= 80 ? ["🟠", "scadente"] : a <= 100 ? ["🔴", "molto scadente"] : ["🟣", "pessima"];
+const FIXED = [["12-25", "🎄 Natale"], ["01-01", "🥂 Capodanno"], ["01-06", "🧹 Befana"], ["02-14", "💘 San Valentino"], ["05-21", "⛪ San Zeno"], ["08-15", "🏖 Ferragosto"], ["12-13", "🕯 Santa Lucia"]];
 
 // ---------- il punto della giornata ----------
 export async function briefing(env, auto = false) {
   const p = romeParts();
   const today = p.iso, tom = isoAdd(today, 1);
-  const [cal, city, w] = await Promise.all([getCal(env), cityApi(env, false).catch(() => ({})), weather()]);
-  const out = [`☀️ <b>Buongiorno!</b> ${nice(today)}`];
+  const [cal, city, w, air, otd, hel, votes] = await Promise.all([getCal(env), cityApi(env, false).catch(() => ({})), weather(), airToday(), onThisDay(today.slice(5)),
+    env.KV.get("pc_hellas", "json").catch(() => null), env.KV.get("voti", "json").catch(() => null)]);
+  const out = [`☀️ <b>Buongiorno!</b> ${nice(today)}`, ""];
   let useful = false;
+  const sec = (t) => out.push("", t);
 
-  const sh = cal.shifts.days, who = cal.shifts.who || "Giulia";
-  if (sh[today] || sh[tom]) { out.push(`👩‍⚕️ ${h(who)}: oggi <b>${h(sh[today] || "–")}</b> · domani ${h(sh[tom] || "–")}`); useful = true; }
-  const md = today.slice(5);
-  const bd = cal.birthdays.filter((b) => b.md === md);
-  for (const b of bd) { out.push(`${b.kind === "anniversary" ? "💍" : "🎂"} ${h(b.name)}${b.year ? " (" + (p.y - b.year) + ")" : ""}`); useful = true; }
-  const ev = cal.events.filter((e) => e.date === today);
-  if (ev.length) { out.push("📅 Oggi: " + ev.map((e) => h(e.title)).join(" · ")); useful = true; }
-
+  // 1. meteo
   if (w && w.temperature_2m_min) {
     const tmin = Math.round(w.temperature_2m_min[0]), tmax = Math.round(w.temperature_2m_max[0]);
-    out.push(`🌤 ${tmin}° / ${tmax}°, pioggia ${w.precipitation_probability_max[0]}%`);
-    if (tmin <= 1) out.push("🧊 Minima sotto 1°: possibile ghiaccio su strade e marciapiedi, occhio col Beverly.");
+    out.push(`<b>🌡 Meteo</b> · ${WCODE(w.weather_code && w.weather_code[0])}`);
+    out.push(`<b>${tmin}° / ${tmax}°</b>${w.apparent_temperature_min ? ` (percepita ${Math.round(w.apparent_temperature_min[0])}°)` : ""} · pioggia <b>${w.precipitation_probability_max[0]}%</b>${w.wind_speed_10m_max ? ` · vento ${Math.round(w.wind_speed_10m_max[0])} km/h` : ""}`);
+    if (w.sunrise) out.push(`🌅 alba ${w.sunrise[0].slice(11)} · 🌇 tramonto ${w.sunset[0].slice(11)}`);
+    if (tmin <= 1) { out.push("🧊 <b>Ghiaccio possibile</b> su strade e marciapiedi: occhio col Beverly."); useful = true; }
+    if (w.uv_index_max && w.uv_index_max[0] >= 6) out.push(`🧴 UV <b>${Math.round(w.uv_index_max[0])}</b>: crema se stai fuori.`);
+    if (w.temperature_2m_max[1] != null) out.push(`<i>Domani: ${Math.round(w.temperature_2m_min[1])}° / ${Math.round(w.temperature_2m_max[1])}°, ${WCODE(w.weather_code && w.weather_code[1]).replace(/^\S+ /, "")}, pioggia ${w.precipitation_probability_max[1]}%</i>`);
   }
-  if (city.rain && city.rain.day === today && city.rain.prob >= 50) out.push(`🌧 Pioggia probabile tra le 6 e le 8 (${city.rain.prob}%): esci 5-10 minuti prima.`);
+  if (city.rain && city.rain.day === today && city.rain.prob >= 50) { out.push(`🌧 <b>Pioggia tra le 6 e le 8</b> (${city.rain.prob}%): esci 5-10 minuti prima.`); useful = true; }
 
+  // 2. smog
   const sm = city.smog;
   if (sm && sm.season && p.wd <= 5) {
     const col = { verde: "🟢", arancio: "🟠", rosso: "🔴" }[sm.level] || "⚪";
-    out.push(`${col} Smog: ${sm.level}${sm.estimated ? " (stima)" : ""} — ${h(sm.forUs)}`);
+    const txt = h(sm.forUs).replace(/^(Sì|No)([:,]?)/, "<b>$1</b>$2").replace(/(sono ferm[ei][^.;]*)/, "<b>$1</b>");
+    sec(`${col} <b>Smog ${h(sm.level)}</b>${sm.estimated ? " (stima)" : ""}\n${txt}`);
     if (sm.level !== "verde") useful = true;
   }
-  if (city.strike) { out.push(`⚠️ Sciopero: ${h(city.strike.title)}`); useful = true; }
 
+  // 3-4. pollini e aria
+  if (air) {
+    const lvl = (v) => v >= 50 ? "alto" : v >= 10 ? "medio" : v >= 1 ? "basso" : "";
+    const pol = Object.entries(air.pollen).filter(([, v]) => v >= 10).sort((a, b) => b[1] - a[1]);
+    const [ic, word] = AQI(air.aqi);
+    sec(`${ic} <b>Aria ${word}</b> (indice ${Math.round(air.aqi)}, PM10 max ${Math.round(air.pm10)} µg/m³)` + (air.aqi > 60 ? "\n😷 Meglio evitare corsa e bici all'aperto nelle ore di punta." : ""));
+    if (pol.length) { out.push("🌾 <b>Pollini</b>: " + pol.map(([k, v]) => `${k} <b>${lvl(v)}</b>`).join(" · ") + (pol.some(([, v]) => v >= 50) ? "\nFinestre chiuse nelle ore centrali, occhiali da sole fuori." : "")); useful = true; }
+  }
+
+  // 5. eventi e calendario
+  const md = today.slice(5), evLines = [];
+  for (const b of cal.birthdays.filter((b) => b.md === md)) evLines.push(`${b.kind === "anniversary" ? "💍" : "🎂"} <b>Oggi ${h(b.name)}</b>${b.year ? " (" + (p.y - b.year) + ")" : ""}`);
+  for (const e of cal.events.filter((e) => e.date === today)) evLines.push(`📅 <b>Oggi</b>: ${h(e.title)}`);
+  for (let i = 1; i <= 7; i++) {
+    const iso = isoAdd(today, i);
+    for (const b of cal.birthdays.filter((b) => b.md === iso.slice(5))) evLines.push(`${b.kind === "anniversary" ? "💍" : "🎂"} ${short(iso)} ${h(b.name)} <i>(tra ${i} ${i === 1 ? "giorno" : "giorni"})</i>`);
+    for (const e of cal.events.filter((e) => e.date === iso)) evLines.push(`📅 ${short(iso)} ${h(e.title)}`);
+  }
+  for (const v of (votes || [])) { const d = Math.round((Date.parse(v.date) - Date.parse(today)) / 864e5); if (d >= 0 && d <= 7) evLines.push(`🗳 <b>${d ? "-" + d + " giorni" : "Oggi si vota"}</b>: ${h(v.name)}`); }
+  for (const [fmd, name] of FIXED) { let iso = p.y + "-" + fmd; if (iso < today) iso = (p.y + 1) + "-" + fmd; const d = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5); if (d <= 14) evLines.push(`${name}: ${d ? "<b>-" + d + "</b> giorni" : "<b>oggi!</b>"}`); }
+  const nx = hel && (hel.next || [])[0];
+  if (nx && nx.date - Date.now() < 36 * 3600e3 && nx.date > Date.now() - 3 * 3600e3) evLines.push(`💛💙 <b>Hellas</b> ${h(nx.home.name)} - ${h(nx.away.name)} ${new Date(nx.date).toLocaleString("it-IT", { timeZone: "Europe/Rome", weekday: "short", hour: "2-digit", minute: "2-digit" })}`);
+  if (evLines.length) { sec("<b>📅 In arrivo</b>\n" + evLines.join("\n")); useful = true; }
+
+  // 6. Giulia
+  const sh = cal.shifts.days, who = cal.shifts.who || "Giulia";
+  if (sh[today] || sh[tom]) { sec(`👩‍⚕️ <b>${h(who)}</b>: oggi <b>${h(sh[today] || "–")}</b> · domani <b>${h(sh[tom] || "–")}</b>`); useful = true; }
+
+  // lavoro, scioperi, bidone
+  const more = [];
+  if (city.strike) { more.push(`⚠️ <b>Sciopero</b>: ${h(city.strike.title)}`); useful = true; }
   const cm = commuteLines(city.commute, today);
-  if (cm.work) { out.push("🚌 <b>Lavoro</b> (inizio " + h(city.commute.start) + ")", ...cm.lines); useful = true; }
-
+  if (cm.work) { more.push("🚌 <b>Lavoro</b> (inizio " + h(city.commute.start) + ")", ...cm.lines); useful = true; }
   const casa = ((city.waste || {}).places || []).find((x) => x.who === "casa");
-  if (casa && casa.tomorrow) { out.push(`♻️ Stasera fuori il bidone: domani passa <b>${h(casa.tomorrow)}</b>`); useful = true; }
+  if (casa && casa.tomorrow) { more.push(`♻️ <b>Stasera fuori il bidone</b>: domani passa ${h(casa.tomorrow)}`); useful = true; }
+  if (more.length) sec(more.join("\n"));
 
+  if (otd) sec(`📜 <i>Accadde oggi · ${h(otd)}</i>`);
   if (auto && !useful && p.wd >= 6) return null; // weekend tranquillo: niente messaggio
-  return out.join("\n");
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 /** Dal cron: alle 6:30 il punto della giornata, una volta al giorno. */

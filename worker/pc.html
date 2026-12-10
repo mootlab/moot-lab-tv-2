@@ -267,8 +267,10 @@ R.dash = async () => {
     data("wp"), data("cyber"), get("traffic", 120), get("pharmacies", 900, "/pc/api/pharmacies?lat=45.428&lon=11.053"), get("hellas", 120), get("quakes", 300), get("markets", 120), get("down", 120), get("hotflights", 300), news("Verona"), airq(), get("albo", 1800)]);
   const [ni, nm] = await Promise.all([news("Italia"), news("Mondo")]);
   const T = [];
-  // pr: importanza (più alta = prima); i riquadri rossi o gialli salgono da soli
-  const tile = (pr, pg, k, v, s, cls = "") => T.push({ pr: pr + (cls === "bad" ? 100 : cls === "warn" ? 40 : 0), h: `<a class="tile ${cls}" href="#/${pg}"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s || ""}</span></a>` });
+  // ordine scelto da Cri: prima questi, nell'ordine; poi il resto per importanza. In cima salgono solo le vere urgenze.
+  const FIRST = ["Meteo Verona", "Semaforo smog", "Pollini: graminacee e olivo", "Qualità dell'aria", "Oggi", "💍 Anniversario di matrimonio", "🗳 Elezioni", "Prossimo in calendario", "Giulia", "Sicurezza siti", "Prossima festa"];
+  const URGENT = { "Allerta meteo": ["bad"], "Terremoti 24 h": ["bad"], "Scioperi": ["warn"], "The Singletracks": ["bad"], "Meteo per il lavoro": ["bad"] };
+  const tile = (pr, pg, k, v, s, cls = "") => T.push({ pr: (URGENT[k] || []).includes(cls) || (/^Hellas/.test(k) && pr === 99) ? 1000 + pr : FIRST.includes(k) ? 900 - FIRST.indexOf(k) : pr, h: `<a class="tile ${cls}" href="#/${pg}"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s || ""}</span></a>` });
   const c = city || {};
   const s = (st && st.site) || {}, a = (st && st.analytics) || {};
   // urgenze
@@ -297,6 +299,7 @@ R.dash = async () => {
   const casa = ((c.waste || {}).places || [])[0];
   if (casa) tile(casa.tomorrow ? 78 : 15, "verona", "Bidone stasera", casa.tomorrow ? "♻️ " + E(casa.tomorrow) : "niente", casa.tomorrow ? "domani passa il ritiro" : "nessun ritiro domani");
   if (c.smog) tile(c.smog.season ? 65 : 5, "verona", "Semaforo smog", ({ verde: "🟢", arancio: "🟠", rosso: "🔴" }[c.smog.level] || "⚪") + " " + E(c.smog.level), c.smog.season ? E((c.smog.forUs || "").slice(0, 80)) : "fuori stagione", c.smog.level === "rosso" ? "bad" : c.smog.level === "arancio" ? "warn" : "");
+  if (aq && aq.current) { const g = aq.current.grass_pollen || 0, o = aq.current.olive_pollen || 0, lv = (x) => x >= 50 ? "alto" : x >= 10 ? "medio" : x >= 1 ? "basso" : "assente"; const m = Math.max(g, o); tile(0, "meteo", "Pollini: graminacee e olivo", m >= 50 ? "🔴 Alto" : m >= 10 ? "🟠 Medio" : m >= 1 ? "🟡 Basso" : "🟢 Assente", `graminacee ${lv(g)} (${N(g)}) · olivo ${lv(o)} (${N(o)}) grani/m³ · previsione 4 giorni nel Meteo`, m >= 50 ? "bad" : m >= 10 ? "warn" : ""); }
   if (aq && aq.current) { const v = aq.current.european_aqi; tile(50, "meteo", "Qualità dell'aria", `${v <= 40 ? "🟢" : v <= 60 ? "🟡" : v <= 80 ? "🟠" : "🔴"} ${N(v)}`, `${v <= 40 ? "buona" : v <= 60 ? "discreta" : v <= 80 ? "scarsa" : "pessima"} · PM10 ${N(aq.current.pm10)} · PM2.5 ${N(aq.current.pm2_5)}`, v > 80 ? "bad" : v > 60 ? "warn" : ""); }
   // città
   if (traf) { const its = (traf.items || []).filter((x) => Date.now() - x.time < 12 * 3600000); tile(45, "verona", "Verona Live", its.length ? its.length + " avvisi" : "tranquillo", its[0] ? E(its[0].icon || "🚧") + " " + E(its[0].title).slice(0, 80) : "nessun avviso nelle ultime 12 ore", its.some((x) => /incident|chius|coda/i.test(x.title)) ? "warn" : ""); }
@@ -317,7 +320,7 @@ R.dash = async () => {
   tile(8, "casa", "Prossima festa", festa(), "");
   const voti = ((await get("voti", 3600)) || {}).list || [];
   for (const v of voti) { const n = Math.round((Date.parse(v.date + "T12:00:00Z") - Date.parse(today + "T12:00:00Z")) / 86400000); if (n >= 0 && n <= 60) { tile(n <= 7 ? 90 : 20, "casa", "🗳 Elezioni", n === 0 ? "Oggi si vota" : n === 1 ? "Domani" : "tra " + n + " giorni", E(v.name) + " · " + shortD(v.date), n <= 7 ? "warn" : ""); break; } }
-  T.sort((x, y) => y.pr - x.pr);
+  T.sort((x, y) => y.pr - x.pr); // urgenze > ordine di Cri > resto per importanza
   return card("🎛 Pannello di controllo", `<div class="tiles">${T.map((t) => t.h).join("")}</div>`, { cls: "full", right: `<small>${E(festa())}</small>` }) +
     card("🚨 Verona adesso", `<div class="scroll">${newsList((traf && traf.items) || [], 8)}</div>`) + card("📰 Notizie Verona", `<div class="scroll">${newsList(nv && nv.items, 10)}</div>`) +
     card("🇮🇹 Ultim'ora Italia", `<div class="scroll">${newsList(ni && ni.items, 10)}</div>`, { right: '<small>ANSA, Adnkronos e altri</small>' }) + card("🌍 Dal mondo", `<div class="scroll">${newsList(nm && nm.items, 10)}</div>`) + card("🚌 Meteo per il lavoro", commuteWxHtml(w));
@@ -669,7 +672,7 @@ R.cyber = async () => {
   const kevR = (cy.kev || []).filter((v) => v.ransomware).length;
   return card("🛡 Riepilogo", `<div class="kpis">${kpi("Controlli ok", ok + "/" + tot, "sui nostri siti", ok === tot ? "ok" : "warn")}${(cy.sites || []).map((s) => { const k = (s.checks || []).filter((x) => x.ok).length, t = (s.checks || []).length; return kpi(E(s.host.split(".")[0]), k + "/" + t, s.ssl_days ? "SSL " + s.ssl_days + " gg" : "", k === t ? "ok" : "warn"); }).join("")}${kpi("Vulnerabilità sfruttate", (cy.kev || []).length, kevR ? kevR + " usate dai ransomware" : "elenco CISA", kevR ? "warn" : "")}</div><p class="small mut">Controllo ${ago(cy.at)}</p>`, { cls: "full" }) +
     card("🇮🇹 Cyber Italia", `<div class="scroll">${newsList(it && it.items, 10)}</div>`) + card("🌍 Cyber mondo", `<div class="scroll">${newsList(wo && wo.items, 10)}</div>`) + card("📡 Sky Wifi: guasti", `<div class="scroll">${newsList(sky && sky.items, 8)}</div>`) +
-    (cy.sites || []).map((s) => card("🌐 " + E(s.host), `<div class="list">${(s.checks || []).map((x) => li(`<span>${x.ok ? "✅" : "❌"}</span><span class="t">${E(x.what)}</span><span class="small ${x.ok ? "mut" : "warn"}">${E(x.info)}</span>`)).join("")}</div>`)).join("") +
+    (cy.sites || []).map((s) => card("🌐 " + E(s.host), `${s.blocked ? `<p class="small warn">⏸ L'ultimo controllo è stato fermato dal firewall anti-bot dell'hosting: qui sotto i risultati del controllo precedente buono.</p>` : ""}<div class="list">${(s.checks || []).map((x) => li(`<span>${x.ok ? "✅" : "❌"}</span><span class="t">${E(x.what)}</span><span class="small ${x.ok ? "mut" : "warn"}">${E(x.info)}</span>`)).join("")}</div>`)).join("") +
     card("🦠 Vulnerabilità sfruttate davvero (CISA)", `<div class="list scroll s2">${(cy.kev || []).map((v) => li(`<span class="t"><b>${E(v.cve)}</b> ${v.ransomware ? '<span class="bad small">ransomware</span>' : ""}<br><span class="small">${E(v.vendor)} ${E(v.product)}</span><br><span class="small mut">${E(v.name)}</span></span><span class="small mut">${E(v.date)}</span>`)).join("") || empty()}</div>`, { cls: "wide" });
 };
 

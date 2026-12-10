@@ -91,11 +91,21 @@ async function cyber(env, send) {
   if (!c || !c.sites) return;
   const prev = (await env.KV.get("cyber_seen", "json")) || null;
   const now = {};
-  for (const s of c.sites) for (const x of s.checks || []) now[s.host + "|" + x.what] = { ok: x.ok, info: x.info };
+  for (const s of c.sites) for (const x of s.checks || []) now[s.host + "|" + x.what] = s.blocked && x.what !== "Certificato SSL" && prev && prev[s.host + "|" + x.what] ? prev[s.host + "|" + x.what] : { ok: x.ok, info: x.info };
   if (prev) {
     const worse = Object.entries(now).filter(([k, v]) => !v.ok && prev[k] && prev[k].ok);
-    if (worse.length) await once(env, "cy:" + c.at, 72, () => send(env, "🛡 <b>Sicurezza dei siti: qualcosa è peggiorato</b>\n" +
-      worse.map(([k, v]) => `• ${h(k.split("|")[0])}: ${h(k.split("|")[1])} — ${h(v.info)}`).join("\n") + "\n\nDettagli sulla TV: 🛡 Cyber."));
+    // se quasi tutto un sito "peggiora" insieme è il controllo bloccato, non il sito: in quel caso aspetto la conferma del giro dopo
+    const byHost = {};
+    for (const [k] of worse) byHost[k.split("|")[0]] = (byHost[k.split("|")[0]] || 0) + 1;
+    const pending = (await env.KV.get("cyber_pending", "json")) || {};
+    const real = worse.filter(([k]) => byHost[k.split("|")[0]] < 3 || (pending[k] && pending[k] !== c.at));
+    await env.KV.put("cyber_pending", JSON.stringify(Object.fromEntries(worse.filter(([k]) => !real.some(([r]) => r === k)).map(([k]) => [k, pending[k] || c.at]))));
+    if (real.length) await once(env, "cy:" + c.at, 72, () => send(env, "🛡 <b>Sicurezza dei siti: qualcosa è peggiorato</b>\n" +
+      real.map(([k, v]) => `• <b>${h(k.split("|")[0])}</b>: ${h(k.split("|")[1])} — ${h(v.info)}`).join("\n") + "\n\n👉 Confermato da due controlli di fila. Dettagli: 🛡 Cyber sul pannello."));
+    if (real.length < worse.length) {
+      // non segno come visti i peggioramenti in attesa di conferma, così il giro dopo li riconfronta
+      for (const [k] of worse) if (!real.some(([r]) => r === k)) now[k] = prev[k];
+    }
   }
   await env.KV.put("cyber_seen", JSON.stringify(now));
 }

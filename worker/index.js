@@ -149,7 +149,17 @@ const worker = {
       if (!["sports_ext", "speed_ext", "epg_ext", "topsites_ext", "prices_ext", "fun_ext", "esports_ext", "wp_ext", "seriec_ext", "cyber_ext", "utmbme_ext", "apkver_ext", "backup_ext"].includes(name)) return json({ error: "nome non valido" }, 400);
       const body = await req.text();
       try { JSON.parse(body); } catch (e) { return json({ error: "JSON non valido" }, 400); }
-      await env.KV.put(name, body);
+      let save = body;
+      if (name === "cyber_ext") {
+        // sito che ha risposto con la verifica anti-bot: tengo i controlli dell'ultima volta buona, segnati come "non ricontrollato"
+        const nu = JSON.parse(body), old = (await env.KV.get("cyber_ext", "json")) || {};
+        for (const s of nu.sites || []) if (s.blocked) {
+          const o = (old.sites || []).find((x) => x.host === s.host);
+          if (o) Object.assign(s, { ...o, blocked: true, checkedAt: o.checkedAt || old.at, ssl_days: s.ssl_days || o.ssl_days, checks: (o.checks || []).map((x) => x.what === "Certificato SSL" ? (s.checks || []).find((y) => y.what === x.what) || x : x) });
+        } else s.checkedAt = nu.at;
+        save = JSON.stringify(nu);
+      }
+      await env.KV.put(name, save);
       const meta = (await env.KV.get("extmeta", "json")) || {};
       meta[name] = Date.now();
       await env.KV.put("extmeta", JSON.stringify(meta));
