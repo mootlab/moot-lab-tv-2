@@ -35,6 +35,26 @@ final class FestiveView extends View {
     static void setCakes(Iterable<String> mds) { cakes.clear(); for (String s : mds) cakes.add(s); }
     static void setRings(Iterable<String> mds) { rings.clear(); for (String s : mds) rings.add(s); }
 
+    /** Elezioni: [data ISO, nome]. Il conto alla rovescia compare sotto l'orologio dalla settimana prima. */
+    private static final java.util.List<String[]> votes = new java.util.ArrayList<>();
+    static void setVotes(java.util.List<String[]> v) { votes.clear(); votes.addAll(v); }
+    static String voteText(Calendar now) {
+        String today = String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1, now.get(Calendar.DAY_OF_MONTH));
+        for (String[] v : votes) {
+            try {
+                Calendar d = Calendar.getInstance();
+                d.clear();
+                d.set(Integer.parseInt(v[0].substring(0, 4)), Integer.parseInt(v[0].substring(5, 7)) - 1, Integer.parseInt(v[0].substring(8, 10)));
+                int n = dayDiff(d, now);
+                if (n < 0 || n > 7) continue;
+                if (n == 0) return "🗳  Oggi si vota: " + v[1] + "!";
+                if (n == 1) return "🗳  Domani si vota: " + v[1];
+                return "🗳  −" + n + " giorni alle elezioni: " + v[1];
+            } catch (Exception ignored) { }
+        }
+        return "";
+    }
+
     static int kindFor(Calendar now) {
         int m = now.get(Calendar.MONTH) + 1, d = now.get(Calendar.DAY_OF_MONTH);
         String md = String.format(java.util.Locale.ROOT, "%02d-%02d", m, d);

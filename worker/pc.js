@@ -7,6 +7,7 @@ import PC_HTML from "./pc.html";
 import { romeParts } from "./city.js";
 import { commuteLines, romeMs } from "./bot.js";
 import { alboApi } from "./aovr.js";
+import { bustaApi, ferieApi } from "./busta.js";
 
 const SESSION_DAYS = 90;
 const te = new TextEncoder();
@@ -205,6 +206,9 @@ export async function pcHandle(req, env, ctx, inner, send) {
   // profili social (follower aggiornati a mano dal bot con /follower) e attrezzatura foto: nel KV, non nel codice
   if (p === "/pc/api/social") return json({ list: (await env.KV.get("social", "json")) || [] });
   if (p === "/pc/api/gear") return json({ list: (await env.KV.get("gear", "json")) || [] });
+  if (p === "/pc/api/busta") { try { return json(await bustaApi(env, req)); } catch (e) { return json({ error: String(e.message || e) }, 400); } }
+  if (p === "/pc/api/ferie") return json(await ferieApi(env, req));
+  if (p === "/pc/api/voti") return json({ list: (await env.KV.get("voti", "json")) || [] });
   if (p === "/pc/api/fedi") return json({ list: (await env.KV.get("fedi", "json")) || [] });
   if (p === "/pc/api/quakes") return json(await quakes(env));
   // tragitto: quando uscire (stesse stime della TV e del bot)

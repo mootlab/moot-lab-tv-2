@@ -32,12 +32,13 @@ export const BOT_COMMANDS = [
   { command: "app", description: "Link dell'app MOOT per telefono e TV" },
   { command: "pc", description: "Pannello di controllo per il PC" },
   { command: "follower", description: "Aggiorna follower: /follower thesingletracks 1520" },
+  { command: "voto", description: "Data elezioni: /voto 24/05/2027 comunali Verona" },
   { command: "escipc", description: "Butta fuori tutti i PC dal pannello" },
   { command: "nometurni", description: "Come è scritta Giulia sul foglio turni" },
   { command: "codice", description: "Sigla del foglio turni: /codice M 7-14" },
   { command: "buongiorno", description: "Messaggio delle 6:30 on/off" },
 ];
-export const BOT_COMMANDS_VER = "7";
+export const BOT_COMMANDS_VER = "8";
 export const BOT_HOOK_VER = "3";
 
 const MENU = { inline_keyboard: [
@@ -347,6 +348,19 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
       await env.KV.put("social", JSON.stringify(list));
     }
     await send(env, "📸 <b>Follower</b>\n" + (list.map((x) => `@${h(x.h)}: <b>${x.followers != null ? x.followers.toLocaleString("it-IT") : "–"}</b>`).join("\n") || "nessun profilo") + "\n\nPer aggiornare: /follower thesingletracks 1520");
+    return true;
+  }
+  if (cmd === "voto") {
+    let list = (await env.KV.get("voti", "json")) || [];
+    const d = parseDate(arg, today);
+    if (d && d.rest.trim()) {
+      const name = d.rest.trim().slice(0, 60);
+      if (/^-\s*/.test(name)) list = list.filter((x) => !x.name.toLowerCase().includes(name.replace(/^-\s*/, "").toLowerCase()));
+      else list = list.filter((x) => x.name.toLowerCase() !== name.toLowerCase()).concat([{ date: d.iso, name }]);
+      list = list.filter((x) => x.date >= isoAdd(today, -2)).sort((x, y) => x.date.localeCompare(y.date));
+      await env.KV.put("voti", JSON.stringify(list));
+    }
+    await send(env, "🗳 <b>Elezioni in calendario</b>\n" + (list.map((x) => `• ${nice(x.date)}: ${h(x.name)}`).join("\n") || "nessuna data ancora") + "\n\nAggiungi quando la data è ufficiale: /voto 24/05/2027 comunali Verona\nTogli: /voto 24/05/2027 - comunali\nSulla TV il conto alla rovescia parte una settimana prima.");
     return true;
   }
   if (cmd === "escipc") {

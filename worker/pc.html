@@ -214,8 +214,8 @@ function festa() {
 const PAGES = [
   ["Oggi"], ["dash", "🎛", "Cruscotto"], ["verona", "📍", "Verona Live"], ["casa", "🏠", "Casa e turni"], ["lavoro", "🏥", "Lavoro AOUI"], ["meteo", "🌤", "Meteo"], ["treni", "🚆", "Treni"],
   ["Mondo"], ["notizie", "📰", "Notizie"], ["terremoti", "🌍", "Terremoti"], ["hellas", "💛", "Hellas Verona"], ["voli", "✈️", "Voli"], ["webcam", "📷", "Webcam"],
-  ["Miei"], ["sito", "🌲", "The Singletracks"], ["social", "📸", "Social"], ["cyber", "🛡", "Cyber"], ["smart", "🔌", "Casa smart"],
-  ["Sport"], ["corsa", "🏃", "Corsa"], ["bici", "🚴", "Bici"],
+  ["Miei"], ["busta", "💶", "Busta paga"], ["sito", "🌲", "The Singletracks"], ["social", "📸", "Social"], ["cyber", "🛡", "Cyber"], ["smart", "🔌", "Casa smart"],
+  ["Sport"], ["corsa", "🏃", "Corsa"], ["utmb", "🏔", "UTMB"], ["bici", "🚴", "Bici"],
   ["Tempo libero"], ["cucina", "🍳", "Cucina"], ["cantina", "🍷", "Cantina"], ["foto", "📷", "Fotografia"], ["film", "🎬", "Film e musica"], ["tv", "📺", "Stasera in TV"], ["giochi", "🕹", "Giochi"], ["gaming", "🎮", "Gaming"], ["nerd", "🤓", "Nerd"],
   ["Soldi"], ["borsa", "📈", "Borsa"], ["benzina", "⛽", "Benzina"], ["bollette", "💡", "Bollette"], ["down", "🚦", "Down"],
 ].map((x) => (x.length === 1 ? { head: x[0] } : { id: x[0], ic: x[1], nm: x[2] }));
@@ -264,7 +264,7 @@ R.dash = async () => {
   const today = romeISO(), tom = addDays(today, 1);
   const [w, st, city, work, tr, cal, sp, rem, wp, cy, traf, ph, hel, qk, mk, dn, hot, nv, aq, albo] = await Promise.all([
     weather(), get("state", 60), get("city", 120), get("work", 300), get("trains", 30, "/pc/api/trains?st=pn"), get("calendar", 60), get("spesa", 30), get("promemoria", 30),
-    data("wp"), data("cyber"), get("traffic", 120), get("pharmacies", 900, "/pc/api/pharmacies?lat=45.438&lon=10.992"), get("hellas", 120), get("quakes", 300), get("markets", 120), get("down", 120), get("hotflights", 300), news("Verona"), airq(), get("albo", 1800)]);
+    data("wp"), data("cyber"), get("traffic", 120), get("pharmacies", 900, "/pc/api/pharmacies?lat=45.428&lon=11.053"), get("hellas", 120), get("quakes", 300), get("markets", 120), get("down", 120), get("hotflights", 300), news("Verona"), airq(), get("albo", 1800)]);
   const [ni, nm] = await Promise.all([news("Italia"), news("Mondo")]);
   const T = [];
   // pr: importanza (più alta = prima); i riquadri rossi o gialli salgono da soli
@@ -300,7 +300,7 @@ R.dash = async () => {
   if (aq && aq.current) { const v = aq.current.european_aqi; tile(50, "meteo", "Qualità dell'aria", `${v <= 40 ? "🟢" : v <= 60 ? "🟡" : v <= 80 ? "🟠" : "🔴"} ${N(v)}`, `${v <= 40 ? "buona" : v <= 60 ? "discreta" : v <= 80 ? "scarsa" : "pessima"} · PM10 ${N(aq.current.pm10)} · PM2.5 ${N(aq.current.pm2_5)}`, v > 80 ? "bad" : v > 60 ? "warn" : ""); }
   // città
   if (traf) { const its = (traf.items || []).filter((x) => Date.now() - x.time < 12 * 3600000); tile(45, "verona", "Verona Live", its.length ? its.length + " avvisi" : "tranquillo", its[0] ? E(its[0].icon || "🚧") + " " + E(its[0].title).slice(0, 80) : "nessun avviso nelle ultime 12 ore", its.some((x) => /incident|chius|coda/i.test(x.title)) ? "warn" : ""); }
-  if (ph && ph.duty && ph.duty[0]) { const f = ph.duty[0]; tile(25, "verona", "Farmacia di turno", "💊 " + E(f.name).replace(/^farmacia\s+/i, ""), `${E(f.address)}${f.hours ? " · " + E(f.hours) : ""}`); }
+  if (ph && ph.duty && ph.duty[0]) { const f = [...ph.duty].sort((a, b) => (a.km ?? 99) - (b.km ?? 99))[0]; tile(25, "verona", "Farmacia di turno più vicina", "💊 " + E(f.name).replace(/^farmacia\s+/i, ""), `${E(f.address)}${f.km != null ? " · " + N(f.km, 1) + " km" : ""}${f.hours ? " · " + E(f.hours) : ""}`); }
   if (albo && albo.items && albo.items.length) { const x = albo.items[0]; tile(42, "lavoro", "Albo AOUI", albo.items.length + " atti utili", `${E(x.kind)} n. ${E(x.n)}: ${E(x.title).slice(0, 70)}`); }
   // passioni
   if (hel && hel.table && hel.table.length) { const us = hel.table.find((t) => String(t.id) === String(hel.teamId)) || {}; const n = (hel.next || [])[0]; const live = n && n.state === "in"; tile(live ? 99 : 38, "hellas", "Hellas · " + E(hel.league || ""), live ? `🔴 ${E(n.home.score)}-${E(n.away.score)}` : `${us.pos || "–"}° · ${us.pts ?? "–"} pt`, n ? `${E(n.home.name)}–${E(n.away.name)} · ${live ? E(n.detail) : E(dt(n.date))}` : "", live ? "warn" : ""); }
@@ -315,6 +315,8 @@ R.dash = async () => {
   if (sp && sp.items) tile(26, "casa", "Spesa", sp.items.length ? sp.items.length + " cose" : "vuota", sp.items.slice(0, 5).map((x) => E(x.t)).join(", "));
   if (rem && rem.items && rem.items[0]) { const r = rem.items[0]; tile(36, "casa", "Promemoria", hm(r.at), shortD(romeISO(new Date(r.at))) + " · " + E(r.text)); }
   tile(8, "casa", "Prossima festa", festa(), "");
+  const voti = ((await get("voti", 3600)) || {}).list || [];
+  for (const v of voti) { const n = Math.round((Date.parse(v.date + "T12:00:00Z") - Date.parse(today + "T12:00:00Z")) / 86400000); if (n >= 0 && n <= 60) { tile(n <= 7 ? 90 : 20, "casa", "🗳 Elezioni", n === 0 ? "Oggi si vota" : n === 1 ? "Domani" : "tra " + n + " giorni", E(v.name) + " · " + shortD(v.date), n <= 7 ? "warn" : ""); break; } }
   T.sort((x, y) => y.pr - x.pr);
   return card("🎛 Pannello di controllo", `<div class="tiles">${T.map((t) => t.h).join("")}</div>`, { cls: "full", right: `<small>${E(festa())}</small>` }) +
     card("🚨 Verona adesso", `<div class="scroll">${newsList((traf && traf.items) || [], 8)}</div>`) + card("📰 Notizie Verona", `<div class="scroll">${newsList(nv && nv.items, 10)}</div>`) +
@@ -333,12 +335,15 @@ function workHtml(w, c) {
     (w.end ? `<p class="mut small">🏠 Fine ${E(w.end)} · stime: per gli orari veri usa Google Maps.</p>` : "");
 }
 R.verona = async () => {
-  const [city, work, traf, ph, nv] = await Promise.all([get("city", 120), get("work", 300), get("traffic", 120), get("pharmacies", 900, "/pc/api/pharmacies?lat=45.438&lon=10.992"), news("Verona")]);
+  const [city, work, traf, ph, ph2, nv] = await Promise.all([get("city", 120), get("work", 300), get("traffic", 120), get("pharmacies", 900, "/pc/api/pharmacies?lat=45.428&lon=11.053"), get("pharmacies", 900, "/pc/api/pharmacies?lat=45.446&lon=11.018"), news("Verona")]);
   const c = city || {}, s = c.smog || {}, sp = c.speed || {}, wst = c.waste || {};
   const col = { verde: "var(--ok)", arancio: "var(--warn)", rosso: "var(--bad)" }[s.level] || "var(--mut)";
   const o = [];
   o.push(card("🚨 Traffico, incidenti e cantieri", `<div class="list scroll s2">${((traf && traf.items) || []).slice(0, 20).map((x) => li(`<span>${E(x.icon || "🚧")}</span><span class="t">${ext(x.link, E(x.title))}${x.summary ? `<br><span class="small mut">${E(x.summary).slice(0, 160)}</span>` : ""}<br><span class="small mut">${E(x.source)} · ${ago(x.time)}</span></span>`)).join("") || empty("Nessun avviso")}</div>`, { cls: "wide" }));
-  o.push(card("💊 Farmacie di turno", `<p class="small mut">${E((ph && ph.now) || "")}</p><div class="list scroll s2">${((ph && ph.duty) || []).slice(0, 12).map((f) => li(`<span class="t"><b>${E(f.name)}</b><br><span class="small">${E(f.address)}${f.place ? " · " + E(f.place) : ""}${f.hours ? " · " + E(f.hours) : ""}</span></span><span class="small mut">${f.km != null ? N(f.km, 1) + " km" : ""}</span>${f.phone ? `<a href="tel:${E(String(f.phone).replace(/\s/g, ""))}">📞</a>` : ""}${f.lat ? ext(gmap(f.lat, f.lng), "🗺") : ""}`)).join("") || empty()}</div>`));
+  const phRow = (f) => li(`<span class="t"><b>${E(f.name)}</b><br><span class="small">${E(f.address)}${f.place ? " · " + E(f.place) : ""}${f.hours ? " · " + E(f.hours) : ""}</span></span><span class="small mut">${f.km != null ? N(f.km, 1) + " km" : ""}</span>${f.phone ? `<a href="tel:${E(String(f.phone).replace(/\s/g, ""))}">📞</a>` : ""}${f.lat ? ext(gmap(f.lat, f.lng), "🗺") : ""}`);
+  const byKm = (l) => [...(l || [])].sort((a, b) => (a.km ?? 99) - (b.km ?? 99));
+  o.push(card("💊 Farmacie di turno · vicino a casa (37132)", `<p class="small mut">${E((ph && ph.now) || "")} · in ordine di distanza</p><div class="list scroll s2">${byKm(ph && ph.duty).slice(0, 10).map(phRow).join("") || empty()}</div>`));
+  o.push(card("💊 Farmacie di turno · dai tuoi (37131)", `<p class="small mut">in ordine di distanza</p><div class="list scroll s2">${byKm(ph2 && ph2.duty).slice(0, 10).map(phRow).join("") || empty()}</div>`));
   o.push(card("🚦 Semaforo antismog", `<div style="display:flex;align-items:center;gap:10px"><span class="dot" style="background:${col};width:16px;height:16px"></span><span class="big" style="font-size:20px">${E(s.level || "?")}</span><span class="mut small">${s.estimated ? "stima dai dati PM10" : "bollettino"}</span></div><p>${E(s.forUs || "")}</p><div class="list">${(s.cars || []).map((v) => li(`<span>${v.blocked ? "❌" : v.blocked === false ? "✅" : "❓"}</span><span class="t">${E(v.name)}</span><span class="mut small">${E(v.rule || "")}</span>`)).join("")}</div><p class="mut small">${E(s.hours || "")}</p>`));
   o.push(card("🚌 Al lavoro", workHtml(work, c)));
   o.push(card("♻️ Rifiuti", (wst.places || []).map((p) => (p.set ? `<p><b>${E(p.label)}</b>: ${p.week.map((d) => `${E(d.day)} <b>${E(d.what)}</b>`).join(" · ")}${p.tomorrow ? `<br><span class="warn">👉 Stasera fuori: <b>${E(p.tomorrow)}</b></span>` : ""}</p>` : `<p class="mut">${E(p.label)}: giorni non impostati</p>`)).join("") + `<p class="small mut">${E(wst.hint || "")}</p>`));
@@ -353,11 +358,13 @@ R.verona = async () => {
 // ---------- 🏥 Lavoro AOUI ----------
 let alboFilter = "";
 R.lavoro = async () => {
-  const [albo, work, city, w, nl, ns] = await Promise.all([get("albo", 600), get("work", 300), get("city", 120), weather(), news("Lavoro AOUI"), news("Sanità")]);
+  const [albo, work, city, w, nl, ns, na, nc] = await Promise.all([get("albo", 600), get("work", 300), get("city", 120), weather(), news("Lavoro AOUI"), news("Sanità"), news("AOUI Verona"), news("Contratto sanità")]);
   const items = ((albo && albo.items) || []).filter((x) => !alboFilter || x.tags.some((t) => t.includes(alboFilter)));
   const tags = ["Magazzino", "Operatori", "Concorsi", "Pensioni", "Contratto", "Borgo Trento"];
   const row = (x) => li(`<span class="t"><b>${E(x.kind === "Delibere" ? "Delibera" : x.kind === "Determine" ? "Determina" : x.kind)} n. ${E(x.n)}</b> <span class="small mut">del ${E(x.date)}</span> ${x.tags.map((t) => `<span class="chip">${E(t)}</span>`).join(" ")}<br>${E(x.title)}<br><span class="small mut">${E(x.office)} · in pubblicazione fino al ${E(x.to)}</span></span>${x.pdf ? ext(x.pdf, "📄 PDF") : ""}`);
   return card("🏥 Albo AOUI Verona · atti che ci riguardano", `<div class="tabs" style="margin-bottom:8px"><button data-af="" class="${!alboFilter ? "on" : ""}">Tutti</button>${tags.map((t) => `<button data-af="${t}" class="${alboFilter === t ? "on" : ""}">${t}</button>`).join("")}</div><div class="list scroll s2">${items.map(row).join("") || empty("Nessun atto rilevante in pubblicazione adesso")}</div><p class="small mut">Controllo alle 14 e alle 20 (ti avviso su Telegram delle novità) · ${albo ? albo.all + " atti in pubblicazione, aggiornato " + ago(albo.at) : ""} · ${ext("https://docs.aovr.veneto.it/pubblicazione.xml", "albo completo ↗")}</p>`, { cls: "full" }) +
+    card("🏥 Novità AOUI Verona e Borgo Trento", `<div class="scroll s2">${newsList(na && na.items, 15)}</div>`, { right: "<small>investimenti, reparti, personale</small>" }) +
+    card("📑 Contratto sanità, aumenti e scioperi", `<div class="scroll s2">${newsList(nc && nc.items, 15)}</div>`, { right: "<small>CCNL comparto</small>" }) +
     card("🚌 Al lavoro", workHtml(work, city)) + card("🌦 Meteo per il tragitto", commuteWxHtml(w)) +
     card("💼 Lavoro, contratto e AOUI", `<div class="scroll s2">${newsList(nl && nl.items, 15)}</div>`, { cls: "wide" }) + card("🩺 Sanità", `<div class="scroll s2">${newsList(ns && ns.items, 10)}</div>`) +
     card("📄 Ultimi atti pubblicati", `<div class="list scroll s2">${((albo && albo.latest) || []).map((x) => li(`<span class="t"><b>${E(x.kind === "Delibere" ? "Del." : "Det.")} ${E(x.n)}</b> <span class="small mut">${E(x.date)}</span><br><span class="small">${E(x.title).slice(0, 160)}</span></span>${x.pdf ? ext(x.pdf, "📄") : ""}`)).join("") || empty()}</div>`, { cls: "wide" });
@@ -454,7 +461,20 @@ R.meteo = async () => {
     const lv = (x) => (x == null ? ["mut", "–"] : x < 10 ? ["ok", "basso"] : x < 50 ? ["", "medio"] : x < 100 ? ["warn", "alto"] : ["bad", "molto alto"]);
     const pol = POLLEN.map(([k, n]) => [n, a[k]]);
     const any = pol.some(([, x]) => x > 1);
-    o.push(card("😷 Aria e pollini", `<div class="kpis">${kpi("Indice EU", N(v), v <= 40 ? "buona" : v <= 60 ? "discreta" : v <= 80 ? "scarsa" : "pessima", v <= 40 ? "ok" : v <= 60 ? "" : "warn")}${kpi("PM10", N(a.pm10), "µg/m³", a.pm10 > 50 ? "bad" : "")}${kpi("PM2.5", N(a.pm2_5), "µg/m³", a.pm2_5 > 25 ? "warn" : "")}${kpi("NO₂", N(a.nitrogen_dioxide), "µg/m³")}${kpi("Ozono", N(a.ozone), "µg/m³")}</div><h3>Pollini (granuli/m³)</h3>${any ? `<div class="kpis">${pol.map(([n, x]) => { const [cl, t] = lv(x); return kpi(n, N(x, 0), t, cl); }).join("")}</div>` : `<p class="small mut">Ora i pollini sono a zero: la stagione va da febbraio (ontano, betulla) a giugno (graminacee, olivo), l'ambrosia ad agosto-settembre.</p>`}`));
+    const pf = await extJson("pollenf", 3600, "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=45.44&longitude=11&hourly=grass_pollen,olive_pollen,birch_pollen,alder_pollen,mugwort_pollen,ragweed_pollen&forecast_days=4&timezone=Europe%2FRome");
+    let fc = "";
+    if (pf && pf.hourly && pf.hourly.time) {
+      const days = [...new Set(pf.hourly.time.map((t) => t.slice(0, 10)))];
+      const mx = (k, d) => Math.max(0, ...pf.hourly.time.map((t, i) => (t.startsWith(d) ? +pf.hourly[k][i] || 0 : 0)));
+      const rows = POLLEN.map(([k, n]) => [n, days.map((d) => mx(k, d))]).filter(([, v]) => v.some((x) => x >= 1));
+      const lvC = (x) => (x < 10 ? "ok" : x < 50 ? "" : x < 100 ? "warn" : "bad");
+      if (rows.length) {
+        const peaks = rows.map(([n, v]) => { const m = Math.max(...v), i = v.indexOf(m); return m >= 50 ? `${n}: picco ${i === 0 ? "oggi" : i === 1 ? "domani" : shortD(days[i])} (${N(m)})` : ""; }).filter(Boolean);
+        fc = `<h3>Previsione 4 giorni (massimo del giorno)</h3>${tbl(["Polline", ...days.map((d, i) => (i === 0 ? "oggi" : i === 1 ? "domani" : shortD(d)))], rows.map(([n, v]) => `<tr><td>${n}</td>${v.map((x) => `<td class="n ${lvC(x)}"><b>${N(x)}</b></td>`).join("")}</tr>`))}${peaks.length ? `<p class="warn small">⚠️ ${peaks.join(" · ")}: tieni a portata l'antistaminico, chiudi le finestre nelle ore calde, occhiali da sole e doccia la sera.</p>` : '<p class="ok small">Nessun picco forte nei prossimi giorni.</p>'}`;
+      } else fc = `<h3>Previsione 4 giorni</h3><p class="small mut">Nessun polline previsto nei prossimi 4 giorni.</p>`;
+    }
+    const cal = `<h3>Calendario a Verona</h3><div class="list small">${[["Ontano e nocciolo", "gen–mar"], ["Betulla", "mar–apr"], ["Graminacee", "apr–giu (picco maggio)"], ["Olivo", "mag–giu (Garda e colline)"], ["Parietaria", "mar–ott"], ["Ambrosia", "ago–set"]].map(([n, p]) => li(`<span class="t">${n}</span><span class="mut">${p}</span>`)).join("")}</div>`;
+    o.push(card("😷 Aria e pollini", `<div class="kpis">${kpi("Indice EU", N(v), v <= 40 ? "buona" : v <= 60 ? "discreta" : v <= 80 ? "scarsa" : "pessima", v <= 40 ? "ok" : v <= 60 ? "" : "warn")}${kpi("PM10", N(a.pm10), "µg/m³", a.pm10 > 50 ? "bad" : "")}${kpi("PM2.5", N(a.pm2_5), "µg/m³", a.pm2_5 > 25 ? "warn" : "")}${kpi("NO₂", N(a.nitrogen_dioxide), "µg/m³")}${kpi("Ozono", N(a.ozone), "µg/m³")}</div><h3>Pollini (granuli/m³)</h3>${any ? `<div class="kpis">${pol.map(([n, x]) => { const [cl, t] = lv(x); return kpi(n, N(x, 0), t, cl); }).join("")}</div>` : `<p class="small mut">Ora i pollini sono a zero.</p>`}${fc}${cal}`, { cls: "wide" }));
   }
   const tick = month >= 4 && month <= 10 ? (month === 5 || month === 6 || month === 9 ? 3 : 2) : month === 3 || month === 11 ? 1 : 0;
   const TL = [["ok", "Basso"], ["", "Medio"], ["warn", "Alto"], ["bad", "Molto alto"]];
@@ -568,6 +588,77 @@ R.social = async () => {
   const s = ((await get("social", 300)) || {}).list || [];
   return card("📸 I miei profili Instagram", `<div class="kpis">${s.map((x) => { const hs = x.hist || [], prev = hs.length > 1 ? hs[hs.length - 2].n : null; return kpi(`<a href="https://www.instagram.com/${encodeURIComponent(x.h)}/" target="_blank" rel="noopener noreferrer">@${E(x.h)}</a>`, x.followers != null ? N(x.followers) : "–", x.followers != null ? `follower${prev != null ? ` · <span class="${x.followers >= prev ? "ok" : "bad"}">${sgn(x.followers - prev, 0)}</span>` : ""} · ${ago(x.at)}` : "da aggiornare"); }).join("")}</div><p class="small mut">Instagram non permette di leggere i follower senza il tuo login, quindi per ora li aggiorni tu dal bot: <b>/follower thesingletracks 1520</b>. Se passiamo i profili a "professionale" e colleghiamo la Graph API di Meta, si aggiornano da soli.</p>`, { cls: "full" }) +
     s.filter((x) => (x.hist || []).length > 1).map((x) => card("@" + E(x.h), bars(x.hist.map((y) => y.n), x.hist.map((y) => String(y.d).slice(5)), 80, "var(--ok)"))).join("");
+};
+
+// ---------- 💶 Busta paga (solo pannello) ----------
+const CCNL = {
+  vigente: "CCNL Comparto Sanità 2022-2024 (firmato il 27/10/2025)",
+  prossimo: "CCNL 2025-2027: ipotesi firmata il 29/07/2026, via libera del Governo il 03/12/2026, manca la firma definitiva (poi aumenti e arretrati in busta)",
+  operatori: { 2026: 22594.14, 2027: 22896.54 }, // tabellare annuo lordo Area degli operatori (12 mensilità, 13ª a parte), ipotesi 2025-2027
+  ferie: 28, festivita: 4, permessiOre: 18,
+};
+const workDays = (from, to) => { let n = 0; for (let d = from; d <= to; d = addDays(d, 1)) { const w = new Date(d + "T12:00:00Z").getUTCDay(); if (w !== 0 && w !== 6) n++; if (n > 400) break; } return n; };
+let bustaSel = null;
+R.busta = async () => {
+  const [b, f] = await Promise.all([get("busta", 30), get("ferie", 30)]);
+  const list = (b && b.list) || [], fe = (f && f.list) || [];
+  const start = (b && b.start) || "2027-02-01";
+  const today = romeISO(), year = today.slice(0, 4);
+  const last = list.find((x) => x.mese === bustaSel) || list[list.length - 1];
+  const o = [];
+  o.push(card("📤 Carica la busta paga", `<p class="small">PDF o foto (anche screenshot). La leggo con l'AI e la metto in archivio mese per mese: resta solo nel nostro database privato.</p><div class="form"><input type="file" id="bfile" accept="application/pdf,image/*"><button class="pri" id="bup">Leggi la busta</button></div><p class="small" id="bmsg"></p>`));
+  // ferie e permessi
+  const yStart = start > year + "-01-01" ? start : year + "-01-01";
+  const monthsWorked = today < start ? 0 : Math.min(12, (+today.slice(0, 4) - +yStart.slice(0, 4)) * 12 + (+today.slice(5, 7) - +yStart.slice(5, 7)) + 1);
+  const used = (k) => fe.filter((x) => x.kind === k && x.from.startsWith(year)).reduce((a, x) => a + (k === "permesso" ? +x.hours || 0 : +x.days || workDays(x.from, x.to)), 0);
+  const fm = Math.floor((CCNL.ferie * monthsWorked) / 12 * 10) / 10, fsm = Math.floor((CCNL.festivita * monthsWorked) / 12 * 10) / 10;
+  const fu = used("ferie"), fsu = used("festivita"), pu = used("permesso");
+  o.push(card("🏖 Ferie e permessi " + year, `${today < start ? `<p class="small warn">Inizi il ${shortD(start)}: da lì le ferie maturano ${N(CCNL.ferie / 12, 2)} giorni al mese.</p>` : ""}<div class="kpis">${kpi("Ferie maturate", N(fm, 1) + " gg", `su ${CCNL.ferie} l'anno (settimana di 5 giorni)`)}${kpi("Ferie usate", N(fu) + " gg", "segnate qui sotto")}${kpi("Ferie residue", N(fm - fu, 1) + " gg", last && last.ferie && last.ferie.residue != null ? "in busta: " + N(last.ferie.residue, 1) + " gg" : "", fm - fu < 0 ? "bad" : "ok")}${kpi("Festività soppresse", N(fsm - fsu, 1) + " gg", `maturate ${N(fsm, 1)} su ${CCNL.festivita} · usate ${N(fsu)}`)}${kpi("Permessi personali", N(CCNL.permessiOre - pu) + " h", `su ${CCNL.permessiOre} ore l'anno · usate ${N(pu)}`)}</div>
+    <h3>Segna un'assenza</h3><div class="form"><input type="date" id="fd1" value="${today}"><input type="date" id="fd2" value="${today}"><select id="fk"><option value="ferie">Ferie</option><option value="festivita">Festività soppressa</option><option value="permesso">Permesso (ore)</option><option value="recupero">Recupero ore</option><option value="malattia">Malattia</option></select><input type="number" id="fh" placeholder="ore" style="width:70px"><button class="pri" id="fadd">Segna</button></div>
+    <div class="list scroll" style="margin-top:8px">${[...fe].reverse().filter((x) => x.from >= (+year - 1) + "-01-01").map((x) => li(`<span class="tm" style="min-width:150px">${shortD(x.from)}${x.to !== x.from ? " → " + shortD(x.to) : ""}</span><span class="t">${{ ferie: "🏖 Ferie", festivita: "🎉 Festività soppressa", permesso: "⏱ Permesso", recupero: "🔁 Recupero", malattia: "🤒 Malattia" }[x.kind] || E(x.kind)} ${x.kind === "permesso" ? N(x.hours) + " h" : workDays(x.from, x.to) + " gg"}</span><button class="x" data-fdel="${E(x.id)}">✕</button>`)).join("") || empty("Niente segnato")}</div>
+    <p class="small mut">Regole CCNL: 28 giorni di ferie (32 con settimana su 6 giorni) + 4 festività soppresse; le ferie non godute vanno fatte entro il primo semestre dell'anno dopo e non si pagano. Contano i giorni lavorativi, sabato e domenica esclusi.</p>`, { cls: "wide" }));
+  if (!list.length) {
+    o.push(card("💶 La tua busta", `<p>Appena arriva la prima busta (${shortD(start)} è il primo giorno, la busta di solito arriva a fine mese) caricala qui sopra: vedrai netto, lordo, tasse, contributi, indennità, straordinari, ferie residue e l'andamento mese per mese.</p><p class="small mut">Quello che leggo: profilo e area, tabellare, differenziali, indennità, turni/notti/festivi, straordinari, tredicesima, arretrati, IRPEF, addizionali, contributi, ferie e permessi residui.</p>`));
+  } else {
+    const L = last, tratt = (+L.lordo || 0) - (+L.netto || 0);
+    o.push(card(`💶 Busta di ${E(L.mese)}`, `<div class="tabs" style="margin-bottom:8px">${list.slice(-12).map((x) => `<button data-bm="${E(x.mese)}" class="${x.mese === L.mese ? "on" : ""}">${E(x.mese)}</button>`).join("")}</div><div class="kpis">${kpi("Netto", N(L.netto, 2) + " €", "in tasca", "ok")}${kpi("Lordo", N(L.lordo, 2) + " €")}${kpi("Trattenute", N(tratt, 2) + " €", L.lordo ? Math.round((tratt / L.lordo) * 100) + "% del lordo" : "")}${kpi("IRPEF", N(L.irpef, 2) + " €", L.addizionali ? "+ addizionali " + N(L.addizionali, 2) : "")}${kpi("Contributi", N(L.contributi, 2) + " €", "pensione e previdenza")}${kpi("Straordinari", N(L.straordinari && L.straordinari.ore) + " h", N(L.straordinari && L.straordinari.importo, 2) + " €")}${L.tredicesima ? kpi("Tredicesima", N(L.tredicesima, 2) + " €") : ""}${L.arretrati ? kpi("Arretrati", N(L.arretrati, 2) + " €", "", "ok") : ""}</div>
+      <p class="small mut">${[L.profilo, L.area, L.inquadramento, L.ore_settimanali ? L.ore_settimanali + " ore/sett." : "", L.data_assunzione ? "assunto il " + shortD(L.data_assunzione) : ""].filter(Boolean).map(E).join(" · ")}</p>
+      <div class="cols2"><div><h3>Competenze</h3>${tbl(["Voce", "n:€"], [["Stipendio tabellare", L.tabellare], ["Differenziali", L.differenziali], ...((L.indennita || []).map((x) => [x.voce, x.importo])), ["Turni, notti, festivi", L.turni_notti_festivi], ...((L.altre_competenze || []).map((x) => [x.voce, x.importo]))].filter(([, v]) => +v).map(([k, v]) => `<tr><td class="w">${E(k)}</td><td class="n">${N(v, 2)}</td></tr>`))}</div><div><h3>Trattenute</h3>${tbl(["Voce", "n:€"], (L.trattenute || []).filter((x) => +x.importo).map((x) => `<tr><td class="w">${E(x.voce)}</td><td class="n">${N(x.importo, 2)}</td></tr>`))}</div></div>
+      ${L.note ? `<p class="small">${E(L.note)}</p>` : ""}<p class="small mut">Letta dall'AI da "${E(L.file || "")}": se un numero è sbagliato dimmelo e lo correggo. <button class="x" data-bdel="${E(L.mese)}">elimina questa busta</button></p>`, { cls: "wide" }));
+    if (list.length > 1) o.push(card("📈 Netto mese per mese", bars(list.map((x) => x.netto), list.map((x) => x.mese.slice(2)), 100, "var(--ok)") + `<h3>Lordo</h3>` + bars(list.map((x) => x.lordo), list.map((x) => x.mese.slice(2)), 70)));
+  }
+  // contratto e previsione
+  const ratio = last && last.lordo && last.netto ? last.netto / last.lordo : null;
+  const base27 = CCNL.operatori[2027];
+  const yrs = [2027, 2028, 2029, 2030, 2031];
+  const est = (y) => (y <= 2027 ? CCNL.operatori[y] || base27 : base27 * Math.pow(1.018, y - 2027));
+  o.push(card("📑 Contratto e aumenti", `<div class="list">${li(`<span class="t"><b>In vigore</b><br><span class="small">${CCNL.vigente}</span></span>`)}${li(`<span class="t"><b>In arrivo</b><br><span class="small">${CCNL.prossimo}</span></span>`, "")}</div>
+    <h3>Area degli operatori (dove sta l'operatore tecnico specializzato)</h3>${tbl(["Anno", "n:Tabellare annuo", "n:Al mese (×12)", ratio ? "n:Netto stimato/mese" : "n:"], yrs.map((y) => `<tr><td>${y}${y > 2027 ? ' <span class="small mut">stima</span>' : ""}</td><td class="n">${N(est(y), 0)} €</td><td class="n">${N(est(y) / 12, 0)} €</td><td class="n">${ratio ? N((est(y) / 12) * ratio, 0) + " €" : ""}</td></tr>`))}
+    <p class="small mut">2026-2027 dalle tabelle dell'ipotesi CCNL 2025-2027; dal 2028 è una stima (+1,8% l'anno, come i rinnovi recenti) finché non esce il contratto 2028-2030. Il tabellare è solo la base: in busta si aggiungono tredicesima, indennità, turni, straordinari e i <b>differenziali economici di professionalità</b> (gli "scatti" nell'area: si ottengono con le selezioni aziendali, non in automatico). ${ratio ? "Il netto stimato usa il rapporto netto/lordo della tua ultima busta." : "Il netto stimato comparirà con la prima busta."}</p>`, { cls: "wide" }));
+  o.push(card("🧭 Come leggere la busta", `<div class="list small">${[["Tabellare", "lo stipendio base della tua area"], ["Differenziali economici", "gli scatti di professionalità già ottenuti"], ["Indennità", "voci fisse o legate a turni, reparto, disagio"], ["Straordinari", "ore oltre le 36 settimanali pagate o messe in banca ore"], ["IRPEF", "tasse nazionali; le addizionali sono regione e comune"], ["Contributi", "per la pensione (INPS ex INPDAP) e il TFS"], ["Arretrati", "differenze dovute quando un contratto viene firmato in ritardo"]].map(([k, v]) => li(`<span class="t"><b>${k}</b> · ${v}</span>`)).join("")}</div>`));
+  return o.join("");
+};
+async function uploadBusta() {
+  const f = $("bfile") && $("bfile").files[0]; if (!f) return alert("Scegli il file della busta");
+  if (f.size > 8 * 1024 * 1024) return alert("File troppo grande (max 8 MB)");
+  $("bmsg").textContent = "Leggo la busta, ci vuole qualche secondo…";
+  const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(f); });
+  try { const j = await api("/pc/api/busta", { name: f.name, type: f.type, data }); bustaSel = (j.list[j.list.length - 1] || {}).mese; bust("busta"); render(true); }
+  catch (e) { $("bmsg").textContent = "😕 " + e.message; }
+}
+
+// ---------- 🏔 UTMB ----------
+let uCat = "general", uSex = "H";
+R.utmb = async () => {
+  const u = (await get("utmb", 1800)) || {};
+  const me = u.me || {}, rk = u.ranking || {};
+  const cats = [["general", "Generale"], ["20k", "20K"], ["50k", "50K"], ["100k", "100K"], ["100m", "100M"], ["it", "Italia"]];
+  const lst = rk[uCat + "_" + uSex] || [];
+  const up = (u.races || []).filter((r) => !/conclus|finish|past/i.test(r.status || "")).slice(0, 30);
+  return card("🏔 Il mio UTMB Index" + (me.name ? " · " + E(me.name) : ""), me.index ? `<div class="kpis">${Object.entries(me.index).map(([k, v]) => kpi(E(k === "general" ? "Generale" : k.toUpperCase()), v == null ? "–" : N(v), v == null ? "nessuna gara" : "")).join("")}</div>${me.link ? `<p class="small">${ext(me.link, "Il mio profilo UTMB ↗")}</p>` : ""}` : empty("Profilo non collegato"), { cls: "full", right: u.live ? ext(u.live, "🔴 Live") : "" }) +
+    card("🏆 Classifiche UTMB Index", `<div class="tabs" style="margin-bottom:6px">${cats.map(([k, n]) => `<button data-uc="${k}" class="${k === uCat ? "on" : ""}">${n}</button>`).join("")}</div><div class="tabs" style="margin-bottom:8px"><button data-us="H" class="${uSex === "H" ? "on" : ""}">Uomini</button><button data-us="F" class="${uSex === "F" ? "on" : ""}">Donne</button></div><div class="scroll s2">${tbl(["#", "Atleta", "n:Index", "Naz."], lst.map((a) => `<tr class="${/ita/i.test(a.nat) ? "us" : ""}"><td>${a.rank}</td><td>${ext(a.uri, E(a.name))}</td><td class="n"><b>${N(a.index)}</b></td><td>${E(a.nat)}</td></tr>`))}</div>`, { cls: "wide" }) +
+    card("🗓 Gare UTMB World Series", `<div class="list scroll s2">${up.map((r) => li(`<span class="tm" style="min-width:100px">${E(r.date)}</span><span class="t"><b>${E(r.name)}</b><br><span class="small mut">${E(r.place)}${r.km ? " · " + N(r.km) + " km" : ""}${r.elev ? " · " + N(r.elev) + " m D+" : ""}${r.status ? " · " + E(r.status) : ""}</span></span>`)).join("") || empty()}</div>`) +
+    card("📰 Notizie UTMB e trail", `<div class="scroll s2">${newsList(u.news, 15)}</div>`);
 };
 
 // ---------- 🛡 Cyber ----------
@@ -803,6 +894,13 @@ document.addEventListener("click", async (e) => {
     if (d.nt) { nTopic = d.nt; render(true); return; }
     if (d.af !== undefined && t.closest(".tabs")) { alboFilter = d.af; render(true); return; }
     if (d.gm) { game = d.gm; render(true); return; }
+    if (d.uc) { uCat = d.uc; render(true); return; }
+    if (d.us) { uSex = d.us; render(true); return; }
+    if (d.bm) { bustaSel = d.bm; render(true); return; }
+    if (d.bdel) { if (!confirm("Eliminare la busta di " + d.bdel + "?")) return; await api("/pc/api/busta", { del: d.bdel }); bust("busta"); render(true); return; }
+    if (d.fdel) { await api("/pc/api/ferie", { del: d.fdel }); bust("ferie"); render(true); return; }
+    if (t.id === "bup") { await uploadBusta(); return; }
+    if (t.id === "fadd") { const k = $("fk").value; await api("/pc/api/ferie", { add: { from: $("fd1").value, to: $("fd2").value || $("fd1").value, kind: k, hours: +$("fh").value || 0 } }); bust("ferie"); render(true); return; }
     if (d.k) { G.keys[d.k] = true; if (G.k) G.k(d.k); setTimeout(() => (G.keys[d.k] = false), 180); return; }
     if (d.p) { $("st").value = d.p; $("saveShift").click(); return; }
     if (d.del) { await api("/pc/api/cal", { op: "setShift", date: d.del, text: "" }); bust("calendar"); render(true); return; }

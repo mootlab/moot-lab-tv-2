@@ -418,7 +418,8 @@ public class HomeScreen extends Screen {
         String d = days[c.get(Calendar.DAY_OF_WEEK)];
         date.setText(Character.toUpperCase(d.charAt(0)) + d.substring(1) + " " + c.get(Calendar.DAY_OF_MONTH) + " " + months[c.get(Calendar.MONTH)] + " " + c.get(Calendar.YEAR));
         festive.update();
-        String cd = Feste.next(c);
+        String cd = FestiveView.voteText(c);
+        if (cd.isEmpty()) cd = Feste.next(c);
         if (!cd.contentEquals(countdown.getText())) countdown.setText(cd);
         long checked = 0;
         try { checked = Long.parseLong(Prefs.str("upd_checked", "0")); } catch (Exception ignored) { }
@@ -440,6 +441,10 @@ public class HomeScreen extends Screen {
             java.util.List<String> lr = new java.util.ArrayList<>();
             if (rr != null) for (int i = 0; i < rr.length(); i++) lr.add(rr.optString(i));
             FestiveView.setRings(lr);
+            org.json.JSONArray vv = o.optJSONArray("votes");
+            java.util.List<String[]> lv = new java.util.ArrayList<>();
+            for (int i = 0; vv != null && i < vv.length(); i++) { org.json.JSONObject x = vv.optJSONObject(i); if (x != null) lv.add(new String[]{x.optString("date"), x.optString("name")}); }
+            FestiveView.setVotes(lv);
             if (festive != null) festive.update();
         });
         long now = System.currentTimeMillis();

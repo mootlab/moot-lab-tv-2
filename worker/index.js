@@ -306,9 +306,10 @@ const worker = {
       // torte di compleanno della famiglia (giorni "MM-GG", nel KV "torte"): la home le disegna accanto all'orologio
       const cakes = (await env.KV.get("torte", "json")) || [];
       const rings = (await env.KV.get("fedi", "json")) || []; // anniversario di matrimonio: due fedi accanto all'orologio
-      if (env.FAMILY) return json({ at: Date.now(), birthdays: cal.birthdays || [], events: (cal.events || []).filter((e) => e && e.family !== false), shifts: cal.shifts || {}, deadlines: [], cakes, rings });
+      const votes = (await env.KV.get("voti", "json")) || []; // elezioni: conto alla rovescia sulla TV dalla settimana prima
+      if (env.FAMILY) return json({ at: Date.now(), birthdays: cal.birthdays || [], events: (cal.events || []).filter((e) => e && e.family !== false), shifts: cal.shifts || {}, deadlines: [], cakes, rings, votes });
       const dl = (await env.KV.get("deadlines", "json")) || [];
-      return json({ at: Date.now(), ...cal, cakes, rings, deadlines: enrichDeadlines(dl).map((d) => ({ title: d.title, date: d.date, next: d.next || d.date, days: d.days, group: d.group || "" })) });
+      return json({ at: Date.now(), ...cal, cakes, rings, votes, deadlines: enrichDeadlines(dl).map((d) => ({ title: d.title, date: d.date, next: d.next || d.date, days: d.days, group: d.group || "" })) });
     }
 
     // ---- app iPhone (MOOT News): service worker, lettore, notifiche, bot Telegram
