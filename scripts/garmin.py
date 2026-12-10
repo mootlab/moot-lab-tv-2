@@ -123,7 +123,9 @@ def main():
             "load": a.get("activityTrainingLoad"), "z": [round((a.get(f"hrTimeInZone_{z}") or 0) / 60, 1) for z in range(1, 6)]}.items() if v not in (None, "", 0)}
 
     # profilo, VO2max, età fitness, stato allenamento
-    prof = g(safe(api.get_userprofile_settings), "userData") or {}
+    prof = g(safe(api.get_userprofile_settings), "userData") or g(safe(api.get_user_profile), "userData") or {}
+    if not prof.get("height"):
+        prof = {**prof, **(g(safe(api.get_user_profile), "userData") or {})}
     t = today.isoformat()
     mm = safe(api.get_max_metrics, t)
     mm = mm[0] if isinstance(mm, list) and mm else (mm or {})
@@ -137,7 +139,7 @@ def main():
         b = datetime.date.fromisoformat(birth[:10])
         age = today.year - b.year - ((today.month, today.day) < (b.month, b.day))
     profile = {k: v for k, v in {
-        "age": age, "sex": prof.get("gender"), "heightCm": prof.get("height"),
+        "age": age, "sex": prof.get("gender"), "heightCm": round(prof["height"]) if prof.get("height") else (old.get("profile") or {}).get("heightCm"),
         "vo2": g(mm, "generic", "vo2MaxPreciseValue") or g(mm, "generic", "vo2MaxValue") or prof.get("vo2MaxRunning"),
         "vo2Bike": g(mm, "cycling", "vo2MaxValue"),
         "fitnessAge": fa.get("fitnessAge"), "lthr": prof.get("lactateThresholdHeartRate"),
