@@ -1,0 +1,30 @@
+name: Salute (Garmin Connect)
+
+on:
+  schedule:
+    - cron: "12 6 * * *"
+    - cron: "42 12 * * *"
+    - cron: "37 19 * * *"
+  workflow_dispatch:
+
+concurrency: garmin
+
+jobs:
+  garmin:
+    runs-on: ubuntu-latest
+    env:
+      APP_KEY: ${{ secrets.APP_KEY }}
+      GARMIN_EMAIL: ${{ secrets.GARMIN_EMAIL }}
+      GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dati di salute da Garmin (solo conteggi nei log)
+        if: env.GARMIN_EMAIL != '' && env.APP_KEY != ''
+        run: |
+          pip install -q garminconnect > /dev/null 2>&1
+          python3 scripts/garmin.py garmin.json
+          if [ -s garmin.json ]; then python3 scripts/d1_put.py garmin_ext garmin.json; fi
+          rm -f garmin.json

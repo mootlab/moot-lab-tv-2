@@ -4,6 +4,7 @@
 
 import { romeParts, cityApi, trainsApi } from "./city.js";
 import { getSchool, schoolSummary, readSchoolPhoto } from "./school.js";
+import { healthApi, healthLine } from "./health.js";
 
 const h = (s) => String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 const WD = ["", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
@@ -33,6 +34,8 @@ export const BOT_COMMANDS = [
   { command: "app", description: "Link dell'app MOOT per telefono e TV" },
   { command: "pc", description: "Pannello di controllo per il PC" },
   { command: "follower", description: "Aggiorna follower: /follower thesingletracks 1520" },
+  { command: "salute", description: "Come sto: HRV, battiti, sonno, recupero, consigli" },
+  { command: "recupero", description: "Segna un fermo (intervento, infortunio): /recupero 03/12" },
   { command: "scuola", description: "Scuola di Edo: menù di oggi e domani, chiusure" },
   { command: "voto", description: "Data elezioni: /voto 24/05/2027 comunali Verona" },
   { command: "escipc", description: "Butta fuori tutti i PC dal pannello" },
@@ -40,7 +43,7 @@ export const BOT_COMMANDS = [
   { command: "codice", description: "Sigla del foglio turni: /codice M 7-14" },
   { command: "buongiorno", description: "Messaggio delle 6:30 on/off" },
 ];
-export const BOT_COMMANDS_VER = "9";
+export const BOT_COMMANDS_VER = "10";
 export const BOT_HOOK_VER = "3";
 
 const MENU = { inline_keyboard: [
@@ -170,6 +173,10 @@ export async function briefing(env, auto = false) {
   }
   if (city.rain && city.rain.day === today && city.rain.prob >= 50) { out.push(`🌧 <b>Pioggia tra le 6 e le 8</b> (${city.rain.prob}%): esci 5-10 minuti prima.`); useful = true; }
 
+  // salute (Garmin)
+  const H = await healthApi(env).catch(() => null);
+  if (H && !H.empty) sec("❤️ <b>Salute</b> · " + healthLine(H));
+
   // 2. smog
   const sm = city.smog;
   if (sm && sm.season && p.wd <= 5) {
@@ -271,6 +278,19 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
   const today = p.iso;
   const arg = raw.replace(/^\/?\S+\s*/, "").trim();
 
+  if (cmd === "salute") {
+    const H = await healthApi(env);
+    if (H.empty) return send(env, "❤️ Non ho ancora dati Garmin: servono i secrets GARMIN_EMAIL e GARMIN_PASSWORD su GitHub, poi al primo giro scarico 3 mesi di storico."), true;
+    return send(env, `❤️ <b>Salute</b> · ${h(H.verdict.title)}\n${h(H.verdict.text)}\n<i>${h(H.verdict.why.join(" · "))}</i>\n\n${healthLine(H)}\n\n` + H.tips.slice(0, 4).map((t) => `${t.icon} <b>${h(t.title)}</b>\n${h(t.text)}`).join("\n\n") + "\n\nGrafici e storico: pannello → ❤️ Salute."), true;
+  }
+  if (cmd === "recupero") {
+    if (/^(fine|stop|off|-)$/i.test(arg)) { await env.KV.delete("recupero"); return send(env, "✅ Modalità recupero chiusa."), true; }
+    const d = parseDate(arg, today);
+    if (!d) return send(env, "Es. /recupero 03/12 intervento (giorno del fermo). Per chiudere: /recupero fine"), true;
+    const prev = (await env.KV.get("recupero", "json")) || {};
+    await env.KV.put("recupero", JSON.stringify({ ...prev, date: d.iso, label: (d.rest || "intervento").trim().slice(0, 40) }));
+    return send(env, `🩹 Recupero dal <b>${nice(d.iso)}</b>: confronto HRV, battiti e sonno di adesso col mese prima e ti dico come procede.`), true;
+  }
   if (cmd === "scuola") {
     const sc = await getSchool(env);
     if (!sc) return send(env, "🏫 Mandami la foto del menù (didascalia \"menu\") e del calendario scolastico (didascalia \"scuola\")."), true;

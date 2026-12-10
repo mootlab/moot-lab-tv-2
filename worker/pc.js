@@ -1,3 +1,4 @@
+import { healthApi } from "./health.js";
 import { getSchool, schoolSummary } from "./school.js";
 // Pannello di controllo per il PC: /pc
 // Accesso: codice a 6 cifre mandato sul Telegram di Cri (valido 5 minuti, 5 tentativi), poi cookie di sessione
@@ -209,6 +210,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/gear") return json({ list: (await env.KV.get("gear", "json")) || [] });
   if (p === "/pc/api/busta") { try { return json(await bustaApi(env, req)); } catch (e) { return json({ error: String(e.message || e) }, 400); } }
   if (p === "/pc/api/ferie") return json(await ferieApi(env, req));
+  if (p === "/pc/api/salute") return json(await healthApi(env));
   if (p === "/pc/api/scuola") return json(schoolSummary(await getSchool(env)) || {});
   if (p === "/pc/api/voti") return json({ list: (await env.KV.get("voti", "json")) || [] });
   if (p === "/pc/api/fedi") return json({ list: (await env.KV.get("fedi", "json")) || [] });

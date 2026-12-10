@@ -235,6 +235,17 @@ public class RunScreen extends Screen {
         LinearLayout.LayoutParams vlp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         vlp.topMargin = dp(6);
         body.addView(vb, vlp);
+        // salute da Garmin: HRV, battiti, sonno, recupero
+        LinearLayout hb = Ui.row(a);
+        hb.setPadding(dp(12), dp(8), dp(12), dp(8));
+        Ui.focusable(hb, 12, 0xFF3A1E26);
+        hb.addView(Ui.bold(a, "❤️  Salute", 14, Ui.TEXT));
+        hb.addView(Ui.text(a, "   HRV, battiti, sonno, stress, peso, recupero e consigli", 11, Ui.MUTED), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        hb.addView(Ui.text(a, "  Apri ›", 12, Ui.ACCENT));
+        hb.setOnClickListener(x -> a.open(new HealthScreen(a)));
+        LinearLayout.LayoutParams hlp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.topMargin = dp(6);
+        body.addView(hb, hlp);
 
         // equilibrio degli allenamenti nelle ultime 4 settimane
         JSONObject mix = s.optJSONObject("runMix");
