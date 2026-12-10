@@ -1003,11 +1003,26 @@ R.benzina = async () => {
   return card("⛽ Prezzi medi a Verona", `<div class="kpis">${Object.entries(pr.fuel).map(([k, v]) => kpi(E(k), N(v.self, 3) + " €", `servito ${N(v.servito, 3)} · minimo <span class="ok">${N(v.min, 3)}</span> · ${N(v.n)} impianti`)).join("")}</div>`, { cls: "full" }) +
     Object.entries(pr.fuel).map(([k, v]) => card("⛽ " + E(k), `<h3>Più vicini</h3><div class="list">${(v.near || []).map((x) => li(`<span class="tm">${N(x.price, 3)}</span><span class="t">${E(x.name)}<br><span class="small mut">${E(x.addr)} · ${E(x.city)}</span></span><span class="small mut">${N(x.km, 1)} km</span>`)).join("") || empty()}</div><h3>Più economici in provincia</h3><div class="list">${(v.cheapest || []).map((x) => li(`<span class="tm ok">${N(x.price, 3)}</span><span class="t">${E(x.name)}<br><span class="small mut">${E(x.addr)} · ${E(x.city)}</span></span>`)).join("") || empty()}</div>`)).join("");
 };
+// acqua: ultima bolletta, voci, costo al m³ e stima annua (calcolati dalle bollette salvate)
+function waterCard(w) {
+  if (!w || !(w.bills || []).length) return "";
+  const b = w.bills[w.bills.length - 1];
+  const gross = b.items.filter(([k, v]) => v > 0 && !/^IVA/.test(k)).reduce((s2, [, v]) => s2 + v, 0) * (1 + (w.vat || 0.1));
+  const days = (Date.parse(b.to) - Date.parse(b.from)) / 864e5 + 1;
+  const perMc = gross / b.mc, perYear = (w.avgYear || (b.mc / days) * 365) * perMc;
+  const perDayL = (b.mc * 1000) / days;
+  const fixed = (b.items.find(([k]) => /fissa/i.test(k)) || [0, 0])[1] * (1 + (w.vat || 0.1));
+  const R2 = w.readings || [];
+  return card("💧 Acqua · " + E(w.supplier), `<div class="kpis">${kpi("Ultima bolletta", N(b.amount, 2) + " €", `${b.paid ? '<span class="ok">✔ pagata</span>' : '<span class="warn">da pagare</span>'} · scadenza ${shortD(b.due)} · ${E(b.type)}`, b.paid ? "ok" : "warn")}${kpi("Consumo del periodo", b.mc + " m³", `${shortD(b.from)} → ${shortD(b.to)} · ${Math.round(days)} giorni`)}${kpi("Al giorno", N(perDayL) + " litri", w.people ? `${N(perDayL / w.people)} litri a testa (${w.people} persone)` : "")}${kpi("Costo vero al m³", N(perMc, 2) + " €", "tutto compreso: servizi, quota fissa e IVA")}${kpi("Stima annua", "~" + N(perYear) + " €", `~${N(perYear / 12)} €/mese · consumo medio ${w.avgYear || "–"} m³/anno`)}</div>
+    <div class="cols2"><div><h3>Voci della bolletta</h3>${tbl(["Voce", "n:€"], b.items.map(([k, v]) => `<tr><td>${E(k)}</td><td class="n ${v < 0 ? "ok" : ""}">${N(v, 2)}</td></tr>`).concat([`<tr><td><b>Totale da pagare</b></td><td class="n"><b>${N(b.amount, 2)}</b></td></tr>`]))}<p class="small mut">Il costo del periodo senza gli acconti è ${N(gross, 2)} €: ${N(gross - fixed, 2)} € legati ai metri cubi (acquedotto, fognatura, depurazione, perequazione) e ${N(fixed, 2)} € di quota fissa.</p></div>
+    <div><h3>Letture del contatore</h3>${tbl(["Data", "n:m³", "Tipo"], R2.map((r) => `<tr><td>${shortD(r.date)}</td><td class="n">${r.mc}</td><td class="small">${E(r.kind)}</td></tr>`))}<p class="small mut">Manda al bot la foto di ogni nuova bolletta (o del contatore) e aggiorno consumi e costi.</p></div></div>`, { cls: "full" });
+}
 R.bollette = async () => {
   const en = await get("energy", 3600);
   if (!en) return card("💡 Bollette", empty("Non disponibile"));
   const m = en.mine || {};
-  return card("💡 Le mie tariffe", `<div class="kpis">${m.power ? kpi("Luce · " + E(m.power.supplier), N(m.power.price, 4) + " " + E(m.power.unit), `${E(m.power.offer)} · quota fissa ${N(m.power.fee)} €/mese · ${N(m.power.kwhYear)} kWh/anno`) : ""}${m.gas ? kpi("Gas · " + E(m.gas.supplier), N(m.gas.price, 4) + " " + E(m.gas.unit), `${E(m.gas.offer)} · quota fissa ${N(m.gas.fee)} €/mese · ${N(m.gas.smcYear)} Smc/anno`) : ""}${m.water ? kpi("Acqua · " + E(m.water.supplier), "", E(m.water.note)) : ""}</div>`, { cls: "full" }) +
+  return card("💡 Le mie tariffe", `<div class="kpis">${m.power ? kpi("Luce · " + E(m.power.supplier), N(m.power.price, 4) + " " + E(m.power.unit), `${E(m.power.offer)} · quota fissa ${N(m.power.fee)} €/mese · ${N(m.power.kwhYear)} kWh/anno`) : ""}${m.gas ? kpi("Gas · " + E(m.gas.supplier), N(m.gas.price, 4) + " " + E(m.gas.unit), `${E(m.gas.offer)} · quota fissa ${N(m.gas.fee)} €/mese · ${N(m.gas.smcYear)} Smc/anno`) : ""}${m.water ? kpi("Acqua · " + E(m.water.supplier), m.water.bills ? N(m.water.bills[m.water.bills.length - 1].amount, 2) + " €" : "", E(m.water.note)) : ""}</div>`, { cls: "full" }) +
+    waterCard(m.water) +
     card("📊 Mercato all'ingrosso", `<div class="kpis">${en.power ? kpi("Luce (PUN)", N(en.power.avg30, 4), E(en.power.unit) + " · media 30 gg · ultime 24h " + N(en.power.last24, 4)) : ""}${en.ttf ? kpi(E(en.ttf.name), N(en.ttf.value, 2), `${E(en.ttf.unit)} · ${E(en.ttf.date)}${en.ttf.prev ? ` · <span class="${en.ttf.value > en.ttf.prev ? "bad" : "ok"}">${sgn(pct(en.ttf.value, en.ttf.prev), 0)}%</span>` : ""}`) : ""}</div><p class="small mut">${E((en.ttf && en.ttf.note) || "")}</p>`) +
     card("🧾 Costi di casa", `<div class="list">${(en.costs || []).map((x) => li(`<span class="t">${E(x.name)}<br><span class="small mut">${E(x.note || "")} · ${E(x.date)}</span></span><span class="tm">${N(x.value, 2)} <span class="small mut">${E(x.unit)}</span></span><span class="small ${x.value > x.prev ? "bad" : "ok"}">${x.prev ? sgn(pct(x.value, x.prev), 0) + "%" : ""}</span>`)).join("") || empty()}</div>`);
 };
