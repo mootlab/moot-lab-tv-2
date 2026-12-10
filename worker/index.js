@@ -6,6 +6,7 @@ import { morningBriefing, reminderTick, siteWeekly } from "./bot.js";
 import { getSchool, schoolSummary } from "./school.js";
 import { healthApi } from "./health.js";
 import { myShifts } from "./myshifts.js";
+import { MENUS } from "./pizzemenu.js";
 import { urgentAlerts } from "./urgent.js";
 import { pcHandle, pcWarm } from "./pc.js";
 import { alboTick } from "./aovr.js";
@@ -277,7 +278,9 @@ const worker = {
     }
     if (url.pathname === "/api/pizze") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
-      return json((await env.KV.get("pizze", "json")) || { list: [] });
+      const pz = (await env.KV.get("pizze", "json")) || { list: [] };
+      for (const x of pz.list || []) if (MENUS[x.name]) x.menu = MENUS[x.name];
+      return json(pz);
     }
 
     if (url.pathname === "/api/air") {

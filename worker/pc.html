@@ -822,10 +822,22 @@ R.bici = async () => {
 
 // ---------- 🍳 Cucina ----------
 const recipe = (r, safe) => `<details class="rec"><summary>${E(r.title)} ${r.milk === "no" && r.egg === "no" ? '<span class="ok small">senza latte e uova</span>' : r.milk === "si" || r.egg === "si" ? `<span class="bad small">${r.milk === "si" ? "latte " : ""}${r.egg === "si" ? "uova" : ""}</span>` : '<span class="warn small">da controllare</span>'}</summary><p class="small mut">${[r.category, r.time ? r.time + " min" : "", r.serves ? E(r.serves) + " persone" : "", r.difficulty, r.source].filter(Boolean).map(E).join(" · ")}</p>${r.img ? `<img src="${U(r.img)}" alt="" style="width:100%;border-radius:8px" loading="lazy" referrerpolicy="no-referrer">` : ""}<h3>Ingredienti</h3><ul class="small">${(r.ingredients || []).map((i) => `<li class="${i.milk === "si" || i.egg === "si" ? "bad" : i.milk === "forse" || i.egg === "forse" ? "warn" : ""}">${E(i.t || i)}</li>`).join("")}</ul><h3>Preparazione</h3><ol class="small">${(r.steps || []).map((x) => `<li>${E(x.text || x)}${x.tip ? `<br><span class="mut">💡 ${E(x.tip)}</span>` : ""}</li>`).join("")}</ol>${r.note ? `<p class="small">${E(r.note)}</p>` : ""}${r.link ? `<p class="small">${ext(r.link, "Ricetta originale ↗")}</p>` : ""}</details>`;
+let pzSel = 0, pzQ = "";
+const pzMark = (ing) => (/uov|carbonara/i.test(ing) ? ' <span title="contiene uovo">🥚</span>' : "") + (/\bgrana\b|parmigian|padano/i.test(ing) ? ' <span class="small mut" title="Grana e Parmigiano: lisozima da uovo">G</span>' : "");
+function pizzeCard(pz) {
+  const L = (pz && pz.list) || [];
+  if (!L.length) return "";
+  const p = L[Math.min(pzSel, L.length - 1)];
+  const q = pzQ.trim().toLowerCase();
+  const head = `<div class="tabs" style="margin-bottom:8px">${L.map((x, i) => `<button data-pz="${i}" class="${i === pzSel ? "on" : ""}">${E(x.name)}${x.menu ? " 📋" : ""}</button>`).join("")}</div>`;
+  const info = `<p><b>${(p.phones || []).map((t) => `<a href="tel:${E(t.replace(/\s/g, ""))}">📞 ${E(t)}</a>`).join(" · ") || "numero sul sito"}</b><br><span class="small">${E(p.address)} · 🕘 ${E(p.hours)}</span><br><span class="small">🛵 ${E(p.delivery || "")}</span>${p.lf ? `<br><span class="small" style="color:#7dd3fc">🥛 ${E(p.lf)}</span>` : ""}${p.web ? `<br>${ext(p.web, "Sito ↗")}` : ""}</p>`;
+  const menu = p.menu ? `<input id="pzq" placeholder="🔍 cerca una pizza o un ingrediente (es. bresaola, senza mozzarella…)" value="${E(pzQ)}" style="width:100%;margin:6px 0">` + p.menu.map((sec) => { const it = sec.items; return it.length ? `<h3>${E(sec.s)}</h3>${tbl(["Pizza", "Ingredienti", "n:€"], it.map((x) => `<tr data-pzt="${E((x[0] + " " + x[2]).toLowerCase())}"><td><b>${E(x[0])}</b>${pzMark(x[2] + " " + x[0])}</td><td class="small">${E(x[2])}</td><td class="n">${E(x[1])}</td></tr>`))}${sec.note ? `<p class="small mut">${E(sec.note)}</p>` : ""}` : ""; }).join("") + `<p class="small mut">🥚 = contiene uovo · G = grana/parmigiano (lisozima da uovo). La mozzarella senza lattosio va chiesta al telefono.</p>` : `<p class="small mut">Menù non ancora caricato: mandami la foto del volantino.</p>`;
+  return card("🍕 Pizzerie e menù", head + info + `<div class="scroll s2" style="max-height:620px">${menu}</div>`, { cls: "wide" });
+}
 R.cucina = async () => {
-  const [k, n] = await Promise.all([get("kitchen", 1800), news("Cucina")]);
+  const [k, n, pz] = await Promise.all([get("kitchen", 1800), news("Cucina"), get("pizze", 3600)]);
   const x = k || {};
-  return card("🥗 Le mie ricette senza latte e uova", `<div class="list scroll s2">${(x.safe || []).map((r) => recipe(r, true)).join("") || empty()}</div>`) +
+  return pizzeCard(pz) + card("🥗 Le mie ricette senza latte e uova", `<div class="list scroll s2">${(x.safe || []).map((r) => recipe(r, true)).join("") || empty()}</div>`) +
     ((x.mine || []).length ? card("📒 Ricette salvate", `<div class="list scroll s2">${x.mine.map((r) => recipe(r)).join("")}</div>`) : "") +
     card("🍽 Idee di oggi", `<div class="list scroll s2">${(x.daily || []).map((r) => recipe(r)).join("") || empty()}</div>`) +
     card("📰 Cucina", `<div class="scroll s2">${newsList(n && n.items, 12)}</div>`);
@@ -945,6 +957,13 @@ function startGame() {
 }
 addEventListener("keydown", (e) => { if (page !== "giochi" || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName)) return; if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) e.preventDefault(); G.keys[e.key] = true; if (G.k) G.k(e.key); });
 addEventListener("keyup", (e) => { G.keys[e.key] = false; });
+// ricerca nel menù della pizzeria: filtra le righe senza ridisegnare la pagina
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "pzq") return;
+  pzQ = e.target.value; const q = pzQ.trim().toLowerCase().replace(/^senza\s+/, "");
+  const neg = /^senza\s+/i.test(pzQ.trim());
+  document.querySelectorAll("tr[data-pzt]").forEach((r) => { const has = !q || r.dataset.pzt.includes(q); r.style.display = (neg ? !has : has) ? "" : "none"; });
+});
 
 // ---------- 🎮 Gaming ----------
 let gTab = null;
@@ -1017,6 +1036,7 @@ document.addEventListener("click", async (e) => {
     if (d.af !== undefined && t.closest(".tabs")) { alboFilter = d.af; render(true); return; }
     if (d.gm) { game = d.gm; render(true); return; }
     if (d.scv) { scView = d.scv; render(true); return; }
+    if (d.pz !== undefined && t.closest(".tabs")) { pzSel = +d.pz; pzQ = ""; render(true); return; }
     if (d.uc) { uCat = d.uc; render(true); return; }
     if (d.us) { uSex = d.us; render(true); return; }
     if (d.bm) { bustaSel = d.bm; render(true); return; }

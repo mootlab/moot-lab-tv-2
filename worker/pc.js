@@ -21,7 +21,7 @@ const h = (s) => String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": 
 
 // API del Worker che il pannello può leggere (solo lettura, con la chiave aggiunta qui dentro)
 const READ = { state: "/api/state", city: "/api/city", trains: "/api/trains", calendar: "/api/calendar", data: "/api/data", air: "/api/air", hotflights: "/api/hotflights", news: "/api/news", pharmacies: "/api/pharmacies", sitehealth: "/api/sitehealth", visits: "/api/visits", status: "/api/status",
-  traffic: "/api/traffic", sports: "/api/sports", markets: "/api/markets", down: "/api/down", editorial: "/api/editorial", gaming: "/api/gaming", steam: "/api/steam", energy: "/api/energy", utmb: "/api/utmb", tornado: "/api/tornado", csservers: "/api/csservers", kitchen: "/api/kitchen", wine: "/api/wine", epg: "/api/epg" };
+  traffic: "/api/traffic", sports: "/api/sports", markets: "/api/markets", down: "/api/down", editorial: "/api/editorial", gaming: "/api/gaming", steam: "/api/steam", energy: "/api/energy", utmb: "/api/utmb", tornado: "/api/tornado", csservers: "/api/csservers", kitchen: "/api/kitchen", pizze: "/api/pizze", wine: "/api/wine", epg: "/api/epg" };
 
 // ---- Hellas (ESPN, come la TV): classifica, risultati, prossime partite
 async function espn(url, ttl) {

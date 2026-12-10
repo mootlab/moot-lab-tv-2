@@ -86,7 +86,7 @@ public class PizzaScreen extends Screen {
             rt.addView(Ui.bold(a, on == null ? "" : on ? "● aperta adesso" : "○ chiusa adesso", 11, on != null && on ? Ui.GREEN : Ui.FAINT));
             r.addView(rt);
             r.setOnFocusChangeListener((v, has) -> { if (has) show(p); });
-            r.setOnClickListener(v -> show(p));
+            r.setOnClickListener(v -> { if (p.optJSONArray("menu") != null) a.open(new PizzaMenuScreen(a, p)); else show(p); });
             LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, 0, 0, dp(6));
             list.addView(r, lp);
@@ -104,6 +104,12 @@ public class PizzaScreen extends Screen {
         detail.addView(Ui.text(a, "🕘 " + p.optString("hours"), 12, Ui.TEXT));
         if (!p.optString("delivery").isEmpty()) detail.addView(Ui.text(a, "🛵 " + p.optString("delivery"), 12, Ui.TEXT));
         if (!p.optString("lf").isEmpty()) detail.addView(Ui.text(a, "🥛 " + p.optString("lf"), 12, 0xFF7DD3FC));
+        if (p.optJSONArray("menu") != null) {
+            android.widget.TextView mb = Ui.chip(a, "📋 Apri il menù", v -> a.open(new PizzaMenuScreen(a, p)));
+            LinearLayout.LayoutParams ml = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ml.topMargin = dp(8);
+            detail.addView(mb, ml);
+        }
         String target = ph != null && ph.length() > 0 ? "tel:" + ph.optString(0).replaceAll("[^0-9+]", "") : p.optString("web");
         if (!target.isEmpty()) {
             ImageView qr = new ImageView(a);
