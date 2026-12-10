@@ -427,6 +427,24 @@ public class CalendarScreen extends Screen {
         side.addView(g);
         side.addView(Ui.space(a, 1, 8));
 
+        // i miei turni: riga piccola, oggi e i prossimi giorni
+        JSONObject mine = data.optJSONObject("mine");
+        JSONObject md = mine != null ? mine.optJSONObject("days") : null;
+        if (md != null && md.length() > 0) {
+            LinearLayout m = Ui.panel(a);
+            m.addView(Ui.text(a, "🧑‍🔧 I miei turni", 11, Ui.MUTED));
+            Calendar c2 = (Calendar) now.clone();
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 6; i++) {
+                JSONObject x = md.optJSONObject(key(c2));
+                if (x != null) sb.append(i == 0 ? "Oggi" : i == 1 ? "Domani" : Espn.date(c2)).append(": ").append(x.isNull("v") || x.optString("v").isEmpty() ? x.optString("off") : x.optString("v").replace("-", "–")).append(i < 5 ? "\n" : "");
+                c2.add(Calendar.DAY_OF_MONTH, 1);
+            }
+            m.addView(Ui.text(a, sb.toString(), 11, Ui.TEXT));
+            side.addView(m);
+            side.addView(Ui.space(a, 1, 8));
+        }
+
         // Giorno selezionato
         detail = Ui.panel(a);
         side.addView(detail);

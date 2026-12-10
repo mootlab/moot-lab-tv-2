@@ -21,6 +21,7 @@ public class SchoolScreen extends Screen {
     private View first;
     private boolean monthMode;
     private JSONObject last;
+    private java.util.List<Rss.Item> news;
     static final String[] GG = {"", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì"};
 
     public SchoolScreen(MainActivity a) { super(a); }
@@ -62,6 +63,7 @@ public class SchoolScreen extends Screen {
             last = o != null ? o.optJSONObject("school") : null;
             render(last);
         });
+        Backend.api("/api/news?topic=" + Net.enc("Scuola"), 30 * 60_000, (o, saved) -> { news = NewsScreen.fromJson(o); if (last != null) render(last); });
     }
 
     static String it(String d) { return d != null && d.length() == 10 ? Integer.parseInt(d.substring(8)) + "/" + Integer.parseInt(d.substring(5, 7)) : ""; }
@@ -134,6 +136,24 @@ public class SchoolScreen extends Screen {
             right.addView(Ui.space(a, 1, 6));
         }
         right.addView(Ui.text(a, "\nNuovo menù o calendario? Mandane la foto al bot: si aggiorna qui e sul pannello da solo.", 11, Ui.MUTED));
+        addNews();
+    }
+
+    private void addNews() {
+        right.addView(SportViews.section(a, "📰 Notizie sulla scuola"));
+        if (news == null) { right.addView(Ui.text(a, "Carico…", 11, Ui.MUTED)); return; }
+        if (news.isEmpty()) { right.addView(Ui.text(a, "Niente di nuovo", 11, Ui.MUTED)); return; }
+        for (int i = 0; i < Math.min(6, news.size()); i++) {
+            Rss.Item it = news.get(i);
+            LinearLayout r = Ui.col(a);
+            r.setPadding(dp(10), dp(6), dp(10), dp(6));
+            Ui.focusable(r, 10, Ui.SURFACE);
+            r.addView(Ui.lines(Ui.bold(a, it.title, 12, Ui.TEXT), 2));
+            r.addView(Ui.oneLine(Ui.text(a, it.source, 10, Ui.MUTED)));
+            r.setOnClickListener(v -> a.open(new ArticleScreen(a, it)));
+            right.addView(r);
+            right.addView(Ui.space(a, 1, 4));
+        }
     }
 
     private void renderMonth(JSONObject s) {

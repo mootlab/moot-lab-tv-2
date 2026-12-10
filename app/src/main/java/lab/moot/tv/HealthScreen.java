@@ -19,6 +19,8 @@ public class HealthScreen extends Screen {
     private LinearLayout left, right;
     private long loadedAt;
     private View first;
+    private JSONObject last;
+    private String detail;
 
     public HealthScreen(MainActivity a) { super(a); }
 
@@ -56,7 +58,8 @@ public class HealthScreen extends Screen {
         loadedAt = System.currentTimeMillis();
         Backend.api("/api/health", 10 * 60_000, (o, saved) -> {
             setUpdated(saved, o != null);
-            render(o);
+            last = o;
+            if (detail != null) showDetail(detail); else render(o);
         });
     }
 
@@ -66,8 +69,24 @@ public class HealthScreen extends Screen {
         return (v == Math.rint(v) ? String.valueOf((long) v) : String.format(java.util.Locale.ITALY, "%.1f", v)) + unit;
     }
 
-    private LinearLayout kpi(String k, String v, String sub, int col) {
+    private LinearLayout kpi(String k, String v, String sub, int col) { return kpi(k, v, sub, col, null); }
+
+    private static int rateColor(JSONObject r) {
+        String c = r != null ? r.optString("cls") : "";
+        return "ok".equals(c) ? Ui.GREEN : "warn".equals(c) ? Ui.YELLOW : "bad".equals(c) ? Ui.RED : Ui.MUTED;
+    }
+
+    /** riquadro di una misura: valore di oggi, pagella e media 7 giorni; cliccabile per il dettaglio */
+    private LinearLayout mk(String key, String label) {
+        JSONObject m = last != null && last.optJSONObject("metrics") != null ? last.optJSONObject("metrics").optJSONObject(key) : null;
+        if (m == null) return kpi(label, "–", "", Ui.TEXT);
+        JSONObject r = m.optJSONObject("rateToday"), r7 = m.optJSONObject("rate7");
+        return kpi(label + " ›", num(m, "today", " " + m.optString("unit")), (r != null ? r.optString("lbl") : "") + " · media 7 gg " + num(m, "avg7", "") + " (" + (r7 != null ? r7.optString("lbl") : "") + ")", rateColor(r), key);
+    }
+
+    private LinearLayout kpi(String k, String v, String sub, int col, String key) {
         LinearLayout c = Ui.panel(a);
+        if (key != null) { Ui.focusable(c, 12, Ui.SURFACE); c.setOnClickListener(x -> showDetail(key)); }
         c.setPadding(dp(12), dp(8), dp(12), dp(8));
         c.addView(Ui.oneLine(Ui.text(a, k, 11, Ui.MUTED)));
         c.addView(Ui.oneLine(Ui.bold(a, v, 20, col)));
@@ -83,6 +102,54 @@ public class HealthScreen extends Screen {
         }
         into.addView(r);
         into.addView(Ui.space(a, 1, 8));
+    }
+
+    private void showDetail(String key) {
+        JSONObject m = last != null && last.optJSONObject("metrics") != null ? last.optJSONObject("metrics").optJSONObject(key) : null;
+        if (m == null) return;
+        detail = key;
+        left.removeAllViews();
+        right.removeAllViews();
+        android.widget.TextView back = Ui.chip(a, "‹ Torna alla salute", x -> { detail = null; render(last); });
+        first = back;
+        left.addView(back);
+        left.addView(Ui.space(a, 1, 8));
+        left.addView(Ui.bold(a, "🔎 " + m.optString("name"), 22, Ui.TEXT));
+        String u = " " + m.optString("unit");
+        JSONObject rT = m.optJSONObject("rateToday"), r7 = m.optJSONObject("rate7"), r30 = m.optJSONObject("rate30");
+        row(left, kpi("Oggi", num(m, "today", u), rT != null ? rT.optString("lbl") : "", rateColor(rT)),
+            kpi("Media 7 giorni", num(m, "avg7", u), r7 != null ? r7.optString("lbl") : "", rateColor(r7)),
+            kpi("Media 30 giorni", num(m, "avg30", u), r30 != null ? r30.optString("lbl") : "", rateColor(r30)),
+            kpi("Media 3 mesi", num(m, "avg90", u), m.optInt("days") + " giorni di dati", Ui.TEXT));
+        JSONArray mn = m.optJSONArray("min30"), mx = m.optJSONArray("max30");
+        boolean up = "up".equals(m.optString("better"));
+        String tr = m.isNull("trend") ? "–" : (m.optDouble("trend") > 0 ? "+" : "") + num(m, "trend", "");
+        row(left, kpi("Tendenza", tr, m.isNull("improving") ? "" : m.optBoolean("improving") ? "migliora rispetto alla settimana scorsa" : "peggiora rispetto alla settimana scorsa", m.isNull("improving") ? Ui.TEXT : m.optBoolean("improving") ? Ui.GREEN : Ui.RED),
+            kpi(up ? "Migliore del mese" : "Peggiore del mese", mx != null ? mx.optString(1) + u : "–", mx != null ? SchoolScreen.it(mx.optString(0)) : "", Ui.TEXT),
+            kpi(up ? "Peggiore del mese" : "Migliore del mese", mn != null ? mn.optString(1) + u : "–", mn != null ? SchoolScreen.it(mn.optString(0)) : "", Ui.TEXT));
+        JSONArray s = m.optJSONArray("series");
+        if (s != null && s.length() > 1) {
+            double[] v = new double[s.length()];
+            String[] l = new String[s.length()];
+            for (int i = 0; i < s.length(); i++) {
+                JSONArray x = s.optJSONArray(i);
+                v[i] = x.optDouble(1, 0);
+                l[i] = i % 5 == 0 ? SchoolScreen.it(x.optString(0)) : "";
+            }
+            left.addView(SportViews.section(a, "Ultimi 30 giorni"));
+            left.addView(new Bars(a).set(v, l, Ui.ACCENT), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(140)));
+        }
+        right.addView(SportViews.section(a, "Cosa significa"));
+        right.addView(Ui.text(a, m.optString("what"), 12, Ui.TEXT));
+        right.addView(SportViews.section(a, "Come migliorare"));
+        JSONArray how = m.optJSONArray("how");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; how != null && i < how.length(); i++) sb.append("•  ").append(how.optString(i)).append("\n");
+        right.addView(Ui.text(a, sb.toString(), 12, Ui.TEXT));
+        JSONArray src = m.optJSONArray("src");
+        StringBuilder fs = new StringBuilder("Fonti: ");
+        for (int i = 0; src != null && i < src.length(); i++) fs.append(i > 0 ? " · " : "").append(src.optJSONObject(i).optString("name"));
+        right.addView(Ui.text(a, fs.toString(), 10, Ui.MUTED));
     }
 
     private void chart(LinearLayout into, String title, JSONArray s, String key, int color) {
@@ -104,6 +171,7 @@ public class HealthScreen extends Screen {
     }
 
     private void render(JSONObject h) {
+        detail = null;
         left.removeAllViews();
         right.removeAllViews();
         first = null;
@@ -120,7 +188,8 @@ public class HealthScreen extends Screen {
         top.setPadding(dp(16), dp(12), dp(16), dp(12));
         Ui.focusable(top, 14, Ui.SURFACE);
         first = top;
-        top.addView(Ui.bold(a, v != null ? v.optString("title") : "", 24, vc));
+        top.setOnClickListener(x -> showDetail("ready"));
+        top.addView(Ui.bold(a, (v != null ? v.optString("title") : "") + "  ›", 24, vc));
         top.addView(Ui.text(a, v != null ? v.optString("text") : "", 14, Ui.TEXT));
         JSONArray why = v != null ? v.optJSONArray("why") : null;
         StringBuilder sb = new StringBuilder();
@@ -131,14 +200,16 @@ public class HealthScreen extends Screen {
         left.addView(top);
         left.addView(Ui.space(a, 1, 10));
 
-        row(left,
-            kpi("HRV stanotte", num(hrv, "last", " ms"), (hrv != null ? hrv.optString("statusIt") : "") + " · 7 gg " + num(hrv, "avg7", ""), hrv != null && "BALANCED".equals(hrv.optString("status")) ? Ui.GREEN : Ui.YELLOW),
-            kpi("Battiti a riposo", num(rhr, "last", " bpm"), "30 gg " + num(rhr, "avg30", "") + " · " + (rhr != null ? rhr.optString("cls") : ""), Ui.TEXT),
-            kpi("Sonno", num(sl, "last", " h"), "punteggio " + num(sl, "lastScore", "") + " · a letto " + (sl != null ? sl.optString("bed") : ""), sl != null && sl.optDouble("last", 8) < 7 ? Ui.YELLOW : Ui.GREEN));
-        row(left,
-            kpi("Body Battery", num(st, "bb", "/100"), "massimo di oggi", Ui.TEXT),
-            kpi("Stress", num(st, "avg7", "/100"), "media 7 giorni", st != null && st.optInt("avg7") >= 45 ? Ui.YELLOW : Ui.TEXT),
-            kpi("Minuti attivi", num(act, "weekMin", ""), (act != null ? act.optInt("whoPct") : 0) + "% dei 150 OMS a settimana", act != null && act.optInt("weekMin") >= 150 ? Ui.GREEN : Ui.YELLOW));
+        row(left, mk("hrv", "HRV stanotte"), mk("rhr", "Battiti a riposo"), mk("sleep", "Sonno"), mk("ready", "Prontezza"));
+        row(left, mk("bb", "Body Battery"), mk("stress", "Stress"), mk("active", "Minuti attivi 7 gg"), mk("steps", "Passi"));
+        LinearLayout sp = Ui.row(a);
+        sp.addView(Ui.chip(a, "🏃 Corsa", x -> a.open(new RunScreen(a))));
+        sp.addView(Ui.space(a, 8, 1));
+        sp.addView(Ui.chip(a, "🚴 Bici", x -> a.open(new BikeScreen(a))));
+        sp.addView(Ui.space(a, 12, 1));
+        sp.addView(Ui.text(a, "Tocca un riquadro con › per giorno, settimana, mese e 3 mesi", 11, Ui.MUTED));
+        left.addView(sp);
+        left.addView(Ui.space(a, 1, 10));
 
         JSONObject rec = h.optJSONObject("recovery");
         if (rec != null) {

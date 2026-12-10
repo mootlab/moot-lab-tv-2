@@ -1,3 +1,4 @@
+import { myShifts } from "./myshifts.js";
 import { healthApi } from "./health.js";
 import { getSchool, schoolSummary } from "./school.js";
 // Pannello di controllo per il PC: /pc
@@ -210,6 +211,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/gear") return json({ list: (await env.KV.get("gear", "json")) || [] });
   if (p === "/pc/api/busta") { try { return json(await bustaApi(env, req)); } catch (e) { return json({ error: String(e.message || e) }, 400); } }
   if (p === "/pc/api/ferie") return json(await ferieApi(env, req));
+  if (p === "/pc/api/turni") return json((await myShifts(env, new Date(Date.now() + 3600e3).toISOString().slice(0, 10), 60)) || {});
   if (p === "/pc/api/salute") return json(await healthApi(env));
   if (p === "/pc/api/scuola") return json(schoolSummary(await getSchool(env)) || {});
   if (p === "/pc/api/voti") return json({ list: (await env.KV.get("voti", "json")) || [] });

@@ -10,6 +10,9 @@ const SRC = {
   efsa: { name: "EFSA · fabbisogno di acqua (2,5 litri al giorno per gli uomini, cibo compreso)", url: "https://www.efsa.europa.eu/en/press/news/nda100326" },
   caffe: { name: "Drake e coll. 2013 · caffè 6 ore prima di dormire toglie quasi un'ora di sonno", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC3805807/" },
   alcol: { name: "PLOS Digital Health 2026 · alcol: battiti notturni più alti, HRV più bassa, meno sonno", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12970902/" },
+  iss: { name: "Istituto Superiore di Sanità (EpiCentro) · attività fisica: 150-300 minuti a settimana", url: "https://www.epicentro.iss.it/attivita_fisica/livelli-consigliati" },
+  salute: { name: "Ministero della Salute · linee di indirizzo sull'attività fisica", url: "https://www.salute.gov.it/new/it/news-e-media/notizie/prime-linee-di-indirizzo-nazionali-sullattivita-fisica/" },
+  garminStress: { name: "Garmin · livelli di stress (0-25 riposo, 26-50 basso, 51-75 medio, 76-100 alto)", url: "https://www8.garmin.com/manuals/webhelp/venu/EN-US/GUID-9282196F-D969-404D-B678-F48A13D8D0CB.html" },
   bmi: { name: "OMS · indice di massa corporea", url: "https://www.who.int/data/gho/data/themes/topics/topic-details/GHO/body-mass-index" },
 };
 
@@ -23,6 +26,45 @@ const add = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOSt
 const HRV_IT = { BALANCED: "Bilanciato", UNBALANCED: "Sbilanciato", LOW: "Basso", POOR: "Scarso", NONE: "In calcolo" };
 const TYPE_IT = { running: "🏃 Corsa", trail_running: "⛰ Trail", treadmill_running: "🏃 Tapis roulant", cycling: "🚴 Bici", road_biking: "🚴 Bici da strada", gravel_cycling: "🚴 Gravel", mountain_biking: "🚵 MTB", indoor_cycling: "🚴 Rulli", virtual_ride: "🚴 Rulli", walking: "🚶 Camminata", hiking: "🥾 Escursione", strength_training: "🏋 Palestra", fitness_equipment: "🏋 Palestra", indoor_cardio: "🏋 Cardio", yoga: "🧘 Yoga", swimming: "🏊 Nuoto", lap_swimming: "🏊 Piscina", other: "✳️ Altro" };
 export const typeIt = (t) => TYPE_IT[t] || "✳️ " + String(t || "altro").replace(/_/g, " ");
+
+// pagelle: da insufficiente a top, per ogni misura (valori indicativi, fonti nel dettaglio)
+const R5 = (lbl, cls) => ({ lbl, cls });
+const RATE = {
+  hrv: (v, x) => { const lo = x && x.lo, hi = x && x.hi; if (v == null || !lo || !hi) return R5("in calcolo", ""); if (v < lo * 0.9) return R5("Insufficiente", "bad"); if (v < lo) return R5("Sufficiente", "warn"); if (v > hi) return R5("Alto (sopra il tuo intervallo)", "warn"); return v < (lo + hi) / 2 ? R5("Buono", "ok") : v < hi - (hi - lo) * 0.15 ? R5("Ottimo", "ok") : R5("Top", "ok"); },
+  rhr: (v) => v == null ? R5("–", "") : v < 45 ? R5("Top", "ok") : v < 55 ? R5("Ottimo", "ok") : v < 62 ? R5("Buono", "ok") : v < 72 ? R5("Sufficiente", "warn") : R5("Insufficiente", "bad"),
+  sleep: (v) => v == null ? R5("–", "") : v < 6 ? R5("Insufficiente", "bad") : v < 7 ? R5("Sufficiente", "warn") : v < 7.5 ? R5("Buono", "ok") : v <= 9 ? R5("Ottimo", "ok") : R5("Tanto (oltre 9 ore)", "warn"),
+  score: (v) => v == null ? R5("–", "") : v >= 90 ? R5("Top", "ok") : v >= 80 ? R5("Buono", "ok") : v >= 60 ? R5("Sufficiente", "warn") : R5("Insufficiente", "bad"),
+  bb: (v) => v == null ? R5("–", "") : v >= 90 ? R5("Top", "ok") : v >= 76 ? R5("Ottimo", "ok") : v >= 51 ? R5("Buono", "ok") : v >= 26 ? R5("Sufficiente", "warn") : R5("Insufficiente", "bad"),
+  stress: (v) => v == null ? R5("–", "") : v <= 20 ? R5("Top", "ok") : v <= 25 ? R5("Ottimo", "ok") : v <= 35 ? R5("Buono", "ok") : v <= 50 ? R5("Sufficiente", "warn") : R5("Insufficiente", "bad"),
+  active: (v) => v == null ? R5("–", "") : v >= 450 ? R5("Top", "ok") : v >= 300 ? R5("Ottimo", "ok") : v >= 150 ? R5("Buono", "ok") : v >= 75 ? R5("Sufficiente", "warn") : R5("Insufficiente", "bad"),
+  steps: (v) => v == null ? R5("–", "") : v >= 10000 ? R5("Ottimo", "ok") : v >= 7500 ? R5("Buono", "ok") : v >= 5000 ? R5("Sufficiente", "warn") : R5("Insufficiente", "bad"),
+  ready: (v) => v == null ? R5("–", "") : v >= 95 ? R5("Top", "ok") : v >= 75 ? R5("Ottimo", "ok") : v >= 50 ? R5("Sufficiente", "warn") : v >= 25 ? R5("Insufficiente", "bad") : R5("Scarso", "bad"),
+};
+const MINFO = {
+  ready: { name: "Prontezza", unit: "/100", better: "up", what: "La prontezza all'allenamento di Garmin mette insieme sonno, recupero dagli allenamenti, HRV, stress e carico recente. Il nostro semaforo (Pronto, Vai piano, Recupera) usa anche i battiti a riposo e la Body Battery.", how: ["Dormire almeno 7 ore con orari regolari", "Alternare giorni duri e giorni facili", "Dopo una giornata pesante, il giorno dopo solo attività leggera"], src: ["garminHrv", "aasm"] },
+  hrv: { name: "HRV notturna", unit: "ms", better: "up", what: "È la variazione di tempo tra un battito e l'altro, misurata mentre dormi. Conta il confronto con te stesso: Garmin calcola un tuo intervallo personale e la media di 7 giorni dovrebbe stare dentro. Più alta di solito vuol dire sistema nervoso rilassato e buon recupero; molto sopra l'intervallo può capitare dopo sforzi o malanni.", how: ["Sonno regolare, stessa ora a letto", "Niente alcol la sera", "Cena leggera almeno 2-3 ore prima di dormire", "Respirazione lenta 3-5 minuti al giorno", "Allenamenti facili nei giorni di HRV bassa"], src: ["garminHrv", "alcol"] },
+  rhr: { name: "Battiti a riposo", unit: "bpm", better: "down", what: "Quante volte batte il cuore a riposo. Più è basso (nei limiti), più il cuore è efficiente: per un adulto è normale tra 60 e 100, chi fa sport di resistenza sta spesso sotto i 60. Un aumento di 3-5 battiti sulla tua media può voler dire stanchezza, poco sonno o un malanno in arrivo.", how: ["Attività aerobica regolare (camminata veloce, bici, corsa facile)", "Sonno sufficiente", "Poca caffeina e niente alcol la sera", "Bere abbastanza"], src: ["aha", "iss"] },
+  sleep: { name: "Ore di sonno", unit: "h", better: "up", what: "Le ore dormite davvero (senza i risvegli). Per un adulto si consigliano almeno 7 ore a notte, con regolarità; contano anche orari stabili e qualità.", how: ["Stessa ora a letto e sveglia anche nel weekend (±30 min)", "Schermi spenti 30-60 minuti prima", "Ultimo caffè almeno 6 ore prima di dormire", "Camera fresca, buia e silenziosa", "Luce del giorno al mattino"], src: ["aasm", "aasm2", "caffe"] },
+  score: { name: "Punteggio sonno", unit: "/100", better: "up", what: "Il voto di Garmin al sonno: durata, fasi (profondo, REM), risvegli e stress notturno. 90-100 eccellente, 80-89 buono, 60-79 discreto, sotto 60 scarso.", how: ["Più sonno profondo: allenamento di giorno, non a tarda sera", "Meno risvegli: niente alcol e cena non pesante", "Orari regolari"], src: ["aasm2"] },
+  bb: { name: "Body Battery", unit: "/100", better: "up", what: "L'energia stimata da Garmin: si ricarica dormendo e rilassandoti, si consuma con attività e stress. Conta il massimo che raggiungi al mattino: 76-100 alto, 51-75 medio, 26-50 basso, sotto 25 molto basso.", how: ["Più sonno di qualità", "Pause vere durante il giorno", "Meno stress serale", "Non allenarti forte quando parte sotto 50"], src: ["garminStress"] },
+  stress: { name: "Stress", unit: "/100", better: "down", what: "Lo stress di Garmin si calcola dall'HRV quando sei fermo: 0-25 riposo, 26-50 basso, 51-75 medio, 76-100 alto. La media del giorno sotto 25 vuol dire molto tempo in riposo.", how: ["Respirazione lenta (anche il Relax del Garmin)", "Camminate all'aperto", "Meno caffè nel pomeriggio", "Staccare dallo schermo prima di dormire"], src: ["garminStress"] },
+  active: { name: "Minuti attivi a settimana", unit: "min", better: "up", what: "Somma degli ultimi 7 giorni dei minuti moderati più il doppio di quelli intensi, come fanno l'OMS e l'Istituto Superiore di Sanità: almeno 150 minuti a settimana (meglio 150-300), più 2 giorni di rinforzo muscolare.", how: ["Camminata veloce 30 minuti 5 giorni a settimana", "Andare al lavoro a piedi o in bici quando si può", "2 sedute di forza a settimana (anche a corpo libero)"], src: ["iss", "salute", "who"] },
+  steps: { name: "Passi", unit: "", better: "up", what: "I passi del giorno. Non c'è un numero ufficiale, ma muoversi spezzando la sedentarietà conta: ogni movimento aiuta, anche in brevi sessioni.", how: ["5 minuti in piedi ogni ora", "Una passeggiata dopo pranzo o cena", "Scale invece dell'ascensore"], src: ["iss"] },
+};
+function metric(D, key, get, rateKey, extra = {}) {
+  const vals = D.map((x) => [x.date, get(x)]).filter(([, v]) => v != null && !isNaN(v));
+  if (!vals.length) return null;
+  const L2 = (n) => vals.filter(([d]) => d > add(D[D.length - 1].date, -n)).map(([, v]) => v);
+  const P2 = (from, to) => vals.filter(([d]) => d > add(D[D.length - 1].date, -from) && d <= add(D[D.length - 1].date, -to)).map(([, v]) => v);
+  const v30 = vals.filter(([d]) => d > add(D[D.length - 1].date, -30));
+  const mn = v30.reduce((a, b) => (b[1] < a[1] ? b : a), v30[0] || vals[0]), mx = v30.reduce((a, b) => (b[1] > a[1] ? b : a), v30[0] || vals[0]);
+  const rate = RATE[rateKey];
+  const o = { key, ...MINFO[key], src: (MINFO[key].src || []).map((k) => SRC[k]).filter(Boolean), today: vals[vals.length - 1][1], todayDate: vals[vals.length - 1][0], avg7: r1(avg(L2(7))), prev7: r1(avg(P2(14, 7))), avg30: r1(avg(L2(30))), avg90: r1(avg(L2(90))), min30: mn, max30: mx, days: vals.length, series: vals.slice(-90), ...extra };
+  o.trend = o.avg7 != null && o.prev7 != null ? r1(o.avg7 - o.prev7) : null;
+  o.rateToday = rate(o.today, extra.band); o.rate7 = rate(o.avg7, extra.band); o.rate30 = rate(o.avg30, extra.band);
+  o.improving = o.trend == null ? null : o.better === "up" ? o.trend > 0 : o.trend < 0;
+  return o;
+}
 
 // cibi utili per obiettivo; "tag" = cosa contiene, per togliere quello che non va (le esclusioni stanno nel database)
 const FOODS = {
@@ -196,10 +238,26 @@ export async function healthApi(env) {
   else if (sea === "estate") T("☀️", "Estate", "Allenati al mattino presto o la sera, bevi di più e occhio al sonno nelle notti calde (camera fresca e buia).", ["efsa"]);
   else T("🍂", "Autunno", "Il buio arriva prima: luce al mattino, orari regolari, e attenzione al cambio dell'ora a fine ottobre.", ["aasm2"]);
 
+  // misure con pagella e storico, per i riquadri cliccabili
+  const band = { lo: night.hrvLow, hi: night.hrvHigh };
+  const act7 = D.map((x, i) => ({ date: x.date, v: D.slice(Math.max(0, i - 6), i + 1).reduce((s2, y) => s2 + (y.modMin || 0) + 2 * (y.vigMin || 0), 0) }));
+  const metrics = {
+    ready: metric(D, "ready", (x) => x.ready, "ready"),
+    hrv: metric(D, "hrv", (x) => x.hrv, "hrv", { band }),
+    rhr: metric(D, "rhr", (x) => x.rhr, "rhr"),
+    sleep: metric(D, "sleep", (x) => (x.sleepSec ? r1(x.sleepSec / 3600) : null), "sleep"),
+    score: metric(D, "score", (x) => x.sleepScore, "score"),
+    bb: metric(D, "bb", (x) => x.bbHigh, "bb"),
+    stress: metric(D, "stress", (x) => x.stress, "stress"),
+    active: metric(act7.map((x) => ({ date: x.date, a: x.v })), "active", (x) => x.a, "active"),
+    steps: metric(D, "steps", (x) => x.steps, "steps"),
+  };
+  for (const k in metrics) if (!metrics[k]) delete metrics[k];
+
   // stato di forma complessivo
   const form = hrv.avg7 && hrv.low && hrv.avg7 < hrv.low && act.acwr > 1.3 ? "Sovraccarico: troppo carico per il recupero di adesso" : act.weekMin < 75 ? "Poco allenato in questo periodo" : act.acwr && act.acwr > 1.5 ? "In crescita troppo rapida" : "In equilibrio";
 
-  return { at: G.at, today, profile: P, verdict, form, hrv, rhr, sleep, stress, act, weight, recovery, tips, score, report, context, plan, food, water,
+  return { at: G.at, today, profile: P, verdict, form, hrv, rhr, sleep, stress, act, weight, recovery, tips, score, report, context, plan, food, water, metrics,
     series: D.slice(-90).map((x) => ({ d: x.date, hrv: x.hrv, lo: x.hrvLow, hi: x.hrvHigh, rhr: x.rhr, min: x.hrMin, max: x.hrMax, sleep: x.sleepSec ? r1(x.sleepSec / 3600) : null, deep: x.deep ? r1(x.deep / 3600) : null, rem: x.rem ? r1(x.rem / 3600) : null, light: x.light ? r1(x.light / 3600) : null, score: x.sleepScore, stress: x.stress, bb: x.bbHigh, steps: x.steps, bed: x.bed, wake: x.wake, spo2: x.spo2, resp: x.sleepResp, ready: x.ready })),
     activities: A.slice(-40).reverse().map((a) => ({ ...a, typeIt: typeIt(a.type) })), sources: [...Object.values(SRC), ...((rec && rec.src) || [])] };
 }

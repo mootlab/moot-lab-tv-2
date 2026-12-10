@@ -5,6 +5,7 @@
 import { romeParts, cityApi, trainsApi } from "./city.js";
 import { getSchool, schoolSummary, readSchoolPhoto } from "./school.js";
 import { healthApi, healthLine } from "./health.js";
+import { myShifts } from "./myshifts.js";
 
 const h = (s) => String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 const WD = ["", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
@@ -218,9 +219,11 @@ export async function briefing(env, auto = false) {
   if (nx && nx.date - Date.now() < 36 * 3600e3 && nx.date > Date.now() - 3 * 3600e3) evLines.push(`💛💙 <b>Hellas</b> ${h(nx.home.name)} - ${h(nx.away.name)} ${new Date(nx.date).toLocaleString("it-IT", { timeZone: "Europe/Rome", weekday: "short", hour: "2-digit", minute: "2-digit" })}`);
   if (evLines.length) { sec("<b>📅 In arrivo</b>\n" + evLines.join("\n")); useful = true; }
 
-  // 6. Giulia
+  // 6. Giulia e i miei turni
   const sh = cal.shifts.days, who = cal.shifts.who || "Giulia";
   if (sh[today] || sh[tom]) { sec(`👩‍⚕️ <b>${h(who)}</b>: oggi <b>${h(sh[today] || "–")}</b> · domani <b>${h(sh[tom] || "–")}</b>`); useful = true; }
+  const ms = await myShifts(env, today, 2).catch(() => null);
+  if (ms && (ms.days[today] || ms.days[tom])) { const f = (x) => (x ? (x.v ? "<b>" + h(x.v) + "</b>" : h(x.off)) : "–"); out.push(`🧑‍🔧 <b>Tu</b>: oggi ${f(ms.days[today])} · domani ${f(ms.days[tom])}`); useful = true; }
 
   // scuola
   const S = schoolSummary(sch, today);

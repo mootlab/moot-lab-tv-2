@@ -2,9 +2,12 @@ name: Salute (Garmin Connect)
 
 on:
   schedule:
-    - cron: "12 6 * * *"
+    # ora italiana: 6:47, 8:42, 13:42, 20:37, 22:47 (mattina dopo il risveglio e sera)
+    - cron: "47 5 * * *"
+    - cron: "42 7 * * *"
     - cron: "42 12 * * *"
     - cron: "37 19 * * *"
+    - cron: "47 21 * * *"
   workflow_dispatch:
 
 concurrency: garmin

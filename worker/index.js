@@ -5,6 +5,7 @@ import { cityApi, trainsApi, wasteReminder } from "./city.js";
 import { morningBriefing, reminderTick, siteWeekly } from "./bot.js";
 import { getSchool, schoolSummary } from "./school.js";
 import { healthApi } from "./health.js";
+import { myShifts } from "./myshifts.js";
 import { urgentAlerts } from "./urgent.js";
 import { pcHandle, pcWarm } from "./pc.js";
 import { alboTick } from "./aovr.js";
@@ -155,6 +156,7 @@ const worker = {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
       const H = await healthApi(env);
       if (H.series) H.series = H.series.slice(-30);
+      for (const k in H.metrics || {}) H.metrics[k].series = H.metrics[k].series.slice(-30);
       return json(H);
     }
     if (url.pathname === "/api/ext" && req.method === "POST") {
@@ -334,7 +336,8 @@ const worker = {
       if (env.FAMILY) return json({ at: Date.now(), birthdays: cal.birthdays || [], events: (cal.events || []).filter((e) => e && e.family !== false), shifts: cal.shifts || {}, deadlines: [], cakes, rings, votes });
       const dl = (await env.KV.get("deadlines", "json")) || [];
       const school = schoolSummary(await getSchool(env).catch(() => null));
-      return json({ at: Date.now(), ...cal, cakes, rings, votes, school, deadlines: enrichDeadlines(dl).map((d) => ({ title: d.title, date: d.date, next: d.next || d.date, days: d.days, group: d.group || "" })) });
+      const mine = await myShifts(env, new Date(Date.now() + 3600e3).toISOString().slice(0, 10)).catch(() => null);
+      return json({ at: Date.now(), ...cal, cakes, rings, votes, school, mine, deadlines: enrichDeadlines(dl).map((d) => ({ title: d.title, date: d.date, next: d.next || d.date, days: d.days, group: d.group || "" })) });
     }
 
     // ---- app iPhone (MOOT News): service worker, lettore, notifiche, bot Telegram
