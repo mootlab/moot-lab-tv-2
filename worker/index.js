@@ -3,6 +3,7 @@ import { kitchenApi, wineApi } from "./life.js";
 import { airWatch, airLog } from "./air.js";
 import { cityApi, trainsApi, wasteReminder } from "./city.js";
 import { morningBriefing, reminderTick, siteWeekly } from "./bot.js";
+import { getSchool, schoolSummary } from "./school.js";
 import { urgentAlerts } from "./urgent.js";
 import { pcHandle, pcWarm } from "./pc.js";
 import { alboTick } from "./aovr.js";
@@ -319,7 +320,8 @@ const worker = {
       const votes = (await env.KV.get("voti", "json")) || []; // elezioni: conto alla rovescia sulla TV dalla settimana prima
       if (env.FAMILY) return json({ at: Date.now(), birthdays: cal.birthdays || [], events: (cal.events || []).filter((e) => e && e.family !== false), shifts: cal.shifts || {}, deadlines: [], cakes, rings, votes });
       const dl = (await env.KV.get("deadlines", "json")) || [];
-      return json({ at: Date.now(), ...cal, cakes, rings, votes, deadlines: enrichDeadlines(dl).map((d) => ({ title: d.title, date: d.date, next: d.next || d.date, days: d.days, group: d.group || "" })) });
+      const school = schoolSummary(await getSchool(env).catch(() => null));
+      return json({ at: Date.now(), ...cal, cakes, rings, votes, school, deadlines: enrichDeadlines(dl).map((d) => ({ title: d.title, date: d.date, next: d.next || d.date, days: d.days, group: d.group || "" })) });
     }
 
     // ---- app iPhone (MOOT News): service worker, lettore, notifiche, bot Telegram

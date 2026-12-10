@@ -212,7 +212,7 @@ function festa() {
 
 // ==================================================================== PAGINE
 const PAGES = [
-  ["Oggi"], ["dash", "🎛", "Cruscotto"], ["verona", "📍", "Verona Live"], ["casa", "🏠", "Casa e turni"], ["lavoro", "🏥", "Lavoro AOUI"], ["meteo", "🌤", "Meteo"], ["treni", "🚆", "Treni"],
+  ["Oggi"], ["dash", "🎛", "Cruscotto"], ["verona", "📍", "Verona Live"], ["casa", "🏠", "Casa e turni"], ["scuola", "🏫", "Scuola Edo"], ["lavoro", "🏥", "Lavoro AOUI"], ["meteo", "🌤", "Meteo"], ["treni", "🚆", "Treni"],
   ["Mondo"], ["notizie", "📰", "Notizie"], ["terremoti", "🌍", "Terremoti"], ["hellas", "💛", "Hellas Verona"], ["voli", "✈️", "Voli"], ["webcam", "📷", "Webcam"],
   ["Miei"], ["busta", "💶", "Busta paga"], ["sito", "🌲", "The Singletracks"], ["social", "📸", "Social"], ["cyber", "🛡", "Cyber"], ["smart", "🔌", "Casa smart"],
   ["Sport"], ["corsa", "🏃", "Corsa"], ["utmb", "🏔", "UTMB"], ["bici", "🚴", "Bici"],
@@ -268,7 +268,7 @@ R.dash = async () => {
   const [ni, nm] = await Promise.all([news("Italia"), news("Mondo")]);
   const T = [];
   // ordine scelto da Cri: prima questi, nell'ordine; poi il resto per importanza. In cima salgono solo le vere urgenze.
-  const FIRST = ["Meteo Verona", "Semaforo smog", "Pollini: graminacee e olivo", "Qualità dell'aria", "Oggi", "💍 Anniversario di matrimonio", "🗳 Elezioni", "Prossimo in calendario", "Giulia", "Sicurezza siti", "Prossima festa"];
+  const FIRST = ["Meteo Verona", "Semaforo smog", "Pollini: graminacee e olivo", "Qualità dell'aria", "Oggi", "💍 Anniversario di matrimonio", "🗳 Elezioni", "Prossimo in calendario", "Giulia", "Scuola", "Sicurezza siti", "Prossima festa"];
   const URGENT = { "Allerta meteo": ["bad"], "Terremoti 24 h": ["bad"], "Scioperi": ["warn"], "The Singletracks": ["bad"], "Meteo per il lavoro": ["bad"] };
   const tile = (pr, pg, k, v, s, cls = "") => T.push({ pr: (URGENT[k] || []).includes(cls) || (/^Hellas/.test(k) && pr === 99) ? 1000 + pr : FIRST.includes(k) ? 900 - FIRST.indexOf(k) : pr, h: `<a class="tile ${cls}" href="#/${pg}"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s || ""}</span></a>` });
   const c = city || {};
@@ -318,6 +318,8 @@ R.dash = async () => {
   if (sp && sp.items) tile(26, "casa", "Spesa", sp.items.length ? sp.items.length + " cose" : "vuota", sp.items.slice(0, 5).map((x) => E(x.t)).join(", "));
   if (rem && rem.items && rem.items[0]) { const r = rem.items[0]; tile(36, "casa", "Promemoria", hm(r.at), shortD(romeISO(new Date(r.at))) + " · " + E(r.text)); }
   tile(8, "casa", "Prossima festa", festa(), "");
+  const scu = await get("scuola", 600);
+  if (scu && scu.today) { const x = scu.today.open ? scu.today : scu.next, lab = scu.today.open ? "oggi" : shortD(x.date); tile(0, "scuola", "Scuola", x.menu ? "🍝 " + E(x.menu.p) : scu.today.why ? "🏖 chiusa" : "–", `${E(scu.who)} ${lab}${x.menu && x.menu.s ? " · " + E(x.menu.s) : ""}${scu.today.why ? " · " + E(scu.today.why) : ""}`); }
   const voti = ((await get("voti", 3600)) || {}).list || [];
   for (const v of voti) { const n = Math.round((Date.parse(v.date + "T12:00:00Z") - Date.parse(today + "T12:00:00Z")) / 86400000); if (n >= 0 && n <= 60) { tile(n <= 7 ? 90 : 20, "casa", "🗳 Elezioni", n === 0 ? "Oggi si vota" : n === 1 ? "Domani" : "tra " + n + " giorni", E(v.name) + " · " + shortD(v.date), n <= 7 ? "warn" : ""); break; } }
   T.sort((x, y) => y.pr - x.pr); // urgenze > ordine di Cri > resto per importanza
@@ -591,6 +593,21 @@ R.social = async () => {
   const s = ((await get("social", 300)) || {}).list || [];
   return card("📸 I miei profili Instagram", `<div class="kpis">${s.map((x) => { const hs = x.hist || [], prev = hs.length > 1 ? hs[hs.length - 2].n : null; return kpi(`<a href="https://www.instagram.com/${encodeURIComponent(x.h)}/" target="_blank" rel="noopener noreferrer">@${E(x.h)}</a>`, x.followers != null ? N(x.followers) : "–", x.followers != null ? `follower${prev != null ? ` · <span class="${x.followers >= prev ? "ok" : "bad"}">${sgn(x.followers - prev, 0)}</span>` : ""} · ${ago(x.at)}` : "da aggiornare"); }).join("")}</div><p class="small mut">Instagram non permette di leggere i follower senza il tuo login, quindi per ora li aggiorni tu dal bot: <b>/follower thesingletracks 1520</b>. Se passiamo i profili a "professionale" e colleghiamo la Graph API di Meta, si aggiornano da soli.</p>`, { cls: "full" }) +
     s.filter((x) => (x.hist || []).length > 1).map((x) => card("@" + E(x.h), bars(x.hist.map((y) => y.n), x.hist.map((y) => String(y.d).slice(5)), 80, "var(--ok)"))).join("");
+};
+
+// ---------- 🏫 Scuola di Edo ----------
+R.scuola = async () => {
+  const S = await get("scuola", 300);
+  if (!S || !S.today) return card("🏫 Scuola", `<p>Manda al bot Telegram la foto del <b>menù</b> (didascalia "menu") e del <b>calendario scolastico</b> (didascalia "scuola"): li leggo e li metto qui e sulla TV.</p>`, { cls: "full" });
+  const GG = ["", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì"];
+  const dish = (x) => x.menu ? `<b>${E(x.menu.p)}</b>${x.menu.s ? "<br>" + E(x.menu.s) : ""}${x.menu.c ? `<br><span class="small mut">🥗 ${E(x.menu.c)}</span>` : ""}` : `<span class="mut">${x.why ? "🏖 " + E(x.why) : "chiusa"}</span>`;
+  const big = (t, x) => `<div class="kpi" style="flex:1;min-width:240px"><span class="k">${t} · ${shortD(x.date)}</span><span style="font-size:17px;line-height:1.4">${dish(x)}</span></div>`;
+  const wk = (L, title) => `<h3>${title}</h3>${tbl(["Giorno", "Primo", "Secondo", "Contorno"], L.map((x, i) => `<tr class="${x.date === S.today.date ? "us" : ""}"><td>${GG[i + 1]} ${+x.date.slice(8)}</td>${x.menu ? `<td class="w">${E(x.menu.p)}</td><td>${E(x.menu.s || "–")}</td><td class="small">${E(x.menu.c)}</td>` : `<td colspan="3" class="mut">🏖 ${E(x.why || "chiusa")}</td>`}</tr>`))}`;
+  const dd = (u) => shortD(u.from) + (u.to !== u.from ? " → " + shortD(u.to) : "");
+  const days = (u) => Math.round((Date.parse(u.from) - Date.parse(S.today.date)) / 864e5);
+  return card(`🏫 ${E(S.who)} a scuola`, `<div class="kpis">${big(S.today.open ? "Oggi" : "Oggi chiusa", S.today)}${big(S.next.date === addDays(S.today.date, 1) ? "Domani" : "Prossimo giorno di scuola", S.next)}${kpi("Orario", E(S.hours || "–"), "entrata e uscita")}${kpi("Menù", "settimana " + S.menuWeek, "di " + S.weeks + " a rotazione")}</div>`, { cls: "full" }) +
+    card("🍽 Menù di questa settimana e della prossima", wk(S.week, "Questa settimana") + wk(S.nextWeek, "Settimana prossima") + `<p class="small mut">Se la settimana del menù non torna, scrivi al bot <b>/scuola settimana 2</b> (il numero giusto): da lì va avanti da sola. Nuovo menù? Foto al bot con didascalia "menu".</p>`, { cls: "wide" }) +
+    card("🏖 Chiusure, ponti e vacanze", `<div class="list">${S.upcoming.map((u) => li(`<span class="tm" style="min-width:150px">${dd(u)}</span><span class="t">${u.closed ? "🏖" : "📌"} ${E(u.name)}</span><span class="small ${days(u) <= 7 ? "warn" : "mut"}">${days(u) <= 0 ? "in corso" : "tra " + days(u) + " gg"}</span>`)).join("") || empty("Niente in arrivo")}</div><p class="small mut">${S.end ? "Ultimo giorno: " + shortD(S.end) + ". " : ""}Nuovo calendario? Foto al bot con didascalia "scuola".</p>`);
 };
 
 // ---------- 💶 Busta paga (solo pannello) ----------

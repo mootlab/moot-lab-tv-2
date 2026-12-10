@@ -3,6 +3,7 @@
 // Nessun dato personale qui: tutto sta nel KV (calendar, commute, rifiuti, veicoli).
 
 import { romeParts, cityApi, trainsApi } from "./city.js";
+import { getSchool, schoolSummary, readSchoolPhoto } from "./school.js";
 
 const h = (s) => String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 const WD = ["", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
@@ -32,13 +33,14 @@ export const BOT_COMMANDS = [
   { command: "app", description: "Link dell'app MOOT per telefono e TV" },
   { command: "pc", description: "Pannello di controllo per il PC" },
   { command: "follower", description: "Aggiorna follower: /follower thesingletracks 1520" },
+  { command: "scuola", description: "Scuola di Edo: menù di oggi e domani, chiusure" },
   { command: "voto", description: "Data elezioni: /voto 24/05/2027 comunali Verona" },
   { command: "escipc", description: "Butta fuori tutti i PC dal pannello" },
   { command: "nometurni", description: "Come è scritta Giulia sul foglio turni" },
   { command: "codice", description: "Sigla del foglio turni: /codice M 7-14" },
   { command: "buongiorno", description: "Messaggio delle 6:30 on/off" },
 ];
-export const BOT_COMMANDS_VER = "8";
+export const BOT_COMMANDS_VER = "9";
 export const BOT_HOOK_VER = "3";
 
 const MENU = { inline_keyboard: [
@@ -150,7 +152,7 @@ const FIXED = [["12-25", "🎄 Natale"], ["01-01", "🥂 Capodanno"], ["01-06", 
 export async function briefing(env, auto = false) {
   const p = romeParts();
   const today = p.iso, tom = isoAdd(today, 1);
-  const [cal, city, w, air, otd, hel, votes] = await Promise.all([getCal(env), cityApi(env, false).catch(() => ({})), weather(), airToday(), onThisDay(today.slice(5)),
+  const [sch, cal, city, w, air, otd, hel, votes] = await Promise.all([getSchool(env).catch(() => null), getCal(env), cityApi(env, false).catch(() => ({})), weather(), airToday(), onThisDay(today.slice(5)),
     env.KV.get("pc_hellas", "json").catch(() => null), env.KV.get("voti", "json").catch(() => null)]);
   const out = [`☀️ <b>Buongiorno!</b> ${nice(today)}`, ""];
   let useful = false;
@@ -204,6 +206,16 @@ export async function briefing(env, auto = false) {
   // 6. Giulia
   const sh = cal.shifts.days, who = cal.shifts.who || "Giulia";
   if (sh[today] || sh[tom]) { sec(`👩‍⚕️ <b>${h(who)}</b>: oggi <b>${h(sh[today] || "–")}</b> · domani <b>${h(sh[tom] || "–")}</b>`); useful = true; }
+
+  // scuola di Edo
+  const S = schoolSummary(sch, today);
+  if (S) {
+    const mm = (x) => x && x.menu ? `${h(x.menu.p)}${x.menu.s ? " · " + h(x.menu.s) : ""}` : "";
+    if (S.today.open) sec(`🏫 <b>${h(S.who)} a scuola</b>${S.hours ? " " + h(S.hours) : ""}\n🍝 Oggi: ${mm(S.today)}\n<i>${S.next.date === tom ? "Domani" : nice(S.next.date)}: ${mm(S.next)}</i>`);
+    else if (S.today.why && p.wd <= 5) sec(`🏫 <b>${h(S.who)}: scuola chiusa</b> (${h(S.today.why)})`);
+    const soon = S.upcoming.filter((u) => u.closed && u.from > today && u.from <= isoAdd(today, 7));
+    if (soon.length) { out.push(...soon.map((u) => `🏖 <b>Scuola chiusa</b> ${nice(u.from)}${u.to !== u.from ? " → " + nice(u.to) : ""}: ${h(u.name)}`)); useful = true; }
+  }
 
   // lavoro, scioperi, bidone
   const more = [];
@@ -259,6 +271,21 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
   const today = p.iso;
   const arg = raw.replace(/^\/?\S+\s*/, "").trim();
 
+  if (cmd === "scuola") {
+    const sc = await getSchool(env);
+    if (!sc) return send(env, "🏫 Mandami la foto del menù (didascalia \"menu\") e del calendario scolastico (didascalia \"scuola\")."), true;
+    let m;
+    if ((m = arg.match(/^settimana\s+(\d)/i))) {
+      const n = +m[1];
+      if (!sc.weeks || n < 1 || n > sc.weeks.length) return send(env, `Settimana da 1 a ${(sc.weeks || []).length}`), true;
+      const wdn = new Date(today + "T12:00:00Z").getUTCDay() || 7;
+      sc.anchor = isoAdd(today, 1 - wdn); sc.anchorWeek = n;
+      await env.KV.put("scuola", JSON.stringify(sc));
+      return send(env, `✅ Questa è la <b>settimana ${n}</b> del menù: da qui si va avanti da solo.\n\n` + schoolText(schoolSummary(sc), false)), true;
+    }
+    if ((m = arg.match(/^orari?\s+(.+)/i))) { sc.hours = m[1].slice(0, 30); await env.KV.put("scuola", JSON.stringify(sc)); return send(env, "✅ Orari: " + h(sc.hours)), true; }
+    return send(env, schoolText(schoolSummary(sc), true) + "\n\n<i>/scuola settimana 3 · /scuola orari 8-16 · foto con didascalia \"menu\" o \"scuola\" per aggiornare</i>"), true;
+  }
   if (cmd === "turno" || cmd === "turni" && arg) {
     if (!arg) return send(env, "👩‍⚕️ Per quale giorno? (oppure scrivi /turno 15/12 7-14)", dayKeyboard(today)), true;
     const cal = await getCal(env);
@@ -488,6 +515,13 @@ export async function botCallback(env, cq, send, deps = {}) {
       await edit("👀 Leggo il foglio turni, ci metto qualche secondo…");
       return readShifts(env, big, key, "", send, edit);
     }
+    if (where === "m" || where === "s") {
+      const big = await env.KV.get("tgphb_" + key);
+      await tgApi(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "Leggo…" });
+      if (!big) return edit("Foto scaduta, rimandala");
+      await edit(where === "m" ? "👀 Leggo il menù, ci metto qualche secondo…" : "👀 Leggo il calendario scolastico…");
+      return schoolPhoto(env, big, where === "m" ? "menu" : "cal", send, edit);
+    }
     const fid = await env.KV.get("tgph_" + key);
     if (!fid) { toast = "Foto scaduta, rimandala"; }
     else {
@@ -554,8 +588,10 @@ export async function botMedia(env, m, send, deps = {}) {
     const key = String(m.message_id);
     await env.KV.put("tgph_" + key, fid, { expirationTtl: 86400 });
     await env.KV.put("tgphb_" + key, m._big || fid, { expirationTtl: 86400 });
+    if (/men[uù]|mensa/i.test(m.caption || "")) return schoolPhoto(env, m._big || fid, "menu", send, null);
+    if (/scuol|calendario/i.test(m.caption || "")) return schoolPhoto(env, m._big || fid, "cal", send, null);
     if (/turn/i.test(m.caption || "")) return readShifts(env, m._big || fid, key, String(m.caption || ""), send, null);
-    return send(env, "📷 Cos'è?", { inline_keyboard: [[{ text: "👩‍⚕️ Foglio turni di Giulia", callback_data: "ph:t:" + key }], [{ text: "📺 Salvaschermo TV nostra", callback_data: "ph:o:" + key }, { text: "👴 TV dei tuoi", callback_data: "ph:g:" + key }], [{ text: "📺👴 Salvaschermo su tutte e due", callback_data: "ph:e:" + key }]] });
+    return send(env, "📷 Cos'è?", { inline_keyboard: [[{ text: "👩‍⚕️ Foglio turni di Giulia", callback_data: "ph:t:" + key }], [{ text: "🍝 Menù scuola", callback_data: "ph:m:" + key }, { text: "🏫 Calendario scuola", callback_data: "ph:s:" + key }], [{ text: "📺 Salvaschermo TV nostra", callback_data: "ph:o:" + key }, { text: "👴 TV dei tuoi", callback_data: "ph:g:" + key }], [{ text: "📺👴 Salvaschermo su tutte e due", callback_data: "ph:e:" + key }]] });
   }
   if (m.location) {
     if (!deps.pharmacies) return;
@@ -674,6 +710,37 @@ function jsonIn(t) {
   const s = String(t || ""), a = s.indexOf("{"), b = s.lastIndexOf("}");
   if (a < 0 || b <= a) return null;
   try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
+}
+
+const dIt = (d) => d ? `${+d.slice(8)}/${+d.slice(5, 7)}` : "";
+function schoolText(S, full) {
+  const row = (x) => x.menu ? `🍝 ${h(x.menu.p)}${x.menu.s ? " · " + h(x.menu.s) : ""}${x.menu.c ? "\n   🥗 " + h(x.menu.c) : ""}` : x.why ? `🏖 chiusa: ${h(x.why)}` : "";
+  const out = [`🏫 <b>${h(S.who)} a scuola</b>${S.hours ? " · " + h(S.hours) : ""}`];
+  out.push(S.today.open ? `<b>Oggi</b> (settimana ${S.menuWeek} del menù)\n` + row(S.today) : `<b>Oggi</b>: ${S.today.why ? "chiusa, " + h(S.today.why) : "niente scuola"}`);
+  out.push(`<b>${nice(S.next.date)}</b>\n` + row(S.next));
+  if (full && S.upcoming.length) out.push("<b>Chiusure e ponti</b>\n" + S.upcoming.slice(0, 6).map((u) => `• ${dIt(u.from)}${u.to !== u.from ? "–" + dIt(u.to) : ""} ${h(u.name)}`).join("\n"));
+  return out.join("\n\n");
+}
+async function schoolPhoto(env, fid, kind, send, edit) {
+  const out = (t, mk) => (edit ? edit(t, mk) : send(env, t, mk));
+  if (!env.AI) return out("AI non disponibile");
+  const { buf } = await tgFile(env, fid);
+  if (buf.byteLength > 8 * 1024 * 1024) return out("Foto troppo grande (max 8 MB).");
+  const r = await readSchoolPhoto(env, buf, kind);
+  if (!r) return out("😕 Non riesco a leggerla bene: rifalla dritta, con più luce e senza riflessi.");
+  const sc = (await getSchool(env)) || { who: "Edo", hours: "8:00-16:00", anchor: "2026-09-07", anchorWeek: 1 };
+  if (kind === "menu") {
+    sc.weeks = r.weeks.map((w) => (w || []).slice(0, 5).map((d) => ({ p: String(d.p || "").slice(0, 90), s: String(d.s || "").slice(0, 90), c: String(d.c || "").slice(0, 90) })));
+  } else {
+    if (r.start) sc.start = r.start;
+    if (r.end) sc.end = r.end;
+    sc.closed = r.closed.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.from)).map((x) => ({ from: x.from, to: /^\d{4}-\d{2}-\d{2}$/.test(x.to || "") ? x.to : x.from, name: String(x.name || "").slice(0, 60) }));
+    if (r.end2) sc.events = [...(sc.events || []).filter((e) => !/fine/i.test(e.name)), { date: r.end2, name: "Fine spazio gioco" }];
+  }
+  sc.updated = Date.now();
+  await env.KV.put("scuola", JSON.stringify(sc));
+  const S = schoolSummary(sc);
+  return out((kind === "menu" ? `✅ Menù aggiornato: ${sc.weeks.length} settimane. Già su TV e pannello.\nSe la settimana non torna: /scuola settimana 2` : `✅ Calendario aggiornato: ${sc.closed.length} chiusure e ponti. Già su TV e pannello.`) + "\n\n" + schoolText(S, kind !== "menu"));
 }
 
 async function readShifts(env, fid, key, caption, send, edit) {
