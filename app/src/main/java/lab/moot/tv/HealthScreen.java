@@ -201,7 +201,7 @@ public class HealthScreen extends Screen {
         left.addView(Ui.space(a, 1, 10));
 
         row(left, mk("hrv", "HRV stanotte"), mk("rhr", "Battiti a riposo"), mk("sleep", "Sonno"), mk("ready", "Prontezza"));
-        row(left, mk("bb", "Body Battery"), mk("stress", "Stress"), mk("active", "Minuti attivi 7 gg"), mk("steps", "Passi"));
+        row(left, mk("bb", "Body Battery"), mk("stress", "Stress"), mk("active", "Minuti attivi 7 gg"), mk("steps", "Passi"), mk("weight", "Peso"));
         LinearLayout sp = Ui.row(a);
         sp.addView(Ui.chip(a, "🏃 Corsa", x -> a.open(new RunScreen(a))));
         sp.addView(Ui.space(a, 8, 1));
@@ -253,6 +253,22 @@ public class HealthScreen extends Screen {
             rp.setPadding(dp(12), dp(8), dp(12), dp(8));
             rp.addView(Ui.text(a, rb.toString(), 12, Ui.TEXT));
             right.addView(rp);
+            right.addView(Ui.space(a, 1, 8));
+        }
+        JSONObject y = h.optJSONObject("history");
+        if (y != null) {
+            right.addView(SportViews.section(a, "📈 Il tuo anno"));
+            StringBuilder yb = new StringBuilder();
+            JSONObject yr = y.optJSONObject("rhr"), yv = y.optJSONObject("vo2"), ys = y.optJSONObject("sleep"), yw = y.optJSONObject("weight"), ya = y.optJSONObject("activity");
+            if (yr != null && yr.optJSONArray("best") != null) yb.append("❤️ Riposo: adesso ").append(yr.optJSONArray("now") != null ? yr.optJSONArray("now").optInt(1) : 0).append(" bpm · il migliore ").append(yr.optJSONArray("best").optInt(1)).append(" (").append(SchoolScreen.it(yr.optJSONArray("best").optString(0))).append(") · estate ").append(num(yr, "summer", "")).append("\n");
+            if (yv != null && yv.optJSONArray("now") != null) yb.append("🫁 VO2max: ").append(yv.optJSONArray("now").optString(1)).append(" · gennaio ").append(yv.optJSONArray("first").optString(1)).append(" · picco ").append(yv.optJSONArray("peak").optString(1)).append("\n");
+            if (yw != null) yb.append("⚖️ Peso: ").append(yw.optJSONObject("now").optString("kg")).append(" kg · febbraio ").append(yw.optJSONObject("first").optString("kg")).append(" kg\n");
+            if (ys != null) yb.append("😴 Sonno medio: ").append(num(ys, "avgH", " h")).append(" · punteggio ").append(ys.optInt("avgScore")).append(" · a letto ").append(ys.optString("bed")).append("\n");
+            if (ya != null) yb.append("🏃 Attività nell'anno: ").append(ya.optInt("total")).append(" (").append(ya.optInt("runs")).append(" corse)");
+            LinearLayout yp = Ui.panel(a);
+            yp.setPadding(dp(12), dp(8), dp(12), dp(8));
+            yp.addView(Ui.text(a, yb.toString(), 12, Ui.TEXT));
+            right.addView(yp);
             right.addView(Ui.space(a, 1, 8));
         }
         right.addView(SportViews.section(a, "💡 Consigli"));

@@ -38,6 +38,7 @@ const RATE = {
   stress: (v) => v == null ? R5("–", "") : v <= 20 ? R5("Top", "ok") : v <= 25 ? R5("Ottimo", "ok") : v <= 35 ? R5("Buono", "ok") : v <= 50 ? R5("Sufficiente", "warn") : R5("Insufficiente", "bad"),
   active: (v) => v == null ? R5("–", "") : v >= 450 ? R5("Top", "ok") : v >= 300 ? R5("Ottimo", "ok") : v >= 150 ? R5("Buono", "ok") : v >= 75 ? R5("Sufficiente", "warn") : R5("Insufficiente", "bad"),
   steps: (v) => v == null ? R5("–", "") : v >= 10000 ? R5("Ottimo", "ok") : v >= 7500 ? R5("Buono", "ok") : v >= 5000 ? R5("Sufficiente", "warn") : R5("Insufficiente", "bad"),
+  weight: (v, x) => { if (v == null || !x || !x.h) return R5("–", ""); const b = v / (x.h * x.h); return b < 18.5 ? R5("Sotto soglia OMS", "bad") : b < 19.5 ? R5("Sufficiente", "warn") : b < 25 ? R5("Nella norma", "ok") : R5("Sopra la norma", "warn"); },
   ready: (v) => v == null ? R5("–", "") : v >= 95 ? R5("Top", "ok") : v >= 75 ? R5("Ottimo", "ok") : v >= 50 ? R5("Sufficiente", "warn") : v >= 25 ? R5("Insufficiente", "bad") : R5("Scarso", "bad"),
 };
 const MINFO = {
@@ -49,6 +50,7 @@ const MINFO = {
   bb: { name: "Body Battery", unit: "/100", better: "up", what: "L'energia stimata da Garmin: si ricarica dormendo e rilassandoti, si consuma con attività e stress. Conta il massimo che raggiungi al mattino: 76-100 alto, 51-75 medio, 26-50 basso, sotto 25 molto basso.", how: ["Più sonno di qualità", "Pause vere durante il giorno", "Meno stress serale", "Non allenarti forte quando parte sotto 50"], src: ["garminStress"] },
   stress: { name: "Stress", unit: "/100", better: "down", what: "Lo stress di Garmin si calcola dall'HRV quando sei fermo: 0-25 riposo, 26-50 basso, 51-75 medio, 76-100 alto. La media del giorno sotto 25 vuol dire molto tempo in riposo.", how: ["Respirazione lenta (anche il Relax del Garmin)", "Camminate all'aperto", "Meno caffè nel pomeriggio", "Staccare dallo schermo prima di dormire"], src: ["garminStress"] },
   active: { name: "Minuti attivi a settimana", unit: "min", better: "up", what: "Somma degli ultimi 7 giorni dei minuti moderati più il doppio di quelli intensi, come fanno l'OMS e l'Istituto Superiore di Sanità: almeno 150 minuti a settimana (meglio 150-300), più 2 giorni di rinforzo muscolare.", how: ["Camminata veloce 30 minuti 5 giorni a settimana", "Andare al lavoro a piedi o in bici quando si può", "2 sedute di forza a settimana (anche a corpo libero)"], src: ["iss", "salute", "who"] },
+  weight: { name: "Peso", unit: "kg", better: "up", what: "Le tue pesate su Garmin (bilancia o inserite a mano), con lo storico da febbraio. Il voto guarda l'indice di massa corporea dell'OMS: tra 18,5 e 24,9 è nella norma.", how: ["Pesati sempre nello stesso modo: mattino, dopo il bagno, prima di colazione", "Recupero graduale: pasti regolari con proteine e spuntini nutrienti", "Allenamento di forza leggero quando il medico dà l'ok"], src: ["bmi"] },
   steps: { name: "Passi", unit: "", better: "up", what: "I passi del giorno. Non c'è un numero ufficiale, ma muoversi spezzando la sedentarietà conta: ogni movimento aiuta, anche in brevi sessioni.", how: ["5 minuti in piedi ogni ora", "Una passeggiata dopo pranzo o cena", "Scale invece dell'ascensore"], src: ["iss"] },
 };
 function metric(D, key, get, rateKey, extra = {}) {
@@ -84,6 +86,7 @@ export async function healthApi(env) {
   if (rec && !rec.src) rec.src = (await env.KV.get("recupero_src", "json")) || [];
   if (!G || !(G.days || []).length) return { empty: true, recovery: rec || null };
   const prefs = (await env.KV.get("salute_prefs", "json")) || {};
+  const HI = (await env.KV.get("garmin_hist", "json")) || null; // storico lungo importato dagli export di Garmin Connect
   const ex = (prefs.exclude || []).map((x) => String(x).toLowerCase());
   const workStart = (await env.KV.get("lavoro_inizio")) || "2027-02-01";
   let wx = null;
@@ -122,10 +125,12 @@ export async function healthApi(env) {
   for (let w = 11; w >= 0; w--) { const to = add(today, -7 * w), from = add(to, -7); const dd = D.filter((x) => x.date > from && x.date <= to); weeks.push({ to, min: dd.reduce((s, x) => s + (x.modMin || 0) + 2 * (x.vigMin || 0), 0), steps: Math.round(avg(dd.map((x) => x.steps)) || 0) }); }
   const act = { weekMin, whoPct: Math.round((weekMin / 150) * 100), steps7: Math.round(avg(last(7, "steps")) || 0), load7: Math.round(load7), load28: Math.round(load28), acwr: P.acwr ?? (load28 ? r1(load7 / load28) : null), byType, weeks, trainStatus: P.trainStatus, vo2: P.vo2, fitnessAge: P.fitnessAge, age: P.age };
   // peso
-  const W = G.weights || [];
+  const W = Object.values(Object.fromEntries([...((HI && HI.weights) || []), ...(G.weights || [])].map((w) => [w.date, w]))).sort((a, b) => a.date.localeCompare(b.date));
   const wl = W[W.length - 1], w30 = W.filter((x) => x.date <= add(today, -28)).pop();
   const hM = (P.heightCm || 0) / 100;
-  const weight = wl ? { last: wl.kg, date: wl.date, delta30: w30 ? r1(wl.kg - w30.kg) : null, bmi: hM ? r1(wl.kg / (hM * hM)) : wl.bmi, fat: wl.fat, muscle: wl.muscle, series: W.slice(-90).map((x) => [x.date, x.kg]) } : null;
+  const wb = W.find((w) => w.bmi && w.kg); // altezza ricavata dal BMI di Garmin se il profilo non la dà
+  const hFromBmi = wb ? Math.round(Math.sqrt(wb.kg / wb.bmi) * 100) / 100 : 0;
+  const weight = wl ? { last: wl.kg, date: wl.date, delta30: w30 ? r1(wl.kg - w30.kg) : null, bmi: hM ? r1(wl.kg / (hM * hM)) : wl.bmi || (hFromBmi ? r1(wl.kg / (hFromBmi * hFromBmi)) : null), fat: wl.fat, muscle: wl.muscle, series: W.map((x) => [x.date, x.kg]) } : null;
   if (weight && weight.bmi) weight.cls = weight.bmi < 18.5 ? "sotto la soglia OMS (18,5)" : weight.bmi < 25 ? "nella norma OMS" : weight.bmi < 30 ? "sovrappeso" : "obesità";
 
   // recupero dopo un fermo (intervento, infortunio, malattia): confronto col mese prima
@@ -238,6 +243,27 @@ export async function healthApi(env) {
   else if (sea === "estate") T("☀️", "Estate", "Allenati al mattino presto o la sera, bevi di più e occhio al sonno nelle notti calde (camera fresca e buia).", ["efsa"]);
   else T("🍂", "Autunno", "Il buio arriva prima: luce al mattino, orari regolari, e attenzione al cambio dell'ora a fine ottobre.", ["aasm2"]);
 
+  // il tuo anno: storico lungo (export Garmin) + dati recenti
+  let history = null;
+  if (HI) {
+    const rw = HI.rhrWeekly || [], vo = HI.vo2Monthly || [], sw = HI.sleepWeekly || [];
+    const best = rw.reduce((a, b) => (b[1] < a[1] ? b : a), rw[0] || [null, null]);
+    const sumAct = (HI.actMonthly || []).map(([m, o]) => [m, Object.values(o).reduce((a, b) => a + b, 0), o]);
+    const vPeak = vo.reduce((a, b) => (b[1] > a[1] ? b : a), vo[0] || [null, null]);
+    const runs = (HI.activities || []).filter((a) => /corsa/i.test(a.type) && a.cad);
+    const ravg = (k) => r1(avg(runs.map((a) => a[k])));
+    history = {
+      rhr: { series: rw, best, first: rw[0] || null, now: rw[rw.length - 1] || null, summer: r1(avg(rw.filter(([d]) => d >= "2026-06-15" && d <= "2026-09-15").map((x) => x[1]))) },
+      vo2: { series: vo, first: vo[0] || null, peak: vPeak, now: vo[vo.length - 1] || null },
+      sleep: { series: sw, avgH: r1(avg(sw.map((x) => x.h))), avgScore: Math.round(avg(sw.map((x) => x.score)) || 0), avgNeed: r1(avg(sw.map((x) => x.need))), bed: hm(avg(sw.map((x) => minOf(x.bed)))), wake: hm(avg(sw.map((x) => minOf(x.wake) % 1440))), good: sw.filter((x) => x.score >= 80).length, weeks: sw.length },
+      activity: { months: sumAct, total: sumAct.reduce((a, b) => a + b[1], 0), runs: sumAct.reduce((a, b) => a + (b[2].Corsa || 0), 0), bestMonth: sumAct.reduce((a, b) => (b[1] > a[1] ? b : a), sumAct[0] || [null, 0]) },
+      weight: W.length ? { first: W[0], now: W[W.length - 1], max: W.reduce((a, b) => (b.kg > a.kg ? b : a), W[0]) } : null,
+      running: runs.length ? { n: runs.length, cad: ravg("cad"), gct: ravg("gct"), vr: ravg("vr"), vo: ravg("vo"), stride: ravg("stride"), power: ravg("power"), hr: ravg("hr"), list: runs.slice(0, 12) } : null,
+      imported: HI.imported,
+    };
+    if (!P.vo2 && vo.length) P.vo2 = vo[vo.length - 1][1];
+  }
+
   // misure con pagella e storico, per i riquadri cliccabili
   const band = { lo: night.hrvLow, hi: night.hrvHigh };
   const act7 = D.map((x, i) => ({ date: x.date, v: D.slice(Math.max(0, i - 6), i + 1).reduce((s2, y) => s2 + (y.modMin || 0) + 2 * (y.vigMin || 0), 0) }));
@@ -251,13 +277,14 @@ export async function healthApi(env) {
     stress: metric(D, "stress", (x) => x.stress, "stress"),
     active: metric(act7.map((x) => ({ date: x.date, a: x.v })), "active", (x) => x.a, "active"),
     steps: metric(D, "steps", (x) => x.steps, "steps"),
+    weight: W.length > 1 ? metric(W.map((w) => ({ date: w.date, kg: w.kg })), "weight", (x) => x.kg, "weight", { band: { h: hM || hFromBmi } }) : null,
   };
   for (const k in metrics) if (!metrics[k]) delete metrics[k];
 
   // stato di forma complessivo
   const form = hrv.avg7 && hrv.low && hrv.avg7 < hrv.low && act.acwr > 1.3 ? "Sovraccarico: troppo carico per il recupero di adesso" : act.weekMin < 75 ? "Poco allenato in questo periodo" : act.acwr && act.acwr > 1.5 ? "In crescita troppo rapida" : "In equilibrio";
 
-  return { at: G.at, today, profile: P, verdict, form, hrv, rhr, sleep, stress, act, weight, recovery, tips, score, report, context, plan, food, water, metrics,
+  return { at: G.at, today, profile: P, verdict, form, hrv, rhr, sleep, stress, act, weight, recovery, tips, score, report, context, plan, food, water, metrics, history,
     series: D.slice(-90).map((x) => ({ d: x.date, hrv: x.hrv, lo: x.hrvLow, hi: x.hrvHigh, rhr: x.rhr, min: x.hrMin, max: x.hrMax, sleep: x.sleepSec ? r1(x.sleepSec / 3600) : null, deep: x.deep ? r1(x.deep / 3600) : null, rem: x.rem ? r1(x.rem / 3600) : null, light: x.light ? r1(x.light / 3600) : null, score: x.sleepScore, stress: x.stress, bb: x.bbHigh, steps: x.steps, bed: x.bed, wake: x.wake, spo2: x.spo2, resp: x.sleepResp, ready: x.ready })),
     activities: A.slice(-40).reverse().map((a) => ({ ...a, typeIt: typeIt(a.type) })), sources: [...Object.values(SRC), ...((rec && rec.src) || [])] };
 }

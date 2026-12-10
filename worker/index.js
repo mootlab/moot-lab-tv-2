@@ -157,6 +157,7 @@ const worker = {
       const H = await healthApi(env);
       if (H.series) H.series = H.series.slice(-30);
       for (const k in H.metrics || {}) H.metrics[k].series = H.metrics[k].series.slice(-30);
+      if (H.history) { delete H.history.running; H.history.sleep.series = []; H.history.rhr.series = []; }
       return json(H);
     }
     if (url.pathname === "/api/ext" && req.method === "POST") {
