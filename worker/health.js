@@ -7,11 +7,15 @@ const SRC = {
   aasm2: { name: "AASM · il sonno è essenziale (2021): durata, qualità, orari, regolarità", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC8494094/" },
   who: { name: "OMS · attività fisica per adulti", url: "https://www.who.int/news-room/fact-sheets/detail/physical-activity" },
   aha: { name: "American Heart Association · frequenza a riposo", url: "https://www.heart.org/en/healthy-living/fitness/fitness-basics/target-heart-rates" },
+  efsa: { name: "EFSA · fabbisogno di acqua (2,5 litri al giorno per gli uomini, cibo compreso)", url: "https://www.efsa.europa.eu/en/press/news/nda100326" },
+  caffe: { name: "Drake e coll. 2013 · caffè 6 ore prima di dormire toglie quasi un'ora di sonno", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC3805807/" },
+  alcol: { name: "PLOS Digital Health 2026 · alcol: battiti notturni più alti, HRV più bassa, meno sonno", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12970902/" },
   bmi: { name: "OMS · indice di massa corporea", url: "https://www.who.int/data/gho/data/themes/topics/topic-details/GHO/body-mass-index" },
 };
 
 const avg = (a) => { a = a.filter((x) => x != null && !isNaN(x)); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null; };
 const sd = (a) => { const m = avg(a); a = a.filter((x) => x != null); return m == null || a.length < 3 ? null : Math.sqrt(avg(a.map((x) => (x - m) ** 2))); };
+const it = (x) => String(x).replace(".", ",");
 const r1 = (x) => (x == null ? null : Math.round(x * 10) / 10);
 const minOf = (t) => { if (!t) return null; const [h, m] = t.split(":").map(Number); let v = h * 60 + m; if (v < 12 * 60) v += 1440; return v; }; // dopo mezzanotte conta come "tardi"
 const hm = (v) => (v == null ? "–" : `${String(Math.floor((v % 1440) / 60)).padStart(2, "0")}:${String(Math.round(v % 60)).padStart(2, "0")}`);
@@ -20,11 +24,28 @@ const HRV_IT = { BALANCED: "Bilanciato", UNBALANCED: "Sbilanciato", LOW: "Basso"
 const TYPE_IT = { running: "🏃 Corsa", trail_running: "⛰ Trail", treadmill_running: "🏃 Tapis roulant", cycling: "🚴 Bici", road_biking: "🚴 Bici da strada", gravel_cycling: "🚴 Gravel", mountain_biking: "🚵 MTB", indoor_cycling: "🚴 Rulli", virtual_ride: "🚴 Rulli", walking: "🚶 Camminata", hiking: "🥾 Escursione", strength_training: "🏋 Palestra", fitness_equipment: "🏋 Palestra", indoor_cardio: "🏋 Cardio", yoga: "🧘 Yoga", swimming: "🏊 Nuoto", lap_swimming: "🏊 Piscina", other: "✳️ Altro" };
 export const typeIt = (t) => TYPE_IT[t] || "✳️ " + String(t || "altro").replace(/_/g, " ");
 
+// cibi utili per obiettivo; "tag" = cosa contiene, per togliere quello che non va (le esclusioni stanno nel database)
+const FOODS = {
+  proteine: [["Pesce (merluzzo, orata, salmone, sgombro)", ["pesce"]], ["Pollo e tacchino", []], ["Legumi (lenticchie, ceci, piselli)", ["legumi"]], ["Tofu e tempeh", ["soia"]], ["Yogurt di soia", ["soia"]], ["Uova", ["uova"]], ["Yogurt e latte", ["lattosio"]], ["Formaggi freschi", ["lattosio"]], ["Parmigiano / Grana stagionato", ["uova"]], ["Prosciutto crudo magro, bresaola", []], ["Carne rossa magra (1-2 volte a settimana)", []]],
+  carboidrati: [["Riso, pasta, cous cous", []], ["Patate", []], ["Pane e cracker", []], ["Fiocchi d'avena (con bevanda vegetale)", []], ["Frutta (banane, mele, kiwi, agrumi)", []]],
+  sonno: [["Cena entro 2-3 ore da quando vai a letto", []], ["Carboidrati a cena (riso, pasta, patate) aiutano a rilassarsi", []], ["Tisane senza teina (camomilla, melissa)", []], ["Latte caldo", ["lattosio"]]],
+  idratazione: [["Acqua a piccoli sorsi durante il giorno", []], ["Brodo vegetale, minestre e zuppe", []], ["Frutta e verdura ricche d'acqua (agrumi, kiwi, cetrioli, finocchi)", []], ["Dopo sudate lunghe: acqua con un pizzico di sale o sali minerali", []]],
+};
+const pick = (k, ex) => FOODS[k].filter(([, tags]) => !tags.some((t) => ex.includes(t))).map(([n]) => n);
+const season = (m, d) => (m === 12 || m <= 2 ? "inverno" : m <= 5 ? "primavera" : m <= 8 ? "estate" : "autunno");
+// ultima domenica di marzo e di ottobre: cambio dell'ora
+const lastSunday = (y, m) => { const d = new Date(Date.UTC(y, m, 0)); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d.toISOString().slice(0, 10); };
+
 export async function healthApi(env) {
   const G = await env.KV.get("garmin_ext", "json");
   const rec = await env.KV.get("recupero", "json"); // {date, label, heavyDays, fullDays}
   if (rec && !rec.src) rec.src = (await env.KV.get("recupero_src", "json")) || [];
   if (!G || !(G.days || []).length) return { empty: true, recovery: rec || null };
+  const prefs = (await env.KV.get("salute_prefs", "json")) || {};
+  const ex = (prefs.exclude || []).map((x) => String(x).toLowerCase());
+  const workStart = (await env.KV.get("lavoro_inizio")) || "2027-02-01";
+  let wx = null;
+  try { wx = (await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=45.43&longitude=11.04&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=Europe%2FRome&forecast_days=3", { cf: { cacheTtl: 1800 } })).json()).daily; } catch (e) { /* senza meteo i consigli restano validi */ }
   const P = G.profile || {};
   const D = G.days;
   const today = D[D.length - 1].date;
@@ -82,7 +103,7 @@ export async function healthApi(env) {
   let pts = 0; const why = [];
   if (night.hrv && night.hrvLow) { if (night.hrv < night.hrvLow) { pts -= 2; why.push("HRV di stanotte sotto il tuo intervallo"); } else if (night.hrvHigh && night.hrv > night.hrvHigh) { pts -= 1; why.push("HRV sopra il tuo intervallo (succede dopo sforzi o malanni)"); } else { pts += 1; why.push("HRV nel tuo intervallo"); } }
   if (rhr.last && rhr.avg30) { if (rhr.last > rhr.avg30 + 5) { pts -= 2; why.push(`battiti a riposo +${Math.round(rhr.last - rhr.avg30)} sulla tua media`); } else if (rhr.last <= rhr.avg30 + 1) { pts += 1; why.push("battiti a riposo nella tua media"); } }
-  if (sleep.last != null) { if (sleep.last < 6) { pts -= 2; why.push(`solo ${sleep.last} ore di sonno`); } else if (sleep.last >= 7) { pts += 1; why.push(`${sleep.last} ore di sonno`); } }
+  if (sleep.last != null) { if (sleep.last < 6) { pts -= 2; why.push(`solo ${it(sleep.last)} ore di sonno`); } else if (sleep.last >= 7) { pts += 1; why.push(`${it(sleep.last)} ore di sonno`); } }
   if (L.bbHigh != null) { if (L.bbHigh < 40) { pts -= 1; why.push(`Body Battery al massimo ${L.bbHigh}`); } else if (L.bbHigh >= 70) pts += 1; }
   if (recovery && recovery.days < (rec.heavyDays || 14)) pts = Math.min(pts, 0);
   const verdict = pts >= 2 ? { level: "ok", title: "🟢 Pronto", text: "Il corpo ha recuperato: oggi va bene anche un allenamento vero." } : pts >= 0 ? { level: "warn", title: "🟡 Vai piano", text: "Recupero a metà: meglio un'attività facile (camminata, bici tranquilla, mobilità)." } : { level: "bad", title: "🔴 Recupera", text: "Oggi il corpo chiede riposo: sonno, acqua, una passeggiata leggera e niente sforzi." };
@@ -94,7 +115,7 @@ export async function healthApi(env) {
   const T = (icon, title, text, src) => tips.push({ icon, title, text, src: src.map((k) => (typeof k === "string" ? SRC[k] : k)).filter(Boolean) });
   // le fonti sul recupero stanno nel database insieme al fermo (rec.src), non nel codice pubblico
   if (recovery && recovery.days < (rec.fullDays || 42)) T("🩹", "Recupero dopo il fermo", recovery.phase + " Le indicazioni del tuo chirurgo o medico valgono più di questi numeri.", rec.src || []);
-  if (sleep.avg7 != null && sleep.avg7 < 7) T("😴", "Dormi meno di 7 ore", `Media della settimana ${sleep.avg7} ore. Gli esperti di medicina del sonno consigliano almeno 7 ore a notte con regolarità. Svegliandoti verso le ${sleep.wake}, punta a essere a letto entro le ${hm(minOf(sleep.wake) + 1440 - 7.5 * 60)}.`, ["aasm"]);
+  if (sleep.avg7 != null && sleep.avg7 < 7) T("😴", "Dormi meno di 7 ore", `Media della settimana ${it(sleep.avg7)} ore. Gli esperti di medicina del sonno consigliano almeno 7 ore a notte con regolarità. Svegliandoti verso le ${sleep.wake}, punta a essere a letto entro le ${hm(minOf(sleep.wake) + 1440 - 7.5 * 60)}.`, ["aasm"]);
   if (sleep.bedSd && sleep.bedSd > 60) T("🕰", "Orari di sonno ballerini", `L'ora in cui vai a letto cambia di circa ${sleep.bedSd} minuti da una sera all'altra. Anche la regolarità conta: prova a stare entro mezz'ora tutte le sere, weekend compresi.`, ["aasm2"]);
   if (minOf(sleep.bed) != null && minOf(sleep.bed) > 24 * 60 + 30) T("🌙", "A letto tardi", `In media vai a letto alle ${sleep.bed}. Schermi spenti 30-60 minuti prima, luce bassa e camera fresca aiutano ad anticipare.`, ["aasm2"]);
   if (hrv.avg7 && hrv.low && hrv.avg7 < hrv.low) T("💓", "HRV sotto il tuo intervallo", "Segnale di fatica, stress o recupero in corso. Nei prossimi giorni: più sonno, allenamenti facili, pasti regolari e un paio di minuti di respirazione lenta (anche il Relax del Garmin).", ["garminHrv"]);
@@ -108,10 +129,77 @@ export async function healthApi(env) {
   if (weight && weight.bmi && weight.bmi < 18.5) T("⚖️", "Peso sotto la soglia OMS", "Il tuo indice di massa corporea è sotto 18,5: recupera in modo graduale, con pasti piccoli e regolari, e confrontati col medico su come riprendere peso.", ["bmi"]);
   if (!tips.length) T("✅", "Tutto in equilibrio", "Sonno, battiti, HRV e attività sono nei tuoi valori. Continua così.", ["garminHrv", "who"]);
 
+  // punteggio salute del giorno (0-100): HRV 30, battiti 20, sonno 25, stress 15, movimento 10
+  const rhrBase = rhr.avg30 || 60;
+  const scoreOf = (x) => {
+    if (!x) return null;
+    let sc = 0, w = 0;
+    if (x.hrv && x.hrvLow) { w += 30; sc += x.hrv >= x.hrvLow && (!x.hrvHigh || x.hrv <= x.hrvHigh) ? 30 : x.hrv >= x.hrvLow * 0.9 ? 18 : 6; }
+    if (x.rhr) { w += 20; sc += Math.max(0, 20 - Math.max(0, x.rhr - rhrBase) * 4); }
+    if (x.sleepSec) { w += 25; sc += Math.min(25, (x.sleepSec / 3600 / 7.5) * 25); }
+    if (x.stress != null) { w += 15; sc += Math.max(0, 15 - Math.max(0, x.stress - 25) * 0.5); }
+    if (x.steps != null) { w += 10; sc += Math.min(10, ((x.steps || 0) / 8000) * 10); }
+    return w >= 45 ? Math.round((sc / w) * 100) : null;
+  };
+  const scoreSeries = D.slice(-30).map((x) => [x.date, scoreOf(x)]);
+  const score = { today: scoreOf(L) ?? scoreOf(night), avg7: Math.round(avg(D.slice(-7).map(scoreOf)) || 0) || null, prev7: Math.round(avg(D.slice(-14, -7).map(scoreOf)) || 0) || null, series: scoreSeries };
+
+  // pagella: questa settimana contro la scorsa
+  const wkA = D.slice(-7), wkB = D.slice(-14, -7);
+  const cmp = (label, k, unit, better, f = (v) => v) => { const a = avg(wkA.map((x) => f(x[k], x))), b = avg(wkB.map((x) => f(x[k], x))); return a == null ? null : { label, now: r1(a), prev: r1(b), unit, delta: b == null ? null : r1(a - b), good: b == null ? null : better === "up" ? a >= b : a <= b }; };
+  const wkW = (a) => W.filter((x) => x.date > add(today, a - 7) && x.date <= add(today, a)).map((x) => x.kg);
+  const report = [cmp("HRV", "hrv", "ms", "up"), cmp("Battiti a riposo", "rhr", "bpm", "down"), cmp("Sonno", "sleepSec", "h", "up", (v) => (v ? v / 3600 : null)), cmp("Punteggio sonno", "sleepScore", "", "up"), cmp("Stress", "stress", "", "down"), cmp("Body Battery", "bbHigh", "", "up"), cmp("Passi", "steps", "", "up"), cmp("Minuti attivi", "modMin", "min/g", "up", (v, x) => (v || 0) + 2 * (x.vigMin || 0))].filter(Boolean);
+  if (wkW(0).length) report.push({ label: "Peso", now: r1(avg(wkW(0))), prev: wkW(-7).length ? r1(avg(wkW(-7))) : null, unit: "kg", delta: wkW(-7).length ? r1(avg(wkW(0)) - avg(wkW(-7))) : null, good: null });
+
+  // contesto: stagione, meteo, cambio dell'ora, periodi impegnativi
+  const m = +today.slice(5, 7), y = +today.slice(0, 4), sea = season(m);
+  const tmax = wx ? Math.round(wx.temperature_2m_max[0]) : null, tmin = wx ? Math.round(wx.temperature_2m_min[0]) : null;
+  const dst = [[lastSunday(y, 3), "torna l'ora legale: si dorme un'ora in meno", -1], [lastSunday(y, 10), "torna l'ora solare: un'ora in più", 1]].map(([d, t, s2]) => ({ d, t, s: s2, in: Math.round((Date.parse(d) - Date.parse(today)) / 864e5) })).find((x) => x.in >= 0 && x.in <= 7);
+  const workIn = Math.round((Date.parse(workStart) - Date.parse(today)) / 864e5);
+  const stressUp = stress.avg7 && stress.avg30 && stress.avg7 >= stress.avg30 + 5;
+  const context = { season: sea, tmax, tmin, sunrise: wx && wx.sunrise ? wx.sunrise[0].slice(11) : null, sunset: wx && wx.sunset ? wx.sunset[0].slice(11) : null, dst: dst || null, workIn: workIn >= 0 && workIn <= 60 ? workIn : null, stressUp };
+
+  // acqua: 2,5 litri al giorno (EFSA, cibo compreso: ~1,8-2 da bere) + sport + caldo
+  const sportH = (aIn(add(today, -1)).reduce((s2, a) => s2 + (a.min || 0), 0)) / 60;
+  const water = r1(2 + sportH * 0.6 + (tmax != null && tmax >= 28 ? 0.5 : 0) + (tmax != null && tmax >= 33 ? 0.5 : 0));
+  const bedTarget = minOf(sleep.wake) != null ? hm(minOf(sleep.wake) + 1440 - 7.5 * 60) : "23:00";
+  const coffeeBy = hm((minOf(bedTarget) ?? 23 * 60) - 6 * 60);
+
+  // piano di oggi
+  const inHeavy = recovery && recovery.days < (rec.heavyDays || 14), inBuild = recovery && !inHeavy && recovery.days < (rec.fullDays || 42);
+  const move = inHeavy ? "Camminata tranquilla 20-40 minuti, anche divisa in due" : verdict.level === "bad" ? "Solo camminata leggera o mobilità 20-30 minuti" : verdict.level === "warn" || inBuild ? "Attività facile 30-45 minuti: camminata veloce, bici tranquilla o corsa lenta a chiacchiera" : act.weekMin < 150 ? "Allenamento vero: corsa o bici 45-60 minuti, oppure palestra" : "Libero: se ti va un allenamento di qualità, oggi il corpo è pronto";
+  const plan = [
+    { icon: "🏃", k: "Movimento", v: move + (tmax != null && tmax >= 28 ? " · fallo presto la mattina o la sera, fa caldo" : tmax != null && tmax <= 3 ? " · fuori fa freddo: riscaldamento più lungo, strati e collo coperto" : "") },
+    { icon: "💧", k: "Acqua", v: `circa ${it(water)} litri da bere oggi (stima)` },
+    { icon: "☕", k: "Caffè", v: `l'ultimo entro le ${coffeeBy}` },
+    { icon: "🛏", k: "A letto", v: `entro le ${bedTarget} per dormire 7 ore e mezza` },
+    { icon: "🍽", k: "Pasti", v: recovery && recovery.days < (rec.fullDays || 42) && prefs.recoveryFood ? prefs.recoveryFood : "3 pasti + 1-2 spuntini, con una fonte di proteine a ogni pasto" },
+  ];
+  if (sea === "inverno" || sea === "autunno") plan.push({ icon: "☀️", k: "Luce", v: `esci alla luce del giorno appena puoi al mattino${context.sunrise ? " (alba " + context.sunrise + ")" : ""}: aiuta il ritmo sonno-veglia e l'umore nei mesi bui` });
+
+  // cibo: cosa aiuta, già filtrato da quello che non puoi mangiare
+  const food = { exclude: ex.length ? ex : [], proteine: pick("proteine", ex), carboidrati: pick("carboidrati", ex), sonno: pick("sonno", ex), idratazione: pick("idratazione", ex) };
+  if (weight && weight.bmi && weight.bmi < 20) food.goal = "Recuperare peso in modo sano: porzioni normali ma regolari, spuntini nutrienti, proteine a ogni pasto e allenamento di forza leggero quando potrai.";
+  else food.goal = "Mantenere: piatto bilanciato con metà verdura, un quarto proteine e un quarto carboidrati.";
+
+  // consigli aggiuntivi: cibo, acqua, caffè, alcol, stagione, periodi impegnativi
+  if (recovery && recovery.days < (rec.fullDays || 42) && prefs.recoveryFood) T("🥣", "A tavola durante il recupero", prefs.recoveryFood, prefs.recoveryFoodSrc || []);
+  if (minOf(sleep.bed) != null && (sleep.avg7 < 7 || minOf(sleep.bed) > 24 * 60)) T("☕", "Caffè e sonno", `Per andare a letto verso le ${bedTarget}, l'ultimo caffè (anche tè, cola, energy drink) entro le ${coffeeBy}: la caffeina presa anche 6 ore prima di dormire riduce il sonno.`, ["caffe"]);
+  if (hrv.last && hrv.avg7 && hrv.last < hrv.avg7 * 0.85) T("🍷", "HRV giù stanotte", `Stanotte ${hrv.last} ms contro ${hrv.avg7} di media. Succede dopo allenamenti duri, poco sonno, cene tardi e anche dopo vino o alcolici: i battiti notturni salgono e l'HRV scende. Stasera cena leggera e presto, niente alcol.`, ["alcol", "garminHrv"]);
+  if (tmax != null && tmax >= 28) T("🥵", "Caldo", `Oggi ${tmax}°: bevi prima di avere sete, allenati al fresco e conta più acqua (circa ${it(water)} l). Dopo sudate lunghe reintegra anche i sali.`, ["efsa"]);
+  else T("💧", "Acqua", `Il riferimento europeo per un uomo è di circa 2,5 litri al giorno compreso il cibo: vuol dire più o meno 1,8-2 litri da bere, di più nei giorni di sport. Oggi: circa ${it(water)} litri. Un'idea: una borraccia da 0,5 l da finire entro metà mattina, pranzo, metà pomeriggio e cena.`, ["efsa"]);
+  if (dst) T("🕐", "Cambio dell'ora", `Tra ${dst.in} giorni ${dst.t}. Sposta sveglia e ora di andare a letto di 15 minuti al giorno da adesso, così il sonno non ne risente.`, ["aasm2"]);
+  if (context.workIn != null && context.workIn <= 21) T("🏥", "Si avvicina il lavoro", `Tra ${context.workIn} giorni inizi: porta già da ora sveglia e ora di andare a letto agli orari che avrai, un quarto d'ora alla volta.`, ["aasm2"]);
+  if (stressUp) T("📈", "Periodo più stressante", `Stress medio della settimana ${stress.avg7} contro ${stress.avg30} del mese. Nei periodi pesanti proteggi prima di tutto il sonno, tieni gli allenamenti facili e inserisci 2-3 pause di respirazione da 3-5 minuti.`, ["garminHrv"]);
+  if (sea === "inverno") T("❄️", "Inverno", "Giornate corte: luce del mattino appena puoi, attività all'aperto nelle ore di sole, e se ti alleni al freddo fai un riscaldamento più lungo al chiuso.", []);
+  else if (sea === "primavera") T("🌸", "Primavera", "Stagione dei pollini e del cambio dell'ora: guarda il riquadro pollini nel Meteo e anticipa piano piano gli orari.", []);
+  else if (sea === "estate") T("☀️", "Estate", "Allenati al mattino presto o la sera, bevi di più e occhio al sonno nelle notti calde (camera fresca e buia).", ["efsa"]);
+  else T("🍂", "Autunno", "Il buio arriva prima: luce al mattino, orari regolari, e attenzione al cambio dell'ora a fine ottobre.", ["aasm2"]);
+
   // stato di forma complessivo
   const form = hrv.avg7 && hrv.low && hrv.avg7 < hrv.low && act.acwr > 1.3 ? "Sovraccarico: troppo carico per il recupero di adesso" : act.weekMin < 75 ? "Poco allenato in questo periodo" : act.acwr && act.acwr > 1.5 ? "In crescita troppo rapida" : "In equilibrio";
 
-  return { at: G.at, today, profile: P, verdict, form, hrv, rhr, sleep, stress, act, weight, recovery, tips,
+  return { at: G.at, today, profile: P, verdict, form, hrv, rhr, sleep, stress, act, weight, recovery, tips, score, report, context, plan, food, water,
     series: D.slice(-90).map((x) => ({ d: x.date, hrv: x.hrv, lo: x.hrvLow, hi: x.hrvHigh, rhr: x.rhr, min: x.hrMin, max: x.hrMax, sleep: x.sleepSec ? r1(x.sleepSec / 3600) : null, deep: x.deep ? r1(x.deep / 3600) : null, rem: x.rem ? r1(x.rem / 3600) : null, light: x.light ? r1(x.light / 3600) : null, score: x.sleepScore, stress: x.stress, bb: x.bbHigh, steps: x.steps, bed: x.bed, wake: x.wake, spo2: x.spo2, resp: x.sleepResp, ready: x.ready })),
     activities: A.slice(-40).reverse().map((a) => ({ ...a, typeIt: typeIt(a.type) })), sources: [...Object.values(SRC), ...((rec && rec.src) || [])] };
 }
@@ -119,9 +207,9 @@ export async function healthApi(env) {
 /** Riga per il buongiorno su Telegram. */
 export function healthLine(H) {
   if (!H || H.empty) return "";
-  const h = [`${H.verdict.title}`];
+  const h = [`${H.verdict.title}${H.score && H.score.today != null ? " · punteggio <b>" + H.score.today + "</b>/100" : ""}`];
   if (H.hrv.last) h.push(`HRV <b>${H.hrv.last}</b> ms (${H.hrv.statusIt})`);
   if (H.rhr.last) h.push(`riposo <b>${H.rhr.last}</b> bpm`);
-  if (H.sleep.last) h.push(`sonno <b>${H.sleep.last} h</b>${H.sleep.lastScore ? " (" + H.sleep.lastScore + ")" : ""}`);
-  return h.join(" · ") + (H.recovery && H.recovery.pct ? `\n🩹 Recupero: HRV al <b>${H.recovery.pct}%</b> di prima · ${H.recovery.verdict.replace(/^\S+\s/, "")}` : "") + (H.tips[0] && H.tips[0].icon !== "✅" ? `\n💡 ${H.tips[0].title}` : "");
+  if (H.sleep.last) h.push(`sonno <b>${it(H.sleep.last)} h</b>${H.sleep.lastScore ? " (" + H.sleep.lastScore + ")" : ""}`);
+  return h.join(" · ") + (H.recovery && H.recovery.pct ? `\n🩹 Recupero: HRV al <b>${H.recovery.pct}%</b> di prima · ${H.recovery.verdict.replace(/^\S+\s/, "")}` : "") + (H.plan ? `\n💧 ~${it(H.water)} l · ☕ entro ${H.plan[2].v.replace(/\D*(\d\d:\d\d).*/, "$1")} · 🛏 entro ${H.plan[3].v.replace(/\D*(\d\d:\d\d).*/, "$1")}` : "") + (H.tips[0] && H.tips[0].icon !== "✅" ? `\n💡 ${H.tips[0].title}` : "");
 }

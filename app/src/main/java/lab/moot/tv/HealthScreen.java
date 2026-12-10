@@ -126,7 +126,8 @@ public class HealthScreen extends Screen {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; why != null && i < why.length(); i++) sb.append(i > 0 ? "  ·  " : "").append(why.optString(i));
         if (sb.length() > 0) top.addView(Ui.text(a, sb.toString(), 11, Ui.MUTED));
-        top.addView(Ui.text(a, "Forma: " + h.optString("form"), 12, Ui.ACCENT));
+        JSONObject sc = h.optJSONObject("score");
+        top.addView(Ui.text(a, "Forma: " + h.optString("form") + (sc != null && sc.has("today") && !sc.isNull("today") ? "   ·   Punteggio salute " + sc.optInt("today") + "/100 (media 7 gg " + sc.optInt("avg7") + ")" : ""), 12, Ui.ACCENT));
         left.addView(top);
         left.addView(Ui.space(a, 1, 10));
 
@@ -156,6 +157,33 @@ public class HealthScreen extends Screen {
         chart(left, "😴 Ore di sonno", s, "sleep", Ui.BLUE);
         chart(left, "🔋 Body Battery massimo", s, "bb", Ui.ORANGE);
 
+        JSONArray plan = h.optJSONArray("plan");
+        if (plan != null) {
+            right.addView(SportViews.section(a, "📋 Il piano di oggi"));
+            LinearLayout pb = Ui.panel(a);
+            pb.setPadding(dp(12), dp(8), dp(12), dp(8));
+            for (int i = 0; i < plan.length(); i++) {
+                JSONObject x = plan.optJSONObject(i);
+                pb.addView(Ui.text(a, x.optString("icon") + "  " + x.optString("k") + ": " + x.optString("v"), 12, Ui.TEXT));
+            }
+            right.addView(pb);
+            right.addView(Ui.space(a, 1, 8));
+        }
+        JSONArray rep = h.optJSONArray("report");
+        if (rep != null && rep.length() > 0) {
+            right.addView(SportViews.section(a, "📊 Settimana contro la scorsa"));
+            StringBuilder rb = new StringBuilder();
+            for (int i = 0; i < rep.length(); i++) {
+                JSONObject x = rep.optJSONObject(i);
+                String arrow = x.isNull("good") || !x.has("good") ? "" : x.optBoolean("good") ? " ▲" : " ▼";
+                rb.append(x.optString("label")).append(": ").append(num(x, "now", " " + x.optString("unit"))).append(arrow).append(i < rep.length() - 1 ? "\n" : "");
+            }
+            LinearLayout rp = Ui.panel(a);
+            rp.setPadding(dp(12), dp(8), dp(12), dp(8));
+            rp.addView(Ui.text(a, rb.toString(), 12, Ui.TEXT));
+            right.addView(rp);
+            right.addView(Ui.space(a, 1, 8));
+        }
         right.addView(SportViews.section(a, "💡 Consigli"));
         JSONArray tips = h.optJSONArray("tips");
         for (int i = 0; tips != null && i < tips.length(); i++) {

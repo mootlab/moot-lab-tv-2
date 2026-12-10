@@ -30,27 +30,35 @@ export const BOT_COMMANDS = [
   { command: "ricordami", description: "Promemoria: /ricordami domani 18:00 pacco" },
   { command: "promemoria", description: "I promemoria in attesa" },
   { command: "spesa", description: "Lista della spesa: /spesa latte, pane" },
-  { command: "menu", description: "Tasti rapidi" },
+  { command: "menu", description: "Tutti i tasti: tocca invece di scrivere" },
+  { command: "aiuto", description: "Come si usa il bot (spiegato semplice)" },
   { command: "app", description: "Link dell'app MOOT per telefono e TV" },
   { command: "pc", description: "Pannello di controllo per il PC" },
   { command: "follower", description: "Aggiorna follower: /follower thesingletracks 1520" },
   { command: "salute", description: "Come sto: HRV, battiti, sonno, recupero, consigli" },
   { command: "recupero", description: "Segna un fermo (intervento, infortunio): /recupero 03/12" },
-  { command: "scuola", description: "Scuola di Edo: menù di oggi e domani, chiusure" },
+  { command: "scuola", description: "Scuola: menù di oggi e domani, chiusure" },
   { command: "voto", description: "Data elezioni: /voto 24/05/2027 comunali Verona" },
   { command: "escipc", description: "Butta fuori tutti i PC dal pannello" },
   { command: "nometurni", description: "Come è scritta Giulia sul foglio turni" },
   { command: "codice", description: "Sigla del foglio turni: /codice M 7-14" },
   { command: "buongiorno", description: "Messaggio delle 6:30 on/off" },
 ];
-export const BOT_COMMANDS_VER = "10";
+export const BOT_COMMANDS_VER = "11";
+// nel menu "/" di Telegram solo questi: gli altri comandi funzionano lo stesso, ma non servono a memoria
+export const BOT_MENU = ["menu", "oggi", "salute", "scuola", "turno", "spesa", "ricordami", "aiuto"].map((c) => BOT_COMMANDS.find((x) => x.command === c) || { command: "aiuto", description: "Come si usa il bot (spiegato semplice)" });
+// tastiera fissa in basso: si tocca invece di scrivere
+export const KEYS = { "☀️ Oggi": "oggi", "❤️ Salute": "salute", "🏫 Scuola": "scuola", "👩‍⚕️ Turni": "turni", "🛒 Spesa": "spesa", "📋 Tutto": "menu" };
+const KEYBOARD = { keyboard: [[{ text: "☀️ Oggi" }, { text: "❤️ Salute" }, { text: "🏫 Scuola" }], [{ text: "👩‍⚕️ Turni" }, { text: "🛒 Spesa" }, { text: "📋 Tutto" }]], resize_keyboard: true, is_persistent: true };
 export const BOT_HOOK_VER = "3";
 
 const MENU = { inline_keyboard: [
-  [{ text: "☀️ Oggi", callback_data: "c:oggi" }, { text: "👩‍⚕️ Turni", callback_data: "c:turni" }, { text: "➕ Turno", callback_data: "c:turno" }],
+  [{ text: "☀️ Oggi", callback_data: "c:oggi" }, { text: "❤️ Salute", callback_data: "c:salute" }, { text: "🏫 Scuola", callback_data: "c:scuola" }],
+  [{ text: "👩‍⚕️ Turni", callback_data: "c:turni" }, { text: "➕ Turno", callback_data: "c:turno" }],
   [{ text: "🚆 Porta Nuova", callback_data: "c:treni" }, { text: "🚆 P. Vescovo", callback_data: "c:treni pv" }, { text: "🚌 Bus", callback_data: "c:bus" }],
   [{ text: "🚦 Smog", callback_data: "c:smog" }, { text: "♻️ Rifiuti", callback_data: "c:rifiuti" }, { text: "💊 Farmacie", callback_data: "c:farmacie" }],
   [{ text: "🛒 Spesa", callback_data: "c:spesa" }, { text: "⏰ Promemoria", callback_data: "c:promemoria" }, { text: "🗓 Calendario", callback_data: "c:calendario" }],
+  [{ text: "❓ Come si usa", callback_data: "c:aiuto" }],
 ] };
 const SHIFT_PRESETS = ["7-14", "14-21", "21-7", "8-20", "20-8", "Riposo", "Ferie", "Smonto"];
 
@@ -214,7 +222,7 @@ export async function briefing(env, auto = false) {
   const sh = cal.shifts.days, who = cal.shifts.who || "Giulia";
   if (sh[today] || sh[tom]) { sec(`👩‍⚕️ <b>${h(who)}</b>: oggi <b>${h(sh[today] || "–")}</b> · domani <b>${h(sh[tom] || "–")}</b>`); useful = true; }
 
-  // scuola di Edo
+  // scuola
   const S = schoolSummary(sch, today);
   if (S) {
     const mm = (x) => x && x.menu ? `${h(x.menu.p)}${x.menu.s ? " · " + h(x.menu.s) : ""}` : "";
@@ -251,27 +259,18 @@ export async function morningBriefing(env, send) {
 }
 
 // ---------- comandi ----------
-const HELP = `🏠 <b>MOOT LAB · bot di casa</b>
+const HELP = `🏠 <b>MOOT LAB · come si usa</b>
 
-👩‍⚕️ <b>Turni di Giulia</b> (finiscono sulle TV)
-/turno domani 7-14
-/turno 15/12 14-21, 16/12 riposo, sab notte
-/turni — i prossimi · /cancella 15/12
+<b>Non devi ricordarti i comandi.</b> Hai tre modi:
+1️⃣ <b>Tocca i tasti</b> qui sotto (☀️ Oggi, ❤️ Salute, 🏫 Scuola…). "📋 Tutto" apre tutti gli altri.
+2️⃣ <b>Scrivimi normale</b> o manda un <b>vocale</b>: "Giulia sabato fa la notte", "ricordami venerdì alle 9 il bollo", "metti in lista latte e pane".
+3️⃣ <b>Mandami una foto</b> e ti chiedo cos'è: turni di Giulia, menù o calendario della scuola, salvaschermo della TV.
 
-📅 /evento 20/12 Cena dai miei · /calendario
-☀️ /oggi — il punto della giornata
-🚆 /treni (Porta Nuova) · /treni pv (Porta Vescovo)
-🚌 /bus · 🚦 /smog · ♻️ /rifiuti · 💊 /farmacie
-🌤 /meteo · 📰 /notizie · 💛💙 /hellas · 🌲 /sito
-⏰ /ricordami domani 18:00 ritirare il pacco · /ricordami tra 30 min forno
-🛒 /spesa latte, pane — poi tocchi per spuntare
-🔔 /buongiorno on|off — messaggio delle 6:30
+📍 Mandami la <b>posizione</b> → farmacie di turno vicine.
 
-📷 <b>Mandami una foto</b>: la metto nel salvaschermo della TV (nostra o dei tuoi)
-👩‍⚕️ <b>Foto del foglio turni</b> (scrivi "turni" nella didascalia): leggo i turni di Giulia del mese e li metto sulle TV dopo il tuo ok · /nometurni · /codice
-📍 <b>Mandami la posizione</b>: farmacie di turno più vicine
-🎙 <b>Vocale o frase libera</b>: "Giulia sabato fa la notte", "ricordami venerdì alle 9 il bollo"
-/menu — tasti rapidi`;
+<i>Per chi vuole i comandi veri:</i> /turno domani 7-14 · /ricordami 18:00 pacco · /spesa latte · /evento 20/12 cena · /recupero 03/12 · /scuola settimana 2 · /voto 24/05/2027 comunali · /buongiorno off
+
+👉 Tieni premuto questo messaggio e <b>Fissalo</b> in alto: così le istruzioni sono sempre lì.`;
 
 export async function botCommand(env, cmd, raw, send, deps = {}) {
   const p = romeParts();
@@ -420,7 +419,7 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
     else await send(env, `Messaggio delle 6:30: ${(await env.KV.get("brief_off")) ? "🔕 spento" : "🔔 acceso"}\n/buongiorno on · /buongiorno off`);
     return true;
   }
-  if (cmd === "aiuto" || cmd === "help" || cmd === "start") { await send(env, HELP, MENU); return true; }
+  if (cmd === "aiuto" || cmd === "help" || cmd === "start") { await send(env, HELP, KEYBOARD); await send(env, "📋 Tutto quello che posso fare:", MENU); return true; }
   if (cmd === "app") {
     // link con la chiave: solo qui, nella chat privata di Cri (il bot risponde solo a lui)
     const o = "https://mootlab-tv.mootlab.workers.dev", k = encodeURIComponent(String(env.APP_KEY || "").trim());
@@ -748,7 +747,7 @@ async function schoolPhoto(env, fid, kind, send, edit) {
   if (buf.byteLength > 8 * 1024 * 1024) return out("Foto troppo grande (max 8 MB).");
   const r = await readSchoolPhoto(env, buf, kind);
   if (!r) return out("😕 Non riesco a leggerla bene: rifalla dritta, con più luce e senza riflessi.");
-  const sc = (await getSchool(env)) || { who: "Edo", hours: "8:00-16:00", anchor: "2026-09-07", anchorWeek: 1 };
+  const sc = (await getSchool(env)) || { who: "Bimbo", hours: "8:00-16:00", anchor: "2026-09-07", anchorWeek: 1 };
   if (kind === "menu") {
     sc.weeks = r.weeks.map((w) => (w || []).slice(0, 5).map((d) => ({ p: String(d.p || "").slice(0, 90), s: String(d.s || "").slice(0, 90), c: String(d.c || "").slice(0, 90) })));
   } else {

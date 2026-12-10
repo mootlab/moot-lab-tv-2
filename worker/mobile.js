@@ -1,7 +1,7 @@
 // MOOT News per iPhone (stile Column): pagina dell'app, lettore pulito degli articoli,
 // notifiche push dell'app (Web Push con chiavi VAPID) e avvisi/comandi del bot Telegram.
 import APP_HTML from "./app.html";
-import { botCommand, botCallback, botMedia, BOT_COMMANDS, BOT_COMMANDS_VER, BOT_HOOK_VER } from "./bot.js";
+import { botCommand, botCallback, botMedia, BOT_COMMANDS, BOT_COMMANDS_VER, BOT_HOOK_VER, BOT_MENU, KEYS } from "./bot.js";
 
 const ORIGIN = "https://mootlab-tv.mootlab.workers.dev";
 const UA = { "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", "accept-language": "it-IT,it;q=0.9", accept: "text/html,application/xhtml+xml,*/*" };
@@ -273,7 +273,7 @@ export async function ensureWebhook(env) {
   if ((await env.KV.get("tg_cmds")) === BOT_COMMANDS_VER) return;
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/setMyCommands`, {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ commands: BOT_COMMANDS }),
+    body: JSON.stringify({ commands: BOT_MENU }),
   }).catch(() => null);
   if (r && r.ok) await env.KV.put("tg_cmds", BOT_COMMANDS_VER);
 }
@@ -314,7 +314,8 @@ export async function telegramUpdate(env, upd, deps = {}) {
     try { await botMedia(env, m, send, deps); } catch (e) { await tg(env, "😕 " + h(String(e.message || e)).slice(0, 200)); }
     return;
   }
-  const raw = String(m.text || "").trim();
+  let raw = String(m.text || "").trim();
+  if (KEYS[raw]) raw = "/" + KEYS[raw]; // tasti della tastiera fissa
   let cmd = raw.split(/\s+/)[0].replace(/@.*$/, "").toLowerCase();
   const arg = raw.split(/\s+/).slice(1).join(" ").toLowerCase();
   // anche senza barra: "turno domani 7-14", "treni", "oggi"

@@ -19,6 +19,8 @@ public class SchoolScreen extends Screen {
     private LinearLayout left, right;
     private long loadedAt;
     private View first;
+    private boolean monthMode;
+    private JSONObject last;
     static final String[] GG = {"", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì"};
 
     public SchoolScreen(MainActivity a) { super(a); }
@@ -57,7 +59,8 @@ public class SchoolScreen extends Screen {
         loadedAt = System.currentTimeMillis();
         Backend.api("/api/calendar", 5 * 60_000, (o, saved) -> {
             setUpdated(saved, o != null);
-            render(o != null ? o.optJSONObject("school") : null);
+            last = o != null ? o.optJSONObject("school") : null;
+            render(last);
         });
     }
 
@@ -91,6 +94,17 @@ public class SchoolScreen extends Screen {
         }
         JSONObject today = s.optJSONObject("today"), next = s.optJSONObject("next");
         String hours = s.optString("hours");
+        // scelta: settimana o mese intero
+        LinearLayout tabs = Ui.row(a);
+        android.widget.TextView tw = Ui.chip(a, (monthMode ? "" : "● ") + "🍽 Oggi e settimana", v -> { monthMode = false; render(last); });
+        android.widget.TextView tm = Ui.chip(a, (monthMode ? "● " : "") + "📅 Tutto il mese e cosa mangia", v -> { monthMode = true; render(last); });
+        tabs.addView(tw);
+        tabs.addView(Ui.space(a, 8, 1));
+        tabs.addView(tm);
+        left.addView(tabs);
+        first = monthMode ? tm : tw;
+        left.addView(Ui.space(a, 1, 8));
+        if (monthMode) { renderMonth(s); return; }
         left.addView(Ui.bold(a, "🏫  " + s.optString("who") + (hours.isEmpty() ? "" : "  ·  " + hours) + "  ·  menù settimana " + s.optInt("menuWeek") + " di " + s.optInt("weeks"), 15, Ui.TEXT));
         left.addView(Ui.space(a, 1, 8));
         if (today != null) left.addView(dayCard("OGGI", today, Ui.GREEN));
@@ -120,6 +134,48 @@ public class SchoolScreen extends Screen {
             right.addView(Ui.space(a, 1, 6));
         }
         right.addView(Ui.text(a, "\nNuovo menù o calendario? Mandane la foto al bot: si aggiorna qui e sul pannello da solo.", 11, Ui.MUTED));
+    }
+
+    private void renderMonth(JSONObject s) {
+        JSONObject m = s.optJSONObject("month");
+        if (m == null) return;
+        JSONArray days = m.optJSONArray("days");
+        String today = s.optJSONObject("today") != null ? s.optJSONObject("today").optString("date") : "";
+        left.addView(SportViews.section(a, "📅 Il mese · " + m.optInt("schoolDays") + " giorni di mensa"));
+        for (int i = 0; days != null && i < days.length(); i++) {
+            JSONObject x = days.optJSONObject(i);
+            JSONObject mm = x.optJSONObject("menu");
+            if (mm == null && x.optString("why").isEmpty()) continue;
+            LinearLayout r = Ui.row(a);
+            r.setPadding(dp(10), dp(4), dp(10), dp(4));
+            Ui.focusable(r, 10, x.optString("date").equals(today) ? 0xFF1E3A28 : Ui.SURFACE);
+            r.addView(Ui.bold(a, it(x.optString("date")), 12, Ui.MUTED), new LinearLayout.LayoutParams(dp(56), ViewGroup.LayoutParams.WRAP_CONTENT));
+            String txt = mm != null ? mm.optString("p") + (mm.optString("s").isEmpty() ? "" : "  ·  " + mm.optString("s")) + "  ·  " + mm.optString("c") : "🏖 " + x.optString("why");
+            r.addView(Ui.oneLine(Ui.text(a, txt, 12, mm != null ? Ui.TEXT : Ui.YELLOW)), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            left.addView(r);
+            left.addView(Ui.space(a, 1, 3));
+        }
+        right.addView(SportViews.section(a, "📊 Cosa mangia questo mese"));
+        JSONObject c = m.optJSONObject("count");
+        if (c == null) return;
+        java.util.Iterator<String> it = c.keys();
+        while (it.hasNext()) {
+            String g = it.next();
+            JSONArray items = c.optJSONArray(g);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; items != null && i < items.length(); i++) {
+                JSONArray x = items.optJSONArray(i);
+                if (i > 0) sb.append("  ·  ");
+                sb.append(x.optString(0)).append(" ").append(x.optInt(1));
+            }
+            LinearLayout box = Ui.panel(a);
+            box.setPadding(dp(12), dp(6), dp(12), dp(6));
+            box.addView(Ui.bold(a, g, 13, Ui.TEXT));
+            box.addView(Ui.text(a, sb.toString(), 12, Ui.MUTED));
+            right.addView(box);
+            right.addView(Ui.space(a, 1, 6));
+        }
+        right.addView(Ui.text(a, "Numero di giorni in cui compare nel menù del mese.", 10, Ui.MUTED));
     }
 
     private void week(LinearLayout into, JSONArray w, String title, String today) {

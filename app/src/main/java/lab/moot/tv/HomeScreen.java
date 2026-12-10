@@ -232,6 +232,7 @@ public class HomeScreen extends Screen {
         sc.setGravity(Gravity.CENTER);
         // in ordine: Verona Live · Live · Hellas · Notizie, poi sport · info · svago · casa e vita
         addChip(sc, "Verona Live", () -> a.open(new TrafficScreen(a)));
+        if (!Config.GENITORI) addChip(sc, "🏫 Scuola", () -> a.open(new SchoolScreen(a)));
         addChip(sc, "● Live", () -> a.open(new LiveScreen(a)));
         addChip(sc, "Hellas", () -> a.open(new HellasScreen(a)));
         addChip(sc, "Notizie", () -> a.open(new NewsScreen(a)));
@@ -257,7 +258,6 @@ public class HomeScreen extends Screen {
         if (!Config.GENITORI) addChip(sc, "🛡 Cyber", () -> a.open(new CyberScreen(a)));
         addChip(sc, Config.GENITORI ? "Calendario e turni" : "Calendario", () -> a.open(new CalendarScreen(a)));
         if (!Config.GENITORI) {
-            addChip(sc, "🏫 Scuola", () -> a.open(new SchoolScreen(a)));
             addChip(sc, "Scadenze", () -> a.open(new DeadlinesScreen(a)));
             addChip(sc, "Casa", () -> a.open(new HouseScreen(a)));
             addChip(sc, "Cam", () -> a.open(new CamerasScreen(a)));

@@ -1,4 +1,4 @@
-// Scuola di Edo: menù della mensa a rotazione, chiusure, ponti e orari.
+// Scuola: menù della mensa a rotazione, chiusure, ponti e orari.
 // Tutti i dati stanno nel KV "scuola" (privato): qui solo la logica. Si aggiornano mandando al bot la foto del menù o del calendario.
 import { romeParts } from "./city.js";
 
@@ -35,6 +35,39 @@ export function menuFor(sc, d) {
   return m ? { week: k, ...m } : null;
 }
 
+// cosa c'è nel piatto: gruppi e voci riconosciuti dal testo del menù
+const FOOD = [
+  ["🍝 Primi", [["Pasta", /\bpast[ae]\b|pastina|pasticcio/i], ["Riso e orzotto", /riso|orzotto/i], ["Minestre, zuppe e creme", /minestra|zuppa|crema|passato|brodo/i], ["Gnocchi", /gnocchi/i], ["Pizza", /pizza/i]]],
+  ["🍅 Condimenti", [["Pomodoro", /pomodoro/i], ["Ragù / sugo di carne", /rag[uù]|sugo di carne/i], ["Sugo vegetariano", /sugo vegetariano/i], ["Olio e grana", /olio e grana/i], ["Zafferano", /zafferano/i], ["Parmigiana", /parmigian/i]]],
+  ["🍗 Carne", [["Pollo", /pollo/i], ["Manzo", /manzo|bollito/i], ["Prosciutto", /prosciutto/i]]],
+  ["🐟 Pesce", [["Merluzzo", /merluzzo/i], ["Halibut", /halibut/i], ["Pepite / bastoncini", /pepite|bastoncin/i]]],
+  ["🥚 Uova e formaggi", [["Uova e frittata", /uov|frittata/i], ["Formaggio", /formaggio|monte veronese|\bgrana\b(?! \()|ricotta/i]]],
+  ["🫘 Legumi", [["Lenticchie", /lenticch/i], ["Ceci", /ceci/i], ["Fagioli e cannellini", /fagiol|cannellini/i], ["Piselli", /piselli/i], ["Polpette di legumi", /polpette di legumi/i]]],
+  ["🥕 Verdure", [["Carote", /carot/i], ["Spinaci", /spinaci/i], ["Finocchio", /finocchio/i], ["Insalata", /insalata/i], ["Radicchio", /radicchio/i], ["Cappuccio", /cappuccio/i], ["Zucca", /zucca/i], ["Verdure miste", /verdur/i]]],
+  ["🥔 Patate", [["Patate", /patat/i]]],
+];
+export function foodCount(menus) {
+  const out = {};
+  for (const [g, items] of FOOD) for (const [name, re] of items) {
+    const n = menus.filter((m) => re.test([m.p, m.s, m.c].join(" | "))).length;
+    if (n) (out[g] = out[g] || []).push([name, n]);
+  }
+  for (const g in out) out[g].sort((a, b) => b[1] - a[1]);
+  return out;
+}
+
+/** Tutto il mese: giorno per giorno e il conto di cosa si mangia. */
+export function monthView(sc, ym) {
+  const days = [];
+  for (let d = ym + "-01"; d.startsWith(ym); d = add(d, 1)) {
+    if (wd(d) >= 6) continue;
+    const why = closedReason(sc, d);
+    days.push({ date: d, open: !why, why: why || "", menu: why ? null : menuFor(sc, d) });
+  }
+  const menus = days.filter((x) => x.menu).map((x) => x.menu);
+  return { ym, days, schoolDays: menus.length, count: foodCount(menus) };
+}
+
 /** Riepilogo pronto per TV, pannello e Telegram. */
 export function schoolSummary(sc, today = romeParts().iso) {
   if (!sc) return null;
@@ -47,7 +80,7 @@ export function schoolSummary(sc, today = romeParts().iso) {
   for (let i = 0; i < 5; i++) week.push(day(add(monday(today), i)));
   const nextWeek = [];
   for (let i = 7; i < 12; i++) nextWeek.push(day(add(monday(today), i)));
-  return { who: sc.who || "Edo", school: sc.name || "Scuola", hours: sc.hours || "", today: day(today), next: day(next), week, nextWeek, menuWeek: menuWeek(sc, today), weeks: (sc.weeks || []).length, upcoming, start: sc.start, end: sc.end, updated: sc.updated || 0 };
+  return { who: sc.who || "Scuola", school: sc.name || "Scuola", hours: sc.hours || "", today: day(today), next: day(next), week, nextWeek, menuWeek: menuWeek(sc, today), weeks: (sc.weeks || []).length, upcoming, start: sc.start, end: sc.end, updated: sc.updated || 0, month: monthView(sc, today.slice(0, 7)), nextMonth: monthView(sc, add(today.slice(0, 7) + "-28", 7).slice(0, 7)) };
 }
 
 /** Lettura con l'AI della foto: menù a settimane oppure calendario scolastico. */
