@@ -15,6 +15,7 @@ import { casaNuovaApi, tripsApi, scoresApi } from "./extra.js";
 import { studioApi } from "./studio.js";
 import { trainApi, trainWeekly } from "./training.js";
 import { guardTick, statusApi } from "./guard.js";
+import { gearApi, speedApi, wifiApi, fairsApi, racesApi } from "./extra2.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia, tgUrgent, tgUrgentGiulia, nightDigest, quietNow } from "./mobile.js";
@@ -158,12 +159,18 @@ const worker = {
       return json((await env.KV.get(url.searchParams.get("name"), "json")) || {});
     }
     // studio di Edo (anche per i miei), viaggi, risultati, casa nuova (solo la nostra)
-    if (["/api/studio", "/api/trips", "/api/scores", "/api/casanuova", "/api/train"].includes(url.pathname)) {
+    if (["/api/studio", "/api/trips", "/api/scores", "/api/casanuova", "/api/train", "/api/races", "/api/gear", "/api/speedtest", "/api/wifi", "/api/fairs", "/api/runmap"].includes(url.pathname)) {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      if (url.pathname === "/api/fairs") return json({ list: fairsApi() });
       if (url.pathname === "/api/studio") return json(studioApi());
       if (url.pathname === "/api/scores") return json(await scoresApi(env, url.searchParams.get("d")));
       if (env.FAMILY) return json({ error: "non disponibile" }, 404);
       if (url.pathname === "/api/train") return json(await trainApi(env));
+      if (url.pathname === "/api/races") { const t = await trainApi(env).catch(() => null); return json(await racesApi(env, t && t.vdot)); }
+      if (url.pathname === "/api/gear") return json(await gearApi(env));
+      if (url.pathname === "/api/speedtest") return json(await speedApi(env, req));
+      if (url.pathname === "/api/wifi") return json(await wifiApi(env));
+      if (url.pathname === "/api/runmap") { const st = (await env.KV.get("state", "json")) || {}; return json({ map: (st.strava || {}).map || [] }); }
       if (url.pathname === "/api/trips") return json(await tripsApi(env, url.searchParams.get("d")));
       return json(await casaNuovaApi(env, null));
     }

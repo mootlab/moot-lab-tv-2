@@ -5,6 +5,7 @@ import { studioApi } from "./studio.js";
 import { igStatus } from "./reminders.js";
 import { trainApi } from "./training.js";
 import { statusApi } from "./guard.js";
+import { gearApi, speedApi, wifiApi, fairsApi, racesApi, homesApi } from "./extra2.js";
 import { getSchool, schoolSummary } from "./school.js";
 // Pannello di controllo per il PC: /pc
 // Accesso: codice a 6 cifre mandato sul Telegram di Cri (valido 5 minuti, 5 tentativi), poi cookie di sessione
@@ -145,7 +146,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
   const ip = req.headers.get("cf-connecting-ip") || "";
   const badKey = "pcbad:" + ip + ":" + Math.floor(Date.now() / 3600000);
 
-  if (p === "/pc" || p === "/pc/") return new Response(PC_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" } });
+  if (p === "/pc" || p === "/pc/") return new Response(PC_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com https://speed.cloudflare.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" } });
   if (p === "/pc/manifest.webmanifest") return new Response(JSON.stringify({ name: "MOOT LAB · Verona Panel", short_name: "MOOT Panel", start_url: "/pc", display: "standalone", background_color: "#0b0f14", theme_color: "#0b0f14", icons: [{ src: "/pc/icon.svg", sizes: "any", type: "image/svg+xml" }] }), { headers: { "content-type": "application/manifest+json" } });
   if (p === "/pc/icon.svg") return new Response(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b0f14"/><path d="M14 46V18l18 16 18-16v28" fill="none" stroke="#7cc4ff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/></svg>`, { headers: { "content-type": "image/svg+xml", "cache-control": "max-age=86400" } });
 
@@ -219,6 +220,22 @@ export async function pcHandle(req, env, ctx, inner, send) {
   // profili social (follower aggiornati a mano dal bot con /follower) e attrezzatura foto: nel KV, non nel codice
   if (p === "/pc/api/social") return json({ list: (await env.KV.get("social", "json")) || [] });
   if (p === "/pc/api/gear") return json({ list: (await env.KV.get("gear", "json")) || [] });
+  if (p === "/pc/api/attrezzatura") {
+    if (req.method === "POST") { const b = await req.json().catch(() => ({})); const m = (await env.KV.get("gear_installed", "json")) || {}; if (b.id && typeof b.v === "string") m[String(b.id).slice(0, 20)] = b.v.trim().slice(0, 20); await env.KV.put("gear_installed", JSON.stringify(m)); }
+    return json(await gearApi(env));
+  }
+  if (p === "/pc/api/speedtest") return json(await speedApi(env, req));
+  if (p === "/pc/api/wifi") return json(await wifiApi(env));
+  if (p === "/pc/api/fiere") return json({ list: fairsApi() });
+  if (p === "/pc/api/annunci") return json(homesApi());
+  if (p === "/pc/api/gare") {
+    if (req.method === "POST") { const b = await req.json().catch(() => ({})); let L = (await env.KV.get("races", "json")) || [];
+      if (b.del) L = L.filter((r) => r.id !== b.del);
+      else if (b.name && /^\d{4}-\d{2}-\d{2}$/.test(b.date || "")) L.push({ id: Date.now().toString(36), name: String(b.name).slice(0, 80), circuit: String(b.circuit || "").slice(0, 60), date: b.date, time: String(b.time || "").slice(0, 5), km: +b.km || null, dplus: +b.dplus || 0, city: String(b.city || "").slice(0, 60), trail: !!b.trail, insurance: !!b.insurance, registered: b.registered !== false, url: /^https:\/\//.test(b.url || "") ? b.url : "" });
+      await env.KV.put("races", JSON.stringify(L)); }
+    const t = await trainApi(env).catch(() => null);
+    return json(await racesApi(env, t && t.vdot));
+  }
   if (p === "/pc/api/busta") { try { return json(await bustaApi(env, req)); } catch (e) { return json({ error: String(e.message || e) }, 400); } }
   if (p === "/pc/api/ferie") return json(await ferieApi(env, req));
   if (p === "/pc/api/turni") return json((await myShifts(env, new Date(Date.now() + 3600e3).toISOString().slice(0, 10), 60)) || {});

@@ -37,6 +37,8 @@ public class NerdScreen extends Screen {
         nbar.addView(Ui.chip(a, "🛡 Cyber", v -> a.open(new CyberScreen(a))));
         nbar.addView(Ui.space(a, 8, 1));
         nbar.addView(Ui.chip(a, "🎮 Steam", v -> a.open(new SteamScreen(a))));
+        nbar.addView(Ui.space(a, 8, 1));
+        nbar.addView(Ui.chip(a, "🚀 Speed test e Wi-Fi", v -> a.open(new NetScreen(a))));
         for (String[] x : new String[][]{{NerdExtraScreen.FAIRS, "🎪 Fiere"}, {NerdExtraScreen.MOVIES, "🛸 Film"}, {NerdExtraScreen.CS, "🔫 CS2"}, {NerdExtraScreen.ESL, "🏆 ESL"}}) {
             nbar.addView(Ui.space(a, 8, 1));
             nbar.addView(Ui.chip(a, x[1], v -> a.open(new NerdExtraScreen(a, x[0]))));

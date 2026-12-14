@@ -477,12 +477,13 @@ export async function trafficApi(env, force) {
 // ------------------------------------------------------------------ Gaming
 
 const GAME_FEEDS = {
+  // ordine scelto da Cri: Counter-Strike (notizie in italiano), GTA, Battlefield, ESL, poi il resto
+  "Counter-Strike": ["https://store.steampowered.com/feeds/news/app/730/?l=italian", g('("CS2" OR "Counter-Strike") (site:multiplayer.it OR site:everyeye.it OR site:spaziogames.it OR site:eurogamer.it OR site:gamesource.it OR site:esportsmag.it OR site:tomshw.it OR site:hdblog.it OR site:gamerbrain.net) when:14d')],
+  "CS: aggiornamenti": ["https://store.steampowered.com/feeds/news/app/730/?l=italian", "https://store.steampowered.com/feeds/news/app/240/?l=italian"],
   "GTA": [g('("GTA 6" OR "GTA VI" OR "GTA Online" OR Rockstar) when:3d')],
   "Battlefield": [g('(Battlefield) (update OR aggiornamento OR stagione OR season OR patch OR EA) when:4d')],
-  "Call of Duty": [g('("Call of Duty" OR Warzone OR "Black Ops") when:3d')],
-  "Counter-Strike": ["https://store.steampowered.com/feeds/news/app/730/?l=italian", g('("Counter-Strike" OR CS2 OR "CS:Source" OR "Counter-Strike: Source") when:7d')],
-  "CS: aggiornamenti": ["https://store.steampowered.com/feeds/news/app/730/?l=italian", "https://store.steampowered.com/feeds/news/app/240/?l=italian"],
   "ESL e tornei": [g('(ESL OR IEM OR "Pro League" OR BLAST OR "Major") ("Counter-Strike" OR CS2) when:7d'), g('("ESL One" OR "ESL Pro League" OR "IEM" OR "ESL FACEIT") when:7d')],
+  "Call of Duty": [g('("Call of Duty" OR Warzone OR "Black Ops") when:3d')],
   "World of Warcraft": [g('("World of Warcraft" OR WoW OR Blizzard) (patch OR espansione OR expansion OR update OR aggiornamento) when:7d'), "https://www.wowhead.com/news/rss/all"],
   "PC gaming": [g("(site:multiplayer.it OR site:everyeye.it OR site:spaziogames.it OR site:hwupgrade.it) (PC OR uscita OR recensione) when:2d"), g('("Steam" OR "Epic Games") (saldi OR gratis OR offerta) when:4d')],
 };

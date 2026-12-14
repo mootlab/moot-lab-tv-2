@@ -38,6 +38,8 @@ public class PhotoScreen extends Screen {
         root.addView(main);
         main.addView(header("📸 Fotografia", "Corpi macchina · obiettivi · rumors · news · droni e action cam · eventi — tutto in italiano, Sony Alpha in evidenza", SKY));
         LinearLayout pbar = Ui.row(a);
+        pbar.addView(Ui.chip(a, "📦 La mia attrezzatura e firmware", v -> a.open(new GearScreen(a))));
+        pbar.addView(Ui.space(a, 8, 1));
         pbar.addView(Ui.chip(a, "🚁 Droni e action cam a tutto schermo", v -> a.open(new TopicTabsScreen(a, "🚁 Droni e action cam", "Novità, prove e rumors tradotti in italiano", SKY,
                 new String[][]{{"🚁 Droni e FPV", "Foto: droni e FPV", "DJI (Mini, Air, Mavic, Avata, Neo, Flip), FPV e gli altri marchi: novità, aggiornamenti e rumors su cosa sta per uscire."},
                         {"🎥 Action cam", "Foto: action cam", "GoPro, Insta360, DJI Osmo Action e Osmo 360: novità, prove e rumors."}}))));

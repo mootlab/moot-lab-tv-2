@@ -60,7 +60,9 @@ public final class Hubs {
             l.add(new Hub("allenamento", "🏃", "Allenamento e salute", "Salute, corsa, bici, gare", 0xFFFF5A5A)
                 .t("🎯", "Obiettivi e piano", "Allenamento di oggi, ritmi e gara di febbraio", TrainScreen::new)
                 .t("❤️", "La mia salute", "Sonno, recupero, cosa mangiare oggi", HealthScreen::new)
-                .t("🏃", "Corsa", "Uscite, record, scarpe, mappa", RunScreen::new)
+                .t("🏃", "Corsa", "Uscite, record, scarpe", RunScreen::new)
+                .t("🏁", "Prossime gare", "Le gare a cui sei iscritto, con certificato e tessera", RacesScreen::new)
+                .t("🗺", "Dove ho corso", "Mappa del mondo con i puntini delle uscite", RunMapScreen::new)
                 .t("🏔", "Gare e UTMB", "Le mie gare, classifiche, video", UtmbScreen::new)
                 .t("🚴", "Bici", "Uscite in bici e gravel", BikeScreen::new));
         }
