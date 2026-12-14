@@ -230,47 +230,8 @@ public class HomeScreen extends Screen {
         // ---------- scorciatoie
         LinearLayout sc = Ui.row(a);
         sc.setGravity(Gravity.CENTER);
-        // ordine scelto da Cri: Verona Live · Scuola · Calendario · Hellas · Live · Notizie, poi lavoro, salute, sport, info, svago, casa
-        addChip(sc, "🟢 Verona Live", () -> a.open(new TrafficScreen(a)));
-        addChip(sc, "🏫 Scuola", () -> a.open(new SchoolScreen(a)));
-        addChip(sc, "📚 Studio Edo", () -> a.open(new StudyScreen(a)));
-        addChip(sc, Config.GENITORI ? "📅 Calendario e turni" : "📅 Calendario", () -> a.open(new CalendarScreen(a)));
-        addChip(sc, "🛡 Hellas", () -> a.open(new HellasScreen(a)));
-        addChip(sc, "🔴 Live", () -> a.open(new LiveScreen(a)));
-        addChip(sc, "📰 Notizie", () -> a.open(new NewsScreen(a)));
-        if (!Config.GENITORI) {
-            addChip(sc, "🏥 Lavoro AOUI", () -> a.open(new AouiScreen(a)));
-            addChip(sc, "❤️ Salute", () -> a.open(new HealthScreen(a)));
-        }
-        addChip(sc, "🌤 Meteo", () -> a.open(new WeatherScreen(a)));
-        addChip(sc, "⚽ Sport", () -> a.open(new SportScreen(a)));
-        if (Config.GENITORI) addChip(sc, "🏃 Il mio sport", () -> a.open(new FamilySportScreen(a)));
-        else {
-            addChip(sc, "🏃 Corsa", () -> a.open(new RunScreen(a)));
-            addChip(sc, "🚴 Bici", () -> a.open(new BikeScreen(a)));
-            addChip(sc, "🏔 UTMB", () -> a.open(new UtmbScreen(a)));
-        }
-        addChip(sc, "✈️ Voli e treni", () -> a.open(new FlightsScreen(a)));
-        addChip(sc, "📷 Webcam", () -> a.open(new WebcamScreen(a)));
-        addChip(sc, "🌍 Terremoti", () -> a.open(new QuakeScreen(a)));
-        addChip(sc, "📺 Guida TV", () -> a.open(new TvGuideScreen(a)));
-        addChip(sc, "🎬 Film e musica", () -> a.open(new FunScreen(a)));
-        addChip(sc, "🍝 Cucina", () -> a.open(new KitchenScreen(a)));
-        if (!Config.GENITORI) addChip(sc, "📸 Fotografia", () -> a.open(new PhotoScreen(a)));
-        addChip(sc, "🎮 Giochi", () -> a.open(new GamesScreen(a)));
-        addChip(sc, "🕹 Gaming", () -> a.open(new GamingScreen(a)));
-        if (!Config.GENITORI) {
-            addChip(sc, "🤓 Nerd", () -> a.open(new NerdScreen(a)));
-            addChip(sc, "🔐 Cyber", () -> a.open(new CyberScreen(a)));
-            addChip(sc, "⏰ Scadenze", () -> a.open(new DeadlinesScreen(a)));
-            addChip(sc, "🏠 Casa", () -> a.open(new HouseScreen(a)));
-            addChip(sc, "📹 Cam", () -> a.open(new CamerasScreen(a)));
-        }
-        addChip(sc, "🛡 Truffe", () -> a.open(new ScamScreen(a)));
-        addChip(sc, "💶 Prezzi e bollette", () -> a.open(new PricesScreen(a)));
-        addChip(sc, "📈 Borsa", () -> a.open(new MarketsScreen(a)));
-        addChip(sc, "🌲 Sito", () -> a.open(new SiteScreen(a)));
-        addChip(sc, "🚦 Down?", () -> a.open(new DownScreen(a)));
+                // i 9 contenitori (vedi Hubs): massimo 2 passaggi per arrivare a qualsiasi cosa
+        for (Hubs.Hub h : Hubs.all()) addChip(sc, h.emoji + " " + h.name, () -> a.open(new HubScreen(a, h)));
         addChip(sc, "🧹", () -> Cleaner.run(a));
         addChip(sc, "⚙️", () -> a.open(new SettingsScreen(a)));
         android.widget.HorizontalScrollView hsc = new android.widget.HorizontalScrollView(a);

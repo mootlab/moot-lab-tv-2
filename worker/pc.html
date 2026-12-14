@@ -234,13 +234,17 @@ function festa() {
 
 // ==================================================================== PAGINE
 const PAGES = [
-  ["Oggi"], ["dash", "🎛", "Cruscotto"], ["verona", "📍", "Verona Live"], ["meteo", "🌤", "Meteo"], ["notizie", "📰", "Notizie"], ["risultati", "🏆", "Risultati e live"], ["hellas", "💛", "Hellas Verona"],
-  ["Famiglia"], ["casa", "🏠", "Casa e turni"], ["scuola", "🏫", "Scuola"], ["studio", "📚", "Studio di Edo"], ["giulia", "💜", "Salute Giulia"], ["casanuova", "🏡", "Casa nuova"], ["smart", "🔌", "Casa smart"],
-  ["Lavoro"], ["lavoro", "🏥", "Lavoro AOUI"], ["busta", "💶", "Busta paga"], ["treni", "🚆", "Treni"],
-  ["Sport e salute"], ["salute", "❤️", "Salute"], ["corsa", "🏃", "Corsa"], ["mappa", "🗺", "Mappa delle corse"], ["utmb", "🏔", "UTMB"], ["bici", "🚴", "Bici"],
-  ["Viaggi"], ["viaggi", "🚗", "Toscana e Caorle"], ["voli", "✈️", "Voli"], ["webcam", "📷", "Webcam"], ["terremoti", "🌍", "Terremoti"],
-  ["Tempo libero"], ["cucina", "🍳", "Cucina"], ["cantina", "🍷", "Cantina"], ["foto", "📸", "Fotografia"], ["film", "🎬", "Film e musica"], ["tv", "📺", "Stasera in TV"], ["giochi", "🕹", "Giochi"], ["gaming", "🎮", "Gaming"],
-  ["Nerd e soldi"], ["nerd", "🤓", "Nerd"], ["sito", "🌲", "The Singletracks"], ["social", "📱", "Social"], ["cyber", "🛡", "Cyber"], ["down", "🚦", "Down"], ["borsa", "📈", "Borsa"], ["benzina", "⛽", "Benzina"], ["bollette", "💡", "Bollette"],
+  // stessa mappa della TV (Hubs.java): 9 contenitori, ognuno con le sue pagine
+  ["☀️ Oggi"], ["dash", "🎛", "Cruscotto di oggi"],
+  ["📍 Verona"], ["verona", "🚦", "Verona Live"],
+  ["👨‍👩‍👦 Famiglia"], ["casa", "📅", "Calendario e turni"], ["scuola", "🏫", "Scuola di Edo"], ["studio", "📚", "Impara con Edo"], ["giulia", "💜", "Salute di Giulia"],
+  ["🏡 Casa"], ["casanuova", "🏡", "Casa nuova"], ["smart", "🏠", "Casa e dispositivi"], ["bollette", "💡", "Bollette"], ["benzina", "⛽", "Benzina"],
+  ["🏥 Lavoro"], ["lavoro", "🏥", "Lavoro AOUI"], ["busta", "💶", "Busta paga"],
+  ["🏃 Allenamento e salute"], ["salute", "❤️", "La mia salute"], ["corsa", "🏃", "Corsa"], ["mappa", "🗺", "Mappa delle corse"], ["utmb", "🏔", "Gare e UTMB"], ["bici", "🚴", "Bici"],
+  ["⚽ Sport"], ["hellas", "💛", "Hellas Verona"], ["risultati", "🔴", "Live e risultati"],
+  ["🌍 Mondo e viaggi"], ["notizie", "📰", "Notizie"], ["meteo", "🌤", "Meteo"], ["viaggi", "🚗", "Viaggi in auto"], ["voli", "✈️", "Voli"], ["treni", "🚆", "Treni"], ["webcam", "📷", "Webcam"], ["terremoti", "🌋", "Terremoti"],
+  ["🎉 Tempo libero"], ["cucina", "🍝", "Cucina"], ["cantina", "🍷", "Cantina"], ["tv", "📺", "Stasera in TV"], ["film", "🎬", "Film e musica"], ["foto", "📸", "Fotografia"], ["giochi", "🧩", "Giochi"],
+  ["🤓 Nerd"], ["gaming", "🎮", "Gaming"], ["nerd", "🤓", "Nerd"], ["sito", "🌲", "The Singletracks"], ["social", "📱", "Social"], ["cyber", "🔐", "Sicurezza online"], ["borsa", "📈", "Borsa e crypto"], ["down", "🚦", "App e siti che non vanno"],
 ].map((x) => (x.length === 1 ? { head: x[0] } : { id: x[0], ic: x[1], nm: x[2] }));
 const R = {};
 const LIVE = { hellas: null };

@@ -1,0 +1,105 @@
+package lab.moot.tv;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Mappa dell'app: 9 contenitori, ognuno con le sue schede. Un posto solo da cambiare
+ * per TV (home e contenitori). Regola: massimo 2 passaggi per arrivare a qualsiasi cosa.
+ * La versione dei miei (Config.GENITORI) non vede le cose private.
+ */
+public final class Hubs {
+    private Hubs() {}
+
+    public interface Open { Screen make(MainActivity a); }
+
+    public static final class Tile {
+        public final String emoji, name, desc; public final Open open;
+        Tile(String e, String n, String d, Open o) { emoji = e; name = n; desc = d; open = o; }
+    }
+
+    public static final class Hub {
+        public final String id, emoji, name, desc; public final int color; public final List<Tile> tiles = new ArrayList<>();
+        Hub(String id, String e, String n, String d, int c) { this.id = id; emoji = e; name = n; desc = d; color = c; }
+        Hub t(String e, String n, String d, Open o) { tiles.add(new Tile(e, n, d, o)); return this; }
+        Hub mine(String e, String n, String d, Open o) { if (!Config.GENITORI) tiles.add(new Tile(e, n, d, o)); return this; }
+        Hub theirs(String e, String n, String d, Open o) { if (Config.GENITORI) tiles.add(new Tile(e, n, d, o)); return this; }
+    }
+
+    private static List<Hub> cache;
+
+    public static List<Hub> all() {
+        if (cache != null) return cache;
+        boolean G = Config.GENITORI;
+        List<Hub> l = new ArrayList<>();
+        l.add(new Hub("verona", "📍", "Verona", "Strade, notizie, farmacie, aria", 0xFF2ECC71)
+            .t("🚦", "Verona Live", "Strade chiuse, traffico e cosa succede adesso", TrafficScreen::new)
+            .t("📰", "Notizie di Verona", "L'Arena e VeronaSera, le più recenti", a -> new TopicNewsScreen(a, "Arena e VeronaSera", "📰 Notizie di Verona · L'Arena e VeronaSera"))
+            .t("💊", "Farmacie di turno", "Le più vicine aperte adesso", PharmacyScreen::new)
+            .t("🌫", "Aria e smog", "Polveri sottili e blocchi del traffico", a -> new CityScreen(a, "smog"))
+            .t("🌞", "Sole e pollini", "Graminacee, olivo, UV e allerte", SunPollenScreen::new)
+            .t("🚧", "Lavori acqua, luce e gas", "Interruzioni e cantieri in città", UtilityWorksScreen::new));
+        l.add(new Hub("famiglia", "👨‍👩‍👦", "Famiglia", G ? "Calendario, turni, scuola di Edo" : "Calendario e turni, scuola, salute di Giulia", 0xFFFF8FB1)
+            .t("📅", "Calendario e turni", "Impegni, turni di tutti, festività", CalendarScreen::new)
+            .t("🏫", "Scuola di Edo", "Mensa, chiusure e 📚 Impara", SchoolScreen::new)
+            .t("📚", "Impara con Edo", "Bandiere, numeri, lettere, pianeti, tabelline", StudyScreen::new)
+            .mine("💜", "Salute di Giulia", "Sonno, battito, passi e consigli", a -> new HealthScreen(a, "giulia"))
+            .theirs("🏃", "Il mio sport", "Le mie camminate e uscite in bici", FamilySportScreen::new));
+        if (!G) {
+            l.add(new Hub("casa", "🏡", "Casa", "Casa nuova, dispositivi, bollette, scadenze", 0xFFF39C12)
+                .t("🏡", "Casa nuova", "Trasloco, lavori, acquisti, garanzie", CasaNuovaScreen::new)
+                .t("🏠", "Casa e dispositivi", "Termostato, prese, sensori", HouseScreen::new)
+                .t("📹", "Telecamere", "Le cam di casa", CamerasScreen::new)
+                .t("💡", "Luce, gas e acqua", "Consumi e bollette", EnergyScreen::new)
+                .t("💶", "Prezzi e bollette", "Benzina, energia, carrello", PricesScreen::new)
+                .t("⏰", "Scadenze", "Assicurazioni, bollo, revisioni", DeadlinesScreen::new)
+                .t("🔧", "Il mio garage", "Auto e moto", GarageScreen::new));
+            l.add(new Hub("lavoro", "🏥", "Lavoro", "AOUI Borgo Trento e come arrivarci", 0xFF4FD1C5)
+                .t("🏥", "Lavoro AOUI", "Delibere, determine, notizie e contratto", AouiScreen::new)
+                .t("🚌", "Andare al lavoro", "Bus, bici, a piedi, scooter e auto", a -> new CityScreen(a, "work")));
+            l.add(new Hub("allenamento", "🏃", "Allenamento e salute", "Salute, corsa, bici, gare", 0xFFFF5A5A)
+                .t("❤️", "La mia salute", "Sonno, recupero, cosa mangiare oggi", HealthScreen::new)
+                .t("🏃", "Corsa", "Uscite, record, scarpe, mappa", RunScreen::new)
+                .t("🏔", "Gare e UTMB", "Le mie gare, classifiche, video", UtmbScreen::new)
+                .t("🚴", "Bici", "Uscite in bici e gravel", BikeScreen::new));
+        }
+        l.add(new Hub("sport", "⚽", "Sport", "Hellas, live, risultati, motori, tennis", 0xFFFFD23F)
+            .t("💛", "Hellas Verona", "Partite, classifica, notizie", HellasScreen::new)
+            .t("🔴", "Live e risultati", "Partite adesso e risultati di ieri", LiveScreen::new)
+            .t("🏆", "Tutto lo sport", "Campionati, classifiche, altri sport", SportScreen::new)
+            .t("🏎", "Formula 1", "Gare, classifiche, orari", a -> new RacingScreen(a, "f1"))
+            .t("🏍", "MotoGP", "Gare, classifiche, orari", a -> new RacingScreen(a, "motogp"))
+            .t("🎾", "Tennis", "Tornei e classifica ATP", a -> new RacingScreen(a, "atp")));
+        l.add(new Hub("mondo", "🌍", "Mondo e viaggi", G ? "Notizie, meteo, voli, webcam, soldi" : "Notizie, meteo, viaggi, voli, webcam", 0xFF60A5FA)
+            .t("📰", "Notizie", "Italia e mondo, per argomento", NewsScreen::new)
+            .t("🌤", "Meteo", "Verona e i prossimi giorni", WeatherScreen::new)
+            .mine("🚗", "Viaggi in auto", "Toscana e Caorle: strada, traffico, orari", TripsScreen::new)
+            .t("✈️", "Voli", "Aerei sopra di noi e voli seguiti", FlightsScreen::new)
+            .t("🚆", "Treni", "Partenze e arrivi a Verona", TrainsScreen::new)
+            .t("📷", "Webcam", "Montagne, mare e città in diretta", WebcamScreen::new)
+            .t("🌋", "Terremoti", "Italia e mondo", QuakeScreen::new)
+            .theirs("🛡", "Truffe", "Le truffe del momento e come difendersi", ScamScreen::new)
+            .theirs("💶", "Prezzi", "Benzina, energia, carrello", PricesScreen::new)
+            .theirs("📈", "Borsa", "Mercati e valute", MarketsScreen::new));
+        l.add(new Hub("svago", "🎉", "Tempo libero", "Cucina, TV, film, foto, giochi", 0xFFC084FC)
+            .t("🍝", "Cucina", "Ricette, pizzerie, di stagione", KitchenScreen::new)
+            .mine("🍷", "Cantina", "I miei vini e le annate", WineScreen::new)
+            .theirs("🍷", "Vino", "Annate e notizie", WineScreen::new)
+            .t("📺", "Stasera in TV", "Guida dei programmi", TvGuideScreen::new)
+            .t("🎬", "Film e musica", "Uscite, classifiche, concerti", FunScreen::new)
+            .mine("📸", "Fotografia", "La mia attrezzatura e i droni", PhotoScreen::new)
+            .t("🧩", "Giochi", "Giochi da fare sulla TV", GamesScreen::new));
+        if (!G) {
+            l.add(new Hub("nerd", "🤓", "Nerd", "Gaming, sito, sicurezza, borsa", 0xFF818CF8)
+                .t("🎮", "Gaming", "Counter-Strike, GTA, Battlefield, Steam", GamingScreen::new)
+                .t("🤓", "Nerd", "Tecnologia, speed test, Wi-Fi", NerdScreen::new)
+                .t("🌲", "The Singletracks", "Il sito: visite, classifica, articoli", SiteScreen::new)
+                .t("🔐", "Sicurezza online", "Attacchi, fughe di dati, consigli", CyberScreen::new)
+                .t("🛡", "Truffe", "Le truffe del momento", ScamScreen::new)
+                .t("📈", "Borsa e crypto", "Mercati, valute, crypto", MarketsScreen::new)
+                .t("🚦", "App e siti che non vanno", "Chi è giù adesso", DownScreen::new));
+        }
+        cache = l;
+        return l;
+    }
+}

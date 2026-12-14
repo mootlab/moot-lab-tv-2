@@ -32,7 +32,7 @@ public class SchoolScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Scuola", "Menù della mensa · chiusure e ponti", Ui.GREEN));
+        main.addView(header("🏫 Scuola", "Menù della mensa · chiusure e ponti · 📚 Impara per Edo", Ui.GREEN));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         ScrollView sl = new ScrollView(a);
@@ -103,6 +103,8 @@ public class SchoolScreen extends Screen {
         tabs.addView(tw);
         tabs.addView(Ui.space(a, 8, 1));
         tabs.addView(tm);
+        tabs.addView(Ui.space(a, 8, 1));
+        tabs.addView(Ui.chip(a, "📚 Impara (bandiere, numeri…)", v -> a.open(new StudyScreen(a))));
         left.addView(tabs);
         first = monthMode ? tm : tw;
         left.addView(Ui.space(a, 1, 8));
