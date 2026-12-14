@@ -117,12 +117,13 @@ public class CatScreen extends Screen {
             }
             x += (float) Math.cos(ang) * speed * dt;
             y += (float) Math.sin(ang) * speed * dt;
-            x = Math.max(0, Math.min(w, x)); y = Math.max(0, Math.min(h, y));
+            // il topo resta sempre tutto dentro lo schermo (anche sulle TV che tagliano i bordi)
+            float pad = Math.min(w, h) * 0.07f;
+            x = Math.max(pad, Math.min(w - pad, x)); y = Math.max(pad, Math.min(h - pad, y));
             for (int i = TRAIL - 1; i > 0; i--) { tx[i] = tx[i - 1]; ty[i] = ty[i - 1]; }
             tx[0] = x; ty[0] = y;
-            // ogni tanto il topo scappa nella tana e sparisce per un attimo
-            nextHide -= dt;
-            if (!laser && nextHide <= 0) { hidden = true; hideLeft = 1.2f + rnd.nextFloat() * 1.8f; nextHide = 10 + rnd.nextFloat() * 15; }
+            // niente più "tana": il topo resta sempre visibile, così il gatto lo segue e prepara gli agguati
+            hidden = false;
         }
 
         @Override

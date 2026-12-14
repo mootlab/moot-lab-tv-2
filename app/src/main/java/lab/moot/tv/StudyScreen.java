@@ -15,7 +15,10 @@ import org.json.JSONObject;
 
 /** 📚 Studio di Edo: una scheda grande alla volta (bandiere, capitali, pianeti, lettere, numeri, tabelline, regioni). */
 public class StudyScreen extends Screen {
-    private static final String[][] TABS = {{"bandiere", "🏳️ Bandiere"}, {"mondo", "🗺 Capitali"}, {"pianeti", "🪐 Pianeti"}, {"lettere", "🔤 Lettere"}, {"numeri", "🔢 Numeri"}, {"tabelline", "✖️ Tabelline"}, {"regioni", "🇮🇹 Regioni"}};
+    private static final String[][] TABS = {{"bandiere", "🏳️ Bandiere"}, {"mondo", "🗺 Capitali"}, {"pianeti", "🪐 Pianeti"}, {"lettere", "🔤 Lettere"}, {"numeri", "🔢 Numeri"}, {"tabelline", "✖️ Tabelline"}, {"regioni", "🇮🇹 Regioni"}, {"conta", "🧮 Conta"}, {"somme", "➕ Somme"}, {"iniziale", "🔠 Con che lettera?"}, {"maggiore", "⚖️ Chi è più grande?"}};
+    private int stars;
+    private static final String[][] WORDS = {{"🐶", "CANE"}, {"🐱", "GATTO"}, {"🍎", "MELA"}, {"⚽", "PALLA"}, {"🚂", "TRENO"}, {"☀️", "SOLE"}, {"🐟", "PESCE"}, {"🏠", "CASA"}, {"🌙", "LUNA"}, {"🦁", "LEONE"}, {"🚀", "RAZZO"}, {"🍇", "UVA"}, {"🐘", "ELEFANTE"}, {"🦊", "VOLPE"}, {"🐝", "APE"}, {"🚗", "AUTO"}, {"🍓", "FRAGOLA"}, {"🐻", "ORSO"}, {"🌳", "ALBERO"}, {"🦓", "ZEBRA"}};
+    private static final String[] THINGS = {"🍎", "⭐", "🐟", "🚗", "🎈", "🐞", "⚽", "🍓"};
     private JSONObject d;
     private String tab = "bandiere";
     private int i;
@@ -70,6 +73,67 @@ public class StudyScreen extends Screen {
     public void refresh() {
         if (d != null) return;
         Backend.api("/api/studio", 24 * 3600_000L, (o, saved) -> { if (o != null) { d = o; paint(); } });
+    }
+
+    /** Giochini per la prima elementare: 3 risposte grandi, una stella per ogni risposta giusta. */
+    private void quiz() {
+        java.util.Random r = new java.util.Random(tab.hashCode() * 31L + i * 7919L);
+        String question; int right; String[] opts = new String[3];
+        if (tab.equals("conta")) {
+            int k = 1 + r.nextInt(10); String th = THINGS[r.nextInt(THINGS.length)];
+            StringBuilder b = new StringBuilder(); for (int j = 0; j < k; j++) b.append(j == 5 ? "\n" + th : th);
+            stage.addView(big(b.toString(), 44, Ui.TEXT));
+            question = "Quanti sono?"; right = k;
+            fill(opts, r, k, 1, 10);
+        } else if (tab.equals("somme")) {
+            int x = 1 + r.nextInt(5), y = 1 + r.nextInt(5); String th = THINGS[r.nextInt(THINGS.length)];
+            StringBuilder b = new StringBuilder(); for (int j = 0; j < x; j++) b.append(th); b.append("  ➕  "); for (int j = 0; j < y; j++) b.append(th);
+            stage.addView(big(b.toString(), 34, Ui.TEXT));
+            stage.addView(big(x + " + " + y + " = ?", 54, Ui.ACCENT));
+            question = "Quanto fa?"; right = x + y;
+            fill(opts, r, right, 2, 10);
+        } else if (tab.equals("iniziale")) {
+            String[] w = WORDS[r.nextInt(WORDS.length)];
+            stage.addView(big(w[0], 110, Ui.TEXT));
+            stage.addView(big(show ? w[1] : "_" + w[1].substring(1).replaceAll(".", " _"), 40, Ui.ACCENT));
+            question = "Con che lettera inizia?"; right = w[1].charAt(0);
+            String abc = "ABCDEFGILMNOPRSTUVZ"; java.util.LinkedHashSet<Character> set = new java.util.LinkedHashSet<>(); set.add(w[1].charAt(0));
+            while (set.size() < 3) set.add(abc.charAt(r.nextInt(abc.length())));
+            java.util.List<Character> l = new java.util.ArrayList<>(set); java.util.Collections.shuffle(l, r);
+            for (int j = 0; j < 3; j++) opts[j] = String.valueOf(l.get(j));
+        } else {
+            int x = r.nextInt(21), y; do { y = r.nextInt(21); } while (y == x);
+            stage.addView(big(x + "      " + y, 110, Ui.TEXT));
+            question = "Tocca il numero più grande"; right = Math.max(x, y);
+            opts[0] = String.valueOf(x); opts[1] = String.valueOf(y); opts[2] = null;
+        }
+        stage.addView(big(question, 28, Ui.MUTED));
+        LinearLayout row = Ui.row(a);
+        row.setGravity(Gravity.CENTER);
+        final int ok = right;
+        final boolean letter = tab.equals("iniziale");
+        for (String o : opts) {
+            if (o == null) continue;
+            TextView c = Ui.chip(a, "   " + o + "   ", v -> {
+                boolean good = letter ? o.charAt(0) == (char) ok : o.equals(String.valueOf(ok));
+                if (good) { stars++; count.setText("🎉 Bravo Edo!   ⭐ " + stars); show = true; v.postDelayed(() -> { i++; show = false; paint(); }, 1300); }
+                else count.setText("😊 Quasi! Riprova   ⭐ " + stars);
+            });
+            c.setTextSize(30);
+            row.addView(c);
+            row.addView(Ui.space(a, 24, 1));
+        }
+        stage.addView(Ui.space(a, 1, 10));
+        stage.addView(row);
+        if (row.getChildCount() > 0) row.getChildAt(0).post(() -> row.getChildAt(0).requestFocus());
+        count.setText("⭐ " + stars + " stelle");
+    }
+
+    private static void fill(String[] opts, java.util.Random r, int right, int lo, int hi) {
+        java.util.LinkedHashSet<Integer> set = new java.util.LinkedHashSet<>(); set.add(right);
+        while (set.size() < 3) { int v = right + r.nextInt(5) - 2; if (v >= lo && v <= hi) set.add(v); else set.add(lo + r.nextInt(hi - lo + 1)); }
+        java.util.List<Integer> l = new java.util.ArrayList<>(set); java.util.Collections.shuffle(l, r);
+        for (int j = 0; j < 3; j++) opts[j] = String.valueOf(l.get(j));
     }
 
     private static int mod(int x, int n) { return ((x % n) + n) % n; }
@@ -141,6 +205,7 @@ public class StudyScreen extends Screen {
             if (show) { stage.addView(big("Capoluogo: " + x.optString(1), 30, Ui.ACCENT)); stage.addView(big(x.optString(2), 20, Ui.MUTED)); }
             else stage.addView(big("Qual è il capoluogo?", 28, Ui.MUTED));
         }
+        if (tab.equals("conta") || tab.equals("somme") || tab.equals("iniziale") || tab.equals("maggiore")) { quiz(); return; }
         count.setText((mod(i, n) + 1) + " di " + n);
     }
 }
