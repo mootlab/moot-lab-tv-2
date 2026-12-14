@@ -28,8 +28,17 @@ export function myShift(cfg, d) {
   const mon = add(ph.from, 1 - wd(ph.from));
   const w = Math.floor((Date.parse(d) - Date.parse(mon)) / (7 * DAY));
   const v = (rot[((w % rot.length) + rot.length) % rot.length] || {})[String(wd(d))] || null;
-  if (red) return { date: d, v: null, off: red, note: ph.note || "" };
-  return { date: d, v, off: v ? null : "a casa", note: ph.note || "" };
+  const base = { date: d, icon: ph.icon || "🏭", place: ph.label || "", note: ph.note || "" };
+  if (red) return { ...base, v: null, off: red, red: true, home: true, hours: 0 };
+  return { ...base, v, off: v ? null : "a casa", home: !v, hours: v ? hoursOf(v, ph.pause ?? 60) : 0 };
+}
+/** "7-16" o "8:00-15:42" → ore lavorate tolta la pausa (in minuti; solo se il turno supera le 6 ore). */
+function hoursOf(v, pause) {
+  const m = String(v).match(/(\d{1,2})(?::(\d{2}))?\s*[-–]\s*(\d{1,2})(?::(\d{2}))?/);
+  if (!m) return 0;
+  const a = +m[1] * 60 + +(m[2] || 0), b = +m[3] * 60 + +(m[4] || 0);
+  const span = b - a;
+  return Math.round(((span > 360 ? span - pause : span) / 60) * 100) / 100;
 }
 
 /** I prossimi n giorni, per TV, pannello e Telegram. */
@@ -37,6 +46,20 @@ export async function myShifts(env, from, n = 45) {
   const cfg = await env.KV.get("turni_io", "json");
   if (!cfg) return null;
   const days = {};
-  for (let i = 0; i < n; i++) { const d = add(from, i); const s = myShift(cfg, d); if (s) days[d] = s; }
-  return { who: cfg.who || "Io", days, changes: (cfg.phases || []).map((p) => ({ from: p.from, to: p.to || null, label: p.label || "" })) };
+  const start = add(from, 1 - wd(from)); // dal lunedì, per le ore della settimana
+  for (let i = 0; i < n + 7; i++) { const d = add(start, i); const s = myShift(cfg, d); if (s) days[d] = s; }
+  // ore per settimana (chiave = lunedì)
+  const weeks = {};
+  for (const d of Object.keys(days)) { const k = add(d, 1 - wd(d)); weeks[k] = Math.round(((weeks[k] || 0) + days[d].hours) * 100) / 100; }
+  // giorni a casa di fila (3 o più)
+  const runs = [];
+  let cur = null;
+  for (const d of Object.keys(days).sort()) {
+    if (days[d].home) { if (cur && add(cur.to, 1) === d) { cur.to = d; cur.n++; if (days[d].red) cur.red = true; } else { cur = { from: d, to: d, n: 1, red: !!days[d].red }; runs.push(cur); } }
+    else cur = null;
+  }
+  const cut = Object.fromEntries(Object.entries(days).filter(([d]) => d >= from));
+  const now = cut[from] || Object.values(cut)[0] || {};
+  return { who: cfg.who || "Io", days: cut, weeks, runs: runs.filter((r) => r.n >= 3 && r.to >= from), icon: now.icon || "🏭", place: now.place || "", note: now.note || "",
+    changes: (cfg.phases || []).map((p) => ({ from: p.from, to: p.to || null, label: p.label || "", icon: p.icon || "" })) };
 }

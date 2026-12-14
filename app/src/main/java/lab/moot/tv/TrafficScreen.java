@@ -57,6 +57,8 @@ public class TrafficScreen extends Screen {
         root.addView(main);
         main.addView(header("Verona Live", "Incidenti · code · strade chiuse · cantieri · autobus — ultime 48 ore, aggiornato ogni 4 minuti", Ui.RED));
         LinearLayout tbar = Ui.row(a);
+        tbar.addView(Ui.chip(a, "📰 L'Arena e VeronaSera", v -> a.open(new TopicNewsScreen(a, "Arena e VeronaSera", "📰 Notizie di Verona · L'Arena e VeronaSera"))));
+        tbar.addView(Ui.space(a, 8, 1));
         tbar.addView(Ui.chip(a, "💊 Farmacie di turno", v -> a.open(new PharmacyScreen(a))));
         tbar.addView(Ui.space(a, 8, 1));
         tbar.addView(Ui.chip(a, "🍕 Pizza a casa", v -> a.open(new PizzaScreen(a))));

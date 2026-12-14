@@ -61,7 +61,11 @@ public class LiveScreen extends Screen {
 
     private LinearLayout c1, c2, c3;
     private TextView filter;
-    private boolean onlyLive;
+    private boolean onlyLive, yesterday;
+    private TextView yChip;
+    /** priorità per i risultati di ieri: calcio italiano, inglese, F1, MMA, NBA, hockey */
+    private static final String PRIO = "ita.1 ita.2 ita.coppa_italia uefa.champions eng.1 uefa.europa uefa.europa.conf f1 ufc pfl nba nhl esp.1 ger.1 fra.1";
+    private static int prio(Espn.League l) { int i = PRIO.indexOf(l.code); return i < 0 ? 999 : i; }
     private long loadedAt;
     private boolean anyLive;
     private int token;
@@ -78,6 +82,10 @@ public class LiveScreen extends Screen {
         LinearLayout bar = Ui.row(a);
         filter = Ui.chip(a, "Mostra: tutte", v -> { onlyLive = !onlyLive; filter.setText(onlyLive ? "Mostra: solo in corso" : "Mostra: tutte"); loadedAt = 0; refresh(); });
         bar.addView(filter);
+        bar.addView(Ui.space(a, 8, 1));
+        yesterday = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < 8; // dopo mezzanotte: prima i risultati di ieri
+        yChip = Ui.chip(a, yesterday ? "▶ Torna a oggi" : "📅 Risultati di ieri", v -> { yesterday = !yesterday; yChip.setText(yesterday ? "▶ Torna a oggi" : "📅 Risultati di ieri"); loadedAt = 0; refresh(); });
+        bar.addView(yChip);
         bar.addView(Ui.space(a, 8, 1));
         bar.addView(Ui.chip(a, "Classifiche", v -> a.open(new SportScreen(a))));
         bar.addView(Ui.space(a, 8, 1));
@@ -133,12 +141,15 @@ public class LiveScreen extends Screen {
         final int my = ++token;
         final boolean live = onlyLive;
         Net.POOL.execute(() -> {
-            String day = Espn.ymd(Calendar.getInstance());
+            Calendar dc = Calendar.getInstance();
+            if (yesterday) dc.add(Calendar.DAY_OF_MONTH, -1);
+            String day = Espn.ymd(dc);
             List<Block> blocks = new ArrayList<>();
             boolean any = false;
             // scarica tutte le competizioni dello sport scelto in parallelo
             List<Espn.League> chosen = new ArrayList<>();
             for (Espn.League l : ALL) if (sport.isEmpty() || l.sport.equals(sport)) chosen.add(l);
+            if (yesterday) Collections.sort(chosen, (x, y) -> Integer.compare(prio(x), prio(y)));
             List<java.util.concurrent.Future<String>> fut = new ArrayList<>();
             for (Espn.League l : chosen) fut.add(FETCH.submit(() -> Net.sync("sb-" + l.code + "-" + day, Espn.scoreboardUrl(l, day), null, 15_000)));
             for (int li = 0; li < chosen.size(); li++) {
@@ -163,7 +174,8 @@ public class LiveScreen extends Screen {
                     blocks.add(new Block(l, keep, nLive));
                 }
             }
-            Collections.sort(blocks, (x, y) -> Integer.compare(y.live, x.live));
+            if (yesterday) Collections.sort(blocks, (x, y) -> Integer.compare(prio(x.l), prio(y.l)));
+            else Collections.sort(blocks, (x, y) -> Integer.compare(y.live, x.live));
             final boolean fAny = any;
             Net.MAIN.post(() -> {
                 if (my != token) return;

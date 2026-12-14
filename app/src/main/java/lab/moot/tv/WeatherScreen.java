@@ -151,8 +151,11 @@ public class WeatherScreen extends Screen {
             c.setPadding(0, dp(5), 0, dp(5));
             Ui.focusable(c, 10, Ui.SURFACE);
             c.addView(Ui.bold(a, Weather.dayName(d.date), 12, i == 1 ? Ui.ACCENT : Ui.TEXT));
-            c.addView(Ui.text(a, Weather.icon(d.code, true), 20, Ui.TEXT));
-            c.addView(Ui.oneLine(Ui.text(a, Weather.desc(d.code), 9, Ui.MUTED)));
+            // icona disegnata grande: sole giallo / arancio / rosso col caldo, pioggia, neve, temporale ben distinti
+            WeatherIcon wi = new WeatherIcon(a);
+            wi.set(d.code, true, d.max);
+            c.addView(wi, new LinearLayout.LayoutParams(dp(46), dp(46)));
+            c.addView(Ui.oneLine(Ui.bold(a, Weather.desc(d.code), 10, d.code >= 95 ? 0xFFFFD43B : (d.code >= 71 && d.code <= 77) || d.code == 85 || d.code == 86 ? 0xFF9FD8FF : d.code >= 51 ? 0xFF4FA3FF : d.max >= 33 ? 0xFFFF6B6B : d.max >= 28 ? Ui.ORANGE : Ui.MUTED)));
             // minima e massima sulla stessa riga
             LinearLayout mm = Ui.row(a);
             mm.setGravity(Gravity.CENTER);

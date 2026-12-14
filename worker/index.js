@@ -9,7 +9,7 @@ import { myShifts } from "./myshifts.js";
 import { MENUS } from "./pizzemenu.js";
 import { urgentAlerts } from "./urgent.js";
 import { pcHandle, pcWarm } from "./pc.js";
-import { alboTick } from "./aovr.js";
+import { alboTick, alboApi } from "./aovr.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia } from "./mobile.js";
@@ -151,6 +151,12 @@ const worker = {
     if (url.pathname === "/api/ext" && req.method === "GET") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY || !["garmin_ext", "garmin2_ext"].includes(url.searchParams.get("name"))) return json({ error: "unauthorized" }, 401);
       return json((await env.KV.get(url.searchParams.get("name"), "json")) || {});
+    }
+    // albo AOUI per la TV (solo la nostra)
+    if (url.pathname === "/api/albo") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      const d = await alboApi(env);
+      return json({ at: d.at, all: d.all, items: (d.items || []).slice(0, 60) });
     }
     // salute per la TV (solo la nostra)
     if (url.pathname === "/api/health") {
@@ -337,7 +343,12 @@ const worker = {
       const cakes = (await env.KV.get("torte", "json")) || [];
       const rings = (await env.KV.get("fedi", "json")) || []; // anniversario di matrimonio: due fedi accanto all'orologio
       const votes = (await env.KV.get("voti", "json")) || []; // elezioni: conto alla rovescia sulla TV dalla settimana prima
-      if (env.FAMILY) return json({ at: Date.now(), birthdays: cal.birthdays || [], events: (cal.events || []).filter((e) => e && e.family !== false), shifts: cal.shifts || {}, deadlines: [], cakes, rings, votes });
+      if (env.FAMILY) {
+        // genitori: anche i turni di Cri (cartiera/ospedale) e la scuola di Edo con il menù
+        const mineF = await myShifts(env, new Date(Date.now() + 3600e3).toISOString().slice(0, 10)).catch(() => null);
+        const schoolF = schoolSummary(await getSchool(env).catch(() => null));
+        return json({ at: Date.now(), birthdays: cal.birthdays || [], events: (cal.events || []).filter((e) => e && e.family !== false), shifts: cal.shifts || {}, deadlines: [], cakes, rings, votes, mine: mineF, school: schoolF });
+      }
       const dl = (await env.KV.get("deadlines", "json")) || [];
       const school = schoolSummary(await getSchool(env).catch(() => null));
       const mine = await myShifts(env, new Date(Date.now() + 3600e3).toISOString().slice(0, 10)).catch(() => null);

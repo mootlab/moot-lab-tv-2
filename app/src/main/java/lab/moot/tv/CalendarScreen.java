@@ -334,6 +334,9 @@ public class CalendarScreen extends Screen {
         if (!birthdays(c).isEmpty()) dots.addView(dot(PINK));
         if (!deadlines(c).isEmpty()) dots.addView(dot(Ui.ORANGE));
         if (!events(c).isEmpty()) dots.addView(dot(Ui.BLUE));
+        JSONObject mn = data.optJSONObject("mine");
+        JSONObject mx = mn != null && mn.optJSONObject("days") != null ? mn.optJSONObject("days").optJSONObject(key(c)) : null;
+        if (mx != null && mx.optBoolean("home") && c.get(Calendar.DAY_OF_WEEK) != Calendar.SUNDAY) dots.addView(dot(mx.optBoolean("red") ? HOLIDAY : 0xFFFFA94D));
         if (dots.getChildCount() == 0) dots.addView(new View(a), new LinearLayout.LayoutParams(dp(5), dp(5)));
         cell.addView(dots);
         Ui.focusable(cell, 8, 0x00000000);
@@ -427,20 +430,31 @@ public class CalendarScreen extends Screen {
         side.addView(g);
         side.addView(Ui.space(a, 1, 8));
 
-        // i miei turni: riga piccola, oggi e i prossimi giorni
+        // i miei turni: icona del posto (cartiera → ospedale), colori, ore della settimana, giorni a casa di fila
         JSONObject mine = data.optJSONObject("mine");
         JSONObject md = mine != null ? mine.optJSONObject("days") : null;
         if (md != null && md.length() > 0) {
             LinearLayout m = Ui.panel(a);
-            m.addView(Ui.text(a, "🧑‍🔧 I miei turni", 11, Ui.MUTED));
+            Ui.focusable(m, 12, Ui.SURFACE);
+            final JSONObject mineF = mine;
+            m.setOnClickListener(v -> a.open(new MyShiftsScreen(a, mineF)));
+            JSONObject wk = mine.optJSONObject("weeks");
+            Calendar mon = (Calendar) now.clone();
+            mon.add(Calendar.DAY_OF_MONTH, -((mon.get(Calendar.DAY_OF_WEEK) + 5) % 7));
+            double hw = wk != null ? wk.optDouble(key(mon), 0) : 0;
+            m.addView(Ui.bold(a, mine.optString("icon", "🏭") + "  I miei turni ›", 13, Ui.TEXT));
+            m.addView(Ui.oneLine(Ui.text(a, mine.optString("place") + (hw > 0 ? " · " + MyShiftsScreen.fmtH(hw) + " questa settimana" : ""), 10, Ui.MUTED)));
             Calendar c2 = (Calendar) now.clone();
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < 6; i++) {
+            for (int i = 0; i < 7; i++) {
                 JSONObject x = md.optJSONObject(key(c2));
-                if (x != null) sb.append(i == 0 ? "Oggi" : i == 1 ? "Domani" : Espn.date(c2)).append(": ").append(x.isNull("v") || x.optString("v").isEmpty() ? x.optString("off") : x.optString("v").replace("-", "–")).append(i < 5 ? "\n" : "");
+                if (x != null) m.addView(MyShiftsScreen.row(a, x, i == 0 ? "Oggi" : i == 1 ? "Domani" : Espn.date(c2), 11));
                 c2.add(Calendar.DAY_OF_MONTH, 1);
             }
-            m.addView(Ui.text(a, sb.toString(), 11, Ui.TEXT));
+            JSONArray runs = mine.optJSONArray("runs");
+            if (runs != null && runs.length() > 0) {
+                JSONObject r = runs.optJSONObject(0);
+                m.addView(Ui.bold(a, "🏠 " + r.optInt("n") + " giorni a casa: " + SchoolScreen.it(r.optString("from")) + " → " + SchoolScreen.it(r.optString("to")), 11, 0xFFFFA94D));
+            }
             side.addView(m);
             side.addView(Ui.space(a, 1, 8));
         }
@@ -490,6 +504,9 @@ public class CalendarScreen extends Screen {
         for (String e : deadlines(c)) { detail.addView(Ui.text(a, "⏰ Scadenza: " + e, 12, Ui.ORANGE)); lines++; }
         String s = shift(c);
         if (s != null) { detail.addView(Ui.text(a, "👩 Giulia: " + shiftText(s), 12, SHIFT)); lines++; }
+        JSONObject mn = data.optJSONObject("mine");
+        JSONObject mx = mn != null && mn.optJSONObject("days") != null ? mn.optJSONObject("days").optJSONObject(key(c)) : null;
+        if (mx != null) { detail.addView(MyShiftsScreen.row(a, mx, mx.optString("icon", "🏭") + " Io", 12)); lines++; }
         if (lines == 0) detail.addView(Ui.text(a, "Nessun evento", 12, Ui.FAINT));
     }
 
