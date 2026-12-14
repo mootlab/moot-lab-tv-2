@@ -219,12 +219,12 @@ public class HealthScreen extends Screen {
         left.addView(Ui.space(a, 1, 10));
 
         // 🛏 stasera a letto: in base al turno di domani
-        JSONObject sp = h.optJSONObject("sleepPlan");
-        if (sp != null) {
-            LinearLayout spp = Ui.panel(a);
-            spp.addView(Ui.bold(a, "🛏 Stasera luce spenta entro le " + sp.optString("bed"), 16, Ui.ACCENT));
-            spp.addView(Ui.lines(Ui.text(a, sp.optString("text"), 13, Ui.TEXT), 4));
-            left.addView(spp);
+        JSONObject slp = h.optJSONObject("sleepPlan");
+        if (slp != null) {
+            LinearLayout slpP = Ui.panel(a);
+            slpP.addView(Ui.bold(a, "🛏 Stasera luce spenta entro le " + slp.optString("bed"), 16, Ui.ACCENT));
+            slpP.addView(Ui.lines(Ui.text(a, slp.optString("text"), 13, Ui.TEXT), 4));
+            left.addView(slpP);
             left.addView(Ui.space(a, 1, 10));
         }
         // 🌙 la notte: risvegli, battito, ora di letto e (per Giulia) il diario
