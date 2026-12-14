@@ -6,7 +6,7 @@ import { studioApi } from "./studio.js";
 import { igStatus } from "./reminders.js";
 import { trainApi } from "./training.js";
 import { statusApi } from "./guard.js";
-import { gearApi, speedApi, wifiApi, fairsApi, racesApi, homesApi } from "./extra2.js";
+import { gearApi, speedApi, wifiApi, fairsApi, racesApi, homesApi, raceDetail } from "./extra2.js";
 import { getSchool, schoolSummary } from "./school.js";
 // Pannello di controllo per il PC: /pc
 // Accesso: codice a 6 cifre mandato sul Telegram di Cri (valido 5 minuti, 5 tentativi), poi cookie di sessione
@@ -230,9 +230,11 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/wifi") return json(await wifiApi(env));
   if (p === "/pc/api/fiere") return json({ list: fairsApi() });
   if (p === "/pc/api/annunci") return json(homesApi());
+  if (p === "/pc/api/gara") return json(await raceDetail(env, url.searchParams.get("id") || ""));
   if (p === "/pc/api/gare") {
     if (req.method === "POST") { const b = await req.json().catch(() => ({})); let L = (await env.KV.get("races", "json")) || [];
-      if (b.del) L = L.filter((r) => r.id !== b.del);
+      if (b.result && b.id) { const r = L.find((x) => x.id === b.id); if (r) r.result = { time: String(b.result.time || "").slice(0, 10), pos: String(b.result.pos || "").slice(0, 20), cat: String(b.result.cat || "").slice(0, 60) }; }
+      else if (b.del) L = L.filter((r) => r.id !== b.del);
       else if (b.name && /^\d{4}-\d{2}-\d{2}$/.test(b.date || "")) L.push({ id: Date.now().toString(36), name: String(b.name).slice(0, 80), circuit: String(b.circuit || "").slice(0, 60), date: b.date, time: String(b.time || "").slice(0, 5), km: +b.km || null, dplus: +b.dplus || 0, city: String(b.city || "").slice(0, 60), trail: !!b.trail, insurance: !!b.insurance, registered: b.registered !== false, url: /^https:\/\//.test(b.url || "") ? b.url : "" });
       await env.KV.put("races", JSON.stringify(L)); }
     const t = await trainApi(env).catch(() => null);

@@ -1115,6 +1115,8 @@ document.addEventListener("click", async (e) => {
     if (t.id === "clSave") { await api("/pc/api/sportdoc?k=club", { card: $("clC").value, from: $("clF").value, to: $("clT").value }); bust("piano"); render(true); return; }
     if (t.id === "plSave") { await api("/pc/api/piano", { target: $("plT").value.trim(), strengthFrom: $("plS").value }); bust("piano"); render(true); return; }
     if (t.id === "cnSave") { const b = { op: "set", move: $("cnMove").value, exposure: $("cnExp").value }; if ($("cnAddr").value.trim()) b.addr = $("cnAddr").value.trim(); await api("/pc/api/casanuova", b); bust("casanuova"); render(true); return; }
+    if (d.gsel !== undefined) { garaSel = d.gsel; render(true); window.scrollTo(0, 0); return; }
+    if (d.gres) { await api("/pc/api/gare", { id: d.gres, result: { time: $("grT").value, pos: $("grP").value, cat: $("grC").value } }); bust("gar"); render(true); return; }
     if (d.vh) { const id = d.vid, g = (k) => ($("vh_" + k + "_" + id) || {}).value; const b = { id, op: d.vh };
       if (d.vh === "km") b.km = g("km"); if (d.vh === "tyres") Object.assign(b, { type: g("tt"), date: g("td"), note: g("tn") });
       if (d.vh === "service") Object.assign(b, { date: g("sd"), km: g("sk") }); if (d.vh === "work") { Object.assign(b, { date: g("wd"), what: g("ww"), km: g("wk") }); if (!b.what) return; }
@@ -1419,18 +1421,37 @@ R.stato = async () => {
 
 
 // ---------- 🏁 Prossime gare (fuori da UTMB: ogni gara col suo circuito) ----------
+let garaSel = "";
+async function garaPage(id) {
+  const d = await get("gara", 1800, "/pc/api/gara?id=" + encodeURIComponent(id));
+  const back = `<button data-gsel="">‹ Tutte le gare</button>`;
+  if (!d || d.error) return card("🏁 Gara", back + empty("Gara non trovata"), { cls: "full" });
+  const r = d.race, c = d.clim, f = d.fc;
+  const o = [card(`${r.trail ? "⛰" : "🛣"} ${E(r.name)}`, `${back}<div class="kpis" style="margin-top:8px">${kpi("Quando", shortD(r.date) + (r.time ? " · " + E(r.time) : ""), r.left > 0 ? "tra " + r.left + " giorni" : r.left === 0 ? "OGGI!" : "fatta " + -r.left + " giorni fa")}${kpi("Distanza", r.km ? N(r.km, 1) + " km" : "—")}${kpi("Dislivello", N(r.dplus || 0) + " m D+")}${kpi("Dove", E(r.city || "—"))}</div>${d.map ? `<p>🗺 ${ext(d.map.osm, "mappa (OpenStreetMap)")} · ${ext(d.map.gmaps, "Google Maps")}${r.url ? " · " + ext(r.url, "sito della gara") : ""}</p>` : ""}`, { cls: "full" })];
+  if (f) o.push(card("🌦 Previsioni per la gara", `<div class="kpis">${kpi(f.icon + " Alle " + f.hour + ":00", f.t + "°", "pioggia " + f.rain + "% · vento " + f.wind + " km/h")}</div><p>👕 ${E(f.wear)}</p>`));
+  if (c) o.push(card(`${c.icon} Che tempo fa di solito quel giorno`, `<div class="kpis">${kpi("Temperatura media alle " + c.hour + ":00", c.t + "°", "negli anni da " + c.min + "° a " + c.max + "°")}${kpi("Pioggia", c.wet + "%", "degli ultimi " + c.years.length + " anni")}${kpi("Vento medio", c.wind + " km/h")}</div><p>👕 <b>Cosa mettere:</b> ${E(c.wear)}</p><p class="small mut">${c.years.map((y) => `${y.y}: ${y.t}°${y.rain >= 1 ? " 🌧" : ""}`).join(" · ")}</p><p class="small mut">${r.left > 14 ? "Le previsioni vere arrivano 14 giorni prima." : ""} Dati storici Open-Meteo (ERA5).</p>`));
+  else if (r.left > 14) o.push(card("🌦 Meteo", empty("Sto calcolando il clima storico di quel giorno: riprova tra poco")));
+  if (d.history) o.push(card("📜 La storia della gara", `<p>${E(d.history)}</p>`));
+  if (d.photos && d.photos.length) o.push(card("📸 Foto", `<div class="row" style="gap:8px;flex-wrap:wrap">${d.photos.map((u) => `<img src="${E(u)}" style="height:160px;border-radius:10px">`).join("")}</div>`, { cls: "full" }));
+  o.push(card("📰 Notizie sulla gara", d.news && d.news.length ? `<div class="list">${d.news.map((n) => li(`<span class="t">${ext(n.link, n.title)} <span class="small mut">${E(n.src)}</span></span>`)).join("")}</div>` : empty(r.left < -1 ? "La gara è passata: le notizie si fermano il giorno dopo" : "Ancora nessuna notizia"), { cls: "wide" }));
+  if (r.left <= 0) o.push(card("🏅 Il tuo risultato", `<div class="row" style="gap:6px;flex-wrap:wrap"><input id="grT" placeholder="tempo (es. 1:39:12)" value="${E((r.result || {}).time || "")}" size="12"><input id="grP" placeholder="posizione (es. 412/1800)" value="${E((r.result || {}).pos || "")}" size="14"><input id="grC" placeholder="categoria (es. SM35 58°)" value="${E((r.result || {}).cat || "")}" size="16"><button data-gres="${E(r.id)}">Salva</button></div><p class="small mut">Dopo 2 giorni la gara passa nell'archivio con questi dati.</p>`));
+  return o.join("");
+}
 R.gare = async () => {
+  if (garaSel) return garaPage(garaSel);
   const d = await get("gare", 300);
   const L = (d && d.races) || [];
   const dot = (ok, yes, no, unk) => ok == null ? `🟡 ${unk}` : ok ? `🟢 ${yes}` : `🔴 ${no}`;
   const o = [card("🏁 Prossime gare", `<p class="mut">Ogni gara ha il suo circuito (UTMB è a parte). I semafori dicono se certificato medico e tessera coprono il giorno della gara.</p>`, { cls: "full" })];
   for (const r of L) {
     const wx = r.wx ? `${WMO(r.wx.code)} ${r.wx.min}°/${r.wx.max}° · pioggia ${r.wx.rain}%` : r.left <= 14 ? "meteo non disponibile" : "il meteo compare 14 giorni prima";
-    o.push(card(`${r.trail ? "⛰" : "🛣"} ${E(r.name)}`, `<div class="kpis">${kpi("Quando", shortD(r.date) + (r.time ? " · " + E(r.time) : ""), r.left === 0 ? "OGGI!" : "tra " + r.left + " giorni", r.left <= 14 ? "warn" : "")}${kpi("Percorso", (r.km ? N(r.km, 1) + " km" : "–"), r.dplus ? N(r.dplus) + " m D+" : "piatto")}${kpi("Stima tempo", r.est ? fmtT(r.est.lo) + "–" + fmtT(r.est.hi) : "–", "dal tuo livello di oggi")}${kpi("Meteo", r.wx ? WMO(r.wx.code) : "⏳", wx)}</div>
+    o.push(card(`${r.trail ? "⛰" : "🛣"} ${E(r.name)}${r.done ? " · ✅ fatta" : ""}${r.utmb ? " · UTMB" : ""} <button data-gsel="${E(r.id)}" style="float:right">Apri la gara ›</button>`, `<div class="kpis">${kpi("Quando", shortD(r.date) + (r.time ? " · " + E(r.time) : ""), r.left === 0 ? "OGGI!" : "tra " + r.left + " giorni", r.left <= 14 ? "warn" : "")}${kpi("Percorso", (r.km ? N(r.km, 1) + " km" : "–"), r.dplus ? N(r.dplus) + " m D+" : "piatto")}${kpi("Stima tempo", r.est ? fmtT(r.est.lo) + "–" + fmtT(r.est.hi) : "–", "dal tuo livello di oggi")}${kpi("Meteo", r.wx ? WMO(r.wx.code) : "⏳", wx)}</div>
     <div class="list" style="margin-top:8px">${li(`<span class="t">🩺 Certificato medico</span><b>${dot(r.cert.ok, "valido per la gara", "scade prima: rinnovalo (scade il " + shortD(r.cert.to) + ")", "da inserire")}</b>`)}${li(`<span class="t">🪪 Tessera ${E(r.club.name || "società")}${r.club.card ? " n. " + E(r.club.card) : ""}</span><b>${dot(r.club.ok, "valida per la gara", "non copre la data: rinnovala", "da inserire quando la fai")}</b>`)}${li(`<span class="t">🛡 Assicurazione infortuni</span><b>${r.insurance ? "🟢 attiva" : "⚪ no"}</b>`)}${li(`<span class="t">📝 Iscrizione</span><b>${r.registered === false ? "🟡 da fare" : "🟢 iscritto"}</b>`)}</div>
     <p class="mut">${E(r.circuit || "")} · ${E(r.city || "")}${r.url ? " · " + ext(r.url, "sito della gara") : ""}</p><button data-gdel="${E(r.id)}">Togli</button>`, { cls: "wide" }));
   }
   if (!L.length) o.push(card("—", empty("Nessuna gara in programma")));
+  const P = (d && d.past) || [];
+  if (P.length) o.push(card("🗄 Archivio gare", tbl(["Data", "Gara", "n:km", "n:D+", "Tempo", "Posizione", "Categoria"], P.map((x) => `<tr><td class="small">${shortD(x.date)}</td><td>${E(x.name)} <span class="small mut">${x.src === "UTMB" ? "UTMB" : ""}</span></td><td class="n">${x.km ? N(x.km, 1) : ""}</td><td class="n">${N(x.dplus || 0)}</td><td>${x.dnf ? "DNF" : E(x.time || "—")}</td><td>${E(x.pos || "")}</td><td class="small">${E(x.cat || "")}</td></tr>`)), { cls: "full" }));
   o.push(card("➕ Aggiungi una gara", `<div class="row" style="gap:6px;flex-wrap:wrap"><input id="gN" placeholder="nome della gara" size="24"><input id="gC" placeholder="circuito" size="14"><input type="date" id="gD"><input id="gT" placeholder="ora 09:30" size="6"><input id="gK" placeholder="km" size="4"><input id="gP" placeholder="D+ m" size="5"><input id="gL" placeholder="città" size="10"><label><input type="checkbox" id="gTr"> trail</label><label><input type="checkbox" id="gI"> assicurazione</label><label><input type="checkbox" id="gR" checked> iscritto</label><button id="gAdd">Aggiungi</button></div>`, { cls: "full" }));
   return o.join("");
 };

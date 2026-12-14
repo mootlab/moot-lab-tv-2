@@ -26,6 +26,7 @@ public class RunMapScreen extends Screen {
     private LinearLayout side;
     private JSONArray pts;
     private int view = 3, zoom = 11;
+    private double panX, panY; // spostamento con le frecce, in pixel allo zoom attuale
     private View first;
 
     public RunMapScreen(MainActivity a) { super(a); }
@@ -40,14 +41,22 @@ public class RunMapScreen extends Screen {
         LinearLayout bar = Ui.row(a);
         for (int i = 0; i < VIEWS.length; i++) {
             final int k = i;
-            TextView c = Ui.chip(a, VIEWS[i], v -> { view = k; zoom = (int) CENTER[k][2]; draw(); });
+            TextView c = Ui.chip(a, VIEWS[i], v -> { view = k; zoom = (int) CENTER[k][2]; panX = panY = 0; draw(); });
             if (first == null) first = c;
             bar.addView(c);
             bar.addView(Ui.space(a, 8, 1));
         }
-        bar.addView(Ui.chip(a, "  ＋  ", v -> { zoom = Math.min(15, zoom + 1); draw(); }));
+        bar.addView(Ui.chip(a, "  ＋  ", v -> { if (zoom < 15) { zoom++; panX *= 2; panY *= 2; } draw(); }));
         bar.addView(Ui.space(a, 8, 1));
-        bar.addView(Ui.chip(a, "  －  ", v -> { zoom = Math.max(2, zoom - 1); draw(); }));
+        bar.addView(Ui.chip(a, "  －  ", v -> { if (zoom > 2) { zoom--; panX /= 2; panY /= 2; } draw(); }));
+        bar.addView(Ui.space(a, 14, 1));
+        // frecce per spostare la mappa (il telecomando non ha il trascinamento)
+        String[][] ar = {{"  ◀  ", "-1", "0"}, {"  ▲  ", "0", "-1"}, {"  ▼  ", "0", "1"}, {"  ▶  ", "1", "0"}};
+        for (String[] x : ar) {
+            final int dx = Integer.parseInt(x[1]), dy = Integer.parseInt(x[2]);
+            bar.addView(Ui.chip(a, x[0], v -> { panX += dx * map.getWidth() / 3.0; panY += dy * map.getHeight() / 3.0; draw(); }));
+            bar.addView(Ui.space(a, 4, 1));
+        }
         main.addView(bar);
         main.addView(Ui.space(a, 1, 8));
         LinearLayout cols = Ui.row(a);
@@ -82,7 +91,7 @@ public class RunMapScreen extends Screen {
         map.removeAllViews();
         int W = map.getWidth(), H = map.getHeight(), n = 1 << zoom;
         double[] c = px(CENTER[view][0], CENTER[view][1], zoom);
-        double ox = c[0] - W / 2.0, oy = c[1] - H / 2.0;
+        double ox = c[0] + panX - W / 2.0, oy = c[1] + panY - H / 2.0;
         int tile = 256;
         for (int tx = (int) Math.floor(ox / tile); tx <= (int) Math.floor((ox + W) / tile); tx++)
             for (int ty = Math.max(0, (int) Math.floor(oy / tile)); ty <= Math.min(n - 1, (int) Math.floor((oy + H) / tile)); ty++) {

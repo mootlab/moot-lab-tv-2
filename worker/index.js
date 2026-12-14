@@ -16,6 +16,7 @@ import { casaNuovaApi, tripsApi, scoresApi } from "./extra.js";
 import { studioApi } from "./studio.js";
 import { trainApi, trainWeekly } from "./training.js";
 import { guardTick, statusApi, dispatchTick } from "./guard.js";
+import { raceDetail } from "./extra2.js";
 import { gearApi, speedApi, wifiApi, fairsApi, racesApi } from "./extra2.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
@@ -168,6 +169,7 @@ const worker = {
       if (url.pathname === "/api/scores") return json(await scoresApi(env, url.searchParams.get("d")));
       if (env.FAMILY) return json({ error: "non disponibile" }, 404);
       if (url.pathname === "/api/train") return json(await trainApi(env));
+      if (url.pathname === "/api/races" && url.searchParams.get("id")) return json(await raceDetail(env, url.searchParams.get("id")));
       if (url.pathname === "/api/races") { const t = await trainApi(env).catch(() => null); return json(await racesApi(env, t && t.vdot)); }
       if (url.pathname === "/api/gear") return json(await gearApi(env));
       if (url.pathname === "/api/speedtest") return json(await speedApi(env, req));
