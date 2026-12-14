@@ -93,7 +93,7 @@ function session(iso, ph, P, wk, cfg, ready) {
   return s;
 }
 
-function readiness(G) {
+function readiness(G, verdict) {
   const d = (G.days || []).slice(-1)[0] || {};
   const prof = G.profile || {};
   const why = [];
@@ -104,11 +104,15 @@ function readiness(G) {
   const rhr = (G.days || []).slice(-15, -1).map((x) => x.rhr).filter(Boolean);
   const base = rhr.length ? rhr.reduce((a, b) => a + b, 0) / rhr.length : null;
   if (base && d.rhr && d.rhr >= base + 6) why.push(`battito a riposo alto (${d.rhr} invece di ${Math.round(base)})`);
+  if (verdict && verdict.level === "bad" && !why.length) why.push("la pagina Salute dice che oggi il corpo chiede riposo");
   const level = why.length ? "basso" : (d.ready >= 70 || (sleepH && sleepH >= 7)) ? "buono" : "medio";
   return { low: why.length > 0, why: why.join(", "), level, sleepH, ready: d.ready, rhr: d.rhr };
 }
 
-export async function trainApi(env) {
+export async function trainApi(env, opt = {}) {
+  // stesso cervello di Salute: se non mi passano il giudizio, lo chiedo io
+  let verdict = opt.verdict;
+  if (!verdict && !opt.noHealth) { try { const { healthApi } = await import("./health.js"); verdict = (await healthApi(env, "cri", { noTrain: true })).verdict; } catch (e) { verdict = null; } }
   const [G, cfgDb, hist, docsDb] = await Promise.all([env.KV.get("garmin_ext", "json"), env.KV.get("train_cfg", "json"), env.KV.get("train_hist", "json"), env.KV.get("sport_docs", "json")]);
   const docs = sportDocs(docsDb);
   const cfg = { ...DEF, ...(cfgDb || {}), race: { ...DEF.race, ...((cfgDb || {}).race || {}) } };
@@ -119,7 +123,7 @@ export async function trainApi(env) {
   const P = paces(V.vdot);
   const ph = phaseFor(today, cfg.race.date, cfg.strengthFrom);
   const wk = Math.max(weekKm(acts, today, 4), 15);
-  const R = readiness(G);
+  const R = readiness(G, verdict);
   const week = [];
   for (let i = 0; i < 7; i++) { const iso = addDays(today, i); week.push({ date: iso, ...session(iso, phaseFor(iso, cfg.race.date, cfg.strengthFrom), P, wk, cfg, i === 0 ? R : null) }); }
   // obiettivi: dove sono oggi e freccia rispetto a 4 settimane fa
@@ -132,7 +136,11 @@ export async function trainApi(env) {
     return { ...g, now, nowTxt: fmtTime(now), pace: fmtPace(now / g.km), gap: now - g.sec, gapTxt: now <= g.sec ? "✅ ci sei!" : "mancano " + fmtTime(now - g.sec), trend: was == null ? "→" : now < was - 15 ? "↗︎" : now > was + 15 ? "↘︎" : "→", needVdot: Math.round(need * 10) / 10, pct: Math.max(0, Math.min(100, Math.round(100 - ((now - g.sec) / g.sec) * 400))) };
   });
   const prof = G.profile || {};
+  const board = athleteBoard(G, H, today, cfg);
+  const feas = feasibility(G, H, today, cfg, goals[0]);
+  const wx = await sessionWeather(week[0].kind).catch(() => null);
   return {
+    board, feas, wx,
     at: G.at, day: today, cfg: { race: cfg.race, runs: cfg.runs, gym: cfg.gym, strengthFrom: cfg.strengthFrom },
     vdot: Math.round(V.vdot * 10) / 10, src: V.src, vo2: prof.vo2, vo2Hist: H.map((x) => [x.date, x.vo2]).filter((x) => x[1]),
     paces: Object.fromEntries(Object.entries(P).map(([k, v]) => [k, Array.isArray(v) ? v.map(fmtPace).join("–") : fmtPace(v)])),
@@ -142,10 +150,98 @@ export async function trainApi(env) {
   };
 }
 
+// ---------- 🧭 quadro dell'atleta: 5 voci con freccia rispetto a 4 settimane fa ----------
+const CARE = /breath|yoga|pilates|stretch|mobility|meditat|strength|fitness_equipment/i;
+function sumIn(acts, from, to, f, pick) { return acts.filter((a) => { const d = (a.start || "").slice(0, 10); return d > from && d <= to && f(a); }).reduce((s, a) => s + (pick(a) || 0), 0); }
+function athleteBoard(G, H, today, cfg) {
+  const A = G.activities || [], D = G.days || [];
+  const t14 = addDays(today, -14), t28 = addDays(today, -28), t56 = addDays(today, -56);
+  const run = (a) => isRun(a);
+  const arrow = (now, was, betterHigh = true, tol = 0.05) => { if (was == null || now == null || !was) return "→"; const r = (now - was) / Math.abs(was); return r > tol ? (betterHigh ? "↗︎" : "↘︎") : r < -tol ? (betterHigh ? "↘︎" : "↗︎") : "→"; };
+  const vo2 = (G.profile || {}).vo2, vo2Old = (H.filter((x) => x.date <= t28).slice(-1)[0] || {}).vo2 ?? null;
+  const runs14 = A.filter((a) => run(a) && (a.start || "").slice(0, 10) > t14).length, plan14 = (cfg.runs || 4) * 2;
+  const runsPrev = A.filter((a) => run(a) && (a.start || "").slice(0, 10) > t28 && (a.start || "").slice(0, 10) <= t14).length;
+  const km4 = sumIn(A, t28, today, run, (a) => a.km), kmPrev = sumIn(A, t56, t28, run, (a) => a.km);
+  const avg = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
+  const sl = (from, to) => avg(D.filter((d) => d.date > from && d.date <= to && d.sleepSec).map((d) => d.sleepSec / 3600));
+  const rh = (from, to) => avg(D.filter((d) => d.date > from && d.date <= to && d.rhr).map((d) => d.rhr));
+  const care = sumIn(A, t14, today, (a) => CARE.test(a.type || ""), (a) => a.min), careOld = sumIn(A, t28, t14, (a) => CARE.test(a.type || ""), (a) => a.min);
+  const sNow = sl(t14, today), sOld = sl(t28, t14), rNow = rh(t14, today), rOld = rh(t28, t14);
+  const r1 = (x) => (x == null ? null : Math.round(x * 10) / 10);
+  const items = [
+    { k: "motore", icon: "🫀", name: "Motore", value: vo2 != null ? "VO2max " + vo2 : "–", sub: "previsioni gara di Garmin", trend: arrow(vo2, vo2Old, true, 0.01) },
+    { k: "costanza", icon: "📆", name: "Costanza", value: `${runs14} uscite su ${plan14}`, sub: "ultime 2 settimane, rispetto al piano", trend: arrow(runs14, runsPrev, true, 0.1), pct: Math.round(Math.min(1, runs14 / plan14) * 100) },
+    { k: "carico", icon: "📈", name: "Carico", value: `${Math.round(km4)} km in 4 settimane`, sub: `prima ${Math.round(kmPrev)} km`, trend: arrow(km4, kmPrev, true, 0.1) },
+    { k: "recupero", icon: "😴", name: "Recupero", value: `${sNow != null ? r1(sNow) + " h di sonno" : "–"} · battito ${rNow != null ? Math.round(rNow) : "–"}`, sub: "media 2 settimane", trend: sNow != null && sOld != null ? arrow(sNow, sOld, true, 0.03) : arrow(rNow, rOld, false, 0.03) },
+    { k: "cura", icon: "🧘", name: "Cura del corpo", value: `${Math.round(care)} minuti`, sub: "respirazione, stretching, yoga e palestra · 2 settimane", trend: arrow(care, careOld, true, 0.15) },
+  ];
+  const up = items.filter((i) => i.trend === "↗︎").length, down = items.filter((i) => i.trend === "↘︎").length;
+  const coach = runs14 === 0 ? "Sei in ripartenza: prima la costanza, poi la velocità. Tre uscite facili questa settimana sono già una vittoria." :
+    down >= 3 ? "Periodo un po' in calo: settimana più leggera, dormi di più e ripartiamo." :
+    up >= 3 ? "Stai crescendo bene: costante e recuperi bene. Si può alzare un po' il lungo." :
+    "Settimana nella norma: tieni la costanza, è lei che fa crescere tutto il resto.";
+  return { items, coach };
+}
+
+// ---------- 🚦 la gara è fattibile? previsione Garmin + come ti stai allenando ----------
+function feasibility(G, H, today, cfg, raceGoal) {
+  const A = (G.activities || []).filter(isRun).map((a) => (a.start || "").slice(0, 10)).sort();
+  const last = A[A.length - 1] || null;
+  // ripresa dopo uno stop: cerco l'ultimo buco di almeno 21 giorni senza corse
+  let restart = null;
+  for (let i = A.length - 1; i > 0; i--) if (days(A[i - 1], A[i]) >= 21) { restart = A[i]; break; }
+  const sinceRestart = restart ? days(restart, today) : null;
+  const idle = last ? days(last, today) : 999;
+  const runs14 = A.filter((d) => d > addDays(today, -14)).length, plan14 = (cfg.runs || 4) * 2;
+  const cons = runs14 / plan14;
+  const left = days(today, cfg.race.date);
+  const gap = raceGoal ? raceGoal.now - raceGoal.sec : 0; // secondi: negativo = previsione migliore dell'obiettivo
+  const why = [];
+  let level;
+  if (idle >= 14) { level = left > 70 ? "yellow" : "red"; why.push(`fermo da ${idle} giorni`); }
+  else {
+    if (gap <= 0 && cons >= 0.75) level = "green"; else if (gap <= raceGoal.sec * 0.04 && cons >= 0.5) level = "yellow"; else level = cons >= 0.5 && left > 56 ? "yellow" : "red";
+    if (sinceRestart != null && sinceRestart < 21 && level === "green") { level = "yellow"; why.push(`ripreso da ${sinceRestart} giorni`); }
+    why.push(`${runs14} uscite su ${plan14} nelle ultime 2 settimane`);
+    if (raceGoal) why.push(gap <= 0 ? "la previsione Garmin è già dentro l'obiettivo" : `alla previsione Garmin mancano ${Math.round(gap / 60)} minuti`);
+  }
+  why.push(`${left} giorni alla gara`);
+  const label = { green: "🟢 Fattibile", yellow: "🟡 In bilico", red: "🔴 Difficile per questa gara" }[level];
+  const tip = level === "green" ? "Continua così: il piano ti porta lì." : level === "yellow" ? "Ci arrivi solo tenendo il ritmo del piano: niente salti di uscite." : "Meglio correrla tranquilla e puntare la prossima: il recupero viene prima.";
+  return { level, label, why: why.join(" · "), tip };
+}
+
+// ---------- 🌤 meteo della seduta e come vestirsi ----------
+async function sessionWeather(kind) {
+  const j = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=45.43&longitude=11.04&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m&timezone=Europe%2FRome&forecast_days=1", { cf: { cacheTtl: 1800 } })).json();
+  const H = j.hourly || {};
+  const slot = (a, b) => {
+    const idx = (H.time || []).map((t, i) => [+t.slice(11, 13), i]).filter(([x]) => x >= a && x <= b).map(([, i]) => i);
+    if (!idx.length) return null;
+    const code = Math.max(...idx.map((i) => H.weather_code[i] ?? 0)), rain = Math.max(...idx.map((i) => H.precipitation_probability[i] ?? 0));
+    const t = Math.round(idx.reduce((s, i) => s + H.apparent_temperature[i], 0) / idx.length), wind = Math.round(Math.max(...idx.map((i) => H.wind_speed_10m[i] ?? 0)));
+    const icon = code >= 95 ? "⛈" : (code >= 71 && code <= 77) || code === 85 || code === 86 ? "❄️" : code >= 51 ? "🌧" : code >= 45 ? "🌫" : code === 3 ? "☁️" : code >= 1 ? "🌤" : "☀️";
+    return { icon, t, rain, wind, code };
+  };
+  const am = slot(7, 12), pm = slot(13, 19);
+  if (!am || !pm) return null;
+  const best = am.rain + Math.max(0, 3 - am.t) * 5 <= pm.rain + Math.max(0, 3 - pm.t) * 5 ? "am" : "pm";
+  const s = best === "am" ? am : pm;
+  const wear = [];
+  if (kind !== "riposo") {
+    wear.push(s.t < 3 ? "calzamaglia lunga, maglia termica, giacca leggera, guanti e berretto" : s.t < 8 ? "calzamaglia o pantaloni lunghi, maniche lunghe tecniche, guanti sottili" : s.t < 15 ? "pantaloncini o 3/4, maglia a maniche lunghe leggera o manicotti" : s.t < 22 ? "pantaloncini e maglietta tecnica" : "canotta, cappellino e acqua: evita le ore calde");
+    if (s.rain >= 50) wear.push("giacca antipioggia leggera e cappellino con visiera");
+    if (s.wind >= 25) wear.push("antivento");
+    if (s.code >= 71 && s.code <= 77) wear.push("scarpe da trail per la presa sulla neve");
+    if (s.t <= 1) wear.push("attenzione al ghiaccio su ponti e marciapiedi");
+  }
+  return { am, pm, best, icon: s.icon, t: s.t, rain: s.rain, wear: wear.join(" · ") };
+}
+
 /** 🪪 Abbonamento palestra, certificato medico, tessera della società: giorni alla scadenza. */
 function sportDocs(d) {
   const today = romeISO();
-  return ["gym", "cert", "club"].map((k) => {
+  return ["gym", "pool", "cert", "club"].map((k) => {
     const x = (d || {})[k] || {};
     const left = x.to ? days(today, x.to) : null;
     return { k, name: x.name || "", what: x.what || "", card: x.card || "", from: x.from || "", to: x.to || "", hasDoc: !!x.doc, left,

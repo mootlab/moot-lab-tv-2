@@ -243,7 +243,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
   // 🪪 tessere sportive: dati e PDF (privati, nel database)
   if (p === "/pc/api/sportdoc") {
     const k = url.searchParams.get("k");
-    if (!["gym", "cert", "club"].includes(k)) return json({ error: "documento sconosciuto" }, 400);
+    if (!["gym", "pool", "cert", "club"].includes(k)) return json({ error: "documento sconosciuto" }, 400);
     const d = (await env.KV.get("sport_docs", "json")) || {};
     if (req.method === "POST") {
       const b = await req.json().catch(() => ({}));

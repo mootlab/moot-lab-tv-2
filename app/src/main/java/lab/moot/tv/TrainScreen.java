@@ -57,14 +57,42 @@ public class TrainScreen extends Screen {
         JSONObject s = t.optJSONObject("session"), r = t.optJSONObject("ready"), ph = t.optJSONObject("phase"), pc = t.optJSONObject("paces");
         LinearLayout today = box();
         today.addView(Ui.text(a, "OGGI", 11, Ui.MUTED));
-        today.addView(Ui.bold(a, s.optString("title"), 24, Ui.TEXT));
+        JSONObject wx = t.optJSONObject("wx");
+        today.addView(Ui.bold(a, s.optString("title") + (wx != null ? "   " + wx.optString("icon") + " " + wx.optInt("t") + "°" : ""), 24, Ui.TEXT));
         today.addView(Ui.lines(Ui.text(a, s.optString("detail"), 14, Ui.MUTED), 3));
+        if (wx != null) {
+            JSONObject am = wx.optJSONObject("am"), pm = wx.optJSONObject("pm");
+            if (am != null && pm != null) today.addView(Ui.oneLine(Ui.text(a, "🕗 Mattina " + am.optString("icon") + " " + am.optInt("t") + "°" + (am.optInt("rain") >= 30 ? " pioggia " + am.optInt("rain") + "%" : "") + "   🕑 Pomeriggio " + pm.optString("icon") + " " + pm.optInt("t") + "°" + (pm.optInt("rain") >= 30 ? " pioggia " + pm.optInt("rain") + "%" : "") + "   → meglio il " + (wx.optString("best").equals("am") ? "mattino" : "pomeriggio"), 13, Ui.TEXT)));
+            if (!wx.optString("wear").isEmpty()) today.addView(Ui.lines(Ui.text(a, "👕 " + wx.optString("wear"), 13, Ui.ACCENT), 2));
+        }
         today.addView(Ui.space(a, 1, 6));
         boolean low = r != null && r.optBoolean("low");
         today.addView(Ui.bold(a, "Recupero " + (r != null ? r.optString("level") : "–") + (low ? " · " + r.optString("why") : ""), 14, low ? 0xFFFF6B6B : Ui.GREEN));
         today.addView(Ui.text(a, ph.optString("name") + (ph.optInt("left", -1) >= 0 ? " · gara tra " + ph.optInt("left") + " giorni" : ""), 13, Ui.ACCENT));
         left.addView(today);
         left.addView(Ui.space(a, 1, 10));
+        JSONObject fe = t.optJSONObject("feas");
+        if (fe != null) {
+            LinearLayout fb = box();
+            fb.addView(Ui.bold(a, "🚦 Mezza di febbraio: " + fe.optString("label"), 16, fe.optString("level").equals("green") ? Ui.GREEN : fe.optString("level").equals("red") ? 0xFFFF6B6B : Ui.YELLOW));
+            fb.addView(Ui.lines(Ui.text(a, fe.optString("why"), 12, Ui.MUTED), 3));
+            fb.addView(Ui.lines(Ui.text(a, fe.optString("tip"), 13, Ui.TEXT), 2));
+            left.addView(fb);
+            left.addView(Ui.space(a, 1, 10));
+        }
+        JSONObject bd = t.optJSONObject("board");
+        if (bd != null) {
+            LinearLayout bb = box();
+            bb.addView(Ui.bold(a, "🧭 Il quadro dell'atleta", 16, Ui.ACCENT));
+            JSONArray it = bd.optJSONArray("items");
+            for (int i = 0; it != null && i < it.length(); i++) {
+                JSONObject x = it.optJSONObject(i);
+                bb.addView(Ui.oneLine(Ui.text(a, x.optString("icon") + " " + x.optString("name") + "  " + x.optString("trend") + "   " + x.optString("value"), 14, Ui.TEXT)));
+            }
+            bb.addView(Ui.lines(Ui.text(a, "🗣 " + bd.optString("coach"), 13, Ui.ACCENT), 3));
+            left.addView(bb);
+            left.addView(Ui.space(a, 1, 10));
+        }
         LinearLayout gb = box();
         gb.addView(Ui.bold(a, "🏁 Obiettivi", 16, Ui.ACCENT));
         JSONArray g = t.optJSONArray("goals");
@@ -112,13 +140,13 @@ public class TrainScreen extends Screen {
             right.addView(Ui.space(a, 1, 10));
             LinearLayout db = box();
             db.addView(Ui.bold(a, "🪪 Tessere e certificati", 16, Ui.ACCENT));
-            String[] ic = {"🏋️", "🩺", "🏃"};
+            String[] ic = {"🏋️", "🏊", "🩺", "🏃"};
             for (int i = 0; i < docs.length(); i++) {
                 JSONObject d = docs.optJSONObject(i);
                 String st = d.optString("state");
                 int col = st.equals("scaduto") ? 0xFFFF6B6B : st.startsWith("scade") ? Ui.ORANGE : st.equals("da inserire") ? Ui.MUTED : Ui.GREEN;
                 db.addView(Ui.space(a, 1, 4));
-                db.addView(Ui.oneLine(Ui.bold(a, ic[Math.min(i, 2)] + " " + d.optString("name") + (d.optString("card").isEmpty() ? "" : " · n. " + d.optString("card")), 14, Ui.TEXT)));
+                db.addView(Ui.oneLine(Ui.bold(a, ic[Math.min(i, 3)] + " " + d.optString("name") + (d.optString("card").isEmpty() ? "" : " · n. " + d.optString("card")), 14, Ui.TEXT)));
                 String to = d.optString("to");
                 db.addView(Ui.text(a, (to.isEmpty() ? "" : "fino al " + to.substring(8) + "/" + to.substring(5, 7) + "/" + to.substring(0, 4) + " · ") + st, 12, col));
             }

@@ -85,7 +85,8 @@ public final class Hubs {
             .theirs("💶", "Prezzi", "Benzina, energia, carrello", PricesScreen::new)
             .theirs("📈", "Borsa", "Mercati e valute", MarketsScreen::new));
         l.add(new Hub("svago", "🎉", "Tempo libero", "Cucina, TV, film, foto, giochi", 0xFFC084FC)
-            .t("🍝", "Cucina", "Ricette, pizzerie, di stagione", KitchenScreen::new)
+            .t("🍽", "Cibo e negozi", "Pizzerie, cinese, locali, macellerie e supermercati con orari", PizzaScreen::new)
+            .t("🍝", "Cucina", "Ricette e cosa c'è di stagione", KitchenScreen::new)
             .mine("🍷", "Cantina", "I miei vini e le annate", WineScreen::new)
             .theirs("🍷", "Vino", "Annate e notizie", WineScreen::new)
             .t("📺", "Stasera in TV", "Guida dei programmi", TvGuideScreen::new)

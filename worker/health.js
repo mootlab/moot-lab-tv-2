@@ -84,7 +84,7 @@ const season = (m, d) => (m === 12 || m <= 2 ? "inverno" : m <= 5 ? "primavera" 
 const lastSunday = (y, m) => { const d = new Date(Date.UTC(y, m, 0)); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d.toISOString().slice(0, 10); };
 
 /** who: "cri" (garmin_ext) oppure "giulia" (garmin2_ext). Preferenze e condizioni stanno solo nel database. */
-export async function healthApi(env, who = "cri") {
+export async function healthApi(env, who = "cri", opt = {}) {
   const me = who !== "giulia";
   const G = await env.KV.get(me ? "garmin_ext" : "garmin2_ext", "json");
   const rec = me ? await env.KV.get("recupero", "json") : null; // {date, label, heavyDays, fullDays}
@@ -324,13 +324,30 @@ export async function healthApi(env, who = "cri") {
     }
     nightInfo.tip = nightInfo.early >= 2 ? "Stanotte ti sei svegliata un paio di volte nelle prime ore dopo esserti coricata: è il momento tipico del reflusso. Prova cena più leggera, fianco sinistro e testata un po' rialzata." : nightInfo.awake <= 2 ? "Notte tranquilla 🌙" : "Qualche risveglio: capita. Guardiamo come va nei prossimi giorni.";
   }
+  // stesso cervello del Piano: la frase di oggi segue la seduta prevista
+  let todayPlan = null, sleepPlan = null;
+  if (me && !opt.noTrain) {
+    try {
+      const { trainApi } = await import("./training.js");
+      const T = await trainApi(env, { verdict });
+      if (T && !T.empty && T.session) {
+        const s = T.session, nx = (T.week || [])[1];
+        todayPlan = { title: s.title, kind: s.kind, detail: s.detail || "" };
+        const after = nx && nx.kind !== "riposo" ? ` Domani: ${nx.title.toLowerCase()}.` : "";
+        if (s.kind === "riposo") verdict.text = (verdict.level === "ok" ? "Il corpo ha recuperato. " : "") + "Oggi da piano: riposo. Fa parte della costruzione: si cresce mentre si recupera." + after;
+        else if (s.swapped) verdict.text = `Oggi da piano era "${s.swapped}", ma il corpo chiede di andare piano: ${s.title.toLowerCase()}.`;
+        else verdict.text = (verdict.level === "ok" ? "Pronto per la seduta di oggi: " : "Seduta di oggi, ascoltando il corpo: ") + s.title.toLowerCase() + (s.detail ? " (" + s.detail + ")" : "") + ".";
+      }
+    } catch (e) { /* piano non disponibile */ }
+    sleepPlan = await sleepAdvice(env, D).catch(() => null);
+  }
   if (!me) {
     // tono tranquillo per Giulia: niente rossi allarmanti
     if (verdict.level === "bad") { verdict.title = "🌙 Giornata da prendere con calma"; verdict.text = "Il corpo oggi è un po' stanco: una passeggiata tranquilla, acqua e a letto un po' prima. Domani va meglio."; }
     else if (verdict.level === "warn") { verdict.title = "🌤 Giornata normale"; verdict.text = "Va tutto bene: una camminata di 20-30 minuti ti farà bene, anche dopo cena."; }
     else { verdict.title = "🌞 Stai bene oggi"; verdict.text = "Hai recuperato bene: oggi è perfetto per muoverti un po' di più, per esempio nuoto o acquagym."; }
   }
-  return { at: G.at, who, name: me ? "Cri" : prefs.name || "Giulia", today, profile: P, night: nightInfo, verdict, form, hrv, rhr, sleep, stress, act, weight, recovery, tips, score, report, context, plan, food, water, metrics, history,
+  return { at: G.at, who, name: me ? "Cri" : prefs.name || "Giulia", today, profile: P, night: nightInfo, verdict, todayPlan, sleepPlan, form, hrv, rhr, sleep, stress, act, weight, recovery, tips, score, report, context, plan, food, water, metrics, history,
     series: D.slice(-90).map((x) => ({ d: x.date, hrv: x.hrv, lo: x.hrvLow, hi: x.hrvHigh, rhr: x.rhr, min: x.hrMin, max: x.hrMax, sleep: x.sleepSec ? r1(x.sleepSec / 3600) : null, deep: x.deep ? r1(x.deep / 3600) : null, rem: x.rem ? r1(x.rem / 3600) : null, light: x.light ? r1(x.light / 3600) : null, score: x.sleepScore, stress: x.stress, bb: x.bbHigh, steps: x.steps, bed: x.bed, wake: x.wake, spo2: x.spo2, resp: x.sleepResp, ready: x.ready })),
     activities: A.slice(-40).reverse().map((a) => ({ ...a, typeIt: typeIt(a.type) })), sources: [...Object.values(SRC), ...((rec && rec.src) || [])] };
 }
@@ -343,4 +360,32 @@ export function healthLine(H) {
   if (H.rhr.last) h.push(`riposo <b>${H.rhr.last}</b> bpm`);
   if (H.sleep.last) h.push(`sonno <b>${it(H.sleep.last)} h</b>${H.sleep.lastScore ? " (" + H.sleep.lastScore + ")" : ""}`);
   return h.join(" · ") + (H.recovery && H.recovery.pct ? `\n🩹 Recupero: HRV al <b>${H.recovery.pct}%</b> di prima · ${H.recovery.verdict.replace(/^\S+\s/, "")}` : "") + (H.plan ? `\n💧 ~${it(H.water)} l · ☕ entro ${H.plan[2].v.replace(/\D*(\d\d:\d\d).*/, "$1")} · 🛏 entro ${H.plan[3].v.replace(/\D*(\d\d:\d\d).*/, "$1")}` : "") + (H.tips[0] && H.tips[0].icon !== "✅" ? `\n💡 ${H.tips[0].title}` : "");
+}
+
+
+// 🛏 a che ora andare a letto stasera, in base al turno di domani e alle abitudini (in D1: sleep_habits)
+async function sleepAdvice(env, D) {
+  const hab = (await env.KV.get("sleep_habits", "json")) || {};
+  const { myShifts } = await import("./myshifts.js");
+  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Rome" }));
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const today = iso(now), tom = iso(new Date(now.getTime() + 864e5));
+  const ms = await myShifts(env, today, 3).catch(() => null);
+  const sh = ms && ms.days ? ms.days[tom] : null;
+  const m = sh && sh.v ? String(sh.v).match(/(\d{1,2})(?:[:.](\d{2}))?\s*[-–]/) : null;
+  const start = m ? +m[1] : null;
+  const wakeMap = hab.wake || {};
+  const wake = start != null ? (wakeMap[String(start)] || `${String(Math.max(0, start - 1)).padStart(2, "0")}:15`) : (hab.freeWake || "07:30");
+  const need = hab.need || 7.75; // ore di sonno vero che ti servono
+  // se nelle ultime 3 notti hai dormito meno del bisogno, anticipo un po' (al massimo 30 minuti)
+  const last3 = (D || []).filter((d) => d.sleepSec).slice(-3).map((d) => d.sleepSec / 3600);
+  const debt = last3.length ? Math.max(0, need - last3.reduce((a, b) => a + b, 0) / last3.length) : 0;
+  const extra = Math.min(30, Math.round(debt * 60 / 2 / 5) * 5);
+  const [wh, wm] = wake.split(":").map(Number);
+  const lightsOff = wh * 60 + wm - Math.round(need * 60) - 15 - extra; // 15 minuti per addormentarsi
+  const t = (x) => { x = ((x % 1440) + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, "0") + ":" + String(x % 60).padStart(2, "0"); };
+  return {
+    tomorrow: sh ? (sh.v ? sh.v : sh.off || "a casa") : "a casa", wake, bed: t(lightsOff), wind: t(lightsOff - 30), need, debtMin: Math.round(debt * 60),
+    text: `Domani ${sh && sh.v ? "lavori " + sh.v : "sei a casa"}: sveglia alle ${wake}. Per dormire ${String(need).replace(".75", " ore e 45").replace(".5", " ore e mezza")}${need % 1 === 0 ? " ore" : ""} spegni la luce entro le ${t(lightsOff)}${extra ? ` (${extra} minuti prima del solito: nelle ultime notti hai dormito poco)` : ""}. Dalle ${t(lightsOff - 30)} niente schermi: 5 minuti di respirazione o stretching.`,
+  };
 }

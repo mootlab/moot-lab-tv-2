@@ -308,6 +308,9 @@ const worker = {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       const pz = (await env.KV.get("pizze", "json")) || { list: [] };
       for (const x of pz.list || []) if (MENUS[x.name]) x.menu = MENUS[x.name];
+      const ORD = ["🍕 Pizzerie", "🥡 Cinese e sushi", "🍽 Ristoranti e locali", "🥩 Macellerie e spacci", "🛒 Supermercati"];
+      const ci = (x) => { const i = ORD.indexOf(x.cat || "🍕 Pizzerie"); return i < 0 ? 99 : i; };
+      pz.list = (pz.list || []).map((x, i) => [x, i]).sort((a, b) => ci(a[0]) - ci(b[0]) || a[1] - b[1]).map((x) => x[0]);
       return json(pz);
     }
 

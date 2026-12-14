@@ -28,7 +28,7 @@ public class PizzaScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("🍕 Pizza a casa", "Le nostre pizzerie · numeri e orari · 🥛 chi fa la mozzarella senza lattosio · OK per chiamare col telefono", RED));
+        main.addView(header("🍽 Cibo e negozi", "Pizzerie, cinese, locali, macellerie e supermercati · 🟢 aperto adesso · OK per il menù e il numero", RED));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         main.addView(cols, Ui.weightV(1));
@@ -66,8 +66,12 @@ public class PizzaScreen extends Screen {
         first = null;
         JSONArray ps = o != null ? o.optJSONArray("list") : null;
         if (ps == null || ps.length() == 0) { list.addView(empty("Elenco non disponibile ora")); return; }
+        String lastCat = "";
         for (int i = 0; i < ps.length(); i++) {
             JSONObject p = ps.optJSONObject(i);
+            String cat = p.optString("cat", "🍕 Pizzerie");
+            if (cat.isEmpty()) cat = "🍕 Pizzerie";
+            if (!cat.equals(lastCat)) { list.addView(SportViews.section(a, cat)); lastCat = cat; }
             Boolean on = openNow(p);
             LinearLayout r = Ui.row(a);
             r.setGravity(Gravity.CENTER_VERTICAL);
