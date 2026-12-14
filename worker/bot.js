@@ -326,9 +326,13 @@ export async function giuliaBriefing(env, deps = {}) {
   }
   // calendario e conti alla rovescia
   const ev = [];
-  for (const e of (cal.events || []).filter((e) => e.date === today)) ev.push(`📅 <b>Oggi</b>: ${h(e.title)}`);
-  for (const b of (cal.birthdays || []).filter((b) => b.md === today.slice(5))) ev.push(`🎂 <b>Oggi ${h(b.name)}</b>`);
-  for (let i = 1; i <= 7; i++) { const d = isoAdd(today, i); for (const e of (cal.events || []).filter((e) => e.date === d)) ev.push(`📅 ${short(d)} ${h(e.title)} <i>(tra ${i} ${i === 1 ? "giorno" : "giorni"})</i>`); for (const b of (cal.birthdays || []).filter((b) => b.md === d.slice(5))) ev.push(`🎂 ${short(d)} ${h(b.name)}`); }
+  // eventi di oggi e di domani in evidenza, gli altri della settimana sotto "In arrivo"
+  const evT = (cal.events || []).filter((e) => e.date === today), evD = (cal.events || []).filter((e) => e.date === tom);
+  const bdT = (cal.birthdays || []).filter((b) => b.md === today.slice(5)), bdD = (cal.birthdays || []).filter((b) => b.md === tom.slice(5));
+  const agenda = [...evT.map((e) => `• ${h(e.title)}`), ...bdT.map((b) => `🎂 Compleanno di <b>${h(b.name)}</b>: fagli gli auguri!`)];
+  const agendaD = [...evD.map((e) => `• ${h(e.title)}`), ...bdD.map((b) => `🎂 compleanno di ${h(b.name)}`)];
+  if (agenda.length || agendaD.length) sec(`📅 <b>In calendario</b>\n${agenda.length ? "<b>Oggi</b>\n" + agenda.join("\n") : "Oggi niente di segnato"}${agendaD.length ? "\n<b>Domani</b>\n" + agendaD.join("\n") : ""}`);
+  for (let i = 2; i <= 7; i++) { const d = isoAdd(today, i); for (const e of (cal.events || []).filter((e) => e.date === d)) ev.push(`📅 ${short(d)} ${h(e.title)} <i>(tra ${i} ${i === 1 ? "giorno" : "giorni"})</i>`); for (const b of (cal.birthdays || []).filter((b) => b.md === d.slice(5))) ev.push(`🎂 ${short(d)} ${h(b.name)}`); }
   for (const [fmd, name] of FIXED) { let iso = p.y + "-" + fmd; if (iso < today) iso = (p.y + 1) + "-" + fmd; const d = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5); if (d <= 14) ev.push(`${name} ${d ? "tra <b>" + d + "</b> giorni" : "<b>oggi!</b>"}`); }
   if (ev.length) sec("<b>📅 In arrivo</b>\n" + ev.join("\n"));
   // strade chiuse e eventi (oggi e domani) sul percorso casa → Santa Giuliana
