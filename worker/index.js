@@ -14,6 +14,7 @@ import { watchTick, igStatus } from "./reminders.js";
 import { casaNuovaApi, tripsApi, scoresApi } from "./extra.js";
 import { studioApi } from "./studio.js";
 import { trainApi, trainWeekly } from "./training.js";
+import { guardTick, statusApi } from "./guard.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia, tgUrgent, tgUrgentGiulia, nightDigest, quietNow } from "./mobile.js";
@@ -827,6 +828,7 @@ async function run(env, all) {
   await statusAlerts(env).catch((e) => console.log("stato", e));
   await nightDigest(env).catch((e) => console.log("notte", e));
   await trainWeekly(env, tgSend).catch((e) => console.log("settimana allenamento", e));
+  await guardTick(env, tgSend).catch((e) => console.log("guardiano", e));
   await urgentAlerts(env, tgSend, { meteo: alerts, meteoT: () => alerts("Toscana"), giulia: tgGiulia, urgent: tgUrgent, urgentG: tgUrgentGiulia }).catch((e) => console.log("urgenti", e));
   await alboTick(env, tgSend).catch((e) => console.log("albo", e));
   await siteWeekly(env, tgSend).catch((e) => console.log("settimana sito", e));
@@ -1274,6 +1276,7 @@ function buildRunProfile(me, stats, list, now) {
   const allKm = stats.all_run_totals ? stats.all_run_totals.distance / 1000 : km(runs);
   const typeIt = { Run: "Corsa", TrailRun: "Trail", Walk: "Camminata", Hike: "Escursione", Ride: "Bici", MountainBikeRide: "MTB", Workout: "Allenamento" };
   return {
+    at: Date.now(), // ultimo aggiornamento Strava
     athlete: { name: `${me.firstname || ""} ${me.lastname || ""}`.trim(), photo: me.profile, city: [me.city, me.country].filter(Boolean).join(", "), weight: me.weight || 0, sex: me.sex || "", since: me.created_at ? me.created_at.slice(0, 4) : "" },
     // mappa delle uscite: punto di partenza di ogni attività (tipo "foto" di Apple ma per le corse)
     map: list.filter((a) => Array.isArray(a.start_latlng) && a.start_latlng.length === 2).slice(-600).map((a) => [Math.round(a.start_latlng[0] * 1000) / 1000, Math.round(a.start_latlng[1] * 1000) / 1000, String(a.id), (a.start_date_local || a.start_date || "").slice(0, 10), typeIt[a.sport_type || a.type] || a.sport_type || a.type || "", Math.round((a.distance || 0) / 100) / 10, String(a.name || "").slice(0, 60), Math.round(a.total_elevation_gain || 0)]),

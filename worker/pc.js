@@ -4,6 +4,7 @@ import { casaNuovaApi, tripsApi, scoresApi } from "./extra.js";
 import { studioApi } from "./studio.js";
 import { igStatus } from "./reminders.js";
 import { trainApi } from "./training.js";
+import { statusApi } from "./guard.js";
 import { getSchool, schoolSummary } from "./school.js";
 // Pannello di controllo per il PC: /pc
 // Accesso: codice a 6 cifre mandato sul Telegram di Cri (valido 5 minuti, 5 tentativi), poi cookie di sessione
@@ -221,6 +222,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/busta") { try { return json(await bustaApi(env, req)); } catch (e) { return json({ error: String(e.message || e) }, 400); } }
   if (p === "/pc/api/ferie") return json(await ferieApi(env, req));
   if (p === "/pc/api/turni") return json((await myShifts(env, new Date(Date.now() + 3600e3).toISOString().slice(0, 10), 60)) || {});
+  if (p === "/pc/api/stato") return json(await statusApi(env));
   if (p === "/pc/api/piano") {
     if (req.method === "POST") { const b = await req.json().catch(() => ({})); const c = (await env.KV.get("train_cfg", "json")) || {};
       if (b.target && /^\d:\d{2}:\d{2}$/.test(b.target)) c.race = { ...(c.race || {}), target: b.target };
