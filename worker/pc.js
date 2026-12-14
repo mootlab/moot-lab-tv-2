@@ -1,5 +1,8 @@
 import { myShifts } from "./myshifts.js";
 import { healthApi } from "./health.js";
+import { casaNuovaApi, tripsApi, scoresApi } from "./extra.js";
+import { studioApi } from "./studio.js";
+import { igStatus } from "./reminders.js";
 import { getSchool, schoolSummary } from "./school.js";
 // Pannello di controllo per il PC: /pc
 // Accesso: codice a 6 cifre mandato sul Telegram di Cri (valido 5 minuti, 5 tentativi), poi cookie di sessione
@@ -204,6 +207,11 @@ export async function pcHandle(req, env, ctx, inner, send) {
     return new Response(res.body, { status: res.status, headers: { "content-type": "application/json; charset=utf-8" } });
   }
   if (p === "/pc/api/hellas") return json(await hellas(env));
+  if (p === "/pc/api/casanuova") return json(await casaNuovaApi(env, req));
+  if (p === "/pc/api/viaggi") return json(await tripsApi(env, url.searchParams.get("d")));
+  if (p === "/pc/api/risultati") return json(await scoresApi(env, url.searchParams.get("d")));
+  if (p === "/pc/api/studio") return json(studioApi());
+  if (p === "/pc/api/instagram") return json(await igStatus(env));
   if (p === "/pc/api/aval") return json(await avalanche(env));
   if (p === "/pc/api/albo") return json(await alboApi(env, url.searchParams.get("force") === "1"));
   // profili social (follower aggiornati a mano dal bot con /follower) e attrezzatura foto: nel KV, non nel codice

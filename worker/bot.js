@@ -38,6 +38,7 @@ export const BOT_COMMANDS = [
   { command: "pc", description: "Pannello di controllo per il PC" },
   { command: "follower", description: "Aggiorna follower: /follower thesingletracks 1520" },
   { command: "giulia", description: "Collega Giulia al suo buongiorno delle 7:10" },
+  { command: "tv", description: "Programmi da non perdere (es. /tv masterchef)" },
   { command: "salute", description: "Come sto: HRV, battiti, sonno, recupero, consigli" },
   { command: "recupero", description: "Segna un fermo (intervento, infortunio): /recupero 03/12" },
   { command: "scuola", description: "Scuola: menù di oggi e domani, chiusure" },
@@ -372,6 +373,13 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
     const user = await env.KV.get("tg_user");
     const linked = await env.KV.get("tg_chat_g");
     return send(env, `💜 <b>Buongiorno di Giulia</b>${linked ? " (già collegata: questo link la ricollega)" : ""}\nMandale questo link e falle premere <b>Avvia</b> (vale 48 ore, una volta sola):\n${user ? `https://t.me/${user}?start=g${code}` : "(nome del bot non ancora noto: riprova tra poco)"}`), true;
+  }
+  if (cmd === "tv") {
+    let w = (await env.KV.get("tv_watch", "json")) || [{ q: "masterchef", label: "MasterChef" }];
+    const q = arg.toLowerCase().replace(/[^a-z0-9àèéìòù ]/g, "").trim();
+    if (q.startsWith("togli ")) { const t = q.slice(6).trim(); w = w.filter((x) => x.q !== t); await env.KV.put("tv_watch", JSON.stringify(w)); }
+    else if (q.length >= 3) { if (!w.some((x) => x.q === q)) w.push({ q, label: arg.trim() }); await env.KV.put("tv_watch", JSON.stringify(w)); }
+    return send(env, `📺 <b>Programmi che ti ricordo</b> (la mattina del giorno e 15 minuti prima)\n${w.map((x) => "• " + x.label).join("\n") || "nessuno"}\n\nAggiungi: <code>/tv nome</code> · Togli: <code>/tv togli nome</code>`), true;
   }
   if (cmd === "salute") {
     const H = await healthApi(env);

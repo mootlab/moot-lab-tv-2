@@ -233,6 +233,7 @@ public class HomeScreen extends Screen {
         // ordine scelto da Cri: Verona Live · Scuola · Calendario · Hellas · Live · Notizie, poi lavoro, salute, sport, info, svago, casa
         addChip(sc, "🟢 Verona Live", () -> a.open(new TrafficScreen(a)));
         addChip(sc, "🏫 Scuola", () -> a.open(new SchoolScreen(a)));
+        addChip(sc, "📚 Studio Edo", () -> a.open(new StudyScreen(a)));
         addChip(sc, Config.GENITORI ? "📅 Calendario e turni" : "📅 Calendario", () -> a.open(new CalendarScreen(a)));
         addChip(sc, "🛡 Hellas", () -> a.open(new HellasScreen(a)));
         addChip(sc, "🔴 Live", () -> a.open(new LiveScreen(a)));

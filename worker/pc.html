@@ -52,6 +52,7 @@ nav .foot{margin-top:14px;padding:0 12px;font-size:12px;color:var(--mut)}
 canvas.game{width:100%;max-width:820px;aspect-ratio:16/10;background:#05080c;border-radius:12px;display:block;margin:0 auto;touch-action:none}
 .pad{display:none;gap:8px;justify-content:center;margin-top:10px}.pad button{font-size:22px;padding:10px 18px}
 @media(pointer:coarse){.pad{display:flex}}
+a.btn{display:inline-block;background:#2a2f37;color:#fff;text-decoration:none;border-radius:8px;padding:7px 10px;font-size:13px}a.btn:hover{background:#3a414c}
 .card.wide{grid-column:span 2}.card.full{grid-column:1/-1}
 .card h2{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.card h2 .sp{flex:1}.card h2 small{color:var(--mut);font-weight:400}
 .card h3{font-size:13px;color:var(--mut);margin:14px 0 6px;text-transform:uppercase;letter-spacing:.5px}
@@ -233,12 +234,13 @@ function festa() {
 
 // ==================================================================== PAGINE
 const PAGES = [
-  ["Oggi"], ["dash", "🎛", "Cruscotto"], ["verona", "📍", "Verona Live"], ["casa", "🏠", "Casa e turni"], ["scuola", "🏫", "Scuola"], ["salute", "❤️", "Salute"], ["giulia", "💜", "Salute Giulia"], ["lavoro", "🏥", "Lavoro AOUI"], ["meteo", "🌤", "Meteo"], ["treni", "🚆", "Treni"],
-  ["Mondo"], ["notizie", "📰", "Notizie"], ["terremoti", "🌍", "Terremoti"], ["hellas", "💛", "Hellas Verona"], ["voli", "✈️", "Voli"], ["webcam", "📷", "Webcam"],
-  ["Miei"], ["busta", "💶", "Busta paga"], ["sito", "🌲", "The Singletracks"], ["social", "📸", "Social"], ["cyber", "🛡", "Cyber"], ["smart", "🔌", "Casa smart"],
-  ["Sport"], ["corsa", "🏃", "Corsa"], ["utmb", "🏔", "UTMB"], ["bici", "🚴", "Bici"],
-  ["Tempo libero"], ["cucina", "🍳", "Cucina"], ["cantina", "🍷", "Cantina"], ["foto", "📷", "Fotografia"], ["film", "🎬", "Film e musica"], ["tv", "📺", "Stasera in TV"], ["giochi", "🕹", "Giochi"], ["gaming", "🎮", "Gaming"], ["nerd", "🤓", "Nerd"],
-  ["Soldi"], ["borsa", "📈", "Borsa"], ["benzina", "⛽", "Benzina"], ["bollette", "💡", "Bollette"], ["down", "🚦", "Down"],
+  ["Oggi"], ["dash", "🎛", "Cruscotto"], ["verona", "📍", "Verona Live"], ["meteo", "🌤", "Meteo"], ["notizie", "📰", "Notizie"], ["risultati", "🏆", "Risultati e live"], ["hellas", "💛", "Hellas Verona"],
+  ["Famiglia"], ["casa", "🏠", "Casa e turni"], ["scuola", "🏫", "Scuola"], ["studio", "📚", "Studio di Edo"], ["giulia", "💜", "Salute Giulia"], ["casanuova", "🏡", "Casa nuova"], ["smart", "🔌", "Casa smart"],
+  ["Lavoro"], ["lavoro", "🏥", "Lavoro AOUI"], ["busta", "💶", "Busta paga"], ["treni", "🚆", "Treni"],
+  ["Sport e salute"], ["salute", "❤️", "Salute"], ["corsa", "🏃", "Corsa"], ["mappa", "🗺", "Mappa delle corse"], ["utmb", "🏔", "UTMB"], ["bici", "🚴", "Bici"],
+  ["Viaggi"], ["viaggi", "🚗", "Toscana e Caorle"], ["voli", "✈️", "Voli"], ["webcam", "📷", "Webcam"], ["terremoti", "🌍", "Terremoti"],
+  ["Tempo libero"], ["cucina", "🍳", "Cucina"], ["cantina", "🍷", "Cantina"], ["foto", "📸", "Fotografia"], ["film", "🎬", "Film e musica"], ["tv", "📺", "Stasera in TV"], ["giochi", "🕹", "Giochi"], ["gaming", "🎮", "Gaming"],
+  ["Nerd e soldi"], ["nerd", "🤓", "Nerd"], ["sito", "🌲", "The Singletracks"], ["social", "📱", "Social"], ["cyber", "🛡", "Cyber"], ["down", "🚦", "Down"], ["borsa", "📈", "Borsa"], ["benzina", "⛽", "Benzina"], ["bollette", "💡", "Bollette"],
 ].map((x) => (x.length === 1 ? { head: x[0] } : { id: x[0], ic: x[1], nm: x[2] }));
 const R = {};
 const LIVE = { hellas: null };
@@ -1054,6 +1056,18 @@ document.addEventListener("click", async (e) => {
     if (d.af !== undefined && t.closest(".tabs")) { alboFilter = d.af; render(true); return; }
     if (d.gm) { game = d.gm; render(true); return; }
     if (d.scv) { scView = d.scv; render(true); return; }
+    if (d.rd !== undefined && t.closest(".tabs")) { resDay = +d.rd; render(true); return; }
+    if (d.mv) { mapView = d.mv; mapZ = null; render(true); return; }
+    if (d.mz) { mapZ = Math.max(2, Math.min(16, (mapZ ?? MAPV[mapView][2]) + +d.mz)); drawRunMap(); return; }
+    { const rg = e.target.closest("[data-rg]"); if (rg) { runSel(rg.dataset.rg.split(",").map(Number)); $("runsel").scrollIntoView({ behavior: "smooth" }); return; } }
+    if (d.stt) { stTab = d.stt; stI = 0; stShow = false; render(true); return; }
+    if (d.sti) { stI += +d.sti; stShow = false; render(true); return; }
+    if (d.sts) { stShow = !stShow; render(true); return; }
+    if (d.stx) { stI = Math.floor(Math.random() * 1000); stShow = false; render(true); return; }
+    if (t.id === "cnSave") { const b = { op: "set", move: $("cnMove").value, exposure: $("cnExp").value }; if ($("cnAddr").value.trim()) b.addr = $("cnAddr").value.trim(); await api("/pc/api/casanuova", b); bust("casanuova"); render(true); return; }
+    if (d.cna) { const l = d.cna, v = $("cni_" + l).value.trim(); if (!v) return; await api("/pc/api/casanuova", { op: "add", list: l, t: v, price: $("cnp_" + l)?.value, date: $("cnd_" + l)?.value, months: $("cnm_" + l)?.value, where: $("cnw_" + l)?.value }); bust("casanuova"); render(true); return; }
+    if (d.cnt) { const [l, id] = d.cnt.split(":"); await api("/pc/api/casanuova", { op: "toggle", list: l, id }); bust("casanuova"); render(true); return; }
+    if (d.cnd) { const [l, id] = d.cnd.split(":"); if (!confirm("Togliere?")) return; await api("/pc/api/casanuova", { op: "del", list: l, id }); bust("casanuova"); render(true); return; }
     if (d.pz !== undefined && t.closest(".tabs")) { pzSel = +d.pz; pzQ = ""; render(true); return; }
     if (d.uc) { uCat = d.uc; render(true); return; }
     if (d.us) { uSex = d.us; render(true); return; }
@@ -1124,6 +1138,7 @@ async function render(keepScroll) {
       $("main").innerHTML = html;
       if (keepScroll) scrollTo(0, y);
       if (pg === "giochi") startGame();
+      if (pg === "mappa") drawRunMap();
     }
     const u = $("upd"); if (u) u.textContent = "Aggiornato alle " + hm(Date.now());
   } catch (e) { if (e.message !== "401") $("main").innerHTML = card("😕 Errore", `<p>${E(e.message)}</p>`, { cls: "full" }); }
@@ -1141,6 +1156,138 @@ function route() {
 }
 addEventListener("hashchange", route);
 
+// ==================================================================== NUOVE PAGINE (14/12)
+// ---------- 🏡 Casa nuova ----------
+const CN_L = [["lavori", "🔨 Lavori da fare"], ["trasloco", "📦 Trasloco"], ["acquisti", "🛋 Da comprare (con spesa)"], ["consegne", "🚚 Consegne (cucina, divano…)"], ["garanzie", "🧾 Scontrini e garanzie"], ["condominio", "🏢 Spese condominio (all'anno)"], ["smart", "🏠 Casa smart: desideri"]];
+R.casanuova = async () => {
+  const d = await get("casanuova", 30);
+  if (!d || !d.lists) return card("🏡 Casa nuova", empty("Non riesco a leggere i dati"), { cls: "full" });
+  const o = [];
+  const dd = d.days;
+  o.push(card("🏡 Casa nuova", `<div class="kpis">${kpi("Trasloco", d.move ? (dd > 0 ? N(dd) + " giorni" : dd === 0 ? "OGGI 🎉" : "fatto ✔") : "da decidere", d.move ? shortD(d.move) : "metti la data qui sotto", dd != null && dd <= 14 && dd >= 0 ? "warn" : "")}${kpi("Speso arredo", "€ " + N(d.spent), "previsto € " + N(d.planned))}${kpi("Condominio", "€ " + N(d.condo) + "/anno", "≈ € " + N(d.condo / 12) + " al mese")}${kpi("Lavori", N(d.lists.lavori.filter((x) => x.done).length) + "/" + N(d.lists.lavori.length), "fatti")}</div>
+  <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><label>📅 Trasloco <input type="date" id="cnMove" value="${E(d.move)}"></label><label>🧭 Terrazzi esposti a <input id="cnExp" placeholder="es. sud ovest" value="${E(d.exposure)}" size="12"></label><label>📍 Indirizzo <input id="cnAddr" placeholder="${d.addr ? "già impostato (scrivi per cambiarlo)" : "via e numero, Verona"}" size="26"></label><button id="cnSave">Salva</button></div>
+  <p class="mut">L'indirizzo resta solo nel database privato: serve per le distanze qui sotto.</p>`, { cls: "full" }));
+  for (const [l, title] of CN_L) {
+    const it = d.lists[l] || [];
+    const row = (x) => li(`<span>${l === "garanzie" ? "🧾" : `<input type="checkbox" data-cnt="${l}:${x.id}" ${x.done ? "checked" : ""}>`}</span><span class="t" style="${x.done ? "text-decoration:line-through;opacity:.6" : ""}">${E(x.t)}${x.where ? ` <span class="mut">· ${E(x.where)}</span>` : ""}${x.date ? ` <span class="mut">· ${shortD(x.date)}</span>` : ""}${l === "garanzie" && x.end ? ` · <b class="${x.left < 60 ? "bad" : "ok"}">garanzia fino al ${shortD(x.end)}</b>` : ""}</span><span>${x.price ? "€ " + N(x.price) : ""}</span><button data-cnd="${l}:${x.id}" title="Togli">✕</button>`);
+    const extra = l === "acquisti" || l === "condominio" ? `<input id="cnp_${l}" type="number" placeholder="€" style="width:80px">` : "";
+    const ex2 = l === "consegne" || l === "garanzie" ? `<input id="cnd_${l}" type="date">` : "";
+    const ex3 = l === "garanzie" ? `<select id="cnm_${l}"><option value="24">24 mesi</option><option value="12">12 mesi</option><option value="36">36 mesi</option><option value="60">60 mesi</option></select>` : l === "lavori" || l === "trasloco" ? `<select id="cnw_${l}"><option>casa nuova</option><option>casa attuale</option></select>` : "";
+    o.push(card(title, `<div class="list">${it.map(row).join("") || empty("Ancora niente")}</div><div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><input id="cni_${l}" placeholder="Aggiungi…" style="flex:1;min-width:160px">${extra}${ex2}${ex3}<button data-cna="${l}">＋</button></div>`));
+  }
+  if ((d.near || []).length) o.push(card("📍 Vicino a casa nuova", `<div class="list">${d.near.map((x) => li(`<span>${x.ic}</span><span class="t"><b>${E(x.label)}</b>${x.name ? " · " + E(x.name) : ""}</span><span>${x.none ? "non trovato" : (x.m < 1000 ? N(x.m) + " m" : N(x.m / 1000, 1) + " km") + ` · 🚶 ${x.walk} min · 🚲 ${x.bike} min`}</span>`)).join("")}</div><p class="mut">Distanze a piedi stimate (strada ≈ 1,3 volte la linea d'aria). Dati OpenStreetMap.</p>`));
+  o.push(card("🌿 Piante per i terrazzi", (d.plants || []).map(([k, v]) => `<p><b>Esposizione ${E(k)}</b></p><div class="list">${v.map((t) => li(`<span class="t">${E(t)}</span>`)).join("")}</div>`).join("")));
+  return o.join("");
+};
+
+// ---------- 🚗 Viaggi ----------
+let tripDay = "";
+R.viaggi = async () => {
+  const d = await get("viaggi", 300, "/pc/api/viaggi" + (tripDay ? "?d=" + tripDay : ""));
+  if (!d || !d.trips) return card("🚗 Viaggi", empty("Non riesco a leggere i percorsi"), { cls: "full" });
+  const o = [card("🚗 Viaggi in auto", `<p>Partenza da Verona · consigli per il giorno <input type="date" id="tripDay" value="${E(d.day)}"> <span class="mut">(traffico: notizie delle ultime 30 ore e siti ufficiali)</span></p>`, { cls: "full" })];
+  for (const t of Object.values(d.trips)) {
+    const hh = Math.floor(t.min / 60) + " h " + String(t.min % 60).padStart(2, "0");
+    o.push(card(t.name, `<div class="kpis">${kpi("Strada", N(t.km) + " km")}${kpi("Senza traffico", hh)}${kpi("Notizie traffico", t.news.length ? "🔴 " + t.news.length : "🟢 nessuna", "ultime 30 ore")}</div>
+    <p><b>Percorso</b></p><div class="list">${t.legs.map(([a, b, k]) => li(`<span>🛣</span><span class="t"><b>${E(a)}</b> · ${E(b)}</span><span>${k} km</span>`)).join("")}</div>
+    <p><b>Andata</b></p><div class="list">${t.tips.go.map(([c, x]) => li(`<span>${c}</span><span class="t">${E(x)}</span>`)).join("")}</div>
+    <p><b>Ritorno</b></p><div class="list">${t.tips.back.map(([c, x]) => li(`<span>${c}</span><span class="t">${E(x)}</span>`)).join("")}</div>
+    ${t.news.length ? `<p><b>🔴 Sul percorso adesso</b></p><div class="list">${t.news.map((n) => li(`<span>⚠️</span><a class="t" href="${E(n.link)}" target="_blank" rel="noopener">${E(n.title)}</a><span class="mut">${E(n.source || "")}</span>`)).join("")}</div>` : ""}
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><a class="btn" href="${E(t.maps)}" target="_blank" rel="noopener">🗺 Andata con traffico live</a><a class="btn" href="${E(t.back)}" target="_blank" rel="noopener">🗺 Ritorno</a>${t.links.map(([n, u]) => `<a class="btn" href="${E(u)}" target="_blank" rel="noopener">${E(n)}</a>`).join("")}</div>`, { cls: "wide" }));
+  }
+  return o.join("");
+};
+
+// ---------- 📅 Risultati ----------
+let resDay = 1; // 1 = ieri, 0 = oggi
+R.risultati = async () => {
+  const dt = new Date(Date.now() - resDay * 86400000).toLocaleString("sv-SE", { timeZone: "Europe/Rome" }).slice(0, 10);
+  const d = await get("risultati", 90, "/pc/api/risultati?d=" + dt.replace(/-/g, ""));
+  const tabs = `<div class="tabs"><button data-rd="1" class="${resDay ? "on" : ""}">📅 Ieri</button><button data-rd="0" class="${resDay ? "" : "on"}">🔴 Oggi</button></div>`;
+  const o = [card("🏆 Risultati · " + shortD(dt), tabs + `<p class="mut">Calcio italiano e inglese, coppe, F1, UFC, NBA, NHL. Tennis, MotoGP, basket e volley italiani sono nelle loro pagine della TV.</p>`, { cls: "full" })];
+  for (const L of (d && d.leagues) || []) {
+    o.push(card(E(L.name), `<div class="list">${L.games.map((g) => g.podium ? li(`<span>🏁</span><span class="t"><b>${E(g.name)}</b> · ${E(g.detail)}</span><span>${g.podium.map((p, i) => ["🥇", "🥈", "🥉"][i] + " " + E(p)).join(" ")}</span>`) :
+      li(`<span class="mut" style="min-width:64px">${g.state === "in" ? "🔴 " + E(g.detail) : g.state === "post" ? "Finale" : hm(g.time)}</span><span class="t">${g.home.w ? "<b>" + E(g.home.n) + "</b>" : E(g.home.n)} – ${g.away.w ? "<b>" + E(g.away.n) + "</b>" : E(g.away.n)}</span><b>${g.state === "pre" ? "" : E(g.home.s) + " – " + E(g.away.s)}</b>`)).join("")}</div>`));
+  }
+  if (!d || !(d.leagues || []).length) o.push(card("—", empty("Nessuna partita nelle competizioni seguite")));
+  return o.join("");
+};
+
+// ---------- 🗺 Mappa delle corse ----------
+let mapView = "verona";
+const MAPV = { mondo: [20, 10, 2], europa: [48, 10, 4], italia: [42.5, 12.5, 6], verona: [45.44, 11.0, 11] };
+R.mappa = async () => {
+  const st = await get("state", 300);
+  const pts = ((st && st.strava) || {}).map || [];
+  const types = {};
+  pts.forEach((p) => (types[p[4]] = (types[p[4]] || 0) + 1));
+  const tabs = `<div class="tabs">${Object.keys(MAPV).map((k) => `<button data-mv="${k}" class="${mapView === k ? "on" : ""}">${{ mondo: "🌍 Mondo", europa: "🇪🇺 Europa", italia: "🇮🇹 Italia", verona: "📍 Verona" }[k]}</button>`).join("")}<button data-mz="1">＋</button><button data-mz="-1">－</button></div>`;
+  return card("🗺 Dove hai corso", tabs + `<div id="runmap" style="position:relative;height:560px;overflow:hidden;border-radius:12px;background:#0b1a2a;margin-top:8px"></div>
+  <p class="mut">${N(pts.length)} uscite · ${Object.entries(types).map(([k, v]) => E(k) + " " + v).join(" · ")} · clicca un punto per aprire l'attività su Strava. Mappa © OpenStreetMap.</p><div id="runsel"></div>`, { cls: "full" });
+};
+let mapZ = null;
+const COLR = { Corsa: "#ff5a5a", Trail: "#ff9f1c", Camminata: "#4fd1c5", Escursione: "#a3e635", Bici: "#60a5fa", MTB: "#818cf8" };
+function drawRunMap() {
+  const el = $("runmap"); if (!el) return;
+  const pts = ((CACHE["/pc/api/state"] || {}).d?.strava || {}).map || [];
+  const [clat, clon, z0] = MAPV[mapView]; const z = mapZ ?? z0;
+  const W = el.clientWidth, H = el.clientHeight, T = 256, n = 2 ** z;
+  const px = (lat, lon) => { const x = ((lon + 180) / 360) * n * T, s = Math.sin((lat * Math.PI) / 180); return [x, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n * T]; };
+  const [cx, cy] = px(clat, clon), ox = cx - W / 2, oy = cy - H / 2;
+  let html = "";
+  for (let tx = Math.floor(ox / T); tx <= Math.floor((ox + W) / T); tx++) for (let ty = Math.max(0, Math.floor(oy / T)); ty <= Math.min(n - 1, Math.floor((oy + H) / T)); ty++) {
+    const wx = ((tx % n) + n) % n;
+    html += `<img src="https://tile.openstreetmap.org/${z}/${wx}/${ty}.png" style="position:absolute;left:${tx * T - ox}px;top:${ty * T - oy}px;width:256px;height:256px;filter:brightness(.75) saturate(.8)" alt="">`;
+  }
+  // punti vicini raggruppati (come le foto): un cerchio con il numero
+  const cell = 22, groups = {};
+  pts.forEach((p, i) => { const [x, y] = px(p[0], p[1]); const k = Math.round((x - ox) / cell) + ":" + Math.round((y - oy) / cell); (groups[k] = groups[k] || { x: x - ox, y: y - oy, l: [] }).l.push(i); });
+  for (const g of Object.values(groups)) {
+    if (g.x < -20 || g.y < -20 || g.x > W + 20 || g.y > H + 20) continue;
+    const p = pts[g.l[g.l.length - 1]], sz = g.l.length > 1 ? Math.min(40, 18 + Math.log2(g.l.length) * 5) : 14;
+    html += `<div data-rg="${g.l.join(",")}" title="${g.l.length} uscite" style="position:absolute;left:${g.x - sz / 2}px;top:${g.y - sz / 2}px;width:${sz}px;height:${sz}px;border-radius:50%;background:${COLR[p[4]] || "#ffd23f"};border:2px solid #fff;color:#000;font:700 11px system-ui;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 6px #0008">${g.l.length > 1 ? g.l.length : ""}</div>`;
+  }
+  el.innerHTML = html;
+}
+function runSel(list) {
+  const pts = ((CACHE["/pc/api/state"] || {}).d?.strava || {}).map || [];
+  const it = list.map((i) => pts[i]).sort((a, b) => b[3].localeCompare(a[3])).slice(0, 40);
+  $("runsel").innerHTML = card(`📍 ${list.length} uscite qui`, `<div class="list">${it.map((p) => li(`<span style="color:${COLR[p[4]] || "#ffd23f"}">●</span><a class="t" href="https://www.strava.com/activities/${E(p[2])}" target="_blank" rel="noopener"><b>${E(p[6] || p[4])}</b></a><span>${shortD(p[3])} · ${E(p[4])} · ${N(p[5], 1)} km${p[7] ? " · " + N(p[7]) + " m D+" : ""}</span>`)).join("")}</div>`);
+}
+
+// ---------- 📚 Studio di Edo ----------
+let stTab = "bandiere", stI = 0, stShow = false;
+R.studio = async () => {
+  const d = await get("studio", 86400);
+  if (!d || !d.flags) return card("📚 Studio", empty("Non riesco a leggere le schede"), { cls: "full" });
+  const tabs = `<div class="tabs">${[["bandiere", "🏳️ Bandiere"], ["mondo", "🗺 Capitali"], ["pianeti", "🪐 Pianeti"], ["lettere", "🔤 Lettere"], ["numeri", "🔢 Numeri"], ["tabelline", "✖️ Tabelline"], ["regioni", "🇮🇹 Regioni"]].map(([k, n]) => `<button data-stt="${k}" class="${stTab === k ? "on" : ""}">${n}</button>`).join("")}</div>`;
+  const big = (inner, sub = "") => `<div style="text-align:center;padding:18px 8px">${inner}${sub}</div>`;
+  const nav = (len) => `<div class="row" style="justify-content:center;gap:10px;margin-top:10px"><button data-sti="-1" style="font-size:22px">◀</button><button data-sts="1" style="font-size:18px">${stShow ? "🙈 Nascondi" : "👀 Scopri"}</button><button data-sti="1" style="font-size:22px">▶</button><button data-stx="1">🎲 A caso</button></div><p class="mut" style="text-align:center">${(stI % len) + 1} di ${len} · prima indovina ad alta voce, poi tocca "Scopri"</p>`;
+  let body = "", len = 1;
+  const i = (k) => ((stI % k) + k) % k;
+  if (stTab === "bandiere" || stTab === "mondo") {
+    len = d.flags.length; const f = d.flags[i(len)];
+    body = big(`<img src="https://flagcdn.com/w320/${f[0]}.png" alt="" style="height:170px;border-radius:10px;box-shadow:0 4px 16px #0008">`, stShow ? `<h1 style="font-size:46px;margin:14px 0 4px">${E(f[1])}</h1>${stTab === "mondo" ? `<p style="font-size:26px">Capitale: <b>${E(f[2])}</b></p>` : ""}<p style="font-size:20px">🌍 ${E(f[3])} · ${E(f[4])}</p>` : `<h1 style="font-size:46px;margin:14px 0">?</h1>`);
+  } else if (stTab === "pianeti") {
+    len = d.planets.length; const p = d.planets[i(len)];
+    body = big(`<div style="width:${Math.round(90 + p[4] * 50)}px;height:${Math.round(90 + p[4] * 50)}px;border-radius:50%;margin:auto;background:radial-gradient(circle at 35% 35%,#fff8,${p[3]} 45%,#000a);box-shadow:0 0 40px ${p[3]}66"></div>`, `<h1 style="font-size:46px;margin:14px 0 4px">${p[0]} ${E(p[1])}</h1><p style="font-size:22px">${E(p[2])}</p>`);
+  } else if (stTab === "lettere") {
+    len = d.letters.length; const l = d.letters[i(len)];
+    body = big(`<div style="font-size:150px;font-weight:800;line-height:1">${l[0]} <span style="font-size:110px">${l[0].toLowerCase()}</span></div>`, stShow ? `<h1 style="font-size:52px;margin:8px 0">${l[2]} ${E(l[1])}</h1>` : `<h1 style="font-size:40px;margin:8px 0">Cosa inizia con ${l[0]}?</h1>`);
+  } else if (stTab === "numeri") {
+    len = 21; const n = i(21);
+    body = big(`<div style="font-size:150px;font-weight:800;line-height:1">${n}</div><div style="font-size:34px;letter-spacing:4px;margin:10px auto;max-width:520px">${"🟡".repeat(n)}</div>`, `<h1 style="font-size:44px;margin:6px 0">${E(d.numbers[n])}</h1>`);
+  } else if (stTab === "tabelline") {
+    len = 10; const t = i(10) + 1;
+    body = `<h1 style="text-align:center;font-size:40px">Tabellina del ${t}</h1><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;font-size:26px">${Array.from({ length: 10 }, (_, k) => `<div class="kpi" style="text-align:center">${t} × ${k + 1} = <b>${stShow ? t * (k + 1) : "?"}</b></div>`).join("")}</div>`;
+  } else if (stTab === "regioni") {
+    len = d.regions.length; const r = d.regions[i(len)];
+    body = big(`<h1 style="font-size:54px;margin:0">${E(r[0])}</h1>`, stShow ? `<p style="font-size:30px">Capoluogo: <b>${E(r[1])}</b></p><p style="font-size:22px">${E(r[2])}</p>` : `<p style="font-size:30px">Qual è il capoluogo?</p>`);
+  }
+  return card("📚 Studio di Edo", tabs + body + nav(len), { cls: "full" });
+};
+
+document.addEventListener("change", (e) => { if (e.target.id === "tripDay") { tripDay = e.target.value; render(true); } });
 // ---------- accesso ----------
 function showLogin() { $("app").classList.add("hide"); $("login").classList.remove("hide"); }
 $("sendCode").onclick = async () => {

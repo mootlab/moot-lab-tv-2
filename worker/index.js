@@ -10,6 +10,9 @@ import { MENUS } from "./pizzemenu.js";
 import { urgentAlerts } from "./urgent.js";
 import { pcHandle, pcWarm } from "./pc.js";
 import { alboTick, alboApi } from "./aovr.js";
+import { watchTick, igStatus } from "./reminders.js";
+import { casaNuovaApi, tripsApi, scoresApi } from "./extra.js";
+import { studioApi } from "./studio.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia } from "./mobile.js";
@@ -151,6 +154,15 @@ const worker = {
     if (url.pathname === "/api/ext" && req.method === "GET") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY || !["garmin_ext", "garmin2_ext"].includes(url.searchParams.get("name"))) return json({ error: "unauthorized" }, 401);
       return json((await env.KV.get(url.searchParams.get("name"), "json")) || {});
+    }
+    // studio di Edo (anche per i miei), viaggi, risultati, casa nuova (solo la nostra)
+    if (["/api/studio", "/api/trips", "/api/scores", "/api/casanuova"].includes(url.pathname)) {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      if (url.pathname === "/api/studio") return json(studioApi());
+      if (url.pathname === "/api/scores") return json(await scoresApi(env, url.searchParams.get("d")));
+      if (env.FAMILY) return json({ error: "non disponibile" }, 404);
+      if (url.pathname === "/api/trips") return json(await tripsApi(env, url.searchParams.get("d")));
+      return json(await casaNuovaApi(env, null));
     }
     // albo AOUI per la TV (solo la nostra)
     if (url.pathname === "/api/albo") {
@@ -673,7 +685,7 @@ const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));const r=await fetch(
     env = withStore(env);
     if (event.cron === "* * * * *") {
       // ogni minuto: partita del Verona (gol in tempo reale) e notizie sempre fresche
-      ctx.waitUntil(Promise.all([reminderTick(env, tgSend).catch((e) => console.log("promemoria", e)), hellasLive(env).catch((e) => console.log("hellas", e)), warmNews(env).catch((e) => console.log("news", e)), airWatch(env).catch((e) => console.log("air", e))]));
+      ctx.waitUntil(Promise.all([reminderTick(env, tgSend).catch((e) => console.log("promemoria", e)), watchTick(env, tgSend).catch((e) => console.log("promemoria tv", e)), hellasLive(env).catch((e) => console.log("hellas", e)), warmNews(env).catch((e) => console.log("news", e)), airWatch(env).catch((e) => console.log("air", e))]));
       return;
     }
     ctx.waitUntil(run(env, false));
@@ -1259,6 +1271,8 @@ function buildRunProfile(me, stats, list, now) {
   const typeIt = { Run: "Corsa", TrailRun: "Trail", Walk: "Camminata", Hike: "Escursione", Ride: "Bici", MountainBikeRide: "MTB", Workout: "Allenamento" };
   return {
     athlete: { name: `${me.firstname || ""} ${me.lastname || ""}`.trim(), photo: me.profile, city: [me.city, me.country].filter(Boolean).join(", "), weight: me.weight || 0, sex: me.sex || "", since: me.created_at ? me.created_at.slice(0, 4) : "" },
+    // mappa delle uscite: punto di partenza di ogni attività (tipo "foto" di Apple ma per le corse)
+    map: list.filter((a) => Array.isArray(a.start_latlng) && a.start_latlng.length === 2).slice(-600).map((a) => [Math.round(a.start_latlng[0] * 1000) / 1000, Math.round(a.start_latlng[1] * 1000) / 1000, String(a.id), (a.start_date_local || a.start_date || "").slice(0, 10), typeIt[a.sport_type || a.type] || a.sport_type || a.type || "", Math.round((a.distance || 0) / 100) / 10, String(a.name || "").slice(0, 60), Math.round(a.total_elevation_gain || 0)]),
     level: Math.floor(allKm / 250) + 1, levelProgress: Math.round((allKm % 250) / 250 * 100), allKm: Math.round(allKm),
     ytd: tot(stats.ytd_run_totals), recent: tot(stats.recent_run_totals), all: tot(stats.all_run_totals),
     monthKm: km(thisYear.filter((a) => new Date(a.start_date).getUTCMonth() === new Date(now).getUTCMonth())),
