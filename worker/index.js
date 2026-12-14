@@ -1,3 +1,4 @@
+import { vehiclesApi } from "./vehicles.js";
 import { connect } from "cloudflare:sockets";
 import { kitchenApi, wineApi } from "./life.js";
 import { airWatch, airLog } from "./air.js";
@@ -98,11 +99,11 @@ const worker = {
       const state = (await env.KV.get("state", "json")) || {};
       // se il cron è fermo da più di 15 minuti, aggiorna subito
       if (!state.updatedAt || Date.now() - state.updatedAt > 15 * 60000) ctx.waitUntil(run(env, true));
-      const dl = (await env.KV.get("deadlines", "json")) || [];
+      const dl = (await env.KV.get(env.FAMILY ? "deadlines_fam" : "deadlines", "json")) || [];
       const manual = (await env.KV.get("manual", "json")) || { vo2max: 51, vo2maxDate: "2026-12-06" };
       if (env.FAMILY) {
         const { site, analytics, alerts, wordpress, updatedAt } = publicState(state);
-        return json({ site, analytics, alerts, wordpress, updatedAt, strava: state.stravaFamily || null, family: true });
+        return json({ site, analytics, alerts, wordpress, updatedAt, strava: state.stravaFamily || null, family: true, deadlines: enrichDeadlines(dl) }); // le loro scadenze, lista separata
       }
       const out = { ...publicState(state), deadlines: enrichDeadlines(dl), manual };
       out.garage = buildGarage((await env.KV.get("garage", "json")) || {}, state.strava && state.strava.bike);
@@ -115,8 +116,9 @@ const worker = {
     if (url.pathname.startsWith("/scadenze")) {
       const key = req.headers.get("X-App-Key") || url.searchParams.get("key");
       if (!env.APP_KEY || key !== env.APP_KEY) return new Response("Non autorizzato", { status: 401 });
-      let list = (await env.KV.get("deadlines", "json")) || [];
-      const save = async () => { list.sort((a, b) => a.date.localeCompare(b.date)); await env.KV.put("deadlines", JSON.stringify(list)); };
+      const DK = env.FAMILY ? "deadlines_fam" : "deadlines"; // i miei hanno la loro lista
+      let list = (await env.KV.get(DK, "json")) || [];
+      const save = async () => { list.sort((a, b) => a.date.localeCompare(b.date)); await env.KV.put(DK, JSON.stringify(list)); };
       if (url.pathname === "/scadenze/import") {
         try {
           const b = (url.searchParams.get("d") || "").replace(/-/g, "+").replace(/_/g, "/");
@@ -173,6 +175,11 @@ const worker = {
       if (url.pathname === "/api/runmap") { const st = (await env.KV.get("state", "json")) || {}; return json({ map: (st.strava || {}).map || [] }); }
       if (url.pathname === "/api/trips") return json(await tripsApi(env, url.searchParams.get("d")));
       return json(await casaNuovaApi(env, null));
+    }
+    // 🔧 garage auto e moto (anche per i miei, con la loro lista)
+    if (url.pathname === "/api/veicoli") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      return json(await vehiclesApi(env, req));
     }
     // albo AOUI per la TV (solo la nostra)
     if (url.pathname === "/api/albo") {
@@ -321,8 +328,8 @@ const worker = {
 
     // bollette di casa (solo mia): tariffe bloccate e confronto col mercato
     if (url.pathname === "/api/energy") {
-      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
-      const mine = (await env.KV.get("energy", "json")) || {};
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      const mine = env.FAMILY ? {} : (await env.KV.get("energy", "json")) || {}; // genitori: solo i prezzi di mercato, niente le nostre bollette
       const p = (await env.KV.get("prices_ext", "json")) || {};
       const ttf = (p.costs || []).find((c) => c.name.startsWith("Gas TTF"));
       return json({ at: Date.now(), mine, power: p.power || null, ttf: ttf || null, costs: p.costs || [] });

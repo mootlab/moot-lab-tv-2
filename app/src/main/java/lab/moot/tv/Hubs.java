@@ -45,6 +45,11 @@ public final class Hubs {
             .t("📚", "Impara con Edo", "Bandiere, numeri, lettere, pianeti, tabelline", StudyScreen::new)
             .mine("💜", "Salute di Giulia", "Sonno, battito, passi e consigli", a -> new HealthScreen(a, "giulia"))
             .theirs("🏃", "Il mio sport", "Le mie camminate e uscite in bici", FamilySportScreen::new));
+        if (G) l.add(new Hub("casa", "🏡", "Casa", "Prezzi di luce e gas, scadenze, garage", 0xFFF39C12)
+            .t("💶", "Prezzi luce, gas e benzina", "Mercato dell'energia, carburanti vicini", PricesScreen::new)
+            .t("💡", "Energia oggi", "Prezzo della luce ora per ora e del gas", EnergyScreen::new)
+            .t("⏰", "Le nostre scadenze", "Assicurazione, bollo, revisione, visite", DeadlinesScreen::new)
+            .t("🔧", "Il garage", "Qashqai: gomme, tagliando, lavori", VehicleScreen::new));
         if (!G) {
             l.add(new Hub("casa", "🏡", "Casa", "Casa nuova, dispositivi, bollette, scadenze", 0xFFF39C12)
                 .t("🏡", "Casa nuova", "Trasloco, lavori, acquisti, garanzie", CasaNuovaScreen::new)
@@ -53,7 +58,7 @@ public final class Hubs {
                 .t("💡", "Luce, gas e acqua", "Consumi e bollette", EnergyScreen::new)
                 .t("💶", "Prezzi e bollette", "Benzina, energia, carrello", PricesScreen::new)
                 .t("⏰", "Scadenze", "Assicurazioni, bollo, revisioni", DeadlinesScreen::new)
-                .t("🔧", "Il mio garage", "Auto e moto", GarageScreen::new));
+                .t("🔧", "Il mio garage", "Mitsubishi, Fiesta e Beverly: gomme, tagliando, lavori", VehicleScreen::new));
             l.add(new Hub("lavoro", "🏥", "Lavoro", "AOUI Borgo Trento e come arrivarci", 0xFF4FD1C5)
                 .t("🏥", "Lavoro AOUI", "Delibere, determine, notizie e contratto", AouiScreen::new)
                 .t("🚌", "Andare al lavoro", "Bus, bici, a piedi, scooter e auto", a -> new CityScreen(a, "work")));
@@ -64,7 +69,8 @@ public final class Hubs {
                 .t("🏁", "Prossime gare", "Le gare a cui sei iscritto, con certificato e tessera", RacesScreen::new)
                 .t("🗺", "Dove ho corso", "Mappa del mondo con i puntini delle uscite", RunMapScreen::new)
                 .t("🏔", "Gare e UTMB", "Le mie gare, classifiche, video", UtmbScreen::new)
-                .t("🚴", "Bici", "Uscite in bici e gravel", BikeScreen::new));
+                .t("🚴", "Bici", "Uscite in bici e gravel", BikeScreen::new)
+                .t("🚲", "Garage bici", "Canyon Grizzly: catena, gomme, lattice, pastiglie, km da Strava", GarageScreen::new));
         }
         l.add(new Hub("sport", "⚽", "Sport", "Hellas, live, risultati, motori, tennis", 0xFFFFD23F)
             .t("💛", "Hellas Verona", "Partite, classifica, notizie", HellasScreen::new)
@@ -101,7 +107,7 @@ public final class Hubs {
                 .t("🔐", "Sicurezza online", "Attacchi, fughe di dati, consigli", CyberScreen::new)
                 .t("🛡", "Truffe", "Le truffe del momento", ScamScreen::new)
                 .t("📈", "Borsa e crypto", "Mercati, valute, crypto", MarketsScreen::new)
-                .t("🚦", "App e siti che non vanno", "Chi è giù adesso", DownScreen::new));
+                .t("🚦", "Servizi down", "App e siti che non vanno, adesso", DownScreen::new));
         }
         cache = l;
         return l;

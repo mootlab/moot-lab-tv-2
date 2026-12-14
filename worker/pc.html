@@ -238,13 +238,13 @@ const PAGES = [
   ["☀️ Oggi"], ["dash", "🎛", "Cruscotto di oggi"],
   ["📍 Verona"], ["verona", "🚦", "Verona Live"],
   ["👨‍👩‍👦 Famiglia"], ["casa", "📅", "Calendario e turni"], ["scuola", "🏫", "Scuola di Edo"], ["studio", "📚", "Impara con Edo"], ["giulia", "💜", "Salute di Giulia"],
-  ["🏡 Casa"], ["casanuova", "🏡", "Casa nuova"], ["smart", "🏠", "Casa e dispositivi"], ["bollette", "💡", "Bollette"], ["benzina", "⛽", "Benzina"],
+  ["🏡 Casa"], ["casanuova", "🏡", "Casa nuova"], ["smart", "🏠", "Casa e dispositivi"], ["bollette", "💡", "Bollette"], ["benzina", "⛽", "Benzina"], ["garage", "🔧", "Il mio garage"],
   ["🏥 Lavoro"], ["lavoro", "🏥", "Lavoro AOUI"], ["busta", "💶", "Busta paga"],
-  ["🏃 Allenamento e salute"], ["piano", "🎯", "Obiettivi e piano"], ["gare", "🏁", "Prossime gare"], ["salute", "❤️", "La mia salute"], ["corsa", "🏃", "Corsa"], ["mappa", "🗺", "Mappa delle corse"], ["utmb", "🏔", "Gare e UTMB"], ["bici", "🚴", "Bici"],
+  ["🏃 Allenamento e salute"], ["piano", "🎯", "Obiettivi e piano"], ["gare", "🏁", "Prossime gare"], ["salute", "❤️", "La mia salute"], ["corsa", "🏃", "Corsa"], ["mappa", "🗺", "Mappa delle corse"], ["utmb", "🏔", "Gare e UTMB"], ["bici", "🚴", "Bici e garage bici"],
   ["⚽ Sport"], ["hellas", "💛", "Hellas Verona"], ["risultati", "🔴", "Live e risultati"],
   ["🌍 Mondo e viaggi"], ["notizie", "📰", "Notizie"], ["meteo", "🌤", "Meteo"], ["viaggi", "🚗", "Viaggi in auto"], ["voli", "✈️", "Voli"], ["treni", "🚆", "Treni"], ["webcam", "📷", "Webcam"], ["terremoti", "🌋", "Terremoti"],
   ["🎉 Tempo libero"], ["cucina", "🍝", "Cucina"], ["cantina", "🍷", "Cantina"], ["tv", "📺", "Stasera in TV"], ["film", "🎬", "Film e musica"], ["foto", "📸", "Fotografia"], ["giochi", "🧩", "Giochi"],
-  ["🤓 Nerd"], ["gaming", "🎮", "Gaming"], ["nerd", "🤓", "Nerd"], ["sito", "🌲", "The Singletracks"], ["social", "📱", "Social"], ["cyber", "🔐", "Sicurezza online"], ["borsa", "📈", "Borsa e crypto"], ["down", "🚦", "App e siti che non vanno"], ["stato", "🩺", "Stato del sistema"],
+  ["🤓 Nerd"], ["gaming", "🎮", "Gaming"], ["nerd", "🤓", "Nerd"], ["sito", "🌲", "The Singletracks"], ["social", "📱", "Social"], ["cyber", "🔐", "Sicurezza online"], ["borsa", "📈", "Borsa e crypto"], ["down", "🚦", "Servizi down"], ["stato", "🩺", "Stato del sistema"],
 ].map((x) => (x.length === 1 ? { head: x[0] } : { id: x[0], ic: x[1], nm: x[2] }));
 const R = {};
 const LIVE = { hellas: null };
@@ -833,8 +833,35 @@ R.bici = async () => {
   const blk = (n, x) => (x ? kpi(n, N(x.km) + " km", `${N(x.rides)} uscite · ${N(x.hours, 1)} h · ${N(x.elev)} m D+`) : "");
   return (b ? card("🚴 Le tue uscite", `<div class="kpis">${blk("Settimana", b.week)}${blk("30 giorni", b.last30)}${blk("30 gg prima", b.prev30)}${blk("Rulli (30 gg)", b.indoor30)}${blk("Fuori (30 gg)", b.outdoor30)}${blk("Totale", b.total)}${kpi("Velocità media", N(b.speed30) + " km/h", "prima " + N(b.speedPrev) + " km/h")}</div><h3>Ultime 8 settimane (km)</h3>${bars((b.weeks || []).map((w) => w.km), (b.weeks || []).map((_, i) => "s" + (i + 1)), 80, "var(--ok)")}`, { cls: "wide" }) +
     card("🏁 Ultime uscite", `<div class="scroll">${tbl(["Data", "Uscita", "n:km", "n:min", "n:D+", "n:W"], (b.last || []).map((x) => `<tr><td class="small">${E(String(x.date).slice(0, 10))}</td><td class="w">${x.indoor ? "🏠 " : "🌄 "}${E(x.name)}</td><td class="n"><b>${N(x.km, 1)}</b></td><td class="n">${N(x.min)}</td><td class="n">${N(x.elev)}</td><td class="n">${N(x.watts)}</td></tr>`))}</div>`) : card("🚴 Bici", empty("Nessun dato da Strava"))) +
-    gar.map((g) => card("🔧 " + E(g.name), `<p class="small mut">${N(g.km)} km</p><div class="list">${(g.items || []).map((x) => li(`<span>${x.status === "due" ? "🔴" : x.status === "soon" ? "🟡" : "🟢"}</span><span class="t">${E(x.what)}</span><span class="small mut">${x.leftKm != null ? N(x.leftKm) + " km" : ""}${x.leftDays != null ? " · " + N(x.leftDays) + " gg" : ""}</span>`)).join("") || empty()}</div>`)).join("") +
+    gar.map((g) => card("🚲 Garage bici · " + E(g.name), `<p class="small mut">${N(g.km)} km</p><div class="list">${(g.items || []).map((x) => li(`<span>${x.status === "due" ? "🔴" : x.status === "soon" ? "🟡" : "🟢"}</span><span class="t">${E(x.what)}</span><span class="small mut">${x.leftKm != null ? N(x.leftKm) + " km" : ""}${x.leftDays != null ? " · " + N(x.leftDays) + " gg" : ""}</span>`)).join("") || empty()}</div>`)).join("") +
     card("📰 Gravel", `<div class="scroll">${newsList(n1 && n1.items, 8)}</div>`) + card("📰 Zwift e rulli", `<div class="scroll">${newsList(n2 && n2.items, 8)}</div>`);
+};
+
+// ---------- 🔧 Il mio garage (auto e moto) ----------
+R.garage = async () => {
+  const d = await get("veicoli", 120);
+  const L = (d && d.list) || [];
+  if (!L.length) return card("🔧 Il mio garage", empty("Nessun mezzo"), { cls: "full" });
+  const it = (x) => (x && x.length >= 10 ? x.slice(8, 10) + "/" + x.slice(5, 7) + "/" + x.slice(0, 4) : "");
+  const col = { bad: "#e74c3c", warn: "#f39c12", ok: "#2ecc71", info: "#8ea0b4" };
+  const today = new Date().toISOString().slice(0, 10);
+  return L.map((v) => {
+    const st = v.status || {}, ty = v.tyres || {}, sv = v.service || {};
+    const checks = (st.checks || []).map((c) => li(`<span>${c.icon}</span><span class="t" style="color:${col[c.lvl]}">${E(c.text)}</span>`)).join("");
+    const dl = (v.deadlines || []).map((x) => li(`<span>⏰</span><span class="t">${E(x.title)}</span><span>${it(x.date)} · ${x.days} gg</span>`)).join("");
+    const works = (v.works || []).slice(0, 20).map((x) => `<tr><td class="small">${it(x.date)}</td><td>${E(x.what)}</td><td class="n">${x.km ? N(x.km) : ""}</td></tr>`);
+    const f = (k) => `vh_${k}_${v.id}`;
+    return card(`${v.icon || (st.moto ? "🛵" : "🚗")} ${E(v.name)} <span class="mut small">${E(v.model || "")}</span> <span style="color:${col[st.level] || "#8ea0b4"}">●</span>`,
+      `<div class="kpis">${kpi("Km", v.km ? N(v.km) : "—", v.kmAt ? "al " + it(v.kmAt) : "da inserire")}${kpi("🛞 Gomme", E(ty.type || "—"), ty.date ? "montate il " + it(ty.date) : "data da inserire")}${kpi("🧰 Tagliando", sv.date ? it(sv.date) : "—", sv.km ? N(sv.km) + " km" : "")}</div>
+      <div class="list">${checks}${dl}</div>
+      <details style="margin-top:8px"><summary>✏️ Aggiorna</summary>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">Km attuali <input id="${f("km")}" type="number" style="width:110px"><button data-vh="km" data-vid="${v.id}">Salva km</button></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">🛞 <select id="${f("tt")}"><option>Estive</option><option>Invernali</option><option>4 stagioni</option></select> montate il <input id="${f("td")}" type="date" value="${E(ty.date || today)}"> <input id="${f("tn")}" placeholder="marca, misura, note" value="${E(ty.note || "")}"><button data-vh="tyres" data-vid="${v.id}">Salva gomme</button></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">🧰 Tagliando il <input id="${f("sd")}" type="date" value="${today}"> a km <input id="${f("sk")}" type="number" style="width:110px"><button data-vh="service" data-vid="${v.id}">Segna tagliando</button></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">🔩 <input id="${f("wd")}" type="date" value="${today}"> <input id="${f("ww")}" placeholder="Lavoro fatto (es. pastiglie freni, batteria)" style="flex:1;min-width:200px"> km <input id="${f("wk")}" type="number" style="width:100px"><button data-vh="work" data-vid="${v.id}">＋ Lavoro</button></div>
+      </details>
+      <p><b>🔩 Lavori fatti</b></p>${tbl(["Data", "Lavoro", "n:km"], works) || ""}`);
+  }).join("") + card("ℹ️", `<p class="mut">Bollo, revisione e assicurazione compaiono sotto ogni mezzo se nelle Scadenze il titolo contiene il nome (es. "Revisione Fiesta"). Le bici sono in Allenamento › Bici e garage bici.</p>`, { cls: "full" });
 };
 
 // ---------- 🍳 Cucina ----------
@@ -1088,6 +1115,10 @@ document.addEventListener("click", async (e) => {
     if (t.id === "clSave") { await api("/pc/api/sportdoc?k=club", { card: $("clC").value, from: $("clF").value, to: $("clT").value }); bust("piano"); render(true); return; }
     if (t.id === "plSave") { await api("/pc/api/piano", { target: $("plT").value.trim(), strengthFrom: $("plS").value }); bust("piano"); render(true); return; }
     if (t.id === "cnSave") { const b = { op: "set", move: $("cnMove").value, exposure: $("cnExp").value }; if ($("cnAddr").value.trim()) b.addr = $("cnAddr").value.trim(); await api("/pc/api/casanuova", b); bust("casanuova"); render(true); return; }
+    if (d.vh) { const id = d.vid, g = (k) => ($("vh_" + k + "_" + id) || {}).value; const b = { id, op: d.vh };
+      if (d.vh === "km") b.km = g("km"); if (d.vh === "tyres") Object.assign(b, { type: g("tt"), date: g("td"), note: g("tn") });
+      if (d.vh === "service") Object.assign(b, { date: g("sd"), km: g("sk") }); if (d.vh === "work") { Object.assign(b, { date: g("wd"), what: g("ww"), km: g("wk") }); if (!b.what) return; }
+      await api("/pc/api/veicoli", b); bust("veicoli"); render(true); return; }
     if (d.cna) { const l = d.cna, v = $("cni_" + l).value.trim(); if (!v) return; await api("/pc/api/casanuova", { op: "add", list: l, t: v, price: $("cnp_" + l)?.value, date: $("cnd_" + l)?.value, months: $("cnm_" + l)?.value, where: $("cnw_" + l)?.value }); bust("casanuova"); render(true); return; }
     if (d.cnt) { const [l, id] = d.cnt.split(":"); await api("/pc/api/casanuova", { op: "toggle", list: l, id }); bust("casanuova"); render(true); return; }
     if (d.cnd) { const [l, id] = d.cnd.split(":"); if (!confirm("Togliere?")) return; await api("/pc/api/casanuova", { op: "del", list: l, id }); bust("casanuova"); render(true); return; }

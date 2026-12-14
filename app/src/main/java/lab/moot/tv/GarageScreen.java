@@ -29,7 +29,7 @@ public class GarageScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("🔧 Il mio garage", "La bici al centro, intorno la manutenzione · i km arrivano da Strava", BLUE));
+        main.addView(header("🚲 Garage bici", "La bici al centro, intorno la manutenzione · i km arrivano da Strava", BLUE));
         list = Ui.col(a);
         main.addView(list, Ui.weightV(1));
         list.addView(empty("Carico il garage…"));

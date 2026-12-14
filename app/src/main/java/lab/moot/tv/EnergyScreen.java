@@ -71,6 +71,10 @@ public class EnergyScreen extends Screen {
                     verdict(l, my, m30, "kWh", 100);
                 }
                 usage(l, pw.optDouble("kwhYear", 0), my, pw.optDouble("fee"), "kWh");
+            } else if (mk != null && !mk.isNull("avg30")) { // versione dei miei: solo il mercato
+                l.addView(line("Mercato all'ingrosso, media 30 giorni", e(mk.optDouble("avg30") / 1000, 4) + "/kWh", Ui.TEXT));
+                l.addView(line("Mercato all'ingrosso, ultime 24 ore", e(mk.optDouble("last24") / 1000, 4) + "/kWh", Ui.MUTED));
+                l.addView(Ui.lines(Ui.text(a, "Se in bolletta pagate la materia prima molto sopra questo valore (+ 2-3 cent di margine), conviene guardare un'altra offerta.", 12, Ui.FAINT), 4));
             }
             box.addView(l, lp(0));
             // ---- gas
@@ -87,12 +91,15 @@ public class EnergyScreen extends Screen {
                     verdict(g, my, smc, "Smc", 100);
                 }
                 usage(g, gs.optDouble("smcYear", 0), my, gs.optDouble("fee"), "Smc");
+            } else if (ttf != null && !ttf.isNull("value")) {
+                g.addView(line("Mercato all'ingrosso (TTF) oggi", e(ttf.optDouble("value") * 0.010573, 3) + "/Smc", Ui.TEXT));
+                g.addView(Ui.lines(Ui.text(a, "Il prezzo del gas in bolletta (materia prima) di solito sta 5-15 cent sopra questo valore.", 12, Ui.FAINT), 4));
             }
             box.addView(g, lp(1));
             // ---- acqua
             JSONObject wt = mine.optJSONObject("water");
             LinearLayout w = panel("💧 Acqua", wt);
-            w.addView(Ui.text(a, wt != null ? wt.optString("note") : "", 12, Ui.MUTED));
+            w.addView(Ui.text(a, wt != null ? wt.optString("note") : "A Verona l'acqua la gestisce Acque Veronesi: tariffa a scaglioni, più consumi più costa il metro cubo.", 12, Ui.MUTED));
             TextView n = Ui.text(a, "Il confronto riguarda solo la materia prima: in bolletta si aggiungono trasporto, oneri di sistema, accise e IVA, uguali con ogni fornitore. Il prezzo all'ingrosso cambia ogni giorno, il tuo resta fermo per 12 mesi.", 11, Ui.FAINT);
             n.setPadding(0, dp(12), 0, 0);
             w.addView(n);
