@@ -44,19 +44,32 @@ async function quakes(env, send, sendG) {
       const t = new Date(p.time).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
       const felt = m >= 4 && d <= 60 ? `\nProbabilmente avvertito bene a ${P.name.replace(/ \(.*/, "")}.` : m >= 3 ? "\nPotrebbe essere stato avvertito." : "";
       const msg = `🌍 <b>Terremoto M ${m.toFixed(1)}</b> alle ${t}\n${h(p.place || "")}\n<b>${Math.round(d)} km da ${P.name}</b> · profondità ${Math.round(depth || 0)} km\nIntensità: <b>${STRENGTH(m)}</b>${felt}\nhttps://terremoti.ingv.it/event/${h(p.eventId || "")}`;
-      await once(env, "q:" + (p.eventId || f.id), 72, async () => { await send(env, msg); if (sendG) await sendG(env, msg); });
+      // i terremoti passano anche di notte (urgente)
+      await once(env, "q:" + (p.eventId || f.id), 72, async () => { await (URG.send || send)(env, msg); if (URG.sendG || sendG) await (URG.sendG || sendG)(env, msg); });
     }
   }
 }
 
-/** Allerte meteo arancioni e rosse in Veneto. */
-async function weather(env, send, meteo) {
-  if (!meteo) return;
-  const a = await meteo().catch(() => null);
-  for (const it of (a && a.items) || []) {
-    if (it.level !== "orange" && it.level !== "red") continue;
-    await once(env, "wx:" + it.event + ":" + (it.onset || ""), 72, () => send(env,
-      `${it.level === "red" ? "🟥" : "🟧"} <b>${h(it.event)}</b> — Veneto\n${h(it.when)}\n<i>Controlla l'allerta ufficiale della Protezione Civile del Veneto.</i>`));
+// invii urgenti (anche di notte): impostati da urgentAlerts
+const URG = {};
+const FLOOD = /alluvion|allagament|idraul|idrogeol|flood/i;
+/** Allerte meteo arancioni e rosse in Veneto e (solo alluvioni) in Toscana per Villa Basilica.
+ *  Alluvioni: urgenti anche di notte, a Cri e Giulia. Le altre allerte di notte aspettano le 7. */
+async function weather(env, send, meteo, meteoT, sendG) {
+  const regions = [["Veneto", meteo, false], ["Toscana (Villa Basilica)", meteoT, true]];
+  for (const [name, fn, onlyFlood] of regions) {
+    if (!fn) continue;
+    const a = await fn().catch(() => null);
+    for (const it of (a && a.items) || []) {
+      if (it.level !== "orange" && it.level !== "red") continue;
+      const flood = FLOOD.test(it.event);
+      if (onlyFlood && !flood) continue;
+      const msg = `${it.level === "red" ? "🟥" : "🟧"} <b>${h(it.event)}</b> — ${name}\n${h(it.when)}\n<i>Controlla l'allerta ufficiale della Protezione Civile${name.startsWith("Toscana") ? " della Toscana" : " del Veneto"}.</i>`;
+      await once(env, "wx:" + name + ":" + it.event + ":" + (it.onset || ""), 72, async () => {
+        if (flood) { await (URG.send || send)(env, msg); if (URG.sendG || sendG) await (URG.sendG || sendG)(env, msg); }
+        else await send(env, msg);
+      });
+    }
   }
 }
 
@@ -116,7 +129,8 @@ async function cyber(env, send) {
 
 /** Dal cron ogni 5 minuti. */
 export async function urgentAlerts(env, send, deps = {}) {
-  for (const [name, fn] of [["terremoti", () => quakes(env, send, deps.giulia)], ["meteo", () => weather(env, send, deps.meteo)], ["grandine", () => hail(env, send)], ["cyber", () => cyber(env, send)]]) {
+  URG.send = deps.urgent; URG.sendG = deps.urgentG;
+  for (const [name, fn] of [["terremoti", () => quakes(env, send, deps.giulia)], ["meteo", () => weather(env, send, deps.meteo, deps.meteoT, deps.giulia)], ["grandine", () => hail(env, send)], ["cyber", () => cyber(env, send)]]) {
     await fn().catch((e) => console.log("urgenti " + name, e));
   }
 }

@@ -13,9 +13,10 @@ import { alboTick, alboApi } from "./aovr.js";
 import { watchTick, igStatus } from "./reminders.js";
 import { casaNuovaApi, tripsApi, scoresApi } from "./extra.js";
 import { studioApi } from "./studio.js";
+import { trainApi, trainWeekly } from "./training.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
-import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia } from "./mobile.js";
+import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia, tgUrgent, tgUrgentGiulia, nightDigest, quietNow } from "./mobile.js";
 /**
  * MOOT LAB TV — Worker Cloudflare (piano gratuito)
  *
@@ -156,11 +157,12 @@ const worker = {
       return json((await env.KV.get(url.searchParams.get("name"), "json")) || {});
     }
     // studio di Edo (anche per i miei), viaggi, risultati, casa nuova (solo la nostra)
-    if (["/api/studio", "/api/trips", "/api/scores", "/api/casanuova"].includes(url.pathname)) {
+    if (["/api/studio", "/api/trips", "/api/scores", "/api/casanuova", "/api/train"].includes(url.pathname)) {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       if (url.pathname === "/api/studio") return json(studioApi());
       if (url.pathname === "/api/scores") return json(await scoresApi(env, url.searchParams.get("d")));
       if (env.FAMILY) return json({ error: "non disponibile" }, 404);
+      if (url.pathname === "/api/train") return json(await trainApi(env));
       if (url.pathname === "/api/trips") return json(await tripsApi(env, url.searchParams.get("d")));
       return json(await casaNuovaApi(env, null));
     }
@@ -823,7 +825,9 @@ async function run(env, all) {
   await newsAlerts(env, state).catch((e) => console.log("avvisi", e));
   await ensureWebhook(env).catch((e) => console.log("webhook", e));
   await statusAlerts(env).catch((e) => console.log("stato", e));
-  await urgentAlerts(env, tgSend, { meteo: alerts, giulia: tgGiulia }).catch((e) => console.log("urgenti", e));
+  await nightDigest(env).catch((e) => console.log("notte", e));
+  await trainWeekly(env, tgSend).catch((e) => console.log("settimana allenamento", e));
+  await urgentAlerts(env, tgSend, { meteo: alerts, meteoT: () => alerts("Toscana"), giulia: tgGiulia, urgent: tgUrgent, urgentG: tgUrgentGiulia }).catch((e) => console.log("urgenti", e));
   await alboTick(env, tgSend).catch((e) => console.log("albo", e));
   await siteWeekly(env, tgSend).catch((e) => console.log("settimana sito", e));
   await pcWarm(env).catch((e) => console.log("pc", e));
@@ -1413,7 +1417,7 @@ async function garmin(env, state) {
 
 // ------------------------------------------------------------------ Avvisi meteo (Meteoalarm / MeteoAM)
 
-async function alerts() {
+async function alerts(area = ALERT_AREA) {
   const r = await fetch(METEOALARM, { cf: { cacheTtl: 600 } });
   const xml = await r.text();
   const items = [];
@@ -1425,7 +1429,7 @@ async function alerts() {
     const e = xml.slice(i, j);
     i = j;
     const tag = (n) => { const m = e.match(new RegExp(`<${n}[^>]*>([\\s\\S]*?)</${n}>`)); return m ? m[1].trim() : ""; };
-    if (!tag("cap:areaDesc").includes(ALERT_AREA)) continue;
+    if (!tag("cap:areaDesc").includes(area)) continue;
     const expires = Date.parse(tag("cap:expires"));
     if (expires && expires < now) continue;
     const aw = tag("cap:awareness_level").toLowerCase();

@@ -75,7 +75,33 @@ def day(api, d):
         "sleepScore": g(dto, "sleepScores", "overall", "value"), "sleepResp": dto.get("averageRespirationValue"), "sleepStress": dto.get("avgSleepStress"),
         "sleepHr": sl.get("restingHeartRate"),
         "ready": tr.get("score"), "readyLevel": tr.get("level"),
+        "awakeCount": dto.get("awakeCount"),
     }
+    # risvegli e battito della notte (utile per capire se qualcosa disturba il sonno, es. reflusso)
+    try:
+        off = (dto.get("sleepStartTimestampLocal") or 0) - (dto.get("sleepStartTimestampGMT") or 0)
+        def gmt_ms(x):
+            v = x.get("startGMT")
+            if isinstance(v, (int, float)):
+                return v
+            return int(datetime.datetime.strptime(str(v)[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=datetime.timezone.utc).timestamp() * 1000)
+        wakes = []
+        for lv in sl.get("sleepLevels") or []:
+            if (lv.get("activityLevel") or 0) >= 3:
+                start = gmt_ms(lv) + off
+                end = int(datetime.datetime.strptime(str(lv.get("endGMT"))[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=datetime.timezone.utc).timestamp() * 1000) + off
+                if end - start >= 3 * 60000:  # risvegli di almeno 3 minuti
+                    wakes.append([hhmm(start), round((end - start) / 60000)])
+        if wakes:
+            o["wakes"] = wakes[:8]
+        hrs = [x for x in (sl.get("sleepHeartRate") or []) if x.get("value")]
+        if hrs:
+            pk = max(hrs, key=lambda x: x["value"])
+            o["nightHrPeak"] = pk["value"]
+            o["nightHrPeakAt"] = hhmm(gmt_ms(pk) + off)
+            o["nightHrAvg"] = round(sum(x["value"] for x in hrs) / len(hrs))
+    except Exception:
+        pass
     return {k: v for k, v in o.items() if v is not None}
 
 
@@ -134,6 +160,9 @@ def main():
     ts = safe(api.get_training_status, t) or {}
     st = next(iter((g(ts, "mostRecentTrainingStatus", "latestTrainingStatusData") or {}).values()), {}) or {}
     lb = next(iter((g(ts, "mostRecentTrainingLoadBalance", "metricsTrainingLoadBalanceDTOMap") or {}).values()), {}) or {}
+    rp = safe(api.get_race_predictions) or {}
+    if isinstance(rp, list):
+        rp = rp[-1] if rp else {}
     birth = prof.get("birthDate")
     age = None
     if birth:
@@ -147,6 +176,7 @@ def main():
         "trainStatus": st.get("trainingStatusFeedbackPhrase") or st.get("trainingStatus"),
         "acute": g(st, "acuteTrainingLoadDTO", "dailyTrainingLoadAcute"), "chronic": g(st, "acuteTrainingLoadDTO", "dailyTrainingLoadChronic"),
         "acwr": g(st, "acuteTrainingLoadDTO", "dailyAcuteChronicWorkloadRatio"),
+        "pred": {k: v for k, v in {"5k": g(rp, "time5K"), "10k": g(rp, "time10K"), "half": g(rp, "timeHalfMarathon"), "full": g(rp, "timeMarathon")}.items() if v},
         "loadAerobicLow": lb.get("monthlyLoadAerobicLow"), "loadAerobicHigh": lb.get("monthlyLoadAerobicHigh"), "loadAnaerobic": lb.get("monthlyLoadAnaerobic"),
     }.items() if v is not None}
 

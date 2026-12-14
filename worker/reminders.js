@@ -9,65 +9,30 @@ const hm = (ms) => new Date(ms).toLocaleTimeString("it-IT", { timeZone: "Europe/
 const DAYS = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
 
 export async function watchTick(env, send) {
-  if (new Date().getUTCMinutes() % 5) return; // ogni 5 minuti basta (la guida TV è pesante)
-  await tvWatch(env, send).catch((e) => console.log("promemoria tv", e));
-  await eventReminders(env, send).catch((e) => console.log("promemoria eventi", e));
+  if (new Date().getUTCMinutes() % 5) return;
   await igWatch(env, send).catch((e) => console.log("instagram", e));
 }
 
 // ---------- programmi TV ----------
-// tv_watch: [{ q: "masterchef", label: "MasterChef" }]  (default MasterChef)
-async function tvWatch(env, send) {
-  const watch = (await env.KV.get("tv_watch", "json")) || [{ q: "masterchef", label: "MasterChef" }];
+// tv_watch: [{ q: "masterchef", label: "MasterChef" }]. Solo Sky Uno e solo prima serata (20:30-22:30):
+// così niente repliche. Non manda messaggi a parte: la riga finisce nel buongiorno delle 7.
+export async function tonightTv(env) {
+  const watch = (await env.KV.get("tv_watch", "json")) || [{ q: "masterchef", label: "MasterChef" }, { q: "pechino express", label: "Pechino Express" }];
   const epg = (await env.KV.get("epg_ext", "json")) || {};
-  const now = Date.now();
-  const sent = (await env.KV.get("tv_watch_sent", "json")) || {};
-  let changed = false;
-  for (const w of watch) {
-    const re = new RegExp(w.q, "i");
-    for (const ch of epg.channels || []) {
-      for (const p of ch.p || []) {
-        const start = p[0] < 1e12 ? p[0] * 1000 : p[0];
-        if (!re.test(p[2] || "")) continue;
-        const key = ch.n + ":" + start;
-        const mins = Math.round((start - now) / 60000);
-        // nuova puntata/stagione: avviso la mattina del giorno (dalle 9), poi 15 minuti prima
-        const today = iso(rome()) === iso(new Date(new Date(start).toLocaleString("en-US", { timeZone: "Europe/Rome" })));
-        if (today && mins > 20 && rome().getHours() >= 9 && !sent[key + ":d"]) {
-          sent[key + ":d"] = now; changed = true;
-          await send(env, `📺 <b>Stasera ${h(w.label || p[2])}</b>\n🕘 ore <b>${hm(start)}</b> su <b>${h(ch.name)}</b>${p[4] ? "\n" + h(String(p[4]).slice(0, 160)) : ""}`);
-        }
-        if (mins <= 15 && mins >= 0 && !sent[key + ":s"]) {
-          sent[key + ":s"] = now; changed = true;
-          await send(env, `🔴 <b>Tra ${mins} minuti ${h(w.label || p[2])}</b> su <b>${h(ch.name)}</b> (ore ${hm(start)})`);
-        }
-      }
+  const today = iso(rome()), out = [];
+  for (const ch of epg.channels || []) {
+    if (!/sky uno/i.test(ch.name || "")) continue;
+    for (const p of ch.p || []) {
+      const start = p[0] < 1e12 ? p[0] * 1000 : p[0];
+      const d = new Date(new Date(start).toLocaleString("en-US", { timeZone: "Europe/Rome" }));
+      if (iso(d) !== today) continue;
+      const mins = d.getHours() * 60 + d.getMinutes();
+      if (mins < 20 * 60 + 30 || mins > 22 * 60 + 30) continue;
+      const w = watch.find((x) => new RegExp(x.q, "i").test(p[2] || ""));
+      if (w && !out.some((o) => o.label === w.label)) out.push({ label: w.label, time: hm(start), ch: ch.name });
     }
   }
-  if (changed) {
-    for (const k of Object.keys(sent)) if (now - sent[k] > 3 * 86400000) delete sent[k];
-    await env.KV.put("tv_watch_sent", JSON.stringify(sent));
-  }
-}
-
-// ---------- eventi del calendario ----------
-async function eventReminders(env, send) {
-  const n = rome(), hr = n.getHours(), today = iso(n);
-  const tom = new Date(n); tom.setDate(tom.getDate() + 1);
-  const cal = (await env.KV.get("calendar", "json")) || {};
-  const evs = (cal.events || []).filter((e) => !e.by);
-  // sera prima alle 20
-  if (hr >= 20 && (await env.KV.get("rem_eve")) !== today) {
-    await env.KV.put("rem_eve", today);
-    const list = evs.filter((e) => e.date === iso(tom));
-    if (list.length) await send(env, `🔔 <b>Domani, ${DAYS[tom.getDay()]} ${tom.getDate()}/${tom.getMonth() + 1}</b>\n` + list.map((e) => "• " + h(e.title) + (e.place ? " — " + h(e.place) : "")).join("\n") + "\n\n🟢 Preparati stasera quello che serve.");
-  }
-  // stessa mattina alle 7:30 (se non è già nel buongiorno delle 7)
-  if ((hr > 7 || (hr === 7 && n.getMinutes() >= 30)) && hr < 12 && (await env.KV.get("rem_morn")) !== today) {
-    await env.KV.put("rem_morn", today);
-    const list = evs.filter((e) => e.date === today);
-    if (list.length) await send(env, `📌 <b>Oggi</b>\n` + list.map((e) => "• <b>" + h(e.title) + "</b>" + (e.place ? " — " + h(e.place) : "")).join("\n"));
-  }
+  return out;
 }
 
 // ---------- nome utente Instagram ----------

@@ -3,6 +3,7 @@ import { healthApi } from "./health.js";
 import { casaNuovaApi, tripsApi, scoresApi } from "./extra.js";
 import { studioApi } from "./studio.js";
 import { igStatus } from "./reminders.js";
+import { trainApi } from "./training.js";
 import { getSchool, schoolSummary } from "./school.js";
 // Pannello di controllo per il PC: /pc
 // Accesso: codice a 6 cifre mandato sul Telegram di Cri (valido 5 minuti, 5 tentativi), poi cookie di sessione
@@ -220,6 +221,13 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/busta") { try { return json(await bustaApi(env, req)); } catch (e) { return json({ error: String(e.message || e) }, 400); } }
   if (p === "/pc/api/ferie") return json(await ferieApi(env, req));
   if (p === "/pc/api/turni") return json((await myShifts(env, new Date(Date.now() + 3600e3).toISOString().slice(0, 10), 60)) || {});
+  if (p === "/pc/api/piano") {
+    if (req.method === "POST") { const b = await req.json().catch(() => ({})); const c = (await env.KV.get("train_cfg", "json")) || {};
+      if (b.target && /^\d:\d{2}:\d{2}$/.test(b.target)) c.race = { ...(c.race || {}), target: b.target };
+      if (b.strengthFrom !== undefined && (b.strengthFrom === "" || /^\d{4}-\d{2}-\d{2}$/.test(b.strengthFrom))) c.strengthFrom = b.strengthFrom;
+      await env.KV.put("train_cfg", JSON.stringify(c)); }
+    return json(await trainApi(env));
+  }
   if (p === "/pc/api/salute") return json(await healthApi(env, url.searchParams.get("chi") === "giulia" ? "giulia" : "cri"));
   if (p === "/pc/api/scuola") return json(schoolSummary(await getSchool(env)) || {});
   if (p === "/pc/api/voti") return json({ list: (await env.KV.get("voti", "json")) || [] });

@@ -240,7 +240,7 @@ const PAGES = [
   ["👨‍👩‍👦 Famiglia"], ["casa", "📅", "Calendario e turni"], ["scuola", "🏫", "Scuola di Edo"], ["studio", "📚", "Impara con Edo"], ["giulia", "💜", "Salute di Giulia"],
   ["🏡 Casa"], ["casanuova", "🏡", "Casa nuova"], ["smart", "🏠", "Casa e dispositivi"], ["bollette", "💡", "Bollette"], ["benzina", "⛽", "Benzina"],
   ["🏥 Lavoro"], ["lavoro", "🏥", "Lavoro AOUI"], ["busta", "💶", "Busta paga"],
-  ["🏃 Allenamento e salute"], ["salute", "❤️", "La mia salute"], ["corsa", "🏃", "Corsa"], ["mappa", "🗺", "Mappa delle corse"], ["utmb", "🏔", "Gare e UTMB"], ["bici", "🚴", "Bici"],
+  ["🏃 Allenamento e salute"], ["piano", "🎯", "Obiettivi e piano"], ["salute", "❤️", "La mia salute"], ["corsa", "🏃", "Corsa"], ["mappa", "🗺", "Mappa delle corse"], ["utmb", "🏔", "Gare e UTMB"], ["bici", "🚴", "Bici"],
   ["⚽ Sport"], ["hellas", "💛", "Hellas Verona"], ["risultati", "🔴", "Live e risultati"],
   ["🌍 Mondo e viaggi"], ["notizie", "📰", "Notizie"], ["meteo", "🌤", "Meteo"], ["viaggi", "🚗", "Viaggi in auto"], ["voli", "✈️", "Voli"], ["treni", "🚆", "Treni"], ["webcam", "📷", "Webcam"], ["terremoti", "🌋", "Terremoti"],
   ["🎉 Tempo libero"], ["cucina", "🍝", "Cucina"], ["cantina", "🍷", "Cantina"], ["tv", "📺", "Stasera in TV"], ["film", "🎬", "Film e musica"], ["foto", "📸", "Fotografia"], ["giochi", "🧩", "Giochi"],
@@ -1068,6 +1068,7 @@ document.addEventListener("click", async (e) => {
     if (d.sti) { stI += +d.sti; stShow = false; render(true); return; }
     if (d.sts) { stShow = !stShow; render(true); return; }
     if (d.stx) { stI = Math.floor(Math.random() * 1000); stShow = false; render(true); return; }
+    if (t.id === "plSave") { await api("/pc/api/piano", { target: $("plT").value.trim(), strengthFrom: $("plS").value }); bust("piano"); render(true); return; }
     if (t.id === "cnSave") { const b = { op: "set", move: $("cnMove").value, exposure: $("cnExp").value }; if ($("cnAddr").value.trim()) b.addr = $("cnAddr").value.trim(); await api("/pc/api/casanuova", b); bust("casanuova"); render(true); return; }
     if (d.cna) { const l = d.cna, v = $("cni_" + l).value.trim(); if (!v) return; await api("/pc/api/casanuova", { op: "add", list: l, t: v, price: $("cnp_" + l)?.value, date: $("cnd_" + l)?.value, months: $("cnm_" + l)?.value, where: $("cnw_" + l)?.value }); bust("casanuova"); render(true); return; }
     if (d.cnt) { const [l, id] = d.cnt.split(":"); await api("/pc/api/casanuova", { op: "toggle", list: l, id }); bust("casanuova"); render(true); return; }
@@ -1292,6 +1293,26 @@ R.studio = async () => {
 };
 
 document.addEventListener("change", (e) => { if (e.target.id === "tripDay") { tripDay = e.target.value; render(true); } });
+
+// ---------- 🎯 Obiettivi e piano ----------
+R.piano = async () => {
+  const t = await get("piano", 120);
+  if (!t || t.empty || !t.goals) return card("🎯 Obiettivi e piano", empty("Servono i dati Garmin: arrivano al prossimo aggiornamento"), { cls: "full" });
+  const WD = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"], KC = { qualità: "#ff9f1c", lungo: "#60a5fa", facile: "#2ecc71", palestra: "#c084fc", riposo: "#636b76", gara: "#ffd23f" };
+  const o = [];
+  const s = t.session, r = t.ready;
+  o.push(card("🎯 Oggi", `<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="font-size:42px">${{ qualità: "🔥", lungo: "🛣", facile: "🟢", palestra: "🏋️", riposo: "😴", gara: "🏁" }[s.kind] || "👟"}</div><div><div style="font-size:22px;font-weight:700">${E(s.title)}</div><div class="mut" style="font-size:15px">${E(s.detail || "")}</div></div></div>
+  <div class="kpis" style="margin-top:12px">${kpi("Recupero", E(r.level), r.why ? E(r.why) : "puoi seguire il piano", r.low ? "bad" : "ok")}${kpi("Sonno", r.sleepH ? N(r.sleepH, 1) + " h" : "–")}${kpi("Battito a riposo", r.rhr ?? "–")}${kpi("Fase", E(t.phase.name), t.phase.left >= 0 ? "gara tra " + t.phase.left + " giorni" : "")}</div>`, { cls: "full" }));
+  o.push(card("🏁 Dove sei rispetto agli obiettivi", `<div class="list">${t.goals.map((g) => li(`<span style="font-size:22px">${g.trend}</span><span class="t"><b>${E(g.label)}</b><br><span class="mut">oggi faresti <b>${E(g.nowTxt)}</b> (${E(g.pace)}/km) · ${E(g.gapTxt)} · serve livello ${g.needVdot}</span><div style="height:6px;background:#2a2f37;border-radius:4px;margin-top:6px"><div style="height:6px;width:${g.pct}%;background:${g.pct >= 100 ? "#2ecc71" : "#ffd23f"};border-radius:4px"></div></div></span>`)).join("")}</div>
+  <p class="mut">Il tuo livello attuale è <b>${t.vdot}</b> (calcolato da ${E(t.src)}). Le frecce confrontano con 4 settimane fa. Si ricalcola tutto ogni domenica sera.</p>`, { cls: "wide" }));
+  o.push(card("⏱ I tuoi ritmi (si aggiornano da soli)", `<div class="list">${[["🟢 Facile", t.paces.easy, "la base: devi riuscire a parlare"], ["🛣 Lungo", t.paces.long, "in scioltezza"], ["🏃 Ritmo maratona", t.paces.marathon, ""], ["🟠 Soglia", t.paces.threshold, "comodamente duro, ~1 ora sostenibile"], ["🔥 Ripetute VO2max", t.paces.interval, "3–5 minuti forti"], ["⚡ Velocità", t.paces.rep, "tratti brevi"]].map(([a, b, c]) => li(`<span class="t"><b>${a}</b> <span class="mut">${c}</span></span><b>${E(b)}/km</b>`)).join("")}</div>`));
+  o.push(card("📆 La settimana", `<div class="list">${t.week.map((x) => li(`<span style="min-width:62px"><b>${WD[new Date(x.date + "T12:00").getDay()]}</b> ${x.date.slice(8)}/${x.date.slice(5, 7)}</span><span style="width:10px;height:10px;border-radius:50%;background:${KC[x.kind] || "#888"};display:inline-block;margin:0 8px"></span><span class="t"><b>${E(x.title)}</b><br><span class="mut">${E(x.detail || "")}</span></span>`)).join("")}</div>`, { cls: "wide" }));
+  o.push(card("📈 Carico e VO2max", `<div class="kpis">${kpi("VO2max", t.vo2 ?? "–")}${kpi("Km settimana", N(t.weekKm, 1), "media 4 sett. " + N(t.avgKm4, 1))}${kpi("Stato Garmin", E(String(t.load.status || "–").replace(/_\d+$/, "").toLowerCase()))}${kpi("Carico acuto/cronico", t.load.acwr != null ? N(t.load.acwr, 2) : "–", "ideale 0,8–1,3")}</div>
+  ${(t.hist || []).length > 1 ? lines([{ name: "Livello", v: t.hist.map((x) => x.vdot), col: "#ffd23f" }], t.hist.map((x) => shortD(x.date))) : `<p class="mut">Il grafico parte da domenica: ogni settimana aggiungo un punto.</p>`}`));
+  o.push(card("⚙️ Impostazioni", `<div class="row" style="gap:8px;flex-wrap:wrap"><label>🏁 Obiettivo mezza <input id="plT" value="${E(t.cfg.race.target)}" size="7"></label><label>🏋️ Palestra dal <input type="date" id="plS" value="${E(t.cfg.strengthFrom || "")}"></label><button id="plSave">Salva</button></div><p class="mut">Se il medico ti dà il via per la palestra in un'altra data, cambiala qui: il piano si adatta da solo.</p>`));
+  return o.join("");
+};
+
 // ---------- accesso ----------
 function showLogin() { $("app").classList.add("hide"); $("login").classList.remove("hide"); }
 $("sendCode").onclick = async () => {

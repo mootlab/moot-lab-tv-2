@@ -7,6 +7,8 @@ import { getSchool, schoolSummary, readSchoolPhoto } from "./school.js";
 import { healthApi, healthLine } from "./health.js";
 import { newsApi } from "./news.js";
 import { myShifts } from "./myshifts.js";
+import { trainLine } from "./training.js";
+import { tonightTv } from "./reminders.js";
 
 const h = (s) => String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 const WD = ["", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
@@ -169,87 +171,107 @@ export async function briefing(env, auto = false) {
   const today = p.iso, tom = isoAdd(today, 1);
   const [sch, cal, city, w, air, otd, hel, votes] = await Promise.all([getSchool(env).catch(() => null), getCal(env), cityApi(env, false).catch(() => ({})), weather(), airToday(), onThisDay(today.slice(5)),
     env.KV.get("pc_hellas", "json").catch(() => null), env.KV.get("voti", "json").catch(() => null)]);
-  const out = [`☀️ <b>Buongiorno!</b> ${nice(today)}`, ""];
-  let useful = false;
-  const sec = (t) => out.push("", t);
+  // ordine fisso: ⚠️ avvisi (solo se servono) → 📋 oggi → 🌡 meteo → 🏫 Edo → 🏃 tu → ⏳ in arrivo
+  const [ms, T, tv, hw] = await Promise.all([myShifts(env, today, 2).catch(() => null), trainLine(env).catch(() => null), tonightTv(env).catch(() => []), hourly()]);
+  const out = [`☀️ <b>Buongiorno Cri!</b> ${nice(today)}`];
+  const sec = (t) => t && out.push("", t);
+  const warn = [];
 
-  // 1. meteo
-  if (w && w.temperature_2m_min) {
-    const tmin = Math.round(w.temperature_2m_min[0]), tmax = Math.round(w.temperature_2m_max[0]);
-    out.push(`<b>🌡 Meteo</b> · ${WCODE(w.weather_code && w.weather_code[0])}`);
-    out.push(`<b>${tmin}° / ${tmax}°</b>${w.apparent_temperature_min ? ` (percepita ${Math.round(w.apparent_temperature_min[0])}°)` : ""} · pioggia <b>${w.precipitation_probability_max[0]}%</b>${w.wind_speed_10m_max ? ` · vento ${Math.round(w.wind_speed_10m_max[0])} km/h` : ""}`);
-    if (w.sunrise) out.push(`🌅 alba ${w.sunrise[0].slice(11)} · 🌇 tramonto ${w.sunset[0].slice(11)}`);
-    if (tmin <= 1) { out.push("🧊 <b>Ghiaccio possibile</b> su strade e marciapiedi: occhio col Beverly."); useful = true; }
-    if (w.uv_index_max && w.uv_index_max[0] >= 6) out.push(`🧴 UV <b>${Math.round(w.uv_index_max[0])}</b>: crema se stai fuori.`);
-    if (w.temperature_2m_max[1] != null) out.push(`<i>Domani: ${Math.round(w.temperature_2m_min[1])}° / ${Math.round(w.temperature_2m_max[1])}°, ${WCODE(w.weather_code && w.weather_code[1]).replace(/^\S+ /, "")}, pioggia ${w.precipitation_probability_max[1]}%</i>`);
-  }
-  if (city.rain && city.rain.day === today && city.rain.prob >= 50) { out.push(`🌧 <b>Pioggia tra le 6 e le 8</b> (${city.rain.prob}%): esci 5-10 minuti prima.`); useful = true; }
-
-  // salute (Garmin)
-  const H = await healthApi(env).catch(() => null);
-  if (H && !H.empty) sec("❤️ <b>Salute</b> · " + healthLine(H));
-
-  // 2. smog
+  // ⚠️ avvisi: compaiono solo quando c'è davvero qualcosa
+  const tmin = w && w.temperature_2m_min ? Math.round(w.temperature_2m_min[0]) : null;
+  if (tmin != null && tmin <= 1) warn.push("🔴 <b>Ghiaccio possibile</b>: occhio col Beverly e di corsa sui ponti");
+  if (city.rain && city.rain.day === today && city.rain.prob >= 50) warn.push(`🌧 <b>Pioggia tra le 6 e le 8</b> (${city.rain.prob}%): esci 5-10 minuti prima`);
+  if (city.strike) warn.push(`⚠️ <b>Sciopero</b>: ${h(city.strike.title)}`);
   const sm = city.smog;
-  if (sm && sm.season && p.wd <= 5) {
-    const col = { verde: "🟢", arancio: "🟠", rosso: "🔴" }[sm.level] || "⚪";
-    const txt = h(sm.forUs).replace(/^(Sì|No)([:,]?)/, "<b>$1</b>$2").replace(/(sono ferm[ei][^.;]*)/, "<b>$1</b>");
-    sec(`${col} <b>Smog ${h(sm.level)}</b>${sm.estimated ? " (stima)" : ""}\n${txt}`);
-    if (sm.level !== "verde") useful = true;
-  }
-
-  // 3-4. pollini e aria
+  if (sm && sm.season && p.wd <= 5 && sm.level !== "verde") warn.push(`${{ arancio: "🟠", rosso: "🔴" }[sm.level] || "⚠️"} <b>Smog ${h(sm.level)}</b>: ${h(sm.forUs)}`);
   if (air) {
-    const lvl = (v) => v >= 50 ? "alto" : v >= 10 ? "medio" : v >= 1 ? "basso" : "";
-    const pol = Object.entries(air.pollen).filter(([, v]) => v >= 10).sort((a, b) => b[1] - a[1]);
-    const [ic, word] = AQI(air.aqi);
-    sec(`${ic} <b>Aria ${word}</b> (indice ${Math.round(air.aqi)}, PM10 max ${Math.round(air.pm10)} µg/m³)` + (air.aqi > 60 ? "\n😷 Meglio evitare corsa e bici all'aperto nelle ore di punta." : ""));
-    if (pol.length) { out.push("🌾 <b>Pollini</b>: " + pol.map(([k, v]) => `${k} <b>${lvl(v)}</b>`).join(" · ") + (pol.some(([, v]) => v >= 50) ? "\nFinestre chiuse nelle ore centrali, occhiali da sole fuori." : "")); useful = true; }
+    const pol = Object.entries(air.pollen).filter(([, v]) => v >= 50);
+    if (pol.length) warn.push("🌾 <b>Pollini alti</b>: " + pol.map(([k]) => k).join(", ") + " · finestre chiuse nelle ore centrali");
+    if (air.aqi > 60) warn.push(`😷 <b>Aria ${AQI(air.aqi)[1]}</b>: meglio correre lontano dal traffico o al chiuso`);
   }
-
-  // 5. eventi e calendario
-  const md = today.slice(5), evLines = [];
-  for (const b of cal.birthdays.filter((b) => b.md === md)) evLines.push(`${b.kind === "anniversary" ? "💍" : "🎂"} <b>Oggi ${h(b.name)}</b>${b.year ? " (" + (p.y - b.year) + ")" : ""}`);
-  for (const e of cal.events.filter((e) => e.date === today)) evLines.push(`📅 <b>Oggi</b>: ${h(e.title)}`);
-  for (let i = 1; i <= 7; i++) {
-    const iso = isoAdd(today, i);
-    for (const b of cal.birthdays.filter((b) => b.md === iso.slice(5))) evLines.push(`${b.kind === "anniversary" ? "💍" : "🎂"} ${short(iso)} ${h(b.name)} <i>(tra ${i} ${i === 1 ? "giorno" : "giorni"})</i>`);
-    for (const e of cal.events.filter((e) => e.date === iso)) evLines.push(`📅 ${short(iso)} ${h(e.title)}`);
-  }
-  for (const v of (votes || [])) { const d = Math.round((Date.parse(v.date) - Date.parse(today)) / 864e5); if (d >= 0 && d <= 7) evLines.push(`🗳 <b>${d ? "-" + d + " giorni" : "Oggi si vota"}</b>: ${h(v.name)}`); }
-  for (const [fmd, name] of FIXED) { let iso = p.y + "-" + fmd; if (iso < today) iso = (p.y + 1) + "-" + fmd; const d = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5); if (d <= 14) evLines.push(`${name}: ${d ? "<b>-" + d + "</b> giorni" : "<b>oggi!</b>"}`); }
-  const nx = hel && (hel.next || [])[0];
-  if (nx && nx.date - Date.now() < 36 * 3600e3 && nx.date > Date.now() - 3 * 3600e3) evLines.push(`💛💙 <b>Hellas</b> ${h(nx.home.name)} - ${h(nx.away.name)} ${new Date(nx.date).toLocaleString("it-IT", { timeZone: "Europe/Rome", weekday: "short", hour: "2-digit", minute: "2-digit" })}`);
-  if (evLines.length) { sec("<b>📅 In arrivo</b>\n" + evLines.join("\n")); useful = true; }
-
-  // 6. Giulia e i miei turni
-  const sh = cal.shifts.days, who = cal.shifts.who || "Giulia";
-  if (sh[today] || sh[tom]) { sec(`👩‍⚕️ <b>${h(who)}</b>: oggi <b>${h(sh[today] || "–")}</b> · domani <b>${h(sh[tom] || "–")}</b>`); useful = true; }
-  const ms = await myShifts(env, today, 2).catch(() => null);
-  if (ms && (ms.days[today] || ms.days[tom])) { const f = (x) => (x ? (x.v ? "<b>" + h(x.v) + "</b>" : h(x.off)) : "–"); out.push(`🧑‍🔧 <b>Tu</b>: oggi ${f(ms.days[today])} · domani ${f(ms.days[tom])}`); useful = true; }
-
-  // scuola
   const S = schoolSummary(sch, today);
+  if (S) for (const u of S.upcoming.filter((u) => u.closed && u.from > today && u.from <= isoAdd(today, 7))) warn.push(`🏖 <b>Scuola chiusa</b> ${nice(u.from)}${u.to !== u.from ? " → " + nice(u.to) : ""}: ${h(u.name)}`);
+  if (warn.length) sec(warn.join("\n"));
+
+  // 📋 oggi
+  const oggi = [];
+  const f = (x) => (x ? (x.v ? "<b>" + h(x.v) + "</b>" : h(x.off)) : "–");
+  const sh = cal.shifts.days, who = cal.shifts.who || "Giulia";
+  if (ms && (ms.days[today] || ms.days[tom])) oggi.push(`${(ms.days[today] || {}).icon || "🧑‍🔧"} Tu: oggi ${f(ms.days[today])} · domani ${f(ms.days[tom])}`);
+  if (sh[today] || sh[tom]) oggi.push(`💜 ${h(who)}: oggi <b>${h(sh[today] || "–")}</b> · domani <b>${h(sh[tom] || "–")}</b>`);
+  const md = today.slice(5);
+  for (const b of cal.birthdays.filter((b) => b.md === md)) oggi.push(`${b.kind === "anniversary" ? "💍" : "🎂"} <b>${h(b.name)}</b>${b.year ? " (" + (p.y - b.year) + ")" : ""}`);
+  for (const e of cal.events.filter((e) => e.date === today)) oggi.push(`📅 <b>${h(e.title)}</b>`);
+  const nx = hel && (hel.next || [])[0];
+  const hDay = nx ? new Date(nx.date).toLocaleDateString("sv", { timeZone: "Europe/Rome" }) : "";
+  if (nx && hDay === today) oggi.push(`💛💙 <b>Hellas</b> ${h(nx.home.name)} – ${h(nx.away.name)} ore <b>${new Date(nx.date).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}</b>`);
+  for (const x of tv || []) oggi.push(`📺 Stasera <b>${h(x.label)}</b> alle ${x.time} su ${h(x.ch)}`);
+  const cm = commuteLines(city.commute, today);
+  if (cm.work) oggi.push("🚌 Lavoro (inizio " + h(city.commute.start) + ")", ...cm.lines);
+  if (oggi.length) sec("<b>📋 Oggi</b>\n" + oggi.join("\n"));
+
+  // 🌡 meteo con mattina e pomeriggio
+  if (w && w.temperature_2m_min) {
+    const tmax = Math.round(w.temperature_2m_max[0]);
+    const m = [`<b>🌡 Meteo</b> · ${WCODE(w.weather_code && w.weather_code[0])} · <b>${tmin}° / ${tmax}°</b> · pioggia ${w.precipitation_probability_max[0]}%`];
+    if (hw) m.push(`🕗 Mattina ${hw.am.icon} ${hw.am.t}°${hw.am.rain >= 30 ? " · pioggia " + hw.am.rain + "%" : ""}   🕑 Pomeriggio ${hw.pm.icon} ${hw.pm.t}°${hw.pm.rain >= 30 ? " · pioggia " + hw.pm.rain + "%" : ""}`);
+    if (w.uv_index_max && w.uv_index_max[0] >= 6) m.push(`🧴 UV ${Math.round(w.uv_index_max[0])}: crema se stai fuori`);
+    if (w.temperature_2m_max[1] != null) m.push(`<i>Domani ${Math.round(w.temperature_2m_min[1])}° / ${Math.round(w.temperature_2m_max[1])}°, ${WCODE(w.weather_code && w.weather_code[1]).replace(/^\S+ /, "")}</i>`);
+    sec(m.join("\n"));
+  }
+
+  // 🏫 Edo
   if (S) {
     const mm = (x) => x && x.menu ? `${h(x.menu.p)}${x.menu.s ? " · " + h(x.menu.s) : ""}` : "";
-    if (S.today.open) sec(`🏫 <b>${h(S.who)} a scuola</b>${S.hours ? " " + h(S.hours) : ""}\n🍝 Oggi: ${mm(S.today)}\n<i>${S.next.date === tom ? "Domani" : nice(S.next.date)}: ${mm(S.next)}</i>`);
-    else if (S.today.why && p.wd <= 5) sec(`🏫 <b>${h(S.who)}: scuola chiusa</b> (${h(S.today.why)})`);
-    const soon = S.upcoming.filter((u) => u.closed && u.from > today && u.from <= isoAdd(today, 7));
-    if (soon.length) { out.push(...soon.map((u) => `🏖 <b>Scuola chiusa</b> ${nice(u.from)}${u.to !== u.from ? " → " + nice(u.to) : ""}: ${h(u.name)}`)); useful = true; }
+    if (S.today.open) sec(`<b>🏫 ${h(S.who)}</b>${S.hours ? " · " + h(S.hours) : ""}\n🍝 ${mm(S.today)}`);
+    else if (S.today.why && p.wd <= 5) sec(`<b>🏫 ${h(S.who)}</b>: scuola chiusa (${h(S.today.why)})`);
   }
 
-  // lavoro, scioperi, bidone
-  const more = [];
-  if (city.strike) { more.push(`⚠️ <b>Sciopero</b>: ${h(city.strike.title)}`); useful = true; }
-  const cm = commuteLines(city.commute, today);
-  if (cm.work) { more.push("🚌 <b>Lavoro</b> (inizio " + h(city.commute.start) + ")", ...cm.lines); useful = true; }
-  const casa = ((city.waste || {}).places || []).find((x) => x.who === "casa");
-  if (casa && casa.tomorrow) { more.push(`♻️ <b>Stasera fuori il bidone</b>: domani passa ${h(casa.tomorrow)}`); useful = true; }
-  if (more.length) sec(more.join("\n"));
+  // 🏃 tu: sonno, recupero, allenamento e quando farlo
+  if (T) {
+    const t = [T.sleep, T.plan];
+    if (hw && T.kind !== "riposo") {
+      const shift = ms && ms.days[today] && ms.days[today].v ? String(ms.days[today].v).match(/(\d{1,2})(?::\d{2})?\s*[-–]\s*(\d{1,2})/) : null;
+      const busyAm = shift && +shift[1] < 12, busyPm = shift && +shift[2] > 14 && +shift[1] >= 11;
+      const better = busyAm ? "pm" : busyPm ? "am" : hw.am.score >= hw.pm.score ? "am" : "pm";
+      const slot = hw[better];
+      t.push(`${better === "am" ? "🕗 Meglio la <b>mattina</b>" : "🕑 Meglio il <b>pomeriggio</b>"} ${slot.icon} ${slot.t}°${busyAm || busyPm ? " (sei al lavoro nell'altra metà)" : ""}${slot.rain >= 50 ? " · 🔴 probabile pioggia: valuta il tapis roulant" : ""}`);
+    }
+    sec("<b>🏃 Tu</b>\n" + t.join("\n"));
+  }
 
-  if (otd) sec(`📜 <i>Accadde oggi · ${h(otd)}</i>`);
-  if (auto && !useful && p.wd >= 6) return null; // weekend tranquillo: niente messaggio
+  // ⏳ in arrivo (7 giorni)
+  const ev = [];
+  for (let i = 1; i <= 7; i++) {
+    const iso = isoAdd(today, i);
+    for (const b of cal.birthdays.filter((b) => b.md === iso.slice(5))) ev.push(`${b.kind === "anniversary" ? "💍" : "🎂"} ${short(iso)} ${h(b.name)}`);
+    for (const e of cal.events.filter((e) => e.date === iso)) ev.push(`📅 ${short(iso)} ${h(e.title)}`);
+  }
+  if (nx && hDay > today && nx.date - Date.now() < 7 * 864e5) ev.push(`💛💙 ${short(hDay)} ${h(nx.home.name)} – ${h(nx.away.name)} ore ${new Date(nx.date).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}`);
+  for (const v of (votes || [])) { const d = Math.round((Date.parse(v.date) - Date.parse(today)) / 864e5); if (d >= 0 && d <= 7) ev.push(`🗳 ${d ? "tra " + d + " giorni" : "<b>oggi si vota</b>"}: ${h(v.name)}`); }
+  for (const [fmd, name] of FIXED) { let iso = p.y + "-" + fmd; if (iso < today) iso = (p.y + 1) + "-" + fmd; const d = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5); if (d <= 14) ev.push(`${name} ${d ? "tra <b>" + d + "</b> giorni" : "<b>oggi!</b>"}`); }
+  if (T && T.race) ev.push(T.race);
+  if (ev.length) sec("<b>⏳ In arrivo</b>\n" + ev.join("\n"));
+  void auto; void otd;
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+// meteo a ore: mattina (7-12) e pomeriggio (13-18), per scegliere quando allenarsi
+async function hourly() {
+  try {
+    const j = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=45.43&longitude=11.04&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m&timezone=Europe%2FRome&forecast_days=1", { cf: { cacheTtl: 1800 } })).json();
+    const H = j.hourly || {}, slot = (a, b) => {
+      const idx = (H.time || []).map((t, i) => [+t.slice(11, 13), i]).filter(([x]) => x >= a && x <= b).map(([, i]) => i);
+      if (!idx.length) return null;
+      const code = Math.max(...idx.map((i) => H.weather_code[i] ?? 0)), rain = Math.max(...idx.map((i) => H.precipitation_probability[i] ?? 0));
+      const t = Math.round(idx.reduce((s, i) => s + H.temperature_2m[i], 0) / idx.length), wind = Math.max(...idx.map((i) => H.wind_speed_10m[i] ?? 0));
+      const icon = code >= 95 ? "⛈" : (code >= 71 && code <= 77) || code === 85 || code === 86 ? "❄️" : code >= 51 ? "🌧" : code >= 45 ? "🌫" : code === 3 ? "☁️" : code >= 1 ? "🌤" : "☀️";
+      const score = 100 - rain - (code >= 95 ? 40 : 0) - Math.max(0, t - 24) * 3 - Math.max(0, 2 - t) * 3 - Math.max(0, wind - 25);
+      return { icon, t, rain, score };
+    };
+    const am = slot(7, 12), pm = slot(13, 18);
+    return am && pm ? { am, pm } : null;
+  } catch (e) { return null; }
 }
 
 /** Dal cron: alle 6:30 il punto della giornata, una volta al giorno. */
@@ -339,7 +361,7 @@ export async function giuliaTick(env, sendG, deps = {}) {
 
 export async function morningBriefing(env, send) {
   const p = romeParts();
-  if (p.hh !== 6 || p.mm < 30) return;
+  if (p.hh !== 7) return; // alle 7 in punto (fascia 7-22)
   if (await env.KV.get("brief_off")) return;
   const flag = "brief_" + p.iso;
   if (await env.KV.get(flag)) return;

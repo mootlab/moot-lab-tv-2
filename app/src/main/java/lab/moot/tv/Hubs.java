@@ -58,6 +58,7 @@ public final class Hubs {
                 .t("🏥", "Lavoro AOUI", "Delibere, determine, notizie e contratto", AouiScreen::new)
                 .t("🚌", "Andare al lavoro", "Bus, bici, a piedi, scooter e auto", a -> new CityScreen(a, "work")));
             l.add(new Hub("allenamento", "🏃", "Allenamento e salute", "Salute, corsa, bici, gare", 0xFFFF5A5A)
+                .t("🎯", "Obiettivi e piano", "Allenamento di oggi, ritmi e gara di febbraio", TrainScreen::new)
                 .t("❤️", "La mia salute", "Sonno, recupero, cosa mangiare oggi", HealthScreen::new)
                 .t("🏃", "Corsa", "Uscite, record, scarpe, mappa", RunScreen::new)
                 .t("🏔", "Gare e UTMB", "Le mie gare, classifiche, video", UtmbScreen::new)

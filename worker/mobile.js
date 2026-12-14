@@ -231,9 +231,35 @@ export async function tgInfo(env) {
   return { configured: true, linked: !!(await tgChat(env)), bot: user || "", link: user ? `https://t.me/${user}?start=${await pairCode(env)}` : "" };
 }
 
-export async function tgSend(env, text) { return tg(env, text); }
-/** Messaggio a Giulia (se ha collegato il bot). */
-export async function tgGiulia(env, text) { const c = await env.KV.get("tg_chat_g"); if (c) return tg(env, text, false, c); }
+// ---------- fascia oraria: messaggi solo dalle 7 alle 22 ----------
+// Di notte i messaggi automatici non urgenti finiscono in coda e arrivano tutti insieme alle 7:05 ("🌙 Stanotte").
+// Passano subito solo i veri urgenti (terremoti e alluvioni a Verona o a Villa Basilica) con tgUrgent.
+const romeHour = () => +new Date().toLocaleString("en-GB", { timeZone: "Europe/Rome", hour: "2-digit", hour12: false }) % 24;
+export const quietNow = () => { const x = romeHour(); return x < 7 || x >= 22; };
+async function queueNight(env, chat, text) {
+  if (!chat) return;
+  const k = "tg_night:" + chat, q = (await env.KV.get(k, "json")) || [];
+  q.push(String(text).slice(0, 1200));
+  await env.KV.put(k, JSON.stringify(q.slice(-12)), { expirationTtl: 36 * 3600 });
+}
+export async function tgSend(env, text) { if (quietNow()) return queueNight(env, await tgChat(env), text); return tg(env, text); }
+/** Messaggio a Giulia (se ha collegato il bot), con la stessa fascia oraria. */
+export async function tgGiulia(env, text) { const c = await env.KV.get("tg_chat_g"); if (!c) return; if (quietNow()) return queueNight(env, c, text); return tg(env, text, false, c); }
+/** Urgente: parte anche di notte. */
+export async function tgUrgent(env, text) { return tg(env, text); }
+export async function tgUrgentGiulia(env, text) { const c = await env.KV.get("tg_chat_g"); if (c) return tg(env, text, false, c); }
+/** Alle 7:05 manda in un solo messaggio quello che è arrivato di notte. */
+export async function nightDigest(env) {
+  const now = new Date(), hh = romeHour(), mm = +now.toLocaleString("en-GB", { timeZone: "Europe/Rome", minute: "2-digit" });
+  if (hh !== 7 || mm < 5) return;
+  for (const chat of [await tgChat(env), await env.KV.get("tg_chat_g")]) {
+    if (!chat) continue;
+    const k = "tg_night:" + chat, q = await env.KV.get(k, "json");
+    if (!q || !q.length) continue;
+    await env.KV.delete(k);
+    await tg(env, "🌙 <b>Stanotte</b> (" + q.length + (q.length === 1 ? " avviso" : " avvisi") + ")\n\n" + q.join("\n\n— — —\n\n"), false, chat);
+  }
+}
 
 async function tg(env, text, preview = false, chat, markup) {
   chat = chat || await tgChat(env);
@@ -250,7 +276,8 @@ async function alert(env, key, tgText, push, ttlH = 72) {
   const k = "sent:" + key;
   if (await env.KV.get(k)) return false;
   await env.KV.put(k, "1", { expirationTtl: ttlH * 3600 });
-  await tg(env, tgText, !!push.url);
+  if (quietNow()) { if (!/^hl:/.test(key)) await queueNight(env, await tgChat(env), tgText); } // gol dell'Hellas dopo le 22: inutili la mattina dopo
+  else await tg(env, tgText, !!push.url);
   await pushAll(env, push).catch(() => {});
   return true;
 }
