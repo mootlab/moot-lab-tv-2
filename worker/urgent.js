@@ -30,6 +30,9 @@ function km(a, b, c, d) {
 
 const STRENGTH = (m) => m < 3 ? "lieve, di solito non si sente" : m < 4 ? "leggero: avvertito da chi è vicino, nessun danno" : m < 5 ? "moderato: avvertito da molti, possono cadere oggetti" : m < 6 ? "forte: possibili danni agli edifici vicino all'epicentro" : "molto forte: possibili danni gravi";
 const PLACES = [{ name: "Verona", ...VR }, { name: "Villa Basilica (LU)", lat: 43.927, lon: 10.661 }];
+const HOME = { lat: 45.428, lon: 11.053 }; // Verona 37132 (San Michele Extra)
+// Giulia: solo terremoti FORTI (quelli che si sentono bene o fanno danni), a qualsiasi ora
+const strongForGiulia = (m, d) => (m >= 4 && d <= 50) || (m >= 5 && d <= 150) || (m >= 6 && d <= 300);
 /** Terremoto "forte per noi" vicino a Verona o a Villa Basilica: M≥3 entro 30 km, M≥4 entro 100 km, M≥5.5 entro 300 km. Avviso Cri e Giulia. */
 async function quakes(env, send, sendG) {
   const st = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 19);
@@ -39,13 +42,13 @@ async function quakes(env, send, sendG) {
     const j = await r.json().catch(() => ({}));
     for (const f of j.features || []) {
       const p = f.properties || {}, [lon, lat, depth] = f.geometry?.coordinates || [];
-      const m = +p.mag, d = km(P.lat, P.lon, lat, lon);
+      const m = +p.mag, d = P.name === "Verona" ? Math.min(km(P.lat, P.lon, lat, lon), km(HOME.lat, HOME.lon, lat, lon)) : km(P.lat, P.lon, lat, lon);
       if (!((m >= 3 && d <= 30) || (m >= 4 && d <= 100) || (m >= 5.5 && d <= 300))) continue;
       const t = new Date(p.time).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
       const felt = m >= 4 && d <= 60 ? `\nProbabilmente avvertito bene a ${P.name.replace(/ \(.*/, "")}.` : m >= 3 ? "\nPotrebbe essere stato avvertito." : "";
       const msg = `🌍 <b>Terremoto M ${m.toFixed(1)}</b> alle ${t}\n${h(p.place || "")}\n<b>${Math.round(d)} km da ${P.name}</b> · profondità ${Math.round(depth || 0)} km\nIntensità: <b>${STRENGTH(m)}</b>${felt}\nhttps://terremoti.ingv.it/event/${h(p.eventId || "")}`;
       // i terremoti passano anche di notte (urgente)
-      await once(env, "q:" + (p.eventId || f.id), 72, async () => { await (URG.send || send)(env, msg); if (URG.sendG || sendG) await (URG.sendG || sendG)(env, msg); });
+      await once(env, "q:" + (p.eventId || f.id), 72, async () => { await (URG.send || send)(env, msg); if ((URG.sendG || sendG) && strongForGiulia(m, d)) await (URG.sendG || sendG)(env, msg); });
     }
   }
 }
@@ -66,7 +69,8 @@ async function weather(env, send, meteo, meteoT, sendG) {
       if (onlyFlood && !flood) continue;
       const msg = `${it.level === "red" ? "🟥" : "🟧"} <b>${h(it.event)}</b> — ${name}\n${h(it.when)}\n<i>Controlla l'allerta ufficiale della Protezione Civile${name.startsWith("Toscana") ? " della Toscana" : " del Veneto"}.</i>`;
       await once(env, "wx:" + name + ":" + it.event + ":" + (it.onset || ""), 72, async () => {
-        if (flood) { await (URG.send || send)(env, msg); if (URG.sendG || sendG) await (URG.sendG || sendG)(env, msg); }
+        // Giulia, a qualsiasi ora: alluvioni (arancio e rosso) e qualunque allerta ROSSA (evento grave)
+        if (flood || it.level === "red") { await (URG.send || send)(env, msg); if (URG.sendG || sendG) await (URG.sendG || sendG)(env, msg); }
         else await send(env, msg);
       });
     }
