@@ -1,3 +1,4 @@
+import { airLive } from "./air.js";
 import { vehiclesApi } from "./vehicles.js";
 import { connect } from "cloudflare:sockets";
 import { kitchenApi, wineApi } from "./life.js";
@@ -89,7 +90,7 @@ const worker = {
       if (reqKey && reqKey !== env.APP_KEY && !family && !url.pathname.startsWith("/tg/")) await env.KV.put(badKey, String(n + 1), { expirationTtl: 3700 });
     }
     if (family) {
-      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/api/games", "/api/version", "/api/status", "/api/visits", "/impostazioni/calendario", "/impostazioni/calendario/api", "/impostazioni/album", "/impostazioni/album/api", "/api/album", "/api/pharmacies", "/api/pizze", "/api/city", "/api/trains", "/api/tornado", "/api/world", "/api/hotflights", "/p", "/strava/connect", "/strava/callback"].includes(url.pathname) || url.pathname.startsWith("/tv/");
+      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/api/games", "/api/version", "/api/status", "/api/visits", "/impostazioni/calendario", "/impostazioni/calendario/api", "/impostazioni/album", "/impostazioni/album/api", "/api/album", "/api/pharmacies", "/api/pizze", "/api/city", "/api/trains", "/api/tornado", "/api/world", "/api/hotflights", "/p", "/strava/connect", "/strava/callback", "/api/veicoli", "/api/energy", "/api/studio", "/api/scores"].includes(url.pathname) || url.pathname.startsWith("/tv/") || url.pathname.startsWith("/scadenze");
       if (!ok) return new Response("Non disponibile in questa versione", { status: 404 });
       env = new Proxy(env, { get: (t, p) => (p === "APP_KEY" ? famKey : p === "FAMILY" ? true : p === "__realKey" ? t.APP_KEY : t[p]) });
     }
@@ -187,7 +188,7 @@ const worker = {
     if (url.pathname === "/api/albo") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
       const d = await alboApi(env);
-      return json({ at: d.at, all: d.all, items: (d.items || []).slice(0, 60) });
+      return json({ at: d.at, all: d.all, mine: d.mine, job: d.job, items: (d.items || []).slice(0, 60) });
     }
     // salute per la TV (solo la nostra)
     if (url.pathname === "/api/health") {
@@ -325,6 +326,7 @@ const worker = {
 
     if (url.pathname === "/api/air") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      if (url.searchParams.get("live")) return json(await airLive(url.searchParams.get("live")));
       return json(await airLog(env));
     }
 

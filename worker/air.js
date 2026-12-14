@@ -2,7 +2,8 @@
 // di Borgo Trento (base dell'elisoccorso), dai dati aperti ADS-B di adsb.lol. Il registro del giorno sta in D1.
 
 const VRN = [45.3957, 10.8885];      // aeroporto Valerio Catullo
-const HEMS = [45.4487, 10.9862];     // Ospedale Borgo Trento (zona eliporto)
+const HEMS = [45.4487, 10.9862];     // Ospedale Borgo Trento (eliporto dell'ospedale, destinazione dei pazienti)
+const BASE = [45.466, 10.962];       // base HEMS "Verona Emergenza" sul Lungadige Attiraglio (doc. Azienda Zero); posizione approssimata
 const HELI_TYPES = ["EC35", "H135", "EC45", "H145", "B429", "A109", "A169", "A139", "AW139", "AW169", "EC30", "AS65", "AS50", "EC20", "R44", "R22"];
 
 const km = (a, b, c, d) => {
@@ -28,14 +29,17 @@ export async function airWatch(env) {
     const alt = x.alt_baro === "ground" ? 0 : +x.alt_baro || 0;
     const rate = +x.baro_rate || +x.geom_rate || 0;
     if (isHeli(x)) {
-      const d = km(HEMS[0], HEMS[1], x.lat, x.lon);
-      if (d > 3 || alt > 2500) continue;
+      const dB = km(BASE[0], BASE[1], x.lat, x.lon), dH = km(HEMS[0], HEMS[1], x.lat, x.lon);
+      const at = dB <= 2.5 ? "base" : dH <= 1.6 ? "ospedale" : null;
+      if (!at || alt > 2500) continue;
       const kind = rate > 200 ? "decollo" : rate < -200 ? "atterraggio" : alt < 600 ? "a terra/hovering" : "";
       if (!kind) continue;
-      const last = log.seen["h:" + cs + ":" + kind];
+      const last = log.seen["h:" + cs + ":" + kind + at];
       if (last && now - last < 20 * 60000) continue;
-      log.seen["h:" + cs + ":" + kind] = now;
-      log.heli.push({ t: now, cs, reg: x.r || "", type: x.t || "", kind });
+      log.seen["h:" + cs + ":" + kind + at] = now;
+      // è l'elisoccorso? modelli da HEMS (H135/H145/AW169/AW139…) o visto alla base
+      const hems = at === "base" || /EC35|H135|EC45|H145|A169|AW169|A139|AW139|B429/i.test(x.t || "");
+      log.heli.push({ t: now, cs, reg: x.r || "", type: x.t || "", kind, at, hems });
       changed = true;
       continue;
     }
@@ -89,4 +93,26 @@ export async function airLog(env) {
     heliDays.push({ d, up, down, trips: Math.max(up, down) });
   }
   return { at: Date.now(), flights: log.flights, heli: log.heli, heliDays };
+}
+
+// ✈️ aerei in zona per la TV: passo dal Worker (dalla chiavetta adsb.lol a volte non risponde) con riserve
+const LIVE_SRC = [
+  (la, lo, nm) => `https://api.adsb.lol/v2/point/${la}/${lo}/${nm}`,
+  (la, lo, nm) => `https://api.airplanes.live/v2/point/${la}/${lo}/${nm}`,
+  (la, lo, nm) => `https://opendata.adsb.fi/api/v2/lat/${la}/lon/${lo}/dist/${nm}`,
+];
+export async function airLive(what) {
+  const get = async (urls) => {
+    for (const u of urls) {
+      try {
+        const r = await fetch(u, { headers: { "user-agent": "MootLabTV/2" }, cf: { cacheTtl: 10, cacheEverything: true }, signal: AbortSignal.timeout(6000) });
+        if (!r.ok) continue;
+        const j = await r.json();
+        if (j && (Array.isArray(j.ac) || Array.isArray(j.aircraft))) return { ac: j.ac || j.aircraft, src: new URL(u).hostname };
+      } catch (e) { /* provo il prossimo */ }
+    }
+    return { ac: [], src: null, err: "nessuna fonte risponde" };
+  };
+  if (/^\d{4}$/.test(what)) return get([`https://api.adsb.lol/v2/sqk/${what}`, `https://api.airplanes.live/v2/squawk/${what}`]);
+  return get(LIVE_SRC.map((f) => f(VRN[0], VRN[1], 32)));
 }

@@ -8,13 +8,16 @@ const URL_XML = "https://docs.aovr.veneto.it/pubblicazione.xml";
 const BASE = "https://docs.aovr.veneto.it/";
 
 const RULES = [
-  // livello 1: ci riguarda direttamente
+  // livello 1: ci riguarda direttamente (profilo di Cri: OTS magazziniere, area degli operatori, ruolo tecnico)
+  { tag: "🪪 Il mio profilo (OTS)", lv: 1, w: 8, re: /operator[ei] tecnic[oi] specializzat|\bo\.?t\.?s\.?\b|area degli operatori|magazzinier|scorriment[oi].{0,80}(graduatori|operator|magazzin)|magazzino farmac/i },
+  { tag: "🔀 Mobilità e progressioni", lv: 1, w: 6, re: /progression[ei].{0,80}(area|operator|assistent)|passaggi[oi]? .{0,40}area degli assistenti|differenziali? economic.{0,60}operator|mobilit[aà] (intern|interaziendal|compartimental|volontari)/i },
   { tag: "📦 Magazzino e logistica", lv: 1, w: 6, re: /magazzin|logistic|economato|movimentazione merci|scaffal|carrell|automazione (del )?magazzin|trasporti? interni|stoccaggio|deposito farmac|farmacia ospedaliera.*(distribu|logist)|gestionale (di )?magazzin|software .*(magazzin|logistic|scort)|scorte|tracciabilit/i },
   { tag: "👷 Operatori tecnici", lv: 1, w: 6, re: /operator[ei] tecnic[oi](?! .*socio)|magazzinier|autist[ai]|collaborator[ei] tecnic|ruolo tecnico|personale tecnico/i },
   // livello 2: utile da dipendente
   { tag: "💶 Contratto e soldi", lv: 2, w: 4, re: /ccnl|contratt[oi] (collettivo|integrativ)|contrattazione integrativa|comparto sanit|fondi? contrattual|produttivit|premial|premi(o)? |differenziali? economic|fasc[ei] (retributiv|economic)|arretrat|indennit[aà] (di|del) comparto|aumenti? (retributiv|salarial)|sindacal|rsu\b|sciopero/i },
   { tag: "🎁 Welfare e servizi", lv: 2, w: 4, re: /welfare|benefit|buoni pasto|mensa (aziendale|dipendenti|del personale)|servizio di ristorazione (per il|del) personale|asilo nido aziendale|parcheggi? (per il|del|dei) (personale|dipendenti)|convenzioni? per (il personale|i dipendenti)|fondo pensione|perseo|previdenza complementare|formazione (del|per il) personale/i },
   { tag: "🏗 Investimenti", lv: 2, w: 3, re: /pnrr|nuov[oa] (ospedale|padiglione|polo)|ristrutturazione|investiment|piano triennale (dei lavori|degli acquisti)|ammodernamento/i },
+  { tag: "🎓 Formazione", lv: 2, w: 3, re: /formazione (del personale|obbligatori|aziendal)|piano (annuale )?(della )?formazione|corso (di|per) (aggiornamento|formazione)|sicurezza sul lavoro|d\.?lgs\.? 81|carrellist|patentino/i },
   { tag: "📈 Concorsi tecnici", lv: 2, w: 3, re: /(concors|avviso|mobilit[aà]|graduatori|assunzion|stabilizzazion|progressione).{0,80}(tecnic|operator[ei] tecnic|magazzin|amministrativ|comparto)/i },
   { tag: "🏥 Borgo Trento", lv: 3, w: 1, re: /borgo trento|ospedale civile maggiore|polo chirurgico confortini|piazzale stefani/i },
 ];
@@ -53,16 +56,30 @@ export function parseAlbo(xml) {
   return out;
 }
 
+// 🪪 Il mio lavoro: profilo, inizio, contratto (dati solo nel KV "my_job", mai nel codice) + conto alla rovescia
+export async function jobCard(env) {
+  const j = await env.KV.get("my_job", "json").catch(() => null);
+  if (!j) return null;
+  const today = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Rome" }).slice(0, 10);
+  const d = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  const out = { ...j };
+  if (j.start) out.startIn = d(today, j.start);
+  if (j.start && j.stayYears) { const e = new Date(j.start); e.setFullYear(e.getFullYear() + j.stayYears); out.stayUntil = e.toISOString().slice(0, 10); }
+  if (j.gradUntil) out.gradIn = d(today, j.gradUntil);
+  return out;
+}
+
 export async function alboApi(env, force) {
   const c = await env.KV.get("aovr", "json");
-  if (c && !force && Date.now() - c.at < 2 * 3600000) return c;
+  const job = await jobCard(env);
+  if (c && !force && Date.now() - c.at < 2 * 3600000) return { ...c, job };
   const r = await fetch(URL_XML, { headers: { "user-agent": "Mozilla/5.0 MootLab" } }).catch(() => null);
   if (!r || !r.ok) return c || { at: Date.now(), items: [], all: 0, err: "albo non raggiungibile" };
   const all = parseAlbo(await r.text());
   const items = all.filter((x) => x.score >= 3 && x.lv <= 2).sort((a, b) => a.lv - b.lv || b.score - a.score || (+b.n || 0) - (+a.n || 0));
-  const out = { at: Date.now(), all: all.length, items, latest: all.slice(-40).reverse().map(({ id, kind, n, date, title, office, pdf }) => ({ id, kind, n, date, title, office, pdf })) };
+  const out = { at: Date.now(), all: all.length, items, mine: items.filter((x) => x.lv === 1).length, latest: all.slice(-40).reverse().map(({ id, kind, n, date, title, office, pdf }) => ({ id, kind, n, date, title, office, pdf })) };
   await env.KV.put("aovr", JSON.stringify(out));
-  return out;
+  return { ...out, job };
 }
 
 /** Dal cron: alle 14 e alle 20 controllo l'albo e mando su Telegram le novità che ci riguardano. */

@@ -331,6 +331,21 @@ async function rfiBoard(id, arrivals) {
   return out;
 }
 
+// riserva: ViaggiaTreno (Trenitalia), stessi nomi dei campi; serve soprattutto per Porta Vescovo, che su RFI a volte è vuota
+const VT_ID = { pn: "S02430", pv: "S02433" };
+async function vtBoard(code, arrivals) {
+  const d = new Date().toLocaleString("en-US", { timeZone: "Europe/Rome", weekday: "short", month: "short", day: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).replace(/,/g, "");
+  const [wd, mo, dd, yy, hms] = d.split(" ");
+  const when = encodeURIComponent(`${wd} ${mo} ${dd} ${yy} ${hms} GMT+0100`);
+  const r = await fetch(`http://www.viaggiatreno.it/infomobilita/resteasy/viaggiatreno/${arrivals ? "arrivi" : "partenze"}/${code}/${when}`, { headers: { "user-agent": "Mozilla/5.0" } });
+  if (!r.ok) return null;
+  const j = await r.json().catch(() => null);
+  if (!Array.isArray(j)) return null;
+  return j.slice(0, 25).map((t) => ({ numeroTreno: String(t.numeroTreno || ""), categoriaDescrizione: (t.categoriaDescrizione || t.categoria || "").trim(), ritardo: t.ritardo || 0, provvedimento: t.provvedimento || 0, info: (t.subTitle || "").trim(), stops: "",
+    ...(arrivals ? { compOrarioArrivo: t.compOrarioArrivo, origine: t.origine, binarioEffettivoArrivoDescrizione: (t.binarioEffettivoArrivoDescrizione || t.binarioProgrammatoArrivoDescrizione || "").trim() }
+      : { compOrarioPartenza: t.compOrarioPartenza, destinazione: t.destinazione, binarioEffettivoPartenzaDescrizione: (t.binarioEffettivoPartenzaDescrizione || t.binarioProgrammatoPartenzaDescrizione || "").trim() }) }));
+}
+
 export async function trainsApi(env, st) {
   const id = RFI_ID[st] || RFI_ID.pn;
   const key = "trains_rfi_" + id;
@@ -338,11 +353,18 @@ export async function trainsApi(env, st) {
   if (c && Date.now() - c.at < 45000) return c;
   const [dep, arr, news, strike] = await Promise.all([rfiBoard(id, false).catch(() => null), rfiBoard(id, true).catch(() => null),
     gnews("treni Verona ritardi OR guasto OR soppressi OR circolazione OR \"Porta Nuova\"", 2), gnews("sciopero treni Trenitalia", 10)]);
-  if (!dep && !arr && c) return { ...c, stale: true };
+  let src = "RFI";
+  let D = dep, A = arr;
+  if (!(D && D.length) && !(A && A.length)) {
+    const code = VT_ID[st] || VT_ID.pn;
+    const [d2, a2] = await Promise.all([vtBoard(code, false).catch(() => null), vtBoard(code, true).catch(() => null)]);
+    if ((d2 && d2.length) || (a2 && a2.length)) { D = d2; A = a2; src = "ViaggiaTreno"; }
+  }
+  if (!D && !A && c) return { ...c, stale: true };
   const alerts = [];
   for (const it of news) if (/tren|ferrovi|stazion|circolazion/i.test(it.title) && /verona|brennero|milano-venezia|venezia|brescia|vicenza|bologna/i.test(it.title)) alerts.push({ title: it.title, src: it.src, at: it.at });
   const sc = strike.find((x) => /sciopero/i.test(x.title) && /tren|ferrov|trasporti/i.test(x.title));
-  const out = { at: Date.now(), dep: dep || [], arr: arr || [], ok: !!(dep || arr), source: "RFI", alerts: alerts.slice(0, 4), strike: sc ? { title: sc.title, src: sc.src, at: sc.at } : null };
+  const out = { at: Date.now(), dep: D || [], arr: A || [], ok: !!((D && D.length) || (A && A.length)), source: src, alerts: alerts.slice(0, 4), strike: sc ? { title: sc.title, src: sc.src, at: sc.at } : null };
   if (out.ok) await env.KV.put(key, JSON.stringify(out), { expirationTtl: 600 });
   return out;
 }

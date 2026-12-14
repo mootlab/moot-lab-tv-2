@@ -159,10 +159,16 @@ public class FlightsScreen extends Screen {
         if (System.currentTimeMillis() - loadedAt < 20_000) return;
         loadedAt = System.currentTimeMillis();
         Net.POOL.execute(() -> {
-            String near = Net.sync("adsb-vrn", "https://api.adsb.lol/v2/point/" + VRN_LAT + "/" + VRN_LON + "/32", null, 15_000);
+            // passo dal Worker (con fonti di riserva); se il Worker non risponde provo diretto
+            java.util.Map<String, String> wh = new java.util.HashMap<>();
+            wh.put("X-App-Key", Config.WORKER_KEY);
+            String W = Config.WORKER_URL.replaceAll("/+$", "");
+            String near = Net.sync("air-live", W + "/api/air?live=1", wh, 15_000);
+            try { JSONArray t = near != null ? new JSONObject(near).optJSONArray("ac") : null; if (t == null || t.length() == 0) near = Net.sync("adsb-vrn", "https://api.adsb.lol/v2/point/" + VRN_LAT + "/" + VRN_LON + "/32", null, 15_000); }
+            catch (Exception e) { near = Net.sync("adsb-vrn", "https://api.adsb.lol/v2/point/" + VRN_LAT + "/" + VRN_LON + "/32", null, 15_000); }
             StringBuilder em = new StringBuilder("[");
             for (String sq : new String[]{"7700", "7600", "7500"}) {
-                String b = Net.sync("adsb-sq" + sq, "https://api.adsb.lol/v2/sqk/" + sq, null, 60_000);
+                String b = Net.sync("air-sq" + sq, W + "/api/air?live=" + sq, wh, 60_000);
                 try { JSONArray ac = new JSONObject(b).optJSONArray("ac"); for (int i = 0; ac != null && i < ac.length(); i++) em.append(em.length() > 1 ? "," : "").append(ac.optJSONObject(i)); } catch (Exception ignored) { }
             }
             em.append("]");
@@ -189,8 +195,8 @@ public class FlightsScreen extends Screen {
                     }
                 }
             } catch (Exception ignored) { }
-            final String emj = em.toString();
-            Net.MAIN.post(() -> Backend.api("/api/air", 50_000, (o, sv) -> { if (o != null) board = o; render(near, emj); }));
+            final String emj = em.toString(), nearF = near;
+            Net.MAIN.post(() -> Backend.api("/api/air", 50_000, (o, sv) -> { if (o != null) board = o; render(nearF, emj); }));
         });
     }
 
@@ -292,16 +298,17 @@ public class FlightsScreen extends Screen {
             kp.addView(c, kl);
         }
         side.addView(kp);
-        side.addView(Ui.text(a, "Missioni (decollo e rientro a Borgo Trento) · oggi " + up + " decolli e " + down + " rientri visti", 10, Ui.FAINT));
+        side.addView(Ui.text(a, "Missioni: decolli dalla base del Lungadige Attiraglio e arrivi all'ospedale di Borgo Trento · oggi " + up + " decolli e " + down + " atterraggi visti", 10, Ui.FAINT));
         for (int i = he == null ? -1 : he.length() - 1, k = 0; i >= 0 && k < 6; i--) {
             JSONObject h = he.optJSONObject(i);
             String kd = h.optString("kind");
             if (!kd.equals("decollo") && !kd.equals("atterraggio")) continue;
             k++;
-            side.addView(Ui.oneLine(Ui.text(a, (kd.equals("decollo") ? "🛫 " : "🛬 ") + hm.format(new java.util.Date(h.optLong("t"))) + " · " + (kd.equals("decollo") ? "decollo" : "rientro")
+            String where = "base".equals(h.optString("at")) ? (kd.equals("decollo") ? "parte dalla base Attiraglio" : "rientra alla base") : "ospedale".equals(h.optString("at")) ? (kd.equals("decollo") ? "riparte da Borgo Trento" : "arriva a Borgo Trento 🏥") : (kd.equals("decollo") ? "decollo" : "atterraggio");
+            side.addView(Ui.oneLine(Ui.text(a, (h.optBoolean("hems") ? "🚑 " : "") + (kd.equals("decollo") ? "🛫 " : "🛬 ") + hm.format(new java.util.Date(h.optLong("t"))) + " · " + where
                     + " · " + typeName(h.optString("type")) + (h.optString("reg").isEmpty() ? "" : " " + h.optString("reg")), 11, Ui.TEXT)));
         }
-        if (up + down == 0) side.addView(Ui.text(a, "Nessun movimento registrato oggi all'ospedale di Borgo Trento.", 11, Ui.FAINT));
+        if (up + down == 0) side.addView(Ui.text(a, "Nessun movimento registrato oggi alla base o a Borgo Trento (servono elicotteri col transponder acceso).", 11, Ui.FAINT));
         side.addView(Ui.space(a, 1, 6));
         side.addView(Ui.bold(a, "🚁 Elicotteri in volo adesso (" + hs.size() + ")", 12, Ui.ACCENT));
         if (hs.isEmpty()) side.addView(Ui.text(a, "Nessuno vicino a Verona. Compaiono qui appena decollano (se hanno il transponder acceso).", 11, Ui.FAINT));

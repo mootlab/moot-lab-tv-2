@@ -609,7 +609,7 @@ export async function utmbApi(env) {
     return list.map((r) => ({ name: r.name, date: r.startDate, place: r.startLocation, slug: r.slug, status: r.raceStatus?.type || r.raceStatus?.name || "", km: r.details?.statsUp?.find?.((x) => /distance/i.test(x.name))?.value || r.details?.distance || null, elev: r.details?.statsUp?.find?.((x) => /elevation/i.test(x.name))?.value || r.details?.elevationGain || null }))
       .filter((r) => r.date && Date.parse(r.date) >= now).sort((a, b) => Date.parse(a.date) - Date.parse(b.date)).slice(0, 200);
   });
-  const news = (await topicItems(env, { name: "UTMB", feeds: UTMB_NEWS }))
+  const news = (await topicItems(env, { name: "UTMB", feeds: UTMB_NEWS, tr: true }))
     .filter((i) => i.source !== "The Singletracks" || /utmb|itra|ultra|trail/i.test(i.title)).slice(0, 25);
   return { at: Date.now(), ranking: ranking || {}, me: me || {}, races: races || [], news, live: "https://live.utmb.world", play: "https://utmb.world/utmb-play" };
 }

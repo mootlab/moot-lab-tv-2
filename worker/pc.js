@@ -1,3 +1,4 @@
+import { airLive } from "./air.js";
 import { vehiclesApi } from "./vehicles.js";
 import { myShifts } from "./myshifts.js";
 import { healthApi } from "./health.js";
@@ -211,6 +212,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
     return new Response(res.body, { status: res.status, headers: { "content-type": "application/json; charset=utf-8" } });
   }
   if (p === "/pc/api/hellas") return json(await hellas(env));
+  if (p === "/pc/api/airlive") return json(await airLive("1"));
   if (p === "/pc/api/veicoli") return json(await vehiclesApi(env, req));
   if (p === "/pc/api/casanuova") return json(await casaNuovaApi(env, req));
   if (p === "/pc/api/viaggi") return json(await tripsApi(env, url.searchParams.get("d")));

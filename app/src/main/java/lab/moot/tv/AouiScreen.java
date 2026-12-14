@@ -88,7 +88,9 @@ public class AouiScreen extends Screen {
             tabs.addView(Ui.chip(a, (k.equals(kind) ? "● " : "") + k, v -> { kind = k; render(); }));
             tabs.addView(Ui.space(a, 8, 1));
         }
+        tabs.addView(Ui.chip(a, "🪪 Il mio lavoro", v -> job()));
         left.addView(tabs);
+        job();
         JSONArray it = last != null ? last.optJSONArray("items") : null;
         if (it == null || it.length() == 0) { left.addView(empty("Nessun atto che ci riguarda in pubblicazione ora")); return; }
         int lv = 0;
@@ -97,10 +99,10 @@ public class AouiScreen extends Screen {
             String k = x.optString("kind");
             if (kind.equals("Delibere") && !k.toLowerCase().startsWith("delib")) continue;
             if (kind.equals("Determine") && !k.toLowerCase().startsWith("determ")) continue;
-            if (x.optInt("lv", 2) != lv) { lv = x.optInt("lv", 2); left.addView(SportViews.section(a, lv == 1 ? "📦 Ci riguarda direttamente" : "💼 Utile come dipendente")); }
+            if (x.optInt("lv", 2) != lv) { lv = x.optInt("lv", 2); left.addView(SportViews.section(a, lv == 1 ? "🟢 Il mio profilo: OTS, magazzino, scorrimenti, mobilità" : "🔵 Contratto, welfare e formazione")); }
             LinearLayout r = Ui.col(a);
             r.setPadding(dp(10), dp(6), dp(10), dp(6));
-            Ui.focusable(r, 10, lv == 1 ? 0xFF16302C : Ui.SURFACE);
+            Ui.focusable(r, 10, lv == 1 ? 0xFF16302C : 0xFF16243A);
             if (first == null) first = r;
             JSONArray tags = x.optJSONArray("tags");
             StringBuilder tg = new StringBuilder();
@@ -114,6 +116,28 @@ public class AouiScreen extends Screen {
             left.addView(Ui.space(a, 1, 4));
         }
     }
+
+    /** 🪪 Il mio lavoro: profilo, conto alla rovescia, contratto (dati dal Worker, non nel codice). */
+    private void job() {
+        JSONObject j = last != null ? last.optJSONObject("job") : null;
+        mid.removeAllViews();
+        if (j == null) { mid.addView(Ui.text(a, "Scegli un atto a sinistra", 12, Ui.FAINT)); return; }
+        mid.addView(Ui.bold(a, "🪪 Il mio lavoro", 17, Ui.ACCENT));
+        mid.addView(Ui.bold(a, j.optString("role"), 14, Ui.TEXT));
+        mid.addView(Ui.text(a, j.optString("area") + " · " + j.optString("where"), 11, Ui.MUTED));
+        int in = j.optInt("startIn");
+        mid.addView(Ui.bold(a, in > 0 ? "⏳ Si comincia tra " + in + " giorni (1/2/2027)" : "✅ In servizio da " + (-in) + " giorni", 15, in > 0 && in <= 14 ? Ui.ORANGE : Ui.GREEN));
+        mid.addView(Ui.text(a, "🕗 " + j.optString("hours"), 12, Ui.TEXT));
+        mid.addView(Ui.lines(Ui.text(a, "📄 " + j.optString("act"), 11, Ui.MUTED), 3));
+        if (!j.optString("stayUntil").isEmpty()) mid.addView(Ui.text(a, "📌 Permanenza minima fino al " + it(j.optString("stayUntil")), 11, Ui.TEXT));
+        if (!j.optString("gradUntil").isEmpty()) mid.addView(Ui.text(a, "📋 Graduatoria valida fino al " + it(j.optString("gradUntil")), 11, Ui.TEXT));
+        mid.addView(Ui.space(a, 1, 6));
+        mid.addView(Ui.lines(Ui.text(a, "📑 " + j.optString("ccnl"), 11, Ui.TEXT), 4));
+        JSONArray f = j.optJSONArray("facts");
+        for (int i = 0; f != null && i < f.length(); i++) mid.addView(Ui.lines(Ui.text(a, "• " + f.optString(i), 11, Ui.MUTED), 3));
+    }
+
+    private static String it(String d) { return d.length() >= 10 ? d.substring(8, 10) + "/" + d.substring(5, 7) + "/" + d.substring(0, 4) : d; }
 
     private void show(JSONObject x) {
         mid.removeAllViews();
