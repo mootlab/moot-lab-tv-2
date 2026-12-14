@@ -4,15 +4,17 @@
 
 const H = 3600e3;
 // [nome, come leggerlo, ore massime senza aggiornamenti, ore in cui ha senso controllare, consiglio]
+// Nota: GitHub fa partire i giri programmati solo 2-3 volte al giorno, anche se sono impostati ogni ora:
+// le soglie per i dati che arrivano da GitHub tengono conto di questo, per non dare falsi allarmi.
 const CHECKS = [
-  ["⌚ Garmin di Cri", (e) => kvAt(e, "garmin_ext"), 3, [8, 23], "di solito si sblocca da solo; se dura, Garmin potrebbe chiedere un codice di verifica"],
-  ["💜 Garmin di Giulia", (e) => kvAt(e, "garmin2_ext"), 3, [8, 23], "se dura, Garmin potrebbe chiederle un codice di verifica via mail"],
+  ["⌚ Garmin di Cri", (e) => kvAt(e, "garmin_ext"), 14, [8, 23], "di solito si sblocca da solo; se dura, Garmin potrebbe chiedere un codice di verifica"],
+  ["💜 Garmin di Giulia", (e) => kvAt(e, "garmin2_ext"), 14, [8, 23], "se dura, Garmin potrebbe chiederle un codice di verifica via mail"],
   ["🏃 Strava", async (e) => ((await e.KV.get("state", "json")) || {}).strava?.at, 2, [0, 24], "potrebbe essere scaduto il collegamento: va ricollegato dal pannello"],
-  ["⚽ Sport e classifiche", (e) => kvAt(e, "sports_ext"), 8, [0, 24], "il giro automatico su GitHub non è partito"],
-  ["📺 Guida TV, prezzi, film", (e) => kvAt(e, "epg_ext"), 30, [0, 24], "il giro automatico su GitHub non è partito"],
+  ["⚽ Sport e classifiche", (e) => kvAt(e, "sports_ext"), 26, [0, 24], "il giro automatico su GitHub non è partito"],
+  ["📺 Guida TV, prezzi, film", (e) => kvAt(e, "epg_ext"), 36, [0, 24], "il giro automatico su GitHub non è partito"],
   ["📰 Notizie di Verona", (e) => kvAt(e, "news:Verona"), 4, [7, 23], "le fonti delle notizie non rispondono"],
   ["💛 Hellas", (e) => kvAt(e, "pc_hellas"), 6, [0, 24], "la fonte dei risultati non risponde"],
-  ["🌲 Sito (WordPress)", (e) => kvAt(e, "wp_ext"), 4, [0, 24], "il giro automatico su GitHub non è partito"],
+  ["🌲 Statistiche del sito (WordPress)", (e) => kvAt(e, "wp_ext"), 26, [0, 24], "il giro automatico su GitHub non è partito (il sito invece lo controllo a parte)"],
 ];
 
 async function kvAt(env, k) {
@@ -45,6 +47,7 @@ export async function guardTick(env, send) {
   await env.KV.put("guard_hour", hourKey, { expirationTtl: 7200 });
   const res = await readAll(env);
   const st = (await env.KV.get("guard_state", "json")) || {};
+  for (const k of Object.keys(st)) if (!CHECKS.some((c) => c[0] === k)) delete st[k]; // nomi vecchi: li tolgo senza avvisi
   const hist = (await env.KV.get("guard_hist", "json")) || {};
   const day = romeISO();
   hist[day] = hist[day] || {};
@@ -71,4 +74,24 @@ export async function statusApi(env) {
   const week = {};
   for (const d of last7) for (const [k, v] of Object.entries(H2[d] || {})) week[k] = (week[k] || 0) + v;
   return { at: Date.now(), checks: res.map(({ name, ageTxt, bad, maxH, hint }) => ({ name, ageTxt, bad, maxH, hint, weekBadH: week[name] || 0 })), days: last7.length, audit: proposals || null };
+}
+
+/** Il Worker fa partire lui i giri di GitHub (GitHub da solo li salta): serve il secret GH_DISPATCH_TOKEN.
+ *  Garmin ogni ora dalle 6 alle 23, sport e statistiche del sito ogni 3 ore. */
+const DISPATCH = [["garmin.yml", 1, [6, 23]], ["sports.yml", 3, [0, 24]], ["wordpress.yml", 3, [0, 24]]];
+export async function dispatchTick(env) {
+  if (!env.GH_DISPATCH_TOKEN) return;
+  const hr = romeHour(), slot = new Date().toISOString().slice(0, 13);
+  if (new Date().getUTCMinutes() < 5) return; // ai :05 di ogni ora
+  for (const [wf, every, [from, to]] of DISPATCH) {
+    if (hr < from || hr >= to || hr % every) continue;
+    const k = "gh_dispatch:" + wf;
+    if ((await env.KV.get(k)) === slot) continue;
+    await env.KV.put(k, slot, { expirationTtl: 7200 });
+    const r = await fetch(`https://api.github.com/repos/mootlab/moot-lab-tv-2/actions/workflows/${wf}/dispatches`, {
+      method: "POST", body: JSON.stringify({ ref: "main" }),
+      headers: { authorization: "Bearer " + env.GH_DISPATCH_TOKEN, accept: "application/vnd.github+json", "user-agent": "MootLab-TV", "content-type": "application/json" },
+    }).catch(() => null);
+    if (!r || r.status !== 204) await env.KV.put("gh_dispatch_err", JSON.stringify({ at: Date.now(), wf, status: r ? r.status : 0 }), { expirationTtl: 86400 });
+  }
 }

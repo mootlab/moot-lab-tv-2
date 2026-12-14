@@ -14,7 +14,7 @@ import { watchTick, igStatus } from "./reminders.js";
 import { casaNuovaApi, tripsApi, scoresApi } from "./extra.js";
 import { studioApi } from "./studio.js";
 import { trainApi, trainWeekly } from "./training.js";
-import { guardTick, statusApi } from "./guard.js";
+import { guardTick, statusApi, dispatchTick } from "./guard.js";
 import { gearApi, speedApi, wifiApi, fairsApi, racesApi } from "./extra2.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
@@ -836,6 +836,7 @@ async function run(env, all) {
   await nightDigest(env).catch((e) => console.log("notte", e));
   await trainWeekly(env, tgSend).catch((e) => console.log("settimana allenamento", e));
   await guardTick(env, tgSend).catch((e) => console.log("guardiano", e));
+  await dispatchTick(env).catch((e) => console.log("giri GitHub", e));
   await urgentAlerts(env, tgSend, { meteo: alerts, meteoT: () => alerts("Toscana"), giulia: tgGiulia, urgent: tgUrgent, urgentG: tgUrgentGiulia }).catch((e) => console.log("urgenti", e));
   await alboTick(env, tgSend).catch((e) => console.log("albo", e));
   await siteWeekly(env, tgSend).catch((e) => console.log("settimana sito", e));
