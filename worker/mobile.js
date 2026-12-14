@@ -351,6 +351,22 @@ export async function telegramUpdate(env, upd, deps = {}) {
     const t2 = txt.toLowerCase().replace(/^\//, "");
     if (/^stop/.test(t2)) { await env.KV.put("brief_g_off", "1"); await tg(env, "Ok, buongiorno sospeso. Scrivi <b>via</b> per riattivarlo.", false, String(m.chat.id)); return; }
     if (/^(via|start)/.test(t2)) { await env.KV.delete("brief_g_off"); await tg(env, "💜 Buongiorno riattivato: alle 7:10.", false, String(m.chat.id)); return; }
+    // diario di Giulia: "cena 20:30", "reflusso" / "niente reflusso" (riferito alla notte appena passata)
+    const dm = t2.match(/cena\s*(?:alle\s*)?(\d{1,2})(?:[:.,](\d{2}))?/);
+    const rf = /reflusso|bruciore|acidit/.test(t2) ? !/(niente|nessun|no|senza)\s+(reflusso|bruciore|acidit)/.test(t2) : null;
+    if (dm || rf != null) {
+      const D = (await env.KV.get("diary_g", "json")) || {};
+      const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Rome" }));
+      const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const dinnerDay = iso(new Date(now.getTime() + 864e5)); // la cena di stasera pesa sulla notte che finisce domani mattina
+      const nightDay = now.getHours() < 14 ? iso(now) : iso(new Date(now.getTime() + 864e5));
+      if (dm) D[dinnerDay] = { ...(D[dinnerDay] || {}), dinner: String(dm[1]).padStart(2, "0") + ":" + (dm[2] || "00") };
+      if (rf != null) D[nightDay] = { ...(D[nightDay] || {}), reflux: rf };
+      const keys = Object.keys(D).sort().slice(-90), D2 = {}; for (const k of keys) D2[k] = D[k];
+      await env.KV.put("diary_g", JSON.stringify(D2));
+      await tg(env, (dm ? `🍽 Segnato: cena alle <b>${D[dinnerDay].dinner}</b>. ` : "") + (rf === true ? "🫖 Segnato: notte con reflusso. Mi dispiace 💜 Tra qualche giorno ti dico cosa sembra aiutarti." : rf === false ? "🌙 Segnato: notte senza reflusso. Bene!" : "") + "\n<i>Lo trovi nella tua pagina salute.</i>", false, String(m.chat.id));
+      return;
+    }
     if (deps.giulia) { const b = await deps.giulia(); if (b) await tg(env, b, false, String(m.chat.id)); }
     return;
   }

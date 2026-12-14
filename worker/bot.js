@@ -288,7 +288,7 @@ export async function giuliaBriefing(env, deps = {}) {
   const sec = (t) => t && out.push("", t);
   // turno
   const sh = (cal.shifts || {}).days || {};
-  sec(`👩‍⚕️ <b>Il tuo turno</b>: oggi <b>${h(sh[today] || "–")}</b> · domani <b>${h(sh[tom] || "–")}</b>`);
+  if (sh[today] || sh[tom]) sec(`👩‍⚕️ <b>Il tuo turno</b>: oggi <b>${h(sh[today] || "–")}</b> · domani <b>${h(sh[tom] || "–")}</b>`);
   // meteo, allerte, aria, pollini
   if (w && w.temperature_2m_min) {
     const tmin = Math.round(w.temperature_2m_min[0]), tmax = Math.round(w.temperature_2m_max[0]);
@@ -301,7 +301,10 @@ export async function giuliaBriefing(env, deps = {}) {
   if (air) {
     const [ic, word] = AQI(air.aqi);
     const pol = Object.entries(air.pollen).filter(([k, v]) => v >= 10 && /Graminacee|Olivo/.test(k));
-    sec(`${ic} <b>Aria ${word}</b>` + (pol.length ? `\n🌾 <b>Pollini</b>: ${pol.map(([k, v]) => `${k} <b>${v >= 50 ? "🔴 alti" : "🟠 medi"}</b>`).join(" · ")}` : ""));
+    // solo se c'è qualcosa da sapere: aria non buona o pollini di graminacee/olivo
+    const airTxt = air.aqi > 60 ? `${ic} <b>Aria ${word}</b>: meglio finestre chiuse nelle ore di punta` : "";
+    const polTxt = pol.length ? `🌾 <b>Pollini</b>: ${pol.map(([k, v]) => `${k} <b>${v >= 50 ? "🔴 alti" : "🟠 medi"}</b>`).join(" · ")}` : "";
+    sec([airTxt, polTxt].filter(Boolean).join("\n"));
   }
   void al;
   // Edo
@@ -312,12 +315,19 @@ export async function giuliaBriefing(env, deps = {}) {
     const soon = S.upcoming.filter((u) => u.closed && u.from > today && u.from <= isoAdd(today, 7));
     for (const u of soon) out.push(`🏖 Scuola chiusa ${nice(u.from)}${u.to !== u.from ? " → " + nice(u.to) : ""}: ${h(u.name)}`);
   }
+  // 🌙 la notte e un consiglio tranquillo (dal suo orologio)
+  const GH = await healthApi(env, "giulia").catch(() => null);
+  if (GH && !GH.empty && GH.night && GH.night.date === today) {
+    const n = GH.night, hh = n.hours != null ? `${Math.floor(n.hours)}h${String(Math.round((n.hours % 1) * 60)).padStart(2, "0")}` : "";
+    sec(`🌙 <b>Stanotte</b>: ${hh}${n.awake != null ? ` · ${n.awake === 0 ? "nessun risveglio" : n.awake === 1 ? "1 risveglio" : n.awake + " risvegli"}` : ""}\n${h(n.tip || "")}\n${h(GH.verdict.title)}: ${h(GH.verdict.text)}` +
+      (p.wd === 1 || p.wd === 4 ? `\n<i>💬 Puoi scrivermi «cena 20:30» la sera e «reflusso» o «niente reflusso» la mattina: dopo qualche settimana ti dico cosa ti aiuta.</i>` : ""));
+  }
   // calendario e conti alla rovescia
   const ev = [];
   for (const e of (cal.events || []).filter((e) => e.date === today)) ev.push(`📅 <b>Oggi</b>: ${h(e.title)}`);
   for (const b of (cal.birthdays || []).filter((b) => b.md === today.slice(5))) ev.push(`🎂 <b>Oggi ${h(b.name)}</b>`);
   for (let i = 1; i <= 7; i++) { const d = isoAdd(today, i); for (const e of (cal.events || []).filter((e) => e.date === d)) ev.push(`📅 ${short(d)} ${h(e.title)} <i>(tra ${i} ${i === 1 ? "giorno" : "giorni"})</i>`); for (const b of (cal.birthdays || []).filter((b) => b.md === d.slice(5))) ev.push(`🎂 ${short(d)} ${h(b.name)}`); }
-  for (const [fmd, name] of FIXED) { let iso = p.y + "-" + fmd; if (iso < today) iso = (p.y + 1) + "-" + fmd; const d = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5); if (d <= 14) ev.push(`${name}: ${d ? "<b>-" + d + "</b> giorni" : "<b>oggi!</b>"}`); }
+  for (const [fmd, name] of FIXED) { let iso = p.y + "-" + fmd; if (iso < today) iso = (p.y + 1) + "-" + fmd; const d = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5); if (d <= 14) ev.push(`${name} ${d ? "tra <b>" + d + "</b> giorni" : "<b>oggi!</b>"}`); }
   if (ev.length) sec("<b>📅 In arrivo</b>\n" + ev.join("\n"));
   // strade chiuse e eventi (oggi e domani) sul percorso casa → Santa Giuliana
   const recent = (n, hrs) => ((n && n.items) || []).filter((x) => !x.time || Date.now() - x.time < hrs * 3600e3);

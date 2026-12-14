@@ -183,8 +183,10 @@ export async function healthApi(env, who = "cri") {
   // stile di vita (flag nel database): lavoro sedentario, fumo, reflusso, ferro basso
   if (prefs.sedentary) T("🪑", "Lavoro da seduti", `Media ${N0(act.steps7)} passi al giorno. Ogni ora alzati 3-5 minuti (anche per una telefonata in piedi), una camminata di 15-20 minuti in pausa pranzo, e 2 volte a settimana un'attività dolce: camminata veloce, nuoto o acquagym. Bastano 150 minuti a settimana per stare meglio.`, ["iss", "who"]);
   if (prefs.smoke) T("🚭", "Sigarette", "Anche 4-5 sigarette al giorno alzano battiti a riposo e abbassano l'HRV e la qualità del sonno, e peggiorano il reflusso. Ridurre a poco a poco funziona meglio se c'è un aiuto: il Telefono Verde contro il Fumo dell'Istituto Superiore di Sanità è gratuito (800 554 088) e il medico di base può indicare il centro antifumo più vicino. Qui vedrai i valori migliorare giorno dopo giorno.", ["salute"]);
-  if (prefs.reflux) T("🫖", "Reflusso", "Cena leggera e almeno 3 ore prima di andare a letto, porzioni piccole, meno fritti, cibi grassi, cioccolato, caffè e bibite gassate la sera; testata del letto un po' rialzata. Il fumo lo peggiora. Se i sintomi sono forti o frequenti, sentire il medico.", ["nhsReflux"]);
-  if (prefs.ironLow) T("🥩", "Ferro", "Cibi ricchi di ferro: carne rossa e bianca, pesce, legumi (lenticchie, ceci), verdure a foglia verde, insieme a frutta con vitamina C (agrumi, kiwi) che ne aiuta l'assorbimento. Tè e caffè lontano dai pasti. Integratori solo se li prescrive il medico, che controlla gli esami.", ["nhsIron"]);
+  if (prefs.reflux) T("🫖", "Reflusso la sera", "Se arriva anche aspettando 3 ore dopo cena: porzioni piccole e cena leggera (meno grassi, fritti, pomodoro, cioccolato, menta, caffè e bibite gassate la sera), una passeggiata di 10-15 minuti dopo cena, niente vestiti stretti in vita, dormire sul fianco sinistro con la testata del letto rialzata di 15-20 cm (meglio un cuneo sotto il materasso che tanti cuscini). Il fumo lo peggiora molto. Se succede spesso nonostante tutto, parlane col medico: può proporre una terapia o altri esami.", ["nhsReflux"]);
+  if (!me) T("🧘", "Stress e respiro", "Nei momenti di ansia: 5 minuti di respiro lento (inspira 4 secondi, espira 6) abbassano il battito e lo stress che vedi sull'orologio. Funziona anche la sera prima di dormire. Il movimento regolare (camminata, nuoto, acquagym) è uno dei modi migliori per gestire l'ansia.", ["who"]);
+  if (!me) T("🏊", "Movimento che fa bene", "Non serve diventare sportivi: 2 volte a settimana nuoto o acquagym (leggeri sullo stomaco e ottimi contro lo stress) e ogni giorno una camminata, meglio dopo cena. Ogni settimana guardiamo insieme i passi e i minuti attivi che salgono.", ["who"]);
+  if (prefs.ironLow) T("🥩", "Ferro", "Cibi ricchi di ferro: carne rossa e bianca, pesce, legumi (lenticchie, ceci), verdure a foglia verde, insieme a frutta con vitamina C (agrumi, kiwi) che ne aiuta l'assorbimento. Tè e caffè lontano dai pasti. Le riserve basse possono dare stanchezza: chiedi al medico se serve un integratore e quando ricontrollare gli esami.", ["nhsIron"]);
   if (!tips.length) T("✅", "Tutto in equilibrio", "Sonno, battiti, HRV e attività sono nei tuoi valori. Continua così.", ["garminHrv", "who"]);
 
   // punteggio salute del giorno (0-100): HRV 30, battiti 20, sonno 25, stress 15, movimento 10
@@ -296,7 +298,39 @@ export async function healthApi(env, who = "cri") {
   const form = hrv.avg7 && hrv.low && hrv.avg7 < hrv.low && act.acwr > 1.3 ? "Sovraccarico: troppo carico per il recupero di adesso" : act.weekMin < 75 ? "Poco allenato in questo periodo" : act.acwr && act.acwr > 1.5 ? "In crescita troppo rapida" : "In equilibrio";
 
   if (!me && prefs.reflux) plan.push({ icon: "🫖", k: "Cena", v: `leggera ed entro le ${hm((minOf(bedTarget) ?? 23 * 60) - 3 * 60)} (3 ore prima di dormire) per il reflusso` });
-  return { at: G.at, who, name: me ? "Cri" : prefs.name || "Giulia", today, profile: P, verdict, form, hrv, rhr, sleep, stress, act, weight, recovery, tips, score, report, context, plan, food, water, metrics, history,
+  // 🌙 la notte: risvegli, battito, ora di letto e (se c'è) il diario di cena e reflusso
+  const diary = me ? {} : (await env.KV.get("diary_g", "json")) || {};
+  const nights = D.filter((x) => x.sleepSec).slice(-21);
+  const NL = nights[nights.length - 1] || {};
+  const bedMin = (b) => { const m = minOf(b); return m == null ? null : m < 12 * 60 ? m + 24 * 60 : m; };
+  const earlyWakes = (x) => (x.wakes || []).filter(([t]) => { const b = bedMin(x.bed), w = bedMin(t); return b != null && w != null && w - b <= 180; }).length;
+  const nightInfo = nights.length ? {
+    date: NL.date, bed: NL.bed, wake: NL.wake, hours: NL.sleepSec ? r1(NL.sleepSec / 3600) : null, awake: Math.max(NL.awakeCount || 0, (NL.wakes || []).length), wakes: NL.wakes || [],
+    hrAvg: NL.nightHrAvg, hrPeak: NL.nightHrPeak, hrPeakAt: NL.nightHrPeakAt, early: earlyWakes(NL),
+    avgWakes14: r1(avg(nights.slice(-14).map((x) => Math.max(x.awakeCount || 0, (x.wakes || []).length)))),
+    avgHours14: r1(avg(nights.slice(-14).map((x) => x.sleepSec / 3600))),
+    bedAvg14: (() => { const v = nights.slice(-14).map((x) => bedMin(x.bed)).filter((x) => x != null); if (!v.length) return null; const m = Math.round(avg(v)) % (24 * 60); return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); })(),
+    list: nights.slice(-14).map((x) => ({ date: x.date, h: x.sleepSec ? r1(x.sleepSec / 3600) : null, awake: Math.max(x.awakeCount || 0, (x.wakes || []).length), early: earlyWakes(x), bed: x.bed, peak: x.nightHrPeak, reflux: (diary[x.date] || {}).reflux ?? null, dinner: (diary[x.date] || {}).dinner || null })),
+  } : null;
+  if (nightInfo && !me) {
+    // cosa dice il diario: notti con reflusso contro notti tranquille
+    const withD = nightInfo.list.filter((x) => x.reflux != null);
+    if (withD.length >= 4) {
+      const r = withD.filter((x) => x.reflux), ok = withD.filter((x) => !x.reflux);
+      const gap = (x) => { const dm = minOf(x.dinner), bm = bedMin(x.bed); return dm != null && bm != null ? bm - dm : null; };
+      const g1 = avg(r.map(gap).filter((x) => x != null)), g0 = avg(ok.map(gap).filter((x) => x != null));
+      nightInfo.diary = { nights: withD.length, reflux: r.length, wakesReflux: r1(avg(r.map((x) => x.awake))), wakesOk: r1(avg(ok.map((x) => x.awake))),
+        text: r.length && ok.length && g1 != null && g0 != null ? (g0 - g1 >= 30 ? `Nelle notti senza reflusso tra cena e letto sono passati in media ${Math.round(g0 - g1)} minuti in più: cenare un po' prima sembra aiutarti.` : "Per ora l'orario della cena non fa una grande differenza: vediamo con qualche settimana in più di diario.") : "" };
+    }
+    nightInfo.tip = nightInfo.early >= 2 ? "Stanotte ti sei svegliata un paio di volte nelle prime ore dopo esserti coricata: è il momento tipico del reflusso. Prova cena più leggera, fianco sinistro e testata un po' rialzata." : nightInfo.awake <= 2 ? "Notte tranquilla 🌙" : "Qualche risveglio: capita. Guardiamo come va nei prossimi giorni.";
+  }
+  if (!me) {
+    // tono tranquillo per Giulia: niente rossi allarmanti
+    if (verdict.level === "bad") { verdict.title = "🌙 Giornata da prendere con calma"; verdict.text = "Il corpo oggi è un po' stanco: una passeggiata tranquilla, acqua e a letto un po' prima. Domani va meglio."; }
+    else if (verdict.level === "warn") { verdict.title = "🌤 Giornata normale"; verdict.text = "Va tutto bene: una camminata di 20-30 minuti ti farà bene, anche dopo cena."; }
+    else { verdict.title = "🌞 Stai bene oggi"; verdict.text = "Hai recuperato bene: oggi è perfetto per muoverti un po' di più, per esempio nuoto o acquagym."; }
+  }
+  return { at: G.at, who, name: me ? "Cri" : prefs.name || "Giulia", today, profile: P, night: nightInfo, verdict, form, hrv, rhr, sleep, stress, act, weight, recovery, tips, score, report, context, plan, food, water, metrics, history,
     series: D.slice(-90).map((x) => ({ d: x.date, hrv: x.hrv, lo: x.hrvLow, hi: x.hrvHigh, rhr: x.rhr, min: x.hrMin, max: x.hrMax, sleep: x.sleepSec ? r1(x.sleepSec / 3600) : null, deep: x.deep ? r1(x.deep / 3600) : null, rem: x.rem ? r1(x.rem / 3600) : null, light: x.light ? r1(x.light / 3600) : null, score: x.sleepScore, stress: x.stress, bb: x.bbHigh, steps: x.steps, bed: x.bed, wake: x.wake, spo2: x.spo2, resp: x.sleepResp, ready: x.ready })),
     activities: A.slice(-40).reverse().map((a) => ({ ...a, typeIt: typeIt(a.type) })), sources: [...Object.values(SRC), ...((rec && rec.src) || [])] };
 }

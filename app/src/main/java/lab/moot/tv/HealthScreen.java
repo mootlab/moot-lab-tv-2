@@ -218,6 +218,22 @@ public class HealthScreen extends Screen {
         left.addView(sp);
         left.addView(Ui.space(a, 1, 10));
 
+        // 🌙 la notte: risvegli, battito, ora di letto e (per Giulia) il diario
+        JSONObject n = h.optJSONObject("night");
+        if (n != null) {
+            LinearLayout np = Ui.panel(a);
+            np.addView(Ui.bold(a, "🌙 La notte", 16, Ui.ACCENT));
+            int aw = n.optInt("awake");
+            np.addView(Ui.text(a, (n.isNull("hours") ? "" : String.valueOf(n.optDouble("hours")).replace(".", ",") + " ore · ") + (aw == 0 ? "nessun risveglio" : aw == 1 ? "1 risveglio" : aw + " risvegli")
+                + (n.optInt("early") > 0 ? " (" + n.optInt("early") + " nelle prime 3 ore)" : "") + " · a letto " + n.optString("bed", "–") + " → " + n.optString("wake", "–"), 14, Ui.TEXT));
+            if (n.has("hrPeak")) np.addView(Ui.text(a, "Battito in media " + n.optInt("hrAvg") + " · picco " + n.optInt("hrPeak") + " alle " + n.optString("hrPeakAt"), 12, Ui.MUTED));
+            if (!n.optString("tip").isEmpty()) np.addView(Ui.lines(Ui.text(a, n.optString("tip"), 13, Ui.TEXT), 3));
+            JSONObject dia = n.optJSONObject("diary");
+            if (dia != null && !dia.optString("text").isEmpty()) np.addView(Ui.lines(Ui.text(a, "📓 " + dia.optString("text"), 12, Ui.ACCENT), 3));
+            left.addView(np);
+            left.addView(Ui.space(a, 1, 10));
+        }
+
         JSONObject rec = h.optJSONObject("recovery");
         if (rec != null) {
             LinearLayout r = Ui.panel(a);
