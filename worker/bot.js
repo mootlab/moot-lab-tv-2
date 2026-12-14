@@ -356,6 +356,9 @@ export async function giuliaBriefing(env, deps = {}) {
     sec(`💛💙 <b>${+ora.slice(0, 2) >= 18 ? "Stasera" : "Oggi"} alle ${ora} Verona – ${h(nx.away.name)}</b> al Bentegodi: Cri è allo stadio ⚽`);
   }
   // farmacia di turno più vicina (37132)
+  // 📺 solo MasterChef in prima serata su Sky Uno (niente repliche, niente altri programmi)
+  const tvG = (await tonightTv(env).catch(() => [])).filter((x) => /masterchef/i.test(x.label));
+  if (tvG.length) sec(`📺 <b>Stasera alle ${h(tvG[0].time)} su Sky Uno c'è MasterChef</b> 👨‍🍳`);
   if (deps.pharmacies) { const ph = await deps.pharmacies(45.428, 11.053).catch(() => null); const f = ph && (ph.duty || [])[0]; if (f) sec(`💊 <b>Farmacia di turno più vicina</b>: ${h(f.name)}, ${h(f.address)} (${String(f.km.toFixed(1)).replace(".", ",")} km)${f.phone ? " · " + h(f.phone) : ""}`); }
   // sito di Cri
   const yd = isoAdd(today, -1), v = vis && vis.days && vis.days[yd];

@@ -28,6 +28,7 @@ export async function tonightTv(env) {
       if (iso(d) !== today) continue;
       const mins = d.getHours() * 60 + d.getMinutes();
       if (mins < 20 * 60 + 30 || mins > 22 * 60 + 30) continue;
+      if (/replica|\(r\)|best of|il meglio|speciale/i.test((p[2] || "") + " " + (p[4] || ""))) continue; // solo puntate nuove
       const w = watch.find((x) => new RegExp(x.q, "i").test(p[2] || ""));
       if (w && !out.some((o) => o.label === w.label)) out.push({ label: w.label, time: hm(start), ch: ch.name });
     }
