@@ -28,20 +28,24 @@ function km(a, b, c, d) {
   return 2 * R * Math.asin(Math.sqrt(x));
 }
 
-/** Terremoto "forte per noi": M≥3 entro 30 km, M≥4 entro 100 km, M≥5.5 entro 300 km (si sente a Verona). */
-async function quakes(env, send) {
+const STRENGTH = (m) => m < 3 ? "lieve, di solito non si sente" : m < 4 ? "leggero: avvertito da chi è vicino, nessun danno" : m < 5 ? "moderato: avvertito da molti, possono cadere oggetti" : m < 6 ? "forte: possibili danni agli edifici vicino all'epicentro" : "molto forte: possibili danni gravi";
+const PLACES = [{ name: "Verona", ...VR }, { name: "Villa Basilica (LU)", lat: 43.927, lon: 10.661 }];
+/** Terremoto "forte per noi" vicino a Verona o a Villa Basilica: M≥3 entro 30 km, M≥4 entro 100 km, M≥5.5 entro 300 km. Avviso Cri e Giulia. */
+async function quakes(env, send, sendG) {
   const st = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 19);
-  const r = await fetch(`https://webservices.ingv.it/fdsnws/event/1/query?lat=${VR.lat}&lon=${VR.lon}&maxradiuskm=300&starttime=${st}&minmag=3.0&format=geojson&orderby=time&limit=20`);
-  if (!r.ok) return;
-  const j = await r.json().catch(() => ({}));
-  for (const f of j.features || []) {
-    const p = f.properties || {}, [lon, lat, depth] = f.geometry?.coordinates || [];
-    const m = +p.mag, d = km(VR.lat, VR.lon, lat, lon);
-    if (!((m >= 3 && d <= 30) || (m >= 4 && d <= 100) || (m >= 5.5 && d <= 300))) continue;
-    const t = new Date(p.time).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
-    const felt = m >= 4 && d <= 60 ? "\nProbabilmente avvertito bene in città." : m >= 3 ? "\nPotrebbe essere stato avvertito." : "";
-    await once(env, "q:" + (p.eventId || f.id), 72, () => send(env,
-      `🌍 <b>Terremoto M ${m.toFixed(1)}</b> alle ${t}\n${h(p.place || "")}\n${Math.round(d)} km da Verona · profondità ${Math.round(depth || 0)} km${felt}\nhttps://terremoti.ingv.it/event/${h(p.eventId || "")}`));
+  for (const P of PLACES) {
+    const r = await fetch(`https://webservices.ingv.it/fdsnws/event/1/query?lat=${P.lat}&lon=${P.lon}&maxradiuskm=300&starttime=${st}&minmag=3.0&format=geojson&orderby=time&limit=20`);
+    if (!r.ok) continue;
+    const j = await r.json().catch(() => ({}));
+    for (const f of j.features || []) {
+      const p = f.properties || {}, [lon, lat, depth] = f.geometry?.coordinates || [];
+      const m = +p.mag, d = km(P.lat, P.lon, lat, lon);
+      if (!((m >= 3 && d <= 30) || (m >= 4 && d <= 100) || (m >= 5.5 && d <= 300))) continue;
+      const t = new Date(p.time).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+      const felt = m >= 4 && d <= 60 ? `\nProbabilmente avvertito bene a ${P.name.replace(/ \(.*/, "")}.` : m >= 3 ? "\nPotrebbe essere stato avvertito." : "";
+      const msg = `🌍 <b>Terremoto M ${m.toFixed(1)}</b> alle ${t}\n${h(p.place || "")}\n<b>${Math.round(d)} km da ${P.name}</b> · profondità ${Math.round(depth || 0)} km\nIntensità: <b>${STRENGTH(m)}</b>${felt}\nhttps://terremoti.ingv.it/event/${h(p.eventId || "")}`;
+      await once(env, "q:" + (p.eventId || f.id), 72, async () => { await send(env, msg); if (sendG) await sendG(env, msg); });
+    }
   }
 }
 
@@ -112,7 +116,7 @@ async function cyber(env, send) {
 
 /** Dal cron ogni 5 minuti. */
 export async function urgentAlerts(env, send, deps = {}) {
-  for (const [name, fn] of [["terremoti", () => quakes(env, send)], ["meteo", () => weather(env, send, deps.meteo)], ["grandine", () => hail(env, send)], ["cyber", () => cyber(env, send)]]) {
+  for (const [name, fn] of [["terremoti", () => quakes(env, send, deps.giulia)], ["meteo", () => weather(env, send, deps.meteo)], ["grandine", () => hail(env, send)], ["cyber", () => cyber(env, send)]]) {
     await fn().catch((e) => console.log("urgenti " + name, e));
   }
 }

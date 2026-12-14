@@ -2,12 +2,14 @@ name: Salute (Garmin Connect)
 
 on:
   schedule:
-    # ora italiana: 6:47, 8:42, 13:42, 20:37, 22:47 (mattina dopo il risveglio e sera)
-    - cron: "47 5 * * *"
-    - cron: "42 7 * * *"
-    - cron: "42 12 * * *"
-    - cron: "37 19 * * *"
-    - cron: "47 21 * * *"
+    # ora italiana (inverno, UTC+1): 7:02, 12:02, 15:02, 17:02, 19:02, 21:02, 22:32
+    - cron: "2 6 * * *"
+    - cron: "2 11 * * *"
+    - cron: "2 14 * * *"
+    - cron: "2 16 * * *"
+    - cron: "2 18 * * *"
+    - cron: "2 20 * * *"
+    - cron: "32 21 * * *"
   workflow_dispatch:
 
 concurrency: garmin
@@ -19,6 +21,8 @@ jobs:
       APP_KEY: ${{ secrets.APP_KEY }}
       GARMIN_EMAIL: ${{ secrets.GARMIN_EMAIL }}
       GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
+      GARMIN_EMAIL_2: ${{ secrets.GARMIN_EMAIL_2 }}
+      GARMIN_PASSWORD_2: ${{ secrets.GARMIN_PASSWORD_2 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,6 +32,12 @@ jobs:
         if: env.GARMIN_EMAIL != '' && env.APP_KEY != ''
         run: |
           pip install -q garminconnect > /dev/null 2>&1
-          python3 scripts/garmin.py garmin.json
+          python3 scripts/garmin.py garmin.json || true
           if [ -s garmin.json ]; then python3 scripts/d1_put.py garmin_ext garmin.json; fi
           rm -f garmin.json
+      - name: Dati di salute di Giulia (solo conteggi nei log)
+        if: env.GARMIN_EMAIL_2 != '' && env.APP_KEY != ''
+        run: |
+          GARMIN_EMAIL="$GARMIN_EMAIL_2" GARMIN_PASSWORD="$GARMIN_PASSWORD_2" GARMIN_KEY=garmin2_ext python3 scripts/garmin.py garmin2.json || true
+          if [ -s garmin2.json ]; then python3 scripts/d1_put.py garmin2_ext garmin2.json; fi
+          rm -f garmin2.json

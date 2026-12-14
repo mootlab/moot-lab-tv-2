@@ -2,7 +2,7 @@ import { connect } from "cloudflare:sockets";
 import { kitchenApi, wineApi } from "./life.js";
 import { airWatch, airLog } from "./air.js";
 import { cityApi, trainsApi, wasteReminder } from "./city.js";
-import { morningBriefing, reminderTick, siteWeekly } from "./bot.js";
+import { morningBriefing, reminderTick, siteWeekly, giuliaTick, giuliaBriefing } from "./bot.js";
 import { getSchool, schoolSummary } from "./school.js";
 import { healthApi } from "./health.js";
 import { myShifts } from "./myshifts.js";
@@ -12,7 +12,7 @@ import { pcHandle, pcWarm } from "./pc.js";
 import { alboTick } from "./aovr.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
-import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend } from "./mobile.js";
+import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia } from "./mobile.js";
 /**
  * MOOT LAB TV — Worker Cloudflare (piano gratuito)
  *
@@ -149,13 +149,13 @@ const worker = {
     // ---- dati calcolati da GitHub (classifiche F1/MotoGP, velocità del sito): li salva il backend su D1
     // GitHub rilegge lo storico Garmin per aggiungere solo gli ultimi giorni (dati privati: solo con la chiave, mai nella versione genitori)
     if (url.pathname === "/api/ext" && req.method === "GET") {
-      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY || url.searchParams.get("name") !== "garmin_ext") return json({ error: "unauthorized" }, 401);
-      return json((await env.KV.get("garmin_ext", "json")) || {});
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY || !["garmin_ext", "garmin2_ext"].includes(url.searchParams.get("name"))) return json({ error: "unauthorized" }, 401);
+      return json((await env.KV.get(url.searchParams.get("name"), "json")) || {});
     }
     // salute per la TV (solo la nostra)
     if (url.pathname === "/api/health") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
-      const H = await healthApi(env);
+      const H = await healthApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri");
       if (H.series) H.series = H.series.slice(-30);
       for (const k in H.metrics || {}) H.metrics[k].series = H.metrics[k].series.slice(-30);
       if (H.history) { delete H.history.running; H.history.sleep.series = []; H.history.rhr.series = []; }
@@ -164,7 +164,7 @@ const worker = {
     if (url.pathname === "/api/ext" && req.method === "POST") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
       const name = url.searchParams.get("name") || "";
-      if (!["sports_ext", "speed_ext", "epg_ext", "topsites_ext", "prices_ext", "fun_ext", "esports_ext", "wp_ext", "seriec_ext", "cyber_ext", "utmbme_ext", "apkver_ext", "backup_ext", "garmin_ext"].includes(name)) return json({ error: "nome non valido" }, 400);
+      if (!["sports_ext", "speed_ext", "epg_ext", "topsites_ext", "prices_ext", "fun_ext", "esports_ext", "wp_ext", "seriec_ext", "cyber_ext", "utmbme_ext", "apkver_ext", "backup_ext", "garmin_ext", "garmin2_ext"].includes(name)) return json({ error: "nome non valido" }, 400);
       const body = await req.text();
       try { JSON.parse(body); } catch (e) { return json({ error: "JSON non valido" }, 400); }
       let save = body;
@@ -349,7 +349,7 @@ const worker = {
     if (url.pathname.startsWith("/tg/") && req.method === "POST") {
       if (!(await isHook(env, url.pathname, req.headers.get("x-telegram-bot-api-secret-token")))) return new Response("no", { status: 404 });
       const upd = await req.json().catch(() => null);
-      ctx.waitUntil(telegramUpdate(env, upd, { pharmacies: (lat, lon) => pharmacies(env, lat, lon) }).catch((e) => console.log("tg", e)));
+      ctx.waitUntil(telegramUpdate(env, upd, { pharmacies: (lat, lon) => pharmacies(env, lat, lon), giulia: () => giuliaBriefing(env, { pharmacies: (lat, lon) => pharmacies(env, lat, lon) }) }).catch((e) => console.log("tg", e)));
       return new Response("ok");
     }
     if (url.pathname === "/api/read" || url.pathname.startsWith("/api/push/")) {
@@ -800,12 +800,13 @@ async function run(env, all) {
   await newsAlerts(env, state).catch((e) => console.log("avvisi", e));
   await ensureWebhook(env).catch((e) => console.log("webhook", e));
   await statusAlerts(env).catch((e) => console.log("stato", e));
-  await urgentAlerts(env, tgSend, { meteo: alerts }).catch((e) => console.log("urgenti", e));
+  await urgentAlerts(env, tgSend, { meteo: alerts, giulia: tgGiulia }).catch((e) => console.log("urgenti", e));
   await alboTick(env, tgSend).catch((e) => console.log("albo", e));
   await siteWeekly(env, tgSend).catch((e) => console.log("settimana sito", e));
   await pcWarm(env).catch((e) => console.log("pc", e));
   await wasteReminder(env, tgSend).catch((e) => console.log("rifiuti", e));
   await morningBriefing(env, tgSend).catch((e) => console.log("buongiorno", e));
+  await giuliaTick(env, tgGiulia, { pharmacies: (lat, lon) => pharmacies(env, lat, lon) }).catch((e) => console.log("buongiorno giulia", e));
   state.updatedAt = Date.now();
   await env.KV.put("state", JSON.stringify(state));
   return state;

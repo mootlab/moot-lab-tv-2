@@ -232,6 +232,8 @@ export async function tgInfo(env) {
 }
 
 export async function tgSend(env, text) { return tg(env, text); }
+/** Messaggio a Giulia (se ha collegato il bot). */
+export async function tgGiulia(env, text) { const c = await env.KV.get("tg_chat_g"); if (c) return tg(env, text, false, c); }
 
 async function tg(env, text, preview = false, chat, markup) {
   chat = chat || await tgChat(env);
@@ -307,6 +309,22 @@ export async function telegramUpdate(env, upd, deps = {}) {
     await env.KV.put("tg_chat", String(m.chat.id));
     await env.KV.delete("tg_fail").catch(() => {});
     await tg(env, "✅ Collegato! Ti avviso qui solo per le cose urgenti: sito offline o meno sicuro, terremoti forti vicino a Verona, allerte meteo gravi, grandine sulle zone di casa. Più il punto della giornata alle 6:30.\nScrivi /aiuto per tutti i comandi (turni di Giulia compresi).", false, String(m.chat.id));
+    return;
+  }
+  // Giulia: si collega con il link che Cri genera con /giulia (codice monouso, 48 ore)
+  const gcode = await env.KV.get("tg_gcode");
+  if (/^\/start\s+g/.test(txt) && gcode && txt.split(/\s+/)[1] === "g" + gcode) {
+    await env.KV.put("tg_chat_g", String(m.chat.id));
+    await env.KV.delete("tg_gcode");
+    await tg(env, "💜 Ciao Giulia! Da domani alle <b>7:10</b> ti arriva il buongiorno: meteo e allerte, pollini, il tuo turno, il menù di Edo, strade chiuse verso il lavoro, farmacia di turno e le cose del giorno.\nScrivi <b>buongiorno</b> quando vuoi rivederlo, <b>stop</b> per sospenderlo.", false, String(m.chat.id));
+    await tg(env, "✅ Giulia ha collegato il bot: da domani riceve il suo buongiorno alle 7:10.");
+    return;
+  }
+  if (String(m.chat.id) === String(await env.KV.get("tg_chat_g"))) {
+    const t2 = txt.toLowerCase().replace(/^\//, "");
+    if (/^stop/.test(t2)) { await env.KV.put("brief_g_off", "1"); await tg(env, "Ok, buongiorno sospeso. Scrivi <b>via</b> per riattivarlo.", false, String(m.chat.id)); return; }
+    if (/^(via|start)/.test(t2)) { await env.KV.delete("brief_g_off"); await tg(env, "💜 Buongiorno riattivato: alle 7:10.", false, String(m.chat.id)); return; }
+    if (deps.giulia) { const b = await deps.giulia(); if (b) await tg(env, b, false, String(m.chat.id)); }
     return;
   }
   if (String(m.chat.id) !== String(await tgChat(env))) return; // risponde solo a Cri

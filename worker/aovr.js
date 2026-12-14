@@ -8,13 +8,18 @@ const URL_XML = "https://docs.aovr.veneto.it/pubblicazione.xml";
 const BASE = "https://docs.aovr.veneto.it/";
 
 const RULES = [
-  { tag: "📦 Magazzino e logistica", w: 5, re: /magazzin|logistic|economato|movimentazione|scaffal|carrell|automazione|trasporti? interni|beni di consumo|approvvigion|stoccaggio|deposito/i },
-  { tag: "👷 Operatori tecnici", w: 5, re: /operator[ei] tecnic|o\.?t\.?s\.?\b|magazzinier|autist|collaborator[ei] tecnic|ruolo tecnico|personale tecnico/i },
-  { tag: "📈 Concorsi e mobilità", w: 3, re: /concors|avviso (pubblico|interno|di mobilit)|mobilit[aà]|graduatori|selezion|assunzion|tempo indeterminato|stabilizzazion|reclutamento|incarich[io] di funzione|progression/i },
-  { tag: "🧓 Pensioni e cessazioni", w: 2, re: /collocamento a riposo|quiescenza|pensionament|cessazion|dimission|risoluzione del rapporto/i },
-  { tag: "💶 Contratto e soldi", w: 4, re: /ccnl|contratt[oi] (collettivo|integrativ)|contrattazione|comparto sanit|fondi? contrattual|produttivit|premial|differenzial|fasc[ei] (retributiv|economic)|arretrat|indennit|buoni pasto|welfare|sindacal|rsu\b|sciopero|straordinar/i },
-  { tag: "🏥 Borgo Trento", w: 1, re: /borgo trento|ospedale civile maggiore|polo chirurgico confortini|piazzale stefani/i },
+  // livello 1: ci riguarda direttamente
+  { tag: "📦 Magazzino e logistica", lv: 1, w: 6, re: /magazzin|logistic|economato|movimentazione merci|scaffal|carrell|automazione (del )?magazzin|trasporti? interni|stoccaggio|deposito farmac|farmacia ospedaliera.*(distribu|logist)|gestionale (di )?magazzin|software .*(magazzin|logistic|scort)|scorte|tracciabilit/i },
+  { tag: "👷 Operatori tecnici", lv: 1, w: 6, re: /operator[ei] tecnic[oi](?! .*socio)|magazzinier|autist[ai]|collaborator[ei] tecnic|ruolo tecnico|personale tecnico/i },
+  // livello 2: utile da dipendente
+  { tag: "💶 Contratto e soldi", lv: 2, w: 4, re: /ccnl|contratt[oi] (collettivo|integrativ)|contrattazione integrativa|comparto sanit|fondi? contrattual|produttivit|premial|premi(o)? |differenziali? economic|fasc[ei] (retributiv|economic)|arretrat|indennit[aà] (di|del) comparto|aumenti? (retributiv|salarial)|sindacal|rsu\b|sciopero/i },
+  { tag: "🎁 Welfare e servizi", lv: 2, w: 4, re: /welfare|benefit|buoni pasto|mensa (aziendale|dipendenti|del personale)|servizio di ristorazione (per il|del) personale|asilo nido aziendale|parcheggi? (per il|del|dei) (personale|dipendenti)|convenzioni? per (il personale|i dipendenti)|fondo pensione|perseo|previdenza complementare|formazione (del|per il) personale/i },
+  { tag: "🏗 Investimenti", lv: 2, w: 3, re: /pnrr|nuov[oa] (ospedale|padiglione|polo)|ristrutturazione|investiment|piano triennale (dei lavori|degli acquisti)|ammodernamento/i },
+  { tag: "📈 Concorsi tecnici", lv: 2, w: 3, re: /(concors|avviso|mobilit[aà]|graduatori|assunzion|stabilizzazion|progressione).{0,80}(tecnic|operator[ei] tecnic|magazzin|amministrativ|comparto)/i },
+  { tag: "🏥 Borgo Trento", lv: 3, w: 1, re: /borgo trento|ospedale civile maggiore|polo chirurgico confortini|piazzale stefani/i },
 ];
+// cose che non ci riguardano: pensionamenti singoli, OSS, infermieri, medici
+const SKIP = /collocamento a riposo|quiescenza|pensionament|cessazion[ei] dal servizio|dimissioni volontarie|risoluzione del rapporto|o\.?s\.?s\.?\b|operator[ei] socio[- ]sanitari|infermier|dirigent[ei] medic|medico|specializzand|ostetric|tecnic[oi] (di radiologia|sanitari|della prevenzione|di laboratorio)|fisioterapist|universit[aà] .*professor/i;
 
 function decode(s) {
   return String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
@@ -32,12 +37,16 @@ export function parseAlbo(xml) {
     const text = it.title + " " + it.office;
     let score = 0;
     const tags = [];
-    for (const r of RULES) if (r.re.test(text)) { score += r.w; tags.push(r.tag); }
-    if (/risorse umane|personale/i.test(it.office) && /tecnic|operator|comparto/i.test(it.title)) { score += 2; if (!tags.includes("👷 Operatori tecnici")) tags.push("👷 Operatori tecnici"); }
-    if (/provveditorato|logistica|economato|acquisti/i.test(it.office) && /magazzin|logistic|deposit|scaffal|carrell/i.test(it.title)) score += 2;
+    let lv = 9;
+    for (const r of RULES) if (r.re.test(text)) { score += r.w; tags.push(r.tag); lv = Math.min(lv, r.lv); }
+    if (/provveditorato|logistica|economato|acquisti/i.test(it.office) && /magazzin|logistic|deposit|scaffal|carrell|scort/i.test(it.title)) { score += 2; lv = Math.min(lv, 1); }
     // escludo le cose chiaramente mediche (professori, convenzioni con altri enti) se non toccano il personale tecnico
-    if (/inserimento in attivit[aà] assistenziale|convenzion[ei] .*(universit|irccs|ulss)/i.test(it.title) && score < 5) score = 0;
+    if (/inserimento in attivit[aà] assistenziale|convenzion[ei] .*(universit|irccs|ulss)/i.test(it.title) && lv > 1) score = 0;
+    if (SKIP.test(it.title) && lv > 1) score = 0;
+    if (lv === 3 && score < 4) score = 0; // solo "Borgo Trento" non basta
     it.score = score;
+    it.lv = score ? lv : 9;
+    it.level = it.lv === 1 ? "Ci riguarda direttamente" : it.lv === 2 ? "Utile come dipendente" : "";
     it.tags = tags;
     out.push(it);
   }
@@ -50,7 +59,7 @@ export async function alboApi(env, force) {
   const r = await fetch(URL_XML, { headers: { "user-agent": "Mozilla/5.0 MootLab" } }).catch(() => null);
   if (!r || !r.ok) return c || { at: Date.now(), items: [], all: 0, err: "albo non raggiungibile" };
   const all = parseAlbo(await r.text());
-  const items = all.filter((x) => x.score >= 2).sort((a, b) => b.score - a.score || (+b.n || 0) - (+a.n || 0));
+  const items = all.filter((x) => x.score >= 3 && x.lv <= 2).sort((a, b) => a.lv - b.lv || b.score - a.score || (+b.n || 0) - (+a.n || 0));
   const out = { at: Date.now(), all: all.length, items, latest: all.slice(-40).reverse().map(({ id, kind, n, date, title, office, pdf }) => ({ id, kind, n, date, title, office, pdf })) };
   await env.KV.put("aovr", JSON.stringify(out));
   return out;
@@ -71,6 +80,6 @@ export async function alboTick(env, send) {
   await env.KV.put("aovr_seen", JSON.stringify([...seen].slice(-800)));
   if (first || !fresh.length) return;
   const h = (s) => String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-  const lines = fresh.slice(0, 10).map((x) => `• <b>${h(x.kind.replace(/e$/, "a"))} n. ${h(x.n)}</b> del ${h(x.date)} ${x.tags.join(" ")}\n${h(x.title).slice(0, 220)}${x.pdf ? `\n<a href="${h(x.pdf)}">📄 apri il PDF</a>` : ""}`);
+  const lines = fresh.slice(0, 10).map((x) => `${x.lv === 1 ? "📦" : "•"} <b>${h(x.kind.replace(/e$/, "a"))} n. ${h(x.n)}</b> del ${h(x.date)} ${x.tags.join(" ")}\n${h(x.title).slice(0, 220)}${x.pdf ? `\n<a href="${h(x.pdf)}">📄 apri il PDF</a>` : ""}`);
   await send(env, `🏥 <b>Albo AOUI Verona: ${fresh.length} ${fresh.length === 1 ? "atto che ci può interessare" : "atti che ci possono interessare"}</b>\n\n${lines.join("\n\n")}${fresh.length > 10 ? `\n\n…e altri ${fresh.length - 10} nel pannello (Lavoro AOUI).` : ""}`);
 }

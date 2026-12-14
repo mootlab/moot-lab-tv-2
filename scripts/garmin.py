@@ -7,7 +7,8 @@ import datetime, json, logging, os, sys, time, urllib.request
 logging.disable(logging.CRITICAL)  # niente log della libreria nei log pubblici
 
 OUT = sys.argv[1]
-URL = "https://mootlab-tv.mootlab.workers.dev/api/ext?name=garmin_ext"
+KEY = os.environ.get("GARMIN_KEY", "garmin_ext")  # garmin_ext = Cri, garmin2_ext = Giulia
+URL = "https://mootlab-tv.mootlab.workers.dev/api/ext?name=" + KEY
 KEEP = 400  # giorni di storico
 
 

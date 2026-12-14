@@ -22,7 +22,10 @@ public class HealthScreen extends Screen {
     private JSONObject last;
     private String detail;
 
-    public HealthScreen(MainActivity a) { super(a); }
+    private final String who;
+    public HealthScreen(MainActivity a) { this(a, "cri"); }
+    public HealthScreen(MainActivity a, String who) { super(a); this.who = who; }
+    private boolean g() { return "giulia".equals(who); }
 
     @Override
     protected View build() {
@@ -30,7 +33,7 @@ public class HealthScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Salute", "HRV · battiti · sonno · stress · recupero (dati Garmin)", Ui.RED));
+        main.addView(header(g() ? "💜 Salute di Giulia" : "Salute", "HRV · battiti · sonno · stress · movimento (dati Garmin)", g() ? 0xFFB57EDC : Ui.RED));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         ScrollView sl = new ScrollView(a);
@@ -56,7 +59,7 @@ public class HealthScreen extends Screen {
     public void refresh() {
         if (System.currentTimeMillis() - loadedAt < 10 * 60_000) return;
         loadedAt = System.currentTimeMillis();
-        Backend.api("/api/health", 10 * 60_000, (o, saved) -> {
+        Backend.api(g() ? "/api/health?who=giulia" : "/api/health", 10 * 60_000, (o, saved) -> {
             setUpdated(saved, o != null);
             last = o;
             if (detail != null) showDetail(detail); else render(o);
@@ -177,7 +180,7 @@ public class HealthScreen extends Screen {
         first = null;
         if (h == null) { left.addView(empty("Dati non disponibili")); return; }
         if (h.optBoolean("empty")) {
-            left.addView(empty("Garmin non ancora collegato: servono i secrets GARMIN_EMAIL e GARMIN_PASSWORD su GitHub. Istruzioni sul pannello PC → ❤️ Salute."));
+            left.addView(empty(g() ? "Aspetto i primi dati dal Garmin di Giulia: arrivano al prossimo aggiornamento automatico." : "Garmin non ancora collegato: servono i secrets GARMIN_EMAIL e GARMIN_PASSWORD su GitHub. Istruzioni sul pannello PC → ❤️ Salute."));
             return;
         }
         JSONObject v = h.optJSONObject("verdict"), hrv = h.optJSONObject("hrv"), rhr = h.optJSONObject("rhr"), sl = h.optJSONObject("sleep"), st = h.optJSONObject("stress"), act = h.optJSONObject("act");
@@ -203,9 +206,13 @@ public class HealthScreen extends Screen {
         row(left, mk("hrv", "HRV stanotte"), mk("rhr", "Battiti a riposo"), mk("sleep", "Sonno"), mk("ready", "Prontezza"));
         row(left, mk("bb", "Body Battery"), mk("stress", "Stress"), mk("active", "Minuti attivi 7 gg"), mk("steps", "Passi"), mk("weight", "Peso"));
         LinearLayout sp = Ui.row(a);
-        sp.addView(Ui.chip(a, "🏃 Corsa", x -> a.open(new RunScreen(a))));
-        sp.addView(Ui.space(a, 8, 1));
-        sp.addView(Ui.chip(a, "🚴 Bici", x -> a.open(new BikeScreen(a))));
+        if (!g()) {
+            sp.addView(Ui.chip(a, "🏃 Corsa", x -> a.open(new RunScreen(a))));
+            sp.addView(Ui.space(a, 8, 1));
+            sp.addView(Ui.chip(a, "🚴 Bici", x -> a.open(new BikeScreen(a))));
+            sp.addView(Ui.space(a, 8, 1));
+            sp.addView(Ui.chip(a, "💜 Salute Giulia", x -> a.open(new HealthScreen(a, "giulia"))));
+        } else sp.addView(Ui.chip(a, "❤️ Salute Cri", x -> a.open(new HealthScreen(a, "cri"))));
         sp.addView(Ui.space(a, 12, 1));
         sp.addView(Ui.text(a, "Tocca un riquadro con › per giorno, settimana, mese e 3 mesi", 11, Ui.MUTED));
         left.addView(sp);

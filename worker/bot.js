@@ -5,6 +5,7 @@
 import { romeParts, cityApi, trainsApi } from "./city.js";
 import { getSchool, schoolSummary, readSchoolPhoto } from "./school.js";
 import { healthApi, healthLine } from "./health.js";
+import { newsApi } from "./news.js";
 import { myShifts } from "./myshifts.js";
 
 const h = (s) => String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
@@ -36,6 +37,7 @@ export const BOT_COMMANDS = [
   { command: "app", description: "Link dell'app MOOT per telefono e TV" },
   { command: "pc", description: "Pannello di controllo per il PC" },
   { command: "follower", description: "Aggiorna follower: /follower thesingletracks 1520" },
+  { command: "giulia", description: "Collega Giulia al suo buongiorno delle 7:10" },
   { command: "salute", description: "Come sto: HRV, battiti, sonno, recupero, consigli" },
   { command: "recupero", description: "Segna un fermo (intervento, infortunio): /recupero 03/12" },
   { command: "scuola", description: "Scuola: menù di oggi e domani, chiusure" },
@@ -250,6 +252,90 @@ export async function briefing(env, auto = false) {
 }
 
 /** Dal cron: alle 6:30 il punto della giornata, una volta al giorno. */
+// ---------- buongiorno di Giulia (7:10) ----------
+const VB = { lat: 43.927, lon: 10.661 }; // Villa Basilica (LU)
+const ROUTE_RE = /torricell|valdonega|santa giuliana|ponte pietra|lungadige|porta vescovo|san michele|corso venezia|borgo venezia|veronetta|ponte navi|ponte garibaldi|via mameli|borgo trento|ponte nuovo|via unit[aà] d'italia/i;
+export async function giuliaBriefing(env, deps = {}) {
+  const p = romeParts();
+  const today = p.iso, tom = isoAdd(today, 1);
+  const [cal, city, w, air, otd, hel, sch, strade, sg, vr, vis, st] = await Promise.all([getCal(env), cityApi(env, false).catch(() => ({})), weather(), airToday(), onThisDay(today.slice(5)),
+    env.KV.get("pc_hellas", "json").catch(() => null), getSchool(env).catch(() => null), newsApi(env, "Verona strade").catch(() => null), newsApi(env, "Santa Giuliana").catch(() => null), newsApi(env, "Verona").catch(() => null),
+    env.KV.get("visits_log", "json"), env.KV.get("state", "json")]);
+  const out = [`☀️ <b>Buongiorno Giulia!</b> ${nice(today)}`];
+  const sec = (t) => t && out.push("", t);
+  // turno
+  const sh = (cal.shifts || {}).days || {};
+  sec(`👩‍⚕️ <b>Il tuo turno</b>: oggi <b>${h(sh[today] || "–")}</b> · domani <b>${h(sh[tom] || "–")}</b>`);
+  // meteo, allerte, aria, pollini
+  if (w && w.temperature_2m_min) {
+    const tmin = Math.round(w.temperature_2m_min[0]), tmax = Math.round(w.temperature_2m_max[0]);
+    const m = [`🌡 <b>Meteo Verona</b> · ${WCODE(w.weather_code && w.weather_code[0])}`, `<b>${tmin}° / ${tmax}°</b> · pioggia <b>${w.precipitation_probability_max[0]}%</b>`];
+    if (tmin <= 1) m.push("🔴 <b>Ghiaccio possibile</b>: attenzione in strada stamattina.");
+    if (w.precipitation_probability_max[0] >= 60) m.push("☔ Porta l'ombrello.");
+    sec(m.join("\n"));
+  }
+  const al = city.alerts || null;
+  if (air) {
+    const [ic, word] = AQI(air.aqi);
+    const pol = Object.entries(air.pollen).filter(([k, v]) => v >= 10 && /Graminacee|Olivo/.test(k));
+    sec(`${ic} <b>Aria ${word}</b>` + (pol.length ? `\n🌾 <b>Pollini</b>: ${pol.map(([k, v]) => `${k} <b>${v >= 50 ? "🔴 alti" : "🟠 medi"}</b>`).join(" · ")}` : ""));
+  }
+  void al;
+  // Edo
+  const S = schoolSummary(sch, today);
+  if (S) {
+    if (S.today.open && S.today.menu) sec(`🏫 <b>${h(S.who)} a scuola</b>${S.hours ? " " + h(S.hours) : ""}\n🍝 ${h(S.today.menu.p)}${S.today.menu.s ? " · " + h(S.today.menu.s) : ""}\n🥗 ${h(S.today.menu.c)}`);
+    else if (S.today.why && p.wd <= 5) sec(`🏫 <b>Scuola chiusa</b>: ${h(S.today.why)}`);
+    const soon = S.upcoming.filter((u) => u.closed && u.from > today && u.from <= isoAdd(today, 7));
+    for (const u of soon) out.push(`🏖 Scuola chiusa ${nice(u.from)}${u.to !== u.from ? " → " + nice(u.to) : ""}: ${h(u.name)}`);
+  }
+  // calendario e conti alla rovescia
+  const ev = [];
+  for (const e of (cal.events || []).filter((e) => e.date === today)) ev.push(`📅 <b>Oggi</b>: ${h(e.title)}`);
+  for (const b of (cal.birthdays || []).filter((b) => b.md === today.slice(5))) ev.push(`🎂 <b>Oggi ${h(b.name)}</b>`);
+  for (let i = 1; i <= 7; i++) { const d = isoAdd(today, i); for (const e of (cal.events || []).filter((e) => e.date === d)) ev.push(`📅 ${short(d)} ${h(e.title)} <i>(tra ${i} ${i === 1 ? "giorno" : "giorni"})</i>`); for (const b of (cal.birthdays || []).filter((b) => b.md === d.slice(5))) ev.push(`🎂 ${short(d)} ${h(b.name)}`); }
+  for (const [fmd, name] of FIXED) { let iso = p.y + "-" + fmd; if (iso < today) iso = (p.y + 1) + "-" + fmd; const d = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5); if (d <= 14) ev.push(`${name}: ${d ? "<b>-" + d + "</b> giorni" : "<b>oggi!</b>"}`); }
+  if (ev.length) sec("<b>📅 In arrivo</b>\n" + ev.join("\n"));
+  // strade chiuse e eventi (oggi e domani) sul percorso casa → Santa Giuliana
+  const recent = (n, hrs) => ((n && n.items) || []).filter((x) => !x.time || Date.now() - x.time < hrs * 3600e3);
+  const road = recent(strade, 48).slice(0, 8);
+  const onRoute = road.filter((x) => ROUTE_RE.test(x.title));
+  if (road.length) sec(`🚧 <b>Strade e eventi a Verona</b>\n` + (onRoute.length ? onRoute.slice(0, 3).map((x) => `🔴 <b>Sul tuo percorso</b>: <a href="${h(x.link)}">${h(x.title)}</a>`) : road.slice(0, 2).map((x) => `• <a href="${h(x.link)}">${h(x.title)}</a>`)).join("\n"));
+  // cronaca della notte
+  const night = recent(vr, 12).filter((x) => /incident|incendi|rapin|furto|arrest|chius|crollo|allagament|investit|schianto|soccors|evacuat|blackout|guasto/i.test(x.title)).slice(0, 3);
+  if (night.length) sec("📰 <b>Stanotte a Verona</b>\n" + night.map((x) => `• <a href="${h(x.link)}">${h(x.title)}</a>`).join("\n"));
+  // ospedale Santa Giuliana
+  const sgn = recent(sg, 72).slice(0, 1);
+  if (sgn.length) sec(`🏥 <b>Santa Giuliana</b>: <a href="${h(sgn[0].link)}">${h(sgn[0].title)}</a>`);
+  // rifiuti stasera
+  const casa = ((city.waste || {}).places || []).find((x) => x.who === "casa");
+  if (casa && casa.tomorrow) sec(`♻️ <b>Stasera fuori il bidone</b>: domani passa la <b>${h(casa.tomorrow.toLowerCase())}</b>`);
+  // Hellas in casa
+  const nx = hel && (hel.next || [])[0];
+  if (nx && /verona/i.test(nx.home.name) && new Date(nx.date).toLocaleDateString("sv", { timeZone: "Europe/Rome" }) === today) {
+    const ora = new Date(nx.date).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+    sec(`💛💙 <b>${+ora.slice(0, 2) >= 18 ? "Stasera" : "Oggi"} alle ${ora} Verona – ${h(nx.away.name)}</b> al Bentegodi: Cri è allo stadio ⚽`);
+  }
+  // farmacia di turno più vicina (37132)
+  if (deps.pharmacies) { const ph = await deps.pharmacies(45.428, 11.053).catch(() => null); const f = ph && (ph.duty || [])[0]; if (f) sec(`💊 <b>Farmacia di turno più vicina</b>: ${h(f.name)}, ${h(f.address)} (${String(f.km.toFixed(1)).replace(".", ",")} km)${f.phone ? " · " + h(f.phone) : ""}`); }
+  // sito di Cri
+  const yd = isoAdd(today, -1), v = vis && vis.days && vis.days[yd];
+  const up = st && st.site ? st.site.up !== false : null;
+  if (v || up != null) sec(`🌲 <b>The Singletracks</b>: ${up == null ? "" : up ? "🟢 online" : "🔴 offline"}${v ? ` · ieri <b>${v[0]}</b> visitatori, ${v[1]} pagine viste` : ""}`);
+  if (otd) sec(`📜 <i>Accadde oggi · ${h(otd)}</i>`);
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+export async function giuliaTick(env, sendG, deps = {}) {
+  const p = romeParts();
+  if (p.hh !== 7 || p.mm < 10) return;
+  if (!(await env.KV.get("tg_chat_g")) || (await env.KV.get("brief_g_off"))) return;
+  const flag = "brief_g_" + p.iso;
+  if (await env.KV.get(flag)) return;
+  await env.KV.put(flag, "1", { expirationTtl: 86400 });
+  const t = await giuliaBriefing(env, deps);
+  if (t) await sendG(env, t);
+}
+
 export async function morningBriefing(env, send) {
   const p = romeParts();
   if (p.hh !== 6 || p.mm < 30) return;
@@ -280,6 +366,13 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
   const today = p.iso;
   const arg = raw.replace(/^\/?\S+\s*/, "").trim();
 
+  if (cmd === "giulia") {
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    await env.KV.put("tg_gcode", code, { expirationTtl: 48 * 3600 });
+    const user = await env.KV.get("tg_user");
+    const linked = await env.KV.get("tg_chat_g");
+    return send(env, `💜 <b>Buongiorno di Giulia</b>${linked ? " (già collegata: questo link la ricollega)" : ""}\nMandale questo link e falle premere <b>Avvia</b> (vale 48 ore, una volta sola):\n${user ? `https://t.me/${user}?start=g${code}` : "(nome del bot non ancora noto: riprova tra poco)"}`), true;
+  }
   if (cmd === "salute") {
     const H = await healthApi(env);
     if (H.empty) return send(env, "❤️ Non ho ancora dati Garmin: servono i secrets GARMIN_EMAIL e GARMIN_PASSWORD su GitHub, poi al primo giro scarico 3 mesi di storico."), true;

@@ -13,12 +13,15 @@ const SRC = {
   iss: { name: "Istituto Superiore di Sanità (EpiCentro) · attività fisica: 150-300 minuti a settimana", url: "https://www.epicentro.iss.it/attivita_fisica/livelli-consigliati" },
   salute: { name: "Ministero della Salute · linee di indirizzo sull'attività fisica", url: "https://www.salute.gov.it/new/it/news-e-media/notizie/prime-linee-di-indirizzo-nazionali-sullattivita-fisica/" },
   garminStress: { name: "Garmin · livelli di stress (0-25 riposo, 26-50 basso, 51-75 medio, 76-100 alto)", url: "https://www8.garmin.com/manuals/webhelp/venu/EN-US/GUID-9282196F-D969-404D-B678-F48A13D8D0CB.html" },
+  nhsReflux: { name: "NHS · bruciore di stomaco e reflusso", url: "https://www.nhs.uk/conditions/heartburn-and-acid-reflux/" },
+  nhsIron: { name: "NHS · carenza di ferro", url: "https://www.nhs.uk/conditions/iron-deficiency-anaemia/" },
   bmi: { name: "OMS · indice di massa corporea", url: "https://www.who.int/data/gho/data/themes/topics/topic-details/GHO/body-mass-index" },
 };
 
 const avg = (a) => { a = a.filter((x) => x != null && !isNaN(x)); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null; };
 const sd = (a) => { const m = avg(a); a = a.filter((x) => x != null); return m == null || a.length < 3 ? null : Math.sqrt(avg(a.map((x) => (x - m) ** 2))); };
 const it = (x) => String(x).replace(".", ",");
+const N0 = (x) => (x == null ? "–" : Math.round(x).toLocaleString("it-IT"));
 const r1 = (x) => (x == null ? null : Math.round(x * 10) / 10);
 const minOf = (t) => { if (!t) return null; const [h, m] = t.split(":").map(Number); let v = h * 60 + m; if (v < 12 * 60) v += 1440; return v; }; // dopo mezzanotte conta come "tardi"
 const hm = (v) => (v == null ? "–" : `${String(Math.floor((v % 1440) / 60)).padStart(2, "0")}:${String(Math.round(v % 60)).padStart(2, "0")}`);
@@ -80,15 +83,17 @@ const season = (m, d) => (m === 12 || m <= 2 ? "inverno" : m <= 5 ? "primavera" 
 // ultima domenica di marzo e di ottobre: cambio dell'ora
 const lastSunday = (y, m) => { const d = new Date(Date.UTC(y, m, 0)); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d.toISOString().slice(0, 10); };
 
-export async function healthApi(env) {
-  const G = await env.KV.get("garmin_ext", "json");
-  const rec = await env.KV.get("recupero", "json"); // {date, label, heavyDays, fullDays}
+/** who: "cri" (garmin_ext) oppure "giulia" (garmin2_ext). Preferenze e condizioni stanno solo nel database. */
+export async function healthApi(env, who = "cri") {
+  const me = who !== "giulia";
+  const G = await env.KV.get(me ? "garmin_ext" : "garmin2_ext", "json");
+  const rec = me ? await env.KV.get("recupero", "json") : null; // {date, label, heavyDays, fullDays}
   if (rec && !rec.src) rec.src = (await env.KV.get("recupero_src", "json")) || [];
-  if (!G || !(G.days || []).length) return { empty: true, recovery: rec || null };
-  const prefs = (await env.KV.get("salute_prefs", "json")) || {};
-  const HI = (await env.KV.get("garmin_hist", "json")) || null; // storico lungo importato dagli export di Garmin Connect
+  if (!G || !(G.days || []).length) return { empty: true, who, recovery: rec || null };
+  const prefs = (await env.KV.get(me ? "salute_prefs" : "salute_prefs_g", "json")) || {};
+  const HI = me ? (await env.KV.get("garmin_hist", "json")) || null : null; // storico lungo importato dagli export di Garmin Connect
   const ex = (prefs.exclude || []).map((x) => String(x).toLowerCase());
-  const workStart = (await env.KV.get("lavoro_inizio")) || "2027-02-01";
+  const workStart = me ? (await env.KV.get("lavoro_inizio")) || "2027-02-01" : "2000-01-01";
   let wx = null;
   try { wx = (await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=45.43&longitude=11.04&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=Europe%2FRome&forecast_days=3", { cf: { cacheTtl: 1800 } })).json()).daily; } catch (e) { /* senza meteo i consigli restano validi */ }
   const P = G.profile || {};
@@ -123,7 +128,8 @@ export async function healthApi(env) {
   for (const a of aIn(add(today, -30))) { const k = typeIt(a.type); byType[k] = byType[k] || { n: 0, min: 0, km: 0, kcal: 0 }; byType[k].n++; byType[k].min += a.min || 0; byType[k].km += a.km || 0; byType[k].kcal += a.kcal || 0; }
   const weeks = [];
   for (let w = 11; w >= 0; w--) { const to = add(today, -7 * w), from = add(to, -7); const dd = D.filter((x) => x.date > from && x.date <= to); weeks.push({ to, min: dd.reduce((s, x) => s + (x.modMin || 0) + 2 * (x.vigMin || 0), 0), steps: Math.round(avg(dd.map((x) => x.steps)) || 0) }); }
-  const act = { weekMin, whoPct: Math.round((weekMin / 150) * 100), steps7: Math.round(avg(last(7, "steps")) || 0), load7: Math.round(load7), load28: Math.round(load28), acwr: P.acwr ?? (load28 ? r1(load7 / load28) : null), byType, weeks, trainStatus: P.trainStatus, vo2: P.vo2, fitnessAge: P.fitnessAge, age: P.age };
+  const moveMin7 = Math.round(aIn(add(today, -7)).reduce((s2, a) => s2 + (a.min || 0), 0));
+  const act = { weekMin, moveMin7, acts7: aIn(add(today, -7)).length, whoPct: Math.round((weekMin / 150) * 100), steps7: Math.round(avg(last(7, "steps")) || 0), load7: Math.round(load7), load28: Math.round(load28), acwr: P.acwr ?? (load28 ? r1(load7 / load28) : null), byType, weeks, trainStatus: P.trainStatus, vo2: P.vo2, fitnessAge: P.fitnessAge, age: P.age };
   // peso
   const W = Object.values(Object.fromEntries([...((HI && HI.weights) || []), ...(G.weights || [])].map((w) => [w.date, w]))).sort((a, b) => a.date.localeCompare(b.date));
   const wl = W[W.length - 1], w30 = W.filter((x) => x.date <= add(today, -28)).pop();
@@ -174,6 +180,11 @@ export async function healthApi(env) {
   }
   if (act.steps7 && act.steps7 < 5000) T("👟", "Pochi passi", `Media ${act.steps7} passi al giorno. Spezza la sedentarietà: 5 minuti in piedi ogni ora o una passeggiata dopo pranzo.`, ["who"]);
   if (weight && weight.bmi && weight.bmi < 18.5) T("⚖️", "Peso sotto la soglia OMS", "Il tuo indice di massa corporea è sotto 18,5: recupera in modo graduale, con pasti piccoli e regolari, e confrontati col medico su come riprendere peso.", ["bmi"]);
+  // stile di vita (flag nel database): lavoro sedentario, fumo, reflusso, ferro basso
+  if (prefs.sedentary) T("🪑", "Lavoro da seduti", `Media ${N0(act.steps7)} passi al giorno. Ogni ora alzati 3-5 minuti (anche per una telefonata in piedi), una camminata di 15-20 minuti in pausa pranzo, e 2 volte a settimana un'attività dolce: camminata veloce, nuoto o acquagym. Bastano 150 minuti a settimana per stare meglio.`, ["iss", "who"]);
+  if (prefs.smoke) T("🚭", "Sigarette", "Anche 4-5 sigarette al giorno alzano battiti a riposo e abbassano l'HRV e la qualità del sonno, e peggiorano il reflusso. Ridurre a poco a poco funziona meglio se c'è un aiuto: il Telefono Verde contro il Fumo dell'Istituto Superiore di Sanità è gratuito (800 554 088) e il medico di base può indicare il centro antifumo più vicino. Qui vedrai i valori migliorare giorno dopo giorno.", ["salute"]);
+  if (prefs.reflux) T("🫖", "Reflusso", "Cena leggera e almeno 3 ore prima di andare a letto, porzioni piccole, meno fritti, cibi grassi, cioccolato, caffè e bibite gassate la sera; testata del letto un po' rialzata. Il fumo lo peggiora. Se i sintomi sono forti o frequenti, sentire il medico.", ["nhsReflux"]);
+  if (prefs.ironLow) T("🥩", "Ferro", "Cibi ricchi di ferro: carne rossa e bianca, pesce, legumi (lenticchie, ceci), verdure a foglia verde, insieme a frutta con vitamina C (agrumi, kiwi) che ne aiuta l'assorbimento. Tè e caffè lontano dai pasti. Integratori solo se li prescrive il medico, che controlla gli esami.", ["nhsIron"]);
   if (!tips.length) T("✅", "Tutto in equilibrio", "Sonno, battiti, HRV e attività sono nei tuoi valori. Continua così.", ["garminHrv", "who"]);
 
   // punteggio salute del giorno (0-100): HRV 30, battiti 20, sonno 25, stress 15, movimento 10
@@ -284,7 +295,8 @@ export async function healthApi(env) {
   // stato di forma complessivo
   const form = hrv.avg7 && hrv.low && hrv.avg7 < hrv.low && act.acwr > 1.3 ? "Sovraccarico: troppo carico per il recupero di adesso" : act.weekMin < 75 ? "Poco allenato in questo periodo" : act.acwr && act.acwr > 1.5 ? "In crescita troppo rapida" : "In equilibrio";
 
-  return { at: G.at, today, profile: P, verdict, form, hrv, rhr, sleep, stress, act, weight, recovery, tips, score, report, context, plan, food, water, metrics, history,
+  if (!me && prefs.reflux) plan.push({ icon: "🫖", k: "Cena", v: `leggera ed entro le ${hm((minOf(bedTarget) ?? 23 * 60) - 3 * 60)} (3 ore prima di dormire) per il reflusso` });
+  return { at: G.at, who, name: me ? "Cri" : prefs.name || "Giulia", today, profile: P, verdict, form, hrv, rhr, sleep, stress, act, weight, recovery, tips, score, report, context, plan, food, water, metrics, history,
     series: D.slice(-90).map((x) => ({ d: x.date, hrv: x.hrv, lo: x.hrvLow, hi: x.hrvHigh, rhr: x.rhr, min: x.hrMin, max: x.hrMax, sleep: x.sleepSec ? r1(x.sleepSec / 3600) : null, deep: x.deep ? r1(x.deep / 3600) : null, rem: x.rem ? r1(x.rem / 3600) : null, light: x.light ? r1(x.light / 3600) : null, score: x.sleepScore, stress: x.stress, bb: x.bbHigh, steps: x.steps, bed: x.bed, wake: x.wake, spo2: x.spo2, resp: x.sleepResp, ready: x.ready })),
     activities: A.slice(-40).reverse().map((a) => ({ ...a, typeIt: typeIt(a.type) })), sources: [...Object.values(SRC), ...((rec && rec.src) || [])] };
 }
