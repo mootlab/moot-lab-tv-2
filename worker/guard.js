@@ -92,6 +92,6 @@ export async function dispatchTick(env) {
       method: "POST", body: JSON.stringify({ ref: "main" }),
       headers: { authorization: "Bearer " + env.GH_DISPATCH_TOKEN, accept: "application/vnd.github+json", "user-agent": "MootLab-TV", "content-type": "application/json" },
     }).catch(() => null);
-    if (!r || r.status !== 204) await env.KV.put("gh_dispatch_err", JSON.stringify({ at: Date.now(), wf, status: r ? r.status : 0 }), { expirationTtl: 86400 });
+    if (!r || r.status !== 204) await env.KV.put("gh_dispatch_err", JSON.stringify({ at: Date.now(), wf, status: r ? r.status : 0, msg: r ? (await r.text().catch(() => "")).slice(0, 300) : "" }), { expirationTtl: 86400 });
   }
 }
