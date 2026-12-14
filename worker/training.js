@@ -84,8 +84,9 @@ function session(iso, ph, P, wk, cfg, ready) {
   } else if (d === 4) s = { kind: "facile", title: "Corsa facile", detail: `${ph.id === "taper" ? 30 : 45}' a ${easy}` };
   else if (d === 6) s = { kind: "facile", title: "Facile + allunghi", detail: `35' a ${easy} + 6 × 20" svelti` };
   else if (d === 0) s = ph.id === "taper" ? { kind: "gara", title: iso === cfg.race.date ? "🏁 GARA!" : "Riposo", detail: iso === cfg.race.date ? `partenza tranquilla, primi 5 km a ${fmtPace(parseT(cfg.race.target) / cfg.race.km + 5)}/km, poi a sensazione` : "" } : { kind: "lungo", title: "Lungo", detail: `${longKm} km a ${fmtPace(P.long)}/km, tutto in scioltezza${ph.id === "specific" ? ", ultimi 3 km a ritmo gara" : ""}` };
-  else if (d === 3 || d === 5) s = gymOk ? { kind: "palestra", title: `${cfg.gym}: forza`, detail: d === 3 ? "gambe e core (mai il giorno prima delle ripetute), 45'" : "parte alta e core, 45' · poi sauna o bagno turco 10–15'" } : { kind: "riposo", title: "Riposo attivo", detail: "camminata o mobilità leggera · la palestra parte dopo il via del medico" };
-  else s = { kind: "riposo", title: "Riposo", detail: "recupero: dormi bene e cammina un po'" };
+  else if (d === 3 || d === 5) s = gymOk ? { kind: "palestra", title: `${cfg.gym}: forza`, detail: d === 3 ? "gambe e core (mai il giorno prima delle ripetute), 45'" : "parte alta e core, 45' · poi sauna o bagno turco 10–15'" } : { kind: "riposo", title: "Riposo attivo", detail: CARE_DAY[(d + weekN) % CARE_DAY.length] + " · la palestra parte dopo il via del medico" };
+  else s = { kind: "riposo", title: "Riposo", detail: CARE_DAY[(weekN + 1) % CARE_DAY.length] + " · dormi bene e cammina un po'" };
+  if (s.kind === "riposo") s.care = true;
   // il recupero comanda: se hai dormito male o sei carico, la seduta dura diventa facile
   if (ready && ready.low && (s.kind === "qualità" || s.kind === "lungo")) {
     s = { ...s, kind: "facile", swapped: s.title, title: "Facile (oggi recuperi)", detail: `40' a ${easy}: ${ready.why}. La seduta "${s.title}" si sposta a quando stai meglio.` };
@@ -109,6 +110,13 @@ function readiness(G, verdict) {
   return { low: why.length > 0, why: why.join(", "), level, sleepH, ready: d.ready, rhr: d.rhr };
 }
 
+// nei giorni di riposo: un po' di cura del corpo (a rotazione), utile per l'ultra e per non farsi male
+const CARE_DAY = [
+  "🧘 15' di yoga per runner: cane a testa in giù, piccione, affondo basso, torsione da sdraiato (5 respiri a posizione)",
+  "🫁 10' di respirazione: 4\" dentro col naso, 6\" fuori dalla bocca; poi 5' di respirazione di pancia da sdraiato",
+  "🤸 15' di stretching dolce: polpacci, flessori dell'anca, glutei, femorali (30\" per lato, senza molleggiare)",
+  "🦶 10' di mobilità: caviglie, anche (90/90), schiena (gatto-mucca) + 5' di rullo su polpacci e quadricipiti",
+];
 export async function trainApi(env, opt = {}) {
   // stesso cervello di Salute: se non mi passano il giudizio, lo chiedo io
   let verdict = opt.verdict;

@@ -334,7 +334,7 @@ export async function healthApi(env, who = "cri", opt = {}) {
         const s = T.session, nx = (T.week || [])[1];
         todayPlan = { title: s.title, kind: s.kind, detail: s.detail || "" };
         const after = nx && nx.kind !== "riposo" ? ` Domani: ${nx.title.toLowerCase()}.` : "";
-        if (s.kind === "riposo") verdict.text = (verdict.level === "ok" ? "Il corpo ha recuperato. " : "") + "Oggi da piano: riposo. Fa parte della costruzione: si cresce mentre si recupera." + after;
+        if (s.kind === "riposo") verdict.text = (verdict.level === "ok" ? "Il corpo ha recuperato. " : "") + "Oggi da piano: riposo. Fa parte della costruzione: si cresce mentre si recupera." + (s.detail ? " Per oggi: " + s.detail.split(" · ")[0] + "." : "") + after;
         else if (s.swapped) verdict.text = `Oggi da piano era "${s.swapped}", ma il corpo chiede di andare piano: ${s.title.toLowerCase()}.`;
         else verdict.text = (verdict.level === "ok" ? "Pronto per la seduta di oggi: " : "Seduta di oggi, ascoltando il corpo: ") + s.title.toLowerCase() + (s.detail ? " (" + s.detail + ")" : "") + ".";
       }
