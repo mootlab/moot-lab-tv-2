@@ -223,6 +223,25 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/ferie") return json(await ferieApi(env, req));
   if (p === "/pc/api/turni") return json((await myShifts(env, new Date(Date.now() + 3600e3).toISOString().slice(0, 10), 60)) || {});
   if (p === "/pc/api/stato") return json(await statusApi(env));
+  // 🪪 tessere sportive: dati e PDF (privati, nel database)
+  if (p === "/pc/api/sportdoc") {
+    const k = url.searchParams.get("k");
+    if (!["gym", "cert", "club"].includes(k)) return json({ error: "documento sconosciuto" }, 400);
+    const d = (await env.KV.get("sport_docs", "json")) || {};
+    if (req.method === "POST") {
+      const b = await req.json().catch(() => ({}));
+      d[k] = d[k] || {};
+      for (const f of ["card", "from", "to"]) if (typeof b[f] === "string") d[k][f] = b[f].trim().slice(0, 40);
+      if (typeof b.pdf === "string" && b.pdf.length < 1400000) { const ty = /^(application\/pdf|image\/(jpeg|png|webp|heic))$/.test(b.type || "") ? b.type : "application/pdf"; await env.KV.put("sportdoc_" + k, ty + "|" + b.pdf); d[k].doc = true; }
+      await env.KV.put("sport_docs", JSON.stringify(d));
+      return json({ ok: true });
+    }
+    const b64 = await env.KV.get("sportdoc_" + k);
+    if (!b64) return new Response("Nessun documento allegato", { status: 404 });
+    const [ty, data] = b64.includes("|") ? b64.split("|") : ["application/pdf", b64];
+    const bin = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    return new Response(bin, { headers: { "content-type": ty, "content-disposition": `inline; filename="${k}.pdf"`, "cache-control": "private, no-store" } });
+  }
   if (p === "/pc/api/piano") {
     if (req.method === "POST") { const b = await req.json().catch(() => ({})); const c = (await env.KV.get("train_cfg", "json")) || {};
       if (b.target && /^\d:\d{2}:\d{2}$/.test(b.target)) c.race = { ...(c.race || {}), target: b.target };

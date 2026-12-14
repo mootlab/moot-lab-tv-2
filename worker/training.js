@@ -109,12 +109,13 @@ function readiness(G) {
 }
 
 export async function trainApi(env) {
-  const [G, cfgDb, hist] = await Promise.all([env.KV.get("garmin_ext", "json"), env.KV.get("train_cfg", "json"), env.KV.get("train_hist", "json")]);
+  const [G, cfgDb, hist, docsDb] = await Promise.all([env.KV.get("garmin_ext", "json"), env.KV.get("train_cfg", "json"), env.KV.get("train_hist", "json"), env.KV.get("sport_docs", "json")]);
+  const docs = sportDocs(docsDb);
   const cfg = { ...DEF, ...(cfgDb || {}), race: { ...DEF.race, ...((cfgDb || {}).race || {}) } };
-  if (!G) return { empty: true, cfg };
+  if (!G) return { empty: true, cfg, docs };
   const today = romeISO(), acts = G.activities || [];
   const V = currentVdot(G);
-  if (!V) return { empty: true, cfg };
+  if (!V) return { empty: true, cfg, docs };
   const P = paces(V.vdot);
   const ph = phaseFor(today, cfg.race.date, cfg.strengthFrom);
   const wk = Math.max(weekKm(acts, today, 4), 15);
@@ -137,8 +138,19 @@ export async function trainApi(env) {
     paces: Object.fromEntries(Object.entries(P).map(([k, v]) => [k, Array.isArray(v) ? v.map(fmtPace).join("–") : fmtPace(v)])),
     phase: ph, weekKm: Math.round(weekKm(acts, today, 1) * 10) / 10, avgKm4: Math.round(weekKm(acts, today, 4) * 10) / 10,
     load: { status: prof.trainStatus, acute: prof.acute, chronic: prof.chronic, acwr: prof.acwr },
-    ready: R, session: week[0], week, goals, hist: H.slice(-16),
+    ready: R, session: week[0], week, goals, hist: H.slice(-16), docs,
   };
+}
+
+/** 🪪 Abbonamento palestra, certificato medico, tessera della società: giorni alla scadenza. */
+function sportDocs(d) {
+  const today = romeISO();
+  return ["gym", "cert", "club"].map((k) => {
+    const x = (d || {})[k] || {};
+    const left = x.to ? days(today, x.to) : null;
+    return { k, name: x.name || "", what: x.what || "", card: x.card || "", from: x.from || "", to: x.to || "", hasDoc: !!x.doc, left,
+      state: left == null ? "da inserire" : left < 0 ? "scaduto" : x.from && today < x.from ? "parte il " + x.from.split("-").reverse().join("/") : left <= 30 ? "scade tra " + left + " giorni" : "valido" };
+  });
 }
 
 /** Riga per il buongiorno. */

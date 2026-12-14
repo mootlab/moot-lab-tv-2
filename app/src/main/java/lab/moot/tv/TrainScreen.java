@@ -106,5 +106,23 @@ public class TrainScreen extends Screen {
         String[][] P = {{"🟢 Facile", "easy"}, {"🛣 Lungo", "long"}, {"🟠 Soglia", "threshold"}, {"🔥 Ripetute", "interval"}, {"⚡ Velocità", "rep"}};
         for (String[] p : P) pb.addView(Ui.text(a, p[0] + "   " + pc.optString(p[1]) + "/km", 14, Ui.TEXT));
         right.addView(pb);
+        // 🪪 tessere e certificati: scadenze in vista
+        JSONArray docs = t.optJSONArray("docs");
+        if (docs != null && docs.length() > 0) {
+            right.addView(Ui.space(a, 1, 10));
+            LinearLayout db = box();
+            db.addView(Ui.bold(a, "🪪 Tessere e certificati", 16, Ui.ACCENT));
+            String[] ic = {"🏋️", "🩺", "🏃"};
+            for (int i = 0; i < docs.length(); i++) {
+                JSONObject d = docs.optJSONObject(i);
+                String st = d.optString("state");
+                int col = st.equals("scaduto") ? 0xFFFF6B6B : st.startsWith("scade") ? Ui.ORANGE : st.equals("da inserire") ? Ui.MUTED : Ui.GREEN;
+                db.addView(Ui.space(a, 1, 4));
+                db.addView(Ui.oneLine(Ui.bold(a, ic[Math.min(i, 2)] + " " + d.optString("name") + (d.optString("card").isEmpty() ? "" : " · n. " + d.optString("card")), 14, Ui.TEXT)));
+                String to = d.optString("to");
+                db.addView(Ui.text(a, (to.isEmpty() ? "" : "fino al " + to.substring(8) + "/" + to.substring(5, 7) + "/" + to.substring(0, 4) + " · ") + st, 12, col));
+            }
+            right.addView(db);
+        }
     }
 }

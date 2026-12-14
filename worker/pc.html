@@ -1075,6 +1075,8 @@ document.addEventListener("click", async (e) => {
     if (d.sti) { stI += +d.sti; stShow = false; render(true); return; }
     if (d.sts) { stShow = !stShow; render(true); return; }
     if (d.stx) { stI = Math.floor(Math.random() * 1000); stShow = false; render(true); return; }
+    if (d.sopen) { const w = window.open("", "_blank"); const r = await fetch("/pc/api/sportdoc?k=" + d.sopen, { headers: { "x-pc": "1" }, credentials: "same-origin" }); if (!r.ok) { w && w.close(); return alert("Documento non trovato"); } const u = URL.createObjectURL(await r.blob()); if (w) w.location = u; else location.href = u; return; }
+    if (t.id === "clSave") { await api("/pc/api/sportdoc?k=club", { card: $("clC").value, from: $("clF").value, to: $("clT").value }); bust("piano"); render(true); return; }
     if (t.id === "plSave") { await api("/pc/api/piano", { target: $("plT").value.trim(), strengthFrom: $("plS").value }); bust("piano"); render(true); return; }
     if (t.id === "cnSave") { const b = { op: "set", move: $("cnMove").value, exposure: $("cnExp").value }; if ($("cnAddr").value.trim()) b.addr = $("cnAddr").value.trim(); await api("/pc/api/casanuova", b); bust("casanuova"); render(true); return; }
     if (d.cna) { const l = d.cna, v = $("cni_" + l).value.trim(); if (!v) return; await api("/pc/api/casanuova", { op: "add", list: l, t: v, price: $("cnp_" + l)?.value, date: $("cnd_" + l)?.value, months: $("cnm_" + l)?.value, where: $("cnw_" + l)?.value }); bust("casanuova"); render(true); return; }
@@ -1301,10 +1303,28 @@ R.studio = async () => {
 
 document.addEventListener("change", (e) => { if (e.target.id === "tripDay") { tripDay = e.target.value; render(true); } });
 
+// ---------- 🪪 tessere e certificati ----------
+function docsCard(docs) {
+  const ic = { gym: "🏋️", cert: "🩺", club: "🏃" };
+  return card("🪪 Tessere e certificati", `<div class="list">${(docs || []).map((d) => li(`<span style="font-size:22px">${ic[d.k]}</span><span class="t"><b>${E(d.name)}</b>${d.card ? " · tessera <b>" + E(d.card) + "</b>" : ""}<br><span class="mut">${E(d.what)}${d.from ? " · dal " + shortD(d.from) : ""}${d.to ? " al " + shortD(d.to) : ""}</span>
+    ${d.k === "club" ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><input id="clC" placeholder="numero tessera" value="${E(d.card)}" size="12"><input type="date" id="clF" value="${E(d.from)}"><input type="date" id="clT" value="${E(d.to)}"><button id="clSave">Salva</button></div>` : ""}
+    <div class="row" style="gap:6px;margin-top:6px">${d.hasDoc ? `<button data-sopen="${d.k}">📄 Apri il documento</button>` : ""}<label class="btn" style="cursor:pointer">📎 ${d.hasDoc ? "Sostituisci" : "Allega"} PDF o foto<input type="file" accept="application/pdf,image/*" data-sdoc="${d.k}" style="display:none"></label></div></span>
+    <b class="${d.state === "scaduto" ? "bad" : /scade/.test(d.state) ? "warn" : d.state === "da inserire" ? "" : "ok"}">${E(d.state)}</b>`)).join("")}</div><p class="mut">Documenti salvati solo nel database privato. Le scadenze compaiono anche in ⏰ Scadenze e su Telegram.</p>`, { cls: "wide" });
+}
+document.addEventListener("change", async (e) => {
+  const k = e.target.dataset && e.target.dataset.sdoc;
+  if (!k || !e.target.files || !e.target.files[0]) return;
+  const f = e.target.files[0];
+  if (f.size > 1000000) return alert("File troppo grande (massimo 1 MB): prova una foto più leggera o un PDF compresso");
+  const b64 = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.readAsDataURL(f); });
+  await api("/pc/api/sportdoc?k=" + k, { pdf: b64, type: f.type });
+  bust("piano"); render(true);
+});
+
 // ---------- 🎯 Obiettivi e piano ----------
 R.piano = async () => {
   const t = await get("piano", 120);
-  if (!t || t.empty || !t.goals) return card("🎯 Obiettivi e piano", empty("Servono i dati Garmin: arrivano al prossimo aggiornamento"), { cls: "full" });
+  if (!t || t.empty || !t.goals) return card("🎯 Obiettivi e piano", empty("Servono i dati Garmin: arrivano al prossimo aggiornamento"), { cls: "full" }) + (t && t.docs ? docsCard(t.docs) : "");
   const WD = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"], KC = { qualità: "#ff9f1c", lungo: "#60a5fa", facile: "#2ecc71", palestra: "#c084fc", riposo: "#636b76", gara: "#ffd23f" };
   const o = [];
   const s = t.session, r = t.ready;
@@ -1316,6 +1336,7 @@ R.piano = async () => {
   o.push(card("📆 La settimana", `<div class="list">${t.week.map((x) => li(`<span style="min-width:62px"><b>${WD[new Date(x.date + "T12:00").getDay()]}</b> ${x.date.slice(8)}/${x.date.slice(5, 7)}</span><span style="width:10px;height:10px;border-radius:50%;background:${KC[x.kind] || "#888"};display:inline-block;margin:0 8px"></span><span class="t"><b>${E(x.title)}</b><br><span class="mut">${E(x.detail || "")}</span></span>`)).join("")}</div>`, { cls: "wide" }));
   o.push(card("📈 Carico e VO2max", `<div class="kpis">${kpi("VO2max", t.vo2 ?? "–")}${kpi("Km settimana", N(t.weekKm, 1), "media 4 sett. " + N(t.avgKm4, 1))}${kpi("Stato Garmin", E(String(t.load.status || "–").replace(/_\d+$/, "").toLowerCase()))}${kpi("Carico acuto/cronico", t.load.acwr != null ? N(t.load.acwr, 2) : "–", "ideale 0,8–1,3")}</div>
   ${(t.hist || []).length > 1 ? lines([{ name: "Livello", v: t.hist.map((x) => x.vdot), col: "#ffd23f" }], t.hist.map((x) => shortD(x.date))) : `<p class="mut">Il grafico parte da domenica: ogni settimana aggiungo un punto.</p>`}`));
+  o.push(docsCard(t.docs));
   o.push(card("⚙️ Impostazioni", `<div class="row" style="gap:8px;flex-wrap:wrap"><label>🏁 Obiettivo mezza <input id="plT" value="${E(t.cfg.race.target)}" size="7"></label><label>🏋️ Palestra dal <input type="date" id="plS" value="${E(t.cfg.strengthFrom || "")}"></label><button id="plSave">Salva</button></div><p class="mut">Se il medico ti dà il via per la palestra in un'altra data, cambiala qui: il piano si adatta da solo.</p>`));
   return o.join("");
 };
