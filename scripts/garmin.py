@@ -7,8 +7,10 @@ import datetime, json, logging, os, sys, time, urllib.request
 logging.disable(logging.CRITICAL)  # niente log della libreria nei log pubblici
 
 OUT = sys.argv[1]
+OUT_ACTS = sys.argv[2] if len(sys.argv) > 2 else None  # dettaglio completo delle ultime 2 attività
 KEY = os.environ.get("GARMIN_KEY", "garmin_ext")  # garmin_ext = Cri, garmin2_ext = Giulia
 URL = "https://mootlab-tv.mootlab.workers.dev/api/ext?name=" + KEY
+URL_ACTS = "https://mootlab-tv.mootlab.workers.dev/api/ext?name=" + KEY.replace("_ext", "_acts_ext")
 KEEP = 400  # giorni di storico
 
 
@@ -16,9 +18,9 @@ def note(t, m):
     print(f"::notice title={t}::{m}")
 
 
-def prev_history():
+def prev_history(url=None):
     try:
-        req = urllib.request.Request(URL, headers={"X-App-Key": os.environ["APP_KEY"].strip(), "user-agent": "MootLab-GitHub"})
+        req = urllib.request.Request(url or URL, headers={"X-App-Key": os.environ["APP_KEY"].strip(), "user-agent": "MootLab-GitHub"})
         return json.load(urllib.request.urlopen(req, timeout=30)) or {}
     except Exception:
         return {}
@@ -105,6 +107,60 @@ def day(api, d):
     return {k: v for k, v in o.items() if v is not None}
 
 
+# ---------- dettaglio completo di un'attività (tutta la pagina statistiche di Garmin) ----------
+def num_fields(o):
+    """Tiene tutti i valori numerici/testuali semplici (niente liste e oggetti), così non perdo nessun dato."""
+    return {k: v for k, v in (o or {}).items() if isinstance(v, (int, float, str, bool)) and v not in (None, "") and not k.lower().endswith(("uuid", "pk"))}
+
+
+SERIES = {"directHeartRate": "hr", "directSpeed": "speed", "directElevation": "alt", "directRunCadence": "cad", "directDoubleCadence": "cad2",
+          "directPower": "pow", "directVerticalOscillation": "vo", "directGroundContactTime": "gct", "directStrideLength": "stride",
+          "directVerticalRatio": "vr", "sumDistance": "dist", "sumDuration": "t", "sumElapsedDuration": "te", "directAirTemperature": "temp",
+          "directGradeAdjustedSpeed": "gap", "directRespirationRate": "resp", "directBodyBattery": "bb", "directPerformanceCondition": "pc",
+          "directLatitude": "lat", "directLongitude": "lon"}
+
+
+def activity_full(api, a):
+    aid = a.get("activityId")
+    out = {"id": aid, "name": a.get("activityName"), "type": g(a, "activityType", "typeKey"), "start": a.get("startTimeLocal"),
+           "location": a.get("locationName"), "device": g(a, "deviceId") and None}
+    det = safe(api.get_activity, aid) or {}
+    out["summary"] = num_fields(det.get("summaryDTO") or {})
+    out["meta"] = num_fields({**a, **{k: v for k, v in det.items() if not isinstance(v, (dict, list))}})
+    out["location"] = out["location"] or det.get("locationName")
+    sp = safe(api.get_activity_splits, aid) or {}
+    out["laps"] = [num_fields(l) for l in (sp.get("lapDTOs") or [])][:120]
+    tz = safe(api.get_activity_hr_in_timezones, aid) or []
+    out["zones"] = [{"z": z.get("zoneNumber"), "sec": z.get("secsInZone"), "from": z.get("zoneLowBoundary")} for z in tz if isinstance(z, dict)]
+    w = safe(api.get_activity_weather, aid) or {}
+    out["weather"] = {k: v for k, v in {"temp": w.get("temp"), "feels": w.get("apparentTemp"), "hum": w.get("relativeHumidity"), "wind": w.get("windSpeed"),
+                                       "windDir": w.get("windDirectionCompassPoint"), "desc": g(w, "weatherTypeDTO", "desc")}.items() if v not in (None, "")}
+    gear = []
+    for gg in safe(api.get_activity_gear, aid) or []:
+        st = safe(api.get_gear_stats, gg.get("uuid")) if gg.get("uuid") else {}
+        gear.append({k: v for k, v in {"name": gg.get("displayName") or gg.get("customMakeModel"), "model": gg.get("customMakeModel"), "type": g(gg, "gearTypeName"),
+                                       "totalKm": round((st or {}).get("totalDistance", 0) / 1000, 1) or None, "acts": (st or {}).get("totalActivities"),
+                                       "maxKm": round((gg.get("maximumMeters") or 0) / 1000) or None}.items() if v})
+    out["gear"] = gear
+    # grafici: una serie per metrica, ridotta a ~1 punto ogni 10 secondi (max 900 punti)
+    d = safe(api.get_activity_details, aid, 4000, 4000) or {}
+    idx = {m.get("key"): m.get("metricsIndex") for m in (d.get("metricDescriptors") or [])}
+    rows = [r.get("metrics") or [] for r in (d.get("activityDetailMetrics") or [])]
+    if rows:
+        step = max(1, len(rows) // 900)
+        rows = rows[::step]
+        ser = {}
+        for k, short in SERIES.items():
+            i = idx.get(k)
+            if i is None:
+                continue
+            vals = [(r[i] if i < len(r) else None) for r in rows]
+            if any(v is not None for v in vals):
+                ser[short] = [round(v, 5 if short in ("lat", "lon") else 2) if isinstance(v, (int, float)) else None for v in vals]
+        out["series"] = ser
+    return {k: v for k, v in out.items() if v not in (None, [], {})}
+
+
 def main():
     email, pw = os.environ.get("GARMIN_EMAIL", "").strip(), os.environ.get("GARMIN_PASSWORD", "").strip()
     if not email or not pw:
@@ -179,6 +235,20 @@ def main():
         "pred": {k: v for k, v in {"5k": g(rp, "time5K"), "10k": g(rp, "time10K"), "half": g(rp, "timeHalfMarathon"), "full": g(rp, "timeMarathon")}.items() if v},
         "loadAerobicLow": lb.get("monthlyLoadAerobicLow"), "loadAerobicHigh": lb.get("monthlyLoadAerobicHigh"), "loadAnaerobic": lb.get("monthlyLoadAnaerobic"),
     }.items() if v is not None}
+
+    # 📋 le ultime 2 attività, complete (solo se sono cambiate, per non stressare Garmin)
+    if OUT_ACTS:
+        last = sorted(safe(api.get_activities, 0, 2) or [], key=lambda x: x.get("startTimeLocal") or "", reverse=True)[:2]
+        prev = prev_history(URL_ACTS)
+        have = {x.get("id"): x for x in (prev.get("list") or [])}
+        lst = []
+        for a in last:
+            aid = a.get("activityId")
+            lst.append(have[aid] if aid in have and have[aid].get("summary") else activity_full(api, a))
+            time.sleep(0.5)
+        if lst and [x.get("id") for x in lst] != [x.get("id") for x in (prev.get("list") or [])] or any(x.get("id") not in have for x in lst):
+            json.dump({"at": int(time.time() * 1000), "list": lst}, open(OUT_ACTS, "w"))
+            note("Garmin", f"dettaglio attività aggiornato ({len(lst)})")
 
     cut = (today - datetime.timedelta(days=KEEP)).isoformat()
     out = {"at": int(time.time() * 1000), "profile": profile,

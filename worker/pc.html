@@ -145,6 +145,8 @@ const mins = (s) => { s = Math.round(+s || 0); const h = Math.floor(s / 3600), m
 const gmap = (lat, lon) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lat + "," + lon)}`;
 
 // ---------- componenti ----------
+// avviso in basso, sparisce da solo
+function toast(msg, ms = 4500) { let b = $("toastbox"); if (!b) { b = document.createElement("div"); b.id = "toastbox"; b.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d2a3a;color:#fff;padding:12px 20px;border-radius:12px;box-shadow:0 6px 24px #0008;z-index:99;font-size:15px;max-width:90vw"; document.body.appendChild(b); } b.textContent = msg; b.style.display = "block"; clearTimeout(b._t); b._t = setTimeout(() => (b.style.display = "none"), ms); }
 const card = (title, body, o = {}) => `<div class="card ${o.cls || ""}"><h2>${title}<span class="sp"></span>${o.right || ""}</h2>${body}</div>`;
 const kpi = (k, v, s = "", cls = "") => `<div class="kpi"><div class="k">${k}</div><div class="v ${cls}">${v}</div><div class="s">${s}</div></div>`;
 const li = (inner, cls = "") => `<div class="li ${cls}">${inner}</div>`;
@@ -163,7 +165,7 @@ function lines(series, labels = [], o = {}) {
   const W = 600, H = o.h || 160, all = series.flatMap((s) => s.v).concat(o.band ? [...o.band.lo, ...o.band.hi] : []).concat(o.ref != null ? [o.ref] : []).filter((x) => x != null && !isNaN(x));
   if (all.length < 2) return empty("Pochi dati per il grafico");
   let mn = Math.min(...all), mx = Math.max(...all); const pad = (mx - mn) * 0.1 || 1; mn -= pad; mx += pad;
-  const n = Math.max(...series.map((s) => s.v.length)), X = (i) => (n < 2 ? W / 2 : (i / (n - 1)) * (W - 40) + 30), Y = (v) => H - ((v - mn) / (mx - mn)) * H;
+  const n = Math.max(...series.map((s) => s.v.length)), X = (i) => (n < 2 ? W / 2 : (i / (n - 1)) * (W - 40) + 30), Y = (v) => (o.inv ? ((v - mn) / (mx - mn)) * H : H - ((v - mn) / (mx - mn)) * H);
   const path = (v) => { let d = "", pen = false; v.forEach((x, i) => { if (x == null || isNaN(x)) { pen = false; return; } d += (pen ? "L" : "M") + X(i).toFixed(1) + "," + Y(x).toFixed(1); pen = true; }); return d; };
   let band = "";
   if (o.band) { const up = [], dn = []; o.band.hi.forEach((x, i) => { if (x != null && o.band.lo[i] != null) { up.push(X(i).toFixed(1) + "," + Y(x).toFixed(1)); dn.unshift(X(i).toFixed(1) + "," + Y(o.band.lo[i]).toFixed(1)); } }); if (up.length > 1) band = `<polygon points="${up.concat(dn).join(" ")}" fill="var(--ok)" opacity=".13"/>`; }
@@ -814,10 +816,27 @@ R.cyber = async () => {
 };
 
 // ---------- 🏃 Corsa ----------
+// 📋 le ultime 2 attività Garmin complete, da copiare per il coach
+let actsWho = "cri", actsOpen = 0, actText = "";
+async function actsCard() {
+  const d = await get("acts_" + actsWho, 120, "/pc/api/acts?who=" + actsWho);
+  const L = (d && d.list) || [];
+  const tabs = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${L.map((a, i) => `<button data-actsi="${i}" class="${i === actsOpen ? "on" : ""}">${i ? "Penultima" : "Ultima"} · ${E((a.start || "").slice(8, 10) + "/" + (a.start || "").slice(5, 7))} ${E(a.type || "")}</button>`).join("")}<button data-actswho="${actsWho === "cri" ? "giulia" : "cri"}" class="ghost">${actsWho === "cri" ? "💜 di Giulia" : "⌚ le mie"}</button><button data-garminnow="1">🔄 Aggiorna Garmin adesso</button></div>`;
+  if (!L.length) return card("📋 Ultime attività da copiare", tabs + empty("Le attività complete arrivano al prossimo aggiornamento di Garmin (di solito entro un'ora): oppure premi 🔄"), { cls: "full", id: "acts" });
+  const a = L[Math.min(actsOpen, L.length - 1)], c = a.chart || {};
+  const ch = (title, v, col, unit, inv) => (v && v.some((x) => x != null) ? `<div><div class="small mut">${title}</div>${lines([{ name: title, v, col }], (c.km || []).map((k) => (k == null ? "" : String(k).replace(".", ","))), { h: 90, inv })}</div>` : "");
+  const charts = [ch("Passo (min/km, in alto = più veloce)", c.pace, "#4fa3ff", "", true), ch("Frequenza cardiaca", c.hr, "#e74c3c"), ch("Quota (m)", c.alt, "#2ecc71"), ch("Cadenza", c.cad, "#f39c12"), ch("Oscillazione verticale (cm)", c.vo, "#9b59b6"), ch("Contatto col suolo (ms)", c.gct, "#1abc9c"), ch("Potenza (W)", c.pow, "#e67e22")].filter(Boolean).join("");
+  actText = a.text;
+  return card(`📋 ${E(a.name || "Attività")} <span class="mut small">${E(a.location || "")}</span>`, tabs +
+    `<div class="kpis">${kpi("Distanza", a.km != null ? N(a.km, 2) + " km" : "—")}${kpi("Tempo", E(a.time || "—"))}${kpi("Passo", E(a.pace || "—"))}${kpi("FC media", a.hr ? N(a.hr) + " bpm" : "—")}${kpi("Calorie", a.kcal ? N(a.kcal) : "—")}${kpi("D+", a.up != null ? N(a.up) + " m" : "—", a.laps + " lap")}</div>
+    <div class="row" style="gap:8px;margin:10px 0"><button data-actcopy="1" style="font-size:17px;padding:10px 18px">📋 Copia tutto per il coach</button><button data-actdl="1">⬇️ Scarica .txt</button><span id="actmsg" class="mut"></span></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px">${charts}</div>
+    <details style="margin-top:10px"><summary>👀 Vedi il testo completo (${N(a.text.split("\n").length)} righe)</summary><pre style="white-space:pre-wrap;font-size:12px;max-height:420px;overflow:auto">${E(a.text)}</pre></details>`, { cls: "full", id: "acts" });
+}
 R.corsa = async () => {
-  const [st, me, nw] = await Promise.all([get("state", 300), data("utmbme", 3600), news("Trail & run")]);
+  const [st, me, nw, ac] = await Promise.all([get("state", 300), data("utmbme", 3600), news("Trail & run"), actsCard()]);
   const s = (st && st.strava) || {}, g = (st && st.garmin) || {};
-  const o = [];
+  const o = [ac];
   o.push(card("🏃 La tua corsa", `<div class="kpis">${kpi("Mese", N(s.monthKm) + " km", N(s.monthRuns) + " uscite")}${kpi("Anno", N(s.yearKm) + " km", N(s.yearRuns) + " uscite · l'anno scorso a oggi " + N(s.prevYearToDateKm) + " km", s.yearKm >= s.prevYearToDateKm ? "ok" : "")}${kpi("VDOT", N(s.vdot, 1), E(s.vdotTrend || ""))}${kpi("Livello", N(s.level), N(s.levelProgress) + "% al prossimo")}${kpi("Passo medio", s.avgPace ? mins(s.avgPace) + "/km" : "–")}${kpi("FC media", N(s.avgHr))}${kpi("Totale", N(s.allKm) + " km")}</div><h3>Ultime 12 settimane (km)</h3>${bars((s.weeks || []).map((w) => w.km), (s.weeks || []).map((w) => w.label), 90)}`, { cls: "wide" }));
   if (s.predictions) o.push(card("⏱ Tempi previsti", `<div class="kpis">${Object.entries(s.predictions).map(([k, v]) => kpi(E(k), mins(v))).join("")}</div>`));
   if (s.verdict) o.push(card("🧭 Come stai andando", `<p><b>${E(s.verdict.status)}</b> · ${N(s.verdict.score)}/100</p><div class="list">${(s.verdict.reasons || []).map((r) => li(`<span>${r.good ? "✅" : "⚠️"}</span><span class="t">${E(r.text)}</span>`)).join("")}</div>${s.load ? `<p class="small">Carico: acuto ${N(s.load.acute)} · cronico ${N(s.load.chronic)} · <b>${E(s.load.status)}</b>${s.load.idleDays ? " · fermo da " + s.load.idleDays + " gg" : ""}</p>` : ""}`));
@@ -1119,6 +1138,11 @@ document.addEventListener("click", async (e) => {
     if (t.id === "clSave") { await api("/pc/api/sportdoc?k=club", { card: $("clC").value, from: $("clF").value, to: $("clT").value }); bust("piano"); render(true); return; }
     if (t.id === "plSave") { await api("/pc/api/piano", { target: $("plT").value.trim(), strengthFrom: $("plS").value }); bust("piano"); render(true); return; }
     if (t.id === "cnSave") { const b = { op: "set", move: $("cnMove").value, exposure: $("cnExp").value }; if ($("cnAddr").value.trim()) b.addr = $("cnAddr").value.trim(); await api("/pc/api/casanuova", b); bust("casanuova"); render(true); return; }
+    if (d.actsi !== undefined) { actsOpen = +d.actsi; render(true); return; }
+    if (d.actswho) { actsWho = d.actswho; actsOpen = 0; render(true); return; }
+    if (d.actcopy) { try { await navigator.clipboard.writeText(actText || ""); $("actmsg").textContent = "✅ Copiato: incollalo nella chat del coach"; } catch (e) { $("actmsg").textContent = "Copia non riuscita: usa ⬇️ Scarica .txt"; } return; }
+    if (d.actdl) { const b = new Blob([actText || ""], { type: "text/plain;charset=utf-8" }); const u = URL.createObjectURL(b); const x = document.createElement("a"); x.href = u; x.download = "attivita-garmin.txt"; x.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); return; }
+    if (d.garminnow) { t.disabled = true; const r = await api("/pc/api/garmin-now", {}).catch((e) => ({ msg: "Errore: " + e.message })); toast((r.ok ? "🔄 " : "⚠️ ") + r.msg); bust("acts_cri"); bust("acts_giulia"); bust("state"); return; }
     if (d.gsel !== undefined) { garaSel = d.gsel; render(true); window.scrollTo(0, 0); return; }
     if (d.gres) { await api("/pc/api/gare", { id: d.gres, result: { time: $("grT").value, pos: $("grP").value, cat: $("grC").value } }); bust("gar"); render(true); return; }
     if (d.vh) { const id = d.vid, g = (k) => ($("vh_" + k + "_" + id) || {}).value; const b = { id, op: d.vh };
@@ -1417,7 +1441,7 @@ R.stato = async () => {
   const bad = d.checks.filter((c) => c.bad);
   const o = [card("🩺 Stato del sistema", `<div class="kpis">${kpi("Adesso", bad.length ? "🔴 " + bad.length + " fermi" : "🟢 tutto a posto", bad.map((c) => E(c.name)).join(", "), bad.length ? "bad" : "ok")}${kpi("Ultimi 7 giorni", N(d.checks.reduce((s, c) => s + c.weekBadH, 0)) + " ore ferme", "somma di tutte le fonti")}</div>
   <p class="mut">Il guardiano controlla ogni ora che i dati siano freschi. Se qualcosa si blocca ti scrive su Telegram (dalle 7 alle 22) e ti riscrive quando torna a posto.</p>`, { cls: "full" })];
-  o.push(card("📡 Le fonti dei dati", tbl(["Fonte", "Ultimo aggiornamento", "n:Ore ferme (7 gg)", "Stato"], d.checks.map((c) => `<tr><td>${E(c.name)}</td><td>${E(c.ageTxt)} fa</td><td class="n">${c.weekBadH}</td><td>${c.bad ? "🔴 " + E(c.hint) : "🟢 ok"}</td></tr>`)), { cls: "wide" }));
+  o.push(card("📡 Le fonti dei dati", tbl(["Fonte", "Ultimo aggiornamento", "n:Ore ferme (7 gg)", "Stato"], d.checks.map((c) => `<tr><td>${E(c.name)}</td><td>${E(c.ageTxt)} fa</td><td class="n">${c.weekBadH}</td><td>${c.bad ? "🔴 " + E(c.hint) : c.warn ? "🟡 in ritardo" : "🟢 ok"}</td></tr>`)), { cls: "wide" }));
   const A = d.audit;
   o.push(card("🔍 Controllo approfondito del mese", A && A.items ? `<p class="mut">Ultimo: ${shortD(A.date)}</p><div class="list">${A.items.map((x) => li(`<span>${E(x.icon || "•")}</span><span class="t"><b>${E(x.title)}</b><br><span class="mut">${E(x.text || "")}</span></span>`)).join("")}</div><p class="mut">Sono proposte: si fanno solo quando scrivi "procedi".</p>` : `<p class="mut">Il primo controllo approfondito arriva a inizio gennaio: qui compariranno le proposte di miglioramento.</p>`));
   return o.join("");

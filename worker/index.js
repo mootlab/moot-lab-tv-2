@@ -1,3 +1,5 @@
+import { actsApi } from "./acts.js";
+import { dispatchNow } from "./guard.js";
 import { airLive } from "./air.js";
 import { vehiclesApi } from "./vehicles.js";
 import { connect } from "cloudflare:sockets";
@@ -159,7 +161,7 @@ const worker = {
     // ---- dati calcolati da GitHub (classifiche F1/MotoGP, velocità del sito): li salva il backend su D1
     // GitHub rilegge lo storico Garmin per aggiungere solo gli ultimi giorni (dati privati: solo con la chiave, mai nella versione genitori)
     if (url.pathname === "/api/ext" && req.method === "GET") {
-      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY || !["garmin_ext", "garmin2_ext"].includes(url.searchParams.get("name"))) return json({ error: "unauthorized" }, 401);
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY || !["garmin_ext", "garmin2_ext", "garmin_acts_ext", "garmin2_acts_ext"].includes(url.searchParams.get("name"))) return json({ error: "unauthorized" }, 401);
       return json((await env.KV.get(url.searchParams.get("name"), "json")) || {});
     }
     // studio di Edo (anche per i miei), viaggi, risultati, casa nuova (solo la nostra)
@@ -178,6 +180,29 @@ const worker = {
       if (url.pathname === "/api/runmap") { const st = (await env.KV.get("state", "json")) || {}; return json({ map: (st.strava || {}).map || [] }); }
       if (url.pathname === "/api/trips") return json(await tripsApi(env, url.searchParams.get("d")));
       return json(await casaNuovaApi(env, null));
+    }
+    // 📋 link temporaneo (2 ore, codice casuale) per copiare il testo dell'attività dal telefono inquadrando il QR della TV
+    if (url.pathname.startsWith("/a/") && req.method === "GET") {
+      const code = url.pathname.slice(3).replace(/[^a-zA-Z0-9]/g, "");
+      const t = code.length >= 20 ? await env.KV.get("actlink:" + code) : null;
+      if (!t) return new Response("Link scaduto: rigeneralo dalla TV.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+      const esc = (x) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+      return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Attività Garmin</title><body style="margin:0;background:#0b0f14;color:#e8eef5;font:15px system-ui"><div style="position:sticky;top:0;background:#141c26;padding:12px;display:flex;gap:10px;align-items:center"><button id="c" style="font-size:18px;padding:12px 18px;border-radius:12px;border:0;background:#4fa3ff;color:#fff">📋 Copia tutto</button><span id="m"></span></div><pre id="t" style="white-space:pre-wrap;padding:12px;font-size:13px">${esc(t)}</pre><script>document.getElementById("c").onclick=async()=>{try{await navigator.clipboard.writeText(document.getElementById("t").textContent);document.getElementById("m").textContent="✅ Copiato"}catch(e){const r=document.createRange();r.selectNodeContents(document.getElementById("t"));getSelection().removeAllRanges();getSelection().addRange(r);document.getElementById("m").textContent="Selezionato: tieni premuto e copia"}}</script></body></html>`, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+    }
+    if (url.pathname === "/api/acts-link") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      const A = await actsApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri");
+      const a = (A.list || [])[+url.searchParams.get("i") || 0];
+      if (!a) return json({ error: "nessuna attività" }, 404);
+      const code = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+      await env.KV.put("actlink:" + code, a.text, { expirationTtl: 2 * 3600 });
+      return json({ url: url.origin + "/a/" + code });
+    }
+    // 📋 ultime 2 attività Garmin complete + 🔄 aggiorna Garmin adesso (solo la nostra)
+    if (url.pathname === "/api/acts" || url.pathname === "/api/garmin-now") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      if (url.pathname === "/api/garmin-now") return json(await dispatchNow(env));
+      return json(await actsApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));
     }
     // 🔧 garage auto e moto (anche per i miei, con la loro lista)
     if (url.pathname === "/api/veicoli") {
@@ -202,7 +227,7 @@ const worker = {
     if (url.pathname === "/api/ext" && req.method === "POST") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
       const name = url.searchParams.get("name") || "";
-      if (!["sports_ext", "speed_ext", "epg_ext", "topsites_ext", "prices_ext", "fun_ext", "esports_ext", "wp_ext", "seriec_ext", "cyber_ext", "utmbme_ext", "apkver_ext", "backup_ext", "garmin_ext", "garmin2_ext"].includes(name)) return json({ error: "nome non valido" }, 400);
+      if (!["sports_ext", "speed_ext", "epg_ext", "topsites_ext", "prices_ext", "fun_ext", "esports_ext", "wp_ext", "seriec_ext", "cyber_ext", "utmbme_ext", "apkver_ext", "backup_ext", "garmin_ext", "garmin2_ext", "garmin_acts_ext", "garmin2_acts_ext"].includes(name)) return json({ error: "nome non valido" }, 400);
       const body = await req.text();
       try { JSON.parse(body); } catch (e) { return json({ error: "JSON non valido" }, 400); }
       let save = body;
@@ -2001,7 +2026,7 @@ const BACKUP_KEYS = ["album_index", "albumg_index", "visits_log", "calendar", "c
 const SOURCES = [
   ["Backend (sito, avvisi, notizie)", "state:updatedAt", 0.5],
   ["Strava", "state:strava.updatedAt", 6, true],
-  ["Garmin", "state:garmin.updatedAt", 12, true],
+  ["Garmin", "state:garmin.updatedAt", 4, true],
   ["Netatmo", "state:netatmo.updatedAt", 3, true],
   ["Notizie Verona", "kv:news:Verona.at", 2],
   ["F1 e MotoGP", "ext:sports_ext", 8],

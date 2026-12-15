@@ -7,8 +7,8 @@ const H = 3600e3;
 // Nota: GitHub fa partire i giri programmati solo 2-3 volte al giorno, anche se sono impostati ogni ora:
 // le soglie per i dati che arrivano da GitHub tengono conto di questo, per non dare falsi allarmi.
 const CHECKS = [
-  ["⌚ Garmin di Cri", (e) => kvAt(e, "garmin_ext"), 14, [8, 23], "di solito si sblocca da solo; se dura, Garmin potrebbe chiedere un codice di verifica"],
-  ["💜 Garmin di Giulia", (e) => kvAt(e, "garmin2_ext"), 14, [8, 23], "se dura, Garmin potrebbe chiederle un codice di verifica via mail"],
+  ["⌚ Garmin di Cri", (e) => kvAt(e, "garmin_ext"), 4, [8, 23], "di solito si sblocca da solo; se dura, Garmin potrebbe chiedere un codice di verifica"],
+  ["💜 Garmin di Giulia", (e) => kvAt(e, "garmin2_ext"), 4, [8, 23], "se dura, Garmin potrebbe chiederle un codice di verifica via mail"],
   ["🏃 Strava", async (e) => ((await e.KV.get("state", "json")) || {}).strava?.at, 2, [0, 24], "potrebbe essere scaduto il collegamento: va ricollegato dal pannello"],
   ["⚽ Sport e classifiche", (e) => kvAt(e, "sports_ext"), 26, [0, 24], "il giro automatico su GitHub non è partito"],
   ["📺 Guida TV, prezzi, film", (e) => kvAt(e, "epg_ext"), 36, [0, 24], "il giro automatico su GitHub non è partito"],
@@ -36,7 +36,8 @@ async function readAll(env) {
     const age = at ? now - at : null;
     const active = hr >= from && hr < to;
     const bad = active && age != null && age > maxH * H; // "mai visto" non è un guasto: lo segnalo solo sulla pagina
-    return { name, at, age, ageTxt: age == null ? "mai" : ago(age), maxH, bad, hint };
+    const warn = !bad && active && age != null && age > Math.min(maxH / 2, 2) * H; // 🟡 in ritardo (Garmin: dopo 2 ore)
+    return { name, at, age, ageTxt: age == null ? "mai" : ago(age), maxH, bad, warn, hint };
   }));
 }
 
@@ -73,12 +74,27 @@ export async function statusApi(env) {
   const H2 = hist || {}, last7 = Object.keys(H2).sort().slice(-7);
   const week = {};
   for (const d of last7) for (const [k, v] of Object.entries(H2[d] || {})) week[k] = (week[k] || 0) + v;
-  return { at: Date.now(), checks: res.map(({ name, ageTxt, bad, maxH, hint }) => ({ name, ageTxt, bad, maxH, hint, weekBadH: week[name] || 0 })), days: last7.length, audit: proposals || null };
+  return { at: Date.now(), checks: res.map(({ name, ageTxt, bad, warn, maxH, hint }) => ({ name, ageTxt, bad, warn, maxH, hint, weekBadH: week[name] || 0 })), days: last7.length, audit: proposals || null };
 }
 
 /** Il Worker fa partire lui i giri di GitHub (GitHub da solo li salta): serve il secret GH_DISPATCH_TOKEN.
  *  Garmin ogni ora dalle 6 alle 23, sport e statistiche del sito ogni 3 ore. */
 const DISPATCH = [["garmin.yml", 1, [6, 23]], ["sports.yml", 3, [0, 24]], ["wordpress.yml", 3, [0, 24]]];
+/** 🔄 "Aggiorna Garmin adesso" dal PC o dalla TV: un giro subito (al massimo uno ogni 10 minuti). */
+export async function dispatchNow(env, wf = "garmin.yml") {
+  if (!env.GH_DISPATCH_TOKEN) return { ok: false, msg: "Manca il permesso GH_DISPATCH_TOKEN" };
+  const k = "gh_now:" + wf;
+  const last = await env.KV.get(k);
+  if (last && Date.now() - +last < 10 * 60000) return { ok: true, msg: "Già partito da poco: tra qualche minuto i dati sono aggiornati", wait: true };
+  const r = await fetch(`https://api.github.com/repos/mootlab/moot-lab-tv-2/actions/workflows/${wf}/dispatches`, {
+    method: "POST", body: JSON.stringify({ ref: "main" }),
+    headers: { authorization: "Bearer " + env.GH_DISPATCH_TOKEN, accept: "application/vnd.github+json", "user-agent": "MootLab-TV", "content-type": "application/json" },
+  }).catch(() => null);
+  if (!r || r.status !== 204) return { ok: false, msg: "GitHub non ha accettato la richiesta (" + (r ? r.status : "rete") + ")" };
+  await env.KV.put(k, String(Date.now()), { expirationTtl: 3600 });
+  return { ok: true, msg: "Aggiornamento partito: i dati nuovi arrivano in 3-5 minuti" };
+}
+
 export async function dispatchTick(env) {
   if (!env.GH_DISPATCH_TOKEN) return;
   const hr = romeHour(), slot = new Date().toISOString().slice(0, 13);

@@ -26,12 +26,14 @@ jobs:
         if: env.GARMIN_EMAIL != '' && env.APP_KEY != ''
         run: |
           pip install -q garminconnect > /dev/null 2>&1
-          python3 scripts/garmin.py garmin.json || true
+          python3 scripts/garmin.py garmin.json garmin_acts.json || true
           if [ -s garmin.json ]; then python3 scripts/d1_put.py garmin_ext garmin.json; fi
-          rm -f garmin.json
+          if [ -s garmin_acts.json ]; then python3 scripts/d1_put.py garmin_acts_ext garmin_acts.json; fi
+          rm -f garmin.json garmin_acts.json
       - name: Dati di salute di Giulia (solo conteggi nei log)
         if: env.GARMIN_EMAIL_2 != '' && env.APP_KEY != ''
         run: |
-          GARMIN_EMAIL="$GARMIN_EMAIL_2" GARMIN_PASSWORD="$GARMIN_PASSWORD_2" GARMIN_KEY=garmin2_ext python3 scripts/garmin.py garmin2.json || true
+          GARMIN_EMAIL="$GARMIN_EMAIL_2" GARMIN_PASSWORD="$GARMIN_PASSWORD_2" GARMIN_KEY=garmin2_ext python3 scripts/garmin.py garmin2.json garmin2_acts.json || true
           if [ -s garmin2.json ]; then python3 scripts/d1_put.py garmin2_ext garmin2.json; fi
-          rm -f garmin2.json
+          if [ -s garmin2_acts.json ]; then python3 scripts/d1_put.py garmin2_acts_ext garmin2_acts.json; fi
+          rm -f garmin2.json garmin2_acts.json

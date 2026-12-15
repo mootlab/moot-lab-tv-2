@@ -1,0 +1,148 @@
+// 📋 Le ultime 2 attività Garmin, complete, in testo da copiare e incollare (coach Claude o ChatGPT).
+// I dati arrivano da GitHub (scripts/garmin.py → garmin_acts_ext / garmin2_acts_ext), solo nel database privato.
+
+const p2 = (n) => String(n).padStart(2, "0");
+export function dur(s) {
+  if (s == null || isNaN(s)) return "";
+  s = Math.round(s);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  return h ? `${h}:${p2(m)}:${p2(x)}` : `${m}:${p2(x)}`;
+}
+export const pace = (ms) => (ms > 0.3 ? dur(1000 / ms) + "/km" : "");
+const kmh = (ms) => (ms > 0 ? (ms * 3.6).toFixed(1).replace(".", ",") + " km/h" : "");
+const n1 = (v, d = 1) => (v == null || isNaN(v) ? "" : (+v).toFixed(d).replace(".", ","));
+const int = (v) => (v == null || isNaN(v) ? "" : Math.round(v).toLocaleString("it-IT"));
+
+// etichette in italiano per i campi del riepilogo Garmin (summaryDTO); quelli non elencati finiscono in "Altri dati"
+const F = [
+  ["Generale", [
+    ["distance", "Distanza", (v) => n1(v / 1000, 2) + " km"],
+    ["duration", "Tempo totale", dur], ["movingDuration", "Tempo in movimento", dur], ["elapsedDuration", "Tempo trascorso (con pause)", dur],
+    ["calories", "Calorie attive", (v) => int(v) + " kcal"], ["bmrCalories", "Calorie a riposo (BMR)", (v) => int(v) + " kcal"],
+    ["steps", "Passi", int], ["waterEstimated", "Sudorazione stimata", (v) => int(v) + " ml"],
+  ]],
+  ["Ritmo e velocità", [
+    ["averageSpeed", "Passo medio", (v) => pace(v) + " (" + kmh(v) + ")"], ["averageMovingSpeed", "Passo medio in movimento", (v) => pace(v) + " (" + kmh(v) + ")"],
+    ["maxSpeed", "Passo migliore", (v) => pace(v) + " (" + kmh(v) + ")"], ["avgGradeAdjustedSpeed", "Passo regolato sulla pendenza (GAP)", pace],
+  ]],
+  ["Frequenza cardiaca", [
+    ["averageHR", "FC media", (v) => int(v) + " bpm"], ["maxHR", "FC massima", (v) => int(v) + " bpm"], ["minHR", "FC minima", (v) => int(v) + " bpm"],
+    ["recoveryHeartRate", "FC di recupero", (v) => int(v) + " bpm"],
+  ]],
+  ["Dinamiche di corsa", [
+    ["averageRunCadence", "Cadenza media", (v) => int(v) + " passi/min"], ["maxRunCadence", "Cadenza massima", (v) => int(v) + " passi/min"],
+    ["strideLength", "Lunghezza del passo", (v) => n1(v / 100, 2) + " m"], ["verticalOscillation", "Oscillazione verticale", (v) => n1(v) + " cm"],
+    ["verticalRatio", "Rapporto verticale", (v) => n1(v) + " %"], ["groundContactTime", "Tempo di contatto col suolo", (v) => int(v) + " ms"],
+    ["groundContactBalanceLeft", "Bilanciamento contatto (sinistro)", (v) => n1(v) + " %"],
+    ["averagePower", "Potenza media", (v) => int(v) + " W"], ["maxPower", "Potenza massima", (v) => int(v) + " W"], ["normalizedPower", "Potenza normalizzata", (v) => int(v) + " W"],
+  ]],
+  ["Altimetria", [
+    ["elevationGain", "Dislivello positivo", (v) => int(v) + " m"], ["elevationLoss", "Dislivello negativo", (v) => int(v) + " m"],
+    ["maxElevation", "Quota massima", (v) => int(v) + " m"], ["minElevation", "Quota minima", (v) => int(v) + " m"],
+  ]],
+  ["Effetto allenante e recupero", [
+    ["trainingEffect", "Effetto allenante aerobico", (v) => n1(v)], ["anaerobicTrainingEffect", "Effetto allenante anaerobico", (v) => n1(v)],
+    ["activityTrainingLoad", "Carico di allenamento", int], ["trainingEffectLabel", "Beneficio principale", String],
+    ["moderateIntensityMinutes", "Minuti di intensità moderata", int], ["vigorousIntensityMinutes", "Minuti di intensità alta", int],
+    ["differenceBodyBattery", "Body Battery consumata", int], ["avgRespirationRate", "Respirazione media", (v) => n1(v) + " resp/min"],
+    ["beginPotentialStamina", "Stamina iniziale", int], ["endPotentialStamina", "Stamina finale", int], ["minAvailableStamina", "Stamina minima", int],
+  ]],
+  ["Temperatura (sensore orologio)", [
+    ["averageTemperature", "Temperatura media", (v) => n1(v) + " °C"], ["maxTemperature", "Temperatura massima", (v) => n1(v) + " °C"], ["minTemperature", "Temperatura minima", (v) => n1(v) + " °C"],
+  ]],
+];
+const KNOWN = new Set(F.flatMap(([, l]) => l.map((x) => x[0])).concat(["startLatitude", "startLongitude", "endLatitude", "endLongitude", "startTimeLocal", "startTimeGMT", "activityId"]));
+
+const TYPES = { running: "Corsa", trail_running: "Trail running", treadmill_running: "Corsa su tapis roulant", track_running: "Corsa in pista", cycling: "Bici", road_biking: "Bici da strada", gravel_cycling: "Gravel", mountain_biking: "MTB", indoor_cycling: "Bici indoor", walking: "Camminata", hiking: "Escursione", strength_training: "Forza", lap_swimming: "Nuoto in piscina", open_water_swimming: "Nuoto in acque libere", yoga: "Yoga", breathwork: "Respirazione", fitness_equipment: "Palestra", cardio: "Cardio" };
+
+/** Tabella chilometro per chilometro e campioni ogni 30" dalle serie dei grafici. */
+function fromSeries(S) {
+  if (!S || !S.dist || !S.t) return { km: [], samples: [] };
+  const N = S.dist.length, cad = S.cad2 || (S.cad ? S.cad.map((v) => (v == null ? null : v * (v < 120 ? 2 : 1))) : null);
+  const avg = (arr, a, b) => { if (!arr) return null; let s = 0, c = 0; for (let i = a; i <= b; i++) if (arr[i] != null) { s += arr[i]; c++; } return c ? s / c : null; };
+  const km = [];
+  let start = 0, next = 1000;
+  for (let i = 1; i < N; i++) {
+    const d = S.dist[i];
+    if (d == null) continue;
+    if (d >= next || i === N - 1) {
+      const dd = d - (S.dist[start] || 0), tt = S.t[i] - S.t[start];
+      if (dd > 150 && tt > 0) km.push({ k: d >= next ? Math.round(next / 1000) : +(d / 1000).toFixed(2), time: tt, pace: tt / (dd / 1000), hr: avg(S.hr, start, i), cad: avg(cad, start, i), alt: S.alt ? S.alt[i] : null, up: S.alt ? Math.max(0, (S.alt[i] || 0) - (S.alt[start] || 0)) : null, vo: avg(S.vo, start, i), gct: avg(S.gct, start, i), pow: avg(S.pow, start, i) });
+      start = i; next += 1000;
+    }
+  }
+  const samples = [];
+  let lastT = -999;
+  for (let i = 0; i < N; i++) {
+    const t = S.t[i];
+    if (t == null || t - lastT < 30) continue;
+    lastT = t;
+    samples.push({ t, d: S.dist[i], hr: S.hr && S.hr[i], sp: S.speed && S.speed[i], alt: S.alt && S.alt[i], cad: cad && cad[i], vo: S.vo && S.vo[i], gct: S.gct && S.gct[i], pow: S.pow && S.pow[i] });
+  }
+  return { km, samples };
+}
+
+/** Il testo completo di un'attività, pronto da incollare. */
+export function activityText(a, who = "Cri") {
+  const S = a.summary || {}, L = [];
+  const type = TYPES[a.type] || a.type || "Attività";
+  const when = (a.start || "").replace("T", " ").slice(0, 16);
+  L.push(`ATTIVITÀ GARMIN — ${a.name || type}`);
+  L.push(`Atleta: ${who} · Tipo: ${type} · Data e ora: ${when.slice(8, 10)}/${when.slice(5, 7)}/${when.slice(0, 4)} ${when.slice(11)}`);
+  const lat = S.startLatitude || (a.meta || {}).startLatitude, lon = S.startLongitude || (a.meta || {}).startLongitude;
+  if (a.location || lat) L.push(`Luogo: ${a.location || ""}${lat ? ` (partenza ${(+lat).toFixed(5)}, ${(+lon).toFixed(5)} · https://www.google.com/maps?q=${(+lat).toFixed(5)},${(+lon).toFixed(5)})` : ""}`);
+  const w = a.weather || {};
+  // Garmin dà il meteo dell'attività in °F e mph: converto
+  const fc = (f) => Math.round(((f - 32) * 5) / 9);
+  if (Object.keys(w).length) L.push(`Meteo alla partenza: ${[w.desc, w.temp != null ? fc(w.temp) + " °C" : "", w.feels != null ? "percepiti " + fc(w.feels) + " °C" : "", w.hum != null ? "umidità " + w.hum + "%" : "", w.wind != null ? "vento " + Math.round(w.wind * 1.609) + " km/h" + (w.windDir ? " da " + w.windDir : "") : ""].filter(Boolean).join(" · ")}`);
+  for (const [title, list] of F) {
+    const rows = list.filter(([k]) => S[k] != null && S[k] !== "").map(([k, lab, fmt]) => `- ${lab}: ${fmt(S[k])}`).filter((r) => !/: $/.test(r));
+    if (rows.length) { L.push("", `## ${title}`, ...rows); }
+  }
+  if ((a.zones || []).length) {
+    const tot = a.zones.reduce((s, z) => s + (z.sec || 0), 0) || 1;
+    L.push("", "## Tempo nelle zone di frequenza cardiaca", ...a.zones.map((z) => `- Z${z.z} (da ${z.from} bpm): ${dur(z.sec)} (${Math.round(((z.sec || 0) / tot) * 100)}%)`));
+  }
+  if ((a.gear || []).length) L.push("", "## Attrezzatura", ...a.gear.map((g) => `- ${g.name}${g.model && g.model !== g.name ? " (" + g.model + ")" : ""}${g.totalKm ? ` · ${n1(g.totalKm)} km totali` : ""}${g.acts ? ` in ${g.acts} attività` : ""}${g.maxKm ? ` · limite impostato ${g.maxKm} km` : ""}`));
+  const laps = a.laps || [];
+  if (laps.length) {
+    L.push("", "## Lap", "Lap | Distanza | Tempo | Passo | FC media | FC max | Cadenza | D+ | D- | Potenza | Contatto suolo | Oscill. vert. | Lungh. passo");
+    laps.forEach((l, i) => L.push([i + 1, n1((l.distance || 0) / 1000, 2) + " km", dur(l.duration), pace(l.averageSpeed), int(l.averageHR), int(l.maxHR), int(l.averageRunCadence), int(l.elevationGain), int(l.elevationLoss), l.averagePower ? int(l.averagePower) + " W" : "", l.groundContactTime ? int(l.groundContactTime) + " ms" : "", l.verticalOscillation ? n1(l.verticalOscillation) + " cm" : "", l.strideLength ? n1(l.strideLength / 100, 2) + " m" : ""].join(" | ")));
+  }
+  const { km, samples } = fromSeries(a.series);
+  if (km.length) {
+    L.push("", "## Chilometro per chilometro (dai grafici)", "Km | Tempo | Passo | FC media | Cadenza | Quota | Salita | Oscill. vert. | Contatto suolo | Potenza");
+    for (const x of km) L.push([String(x.k).replace(".", ","), dur(x.time), dur(x.pace) + "/km", int(x.hr), int(x.cad), int(x.alt) + " m", x.up != null ? "+" + int(x.up) + " m" : "", x.vo != null ? n1(x.vo) + " cm" : "", x.gct != null ? int(x.gct) + " ms" : "", x.pow != null ? int(x.pow) + " W" : ""].join(" | "));
+  }
+  if (samples.length) {
+    L.push("", "## Grafici: un punto ogni 30 secondi", "Tempo | Km | FC | Passo | Quota | Cadenza | Oscill. vert. | Contatto suolo | Potenza");
+    for (const x of samples) L.push([dur(x.t), x.d != null ? n1(x.d / 1000, 2) : "", int(x.hr), pace(x.sp), x.alt != null ? int(x.alt) : "", int(x.cad), x.vo != null ? n1(x.vo) : "", x.gct != null ? int(x.gct) : "", x.pow != null ? int(x.pow) : ""].join(" | "));
+  }
+  const other = Object.entries(S).filter(([k, v]) => !KNOWN.has(k) && typeof v !== "boolean" && !/id$|Id$|uuid|Pk$/i.test(k));
+  if (other.length) L.push("", "## Altri dati Garmin (nomi originali)", ...other.map(([k, v]) => `- ${k}: ${typeof v === "number" ? +v.toFixed(3) : v}`));
+  L.push("", "Fonte: Garmin Connect, esportato da MOOT LAB.");
+  return L.join("\n");
+}
+
+/** Per i grafici di PC e TV: serie ridotte a ~200 punti (più leggere). */
+function chartSeries(S) {
+  if (!S || !S.dist) return null;
+  const step = Math.max(1, Math.floor(S.dist.length / 200));
+  const pick = (arr) => (arr ? arr.filter((_, i) => i % step === 0) : null);
+  const sp = pick(S.speed);
+  return { km: pick(S.dist).map((d) => (d == null ? null : +(d / 1000).toFixed(2))), hr: pick(S.hr), pace: sp ? sp.map((v) => (v > 0.5 ? +(1000 / v / 60).toFixed(2) : null)) : null, alt: pick(S.alt), cad: pick(S.cad2 || S.cad), vo: pick(S.vo), gct: pick(S.gct), pow: pick(S.pow) };
+}
+
+export async function actsApi(env, who = "cri") {
+  const d = (await env.KV.get(who === "giulia" ? "garmin2_acts_ext" : "garmin_acts_ext", "json")) || {};
+  const list = (d.list || []).map((a) => {
+    const S = a.summary || {};
+    return {
+      id: a.id, name: a.name, type: TYPES[a.type] || a.type, start: a.start, location: a.location || "",
+      km: S.distance ? +(S.distance / 1000).toFixed(2) : null, time: dur(S.movingDuration || S.duration), pace: pace(S.averageMovingSpeed || S.averageSpeed),
+      hr: S.averageHR || null, kcal: S.calories || null, up: S.elevationGain || null, laps: (a.laps || []).length,
+      chart: chartSeries(a.series), text: activityText(a, who === "giulia" ? "Giulia" : "Cri"),
+    };
+  });
+  return { at: d.at || null, list };
+}

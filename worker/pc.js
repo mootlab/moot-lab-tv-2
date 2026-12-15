@@ -1,3 +1,5 @@
+import { actsApi } from "./acts.js";
+import { dispatchNow } from "./guard.js";
 import { airLive } from "./air.js";
 import { vehiclesApi } from "./vehicles.js";
 import { myShifts } from "./myshifts.js";
@@ -212,6 +214,8 @@ export async function pcHandle(req, env, ctx, inner, send) {
     return new Response(res.body, { status: res.status, headers: { "content-type": "application/json; charset=utf-8" } });
   }
   if (p === "/pc/api/hellas") return json(await hellas(env));
+  if (p === "/pc/api/acts") return json(await actsApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));
+  if (p === "/pc/api/garmin-now") return json(await dispatchNow(env));
   if (p === "/pc/api/airlive") return json(await airLive("1"));
   if (p === "/pc/api/veicoli") return json(await vehiclesApi(env, req));
   if (p === "/pc/api/casanuova") return json(await casaNuovaApi(env, req));
