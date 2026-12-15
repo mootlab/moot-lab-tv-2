@@ -375,6 +375,26 @@ public class HomeScreen extends Screen {
         return f;
     }
 
+    /** 🏥 conto alla rovescia per il nuovo lavoro (la data arriva dal Worker, non è nel codice). */
+    private long careerAt;
+    private String aouiCountdown(Calendar now) {
+        if (Config.GENITORI) return "";
+        if (System.currentTimeMillis() - careerAt > 6 * 3600_000L) {
+            careerAt = System.currentTimeMillis();
+            Backend.api("/api/career", 6 * 3600_000, (o, s2) -> { if (o != null && !o.optString("aouiFrom").isEmpty()) Prefs.put("aoui_from", o.optString("aouiFrom")); });
+        }
+        String f = Prefs.str("aoui_from", "");
+        if (f.length() < 10) return "";
+        try {
+            Calendar t = Calendar.getInstance(); t.clear();
+            t.set(Integer.parseInt(f.substring(0, 4)), Integer.parseInt(f.substring(5, 7)) - 1, Integer.parseInt(f.substring(8, 10)));
+            Calendar n = Calendar.getInstance(); n.clear(); n.set(now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH));
+            long d = Math.round((t.getTimeInMillis() - n.getTimeInMillis()) / 86_400_000.0);
+            if (d < 0 || d > 400) return "";
+            return d == 0 ? "   ·   🏥  Oggi primo giorno all'AOUI!" : d == 1 ? "   ·   🏥  Domani si comincia all'AOUI" : "   ·   🏥  −" + d + " giorni all'AOUI";
+        } catch (Exception e) { return ""; }
+    }
+
     @Override
     public void tick() {
         super.tick();
@@ -387,6 +407,7 @@ public class HomeScreen extends Screen {
         festive.update();
         String cd = FestiveView.voteText(c);
         if (cd.isEmpty()) cd = Feste.next(c);
+        cd = cd + aouiCountdown(c);
         if (!cd.contentEquals(countdown.getText())) countdown.setText(cd);
         long checked = 0;
         try { checked = Long.parseLong(Prefs.str("upd_checked", "0")); } catch (Exception ignored) { }

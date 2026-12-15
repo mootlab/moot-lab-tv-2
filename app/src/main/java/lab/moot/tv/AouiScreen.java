@@ -135,6 +135,24 @@ public class AouiScreen extends Screen {
         mid.addView(Ui.lines(Ui.text(a, "📑 " + j.optString("ccnl"), 11, Ui.TEXT), 4));
         JSONArray f = j.optJSONArray("facts");
         for (int i = 0; f != null && i < f.length(); i++) mid.addView(Ui.lines(Ui.text(a, "• " + f.optString(i), 11, Ui.MUTED), 3));
+        // 🪪 la mia carriera: anni di lavoro e linea del tempo
+        LinearLayout car = Ui.col(a);
+        mid.addView(Ui.space(a, 1, 8));
+        mid.addView(car);
+        Backend.api("/api/career", 60 * 60_000, (o, s2) -> {
+            if (o == null || o.optJSONArray("periods") == null) return;
+            car.removeAllViews();
+            car.addView(Ui.bold(a, "🪪 La mia carriera: " + o.optString("totYearsTxt") + " di lavoro", 15, Ui.ACCENT));
+            car.addView(Ui.text(a, o.optInt("totWeeks") + " settimane di contributi", 11, Ui.MUTED));
+            JSONArray P = o.optJSONArray("periods");
+            for (int i = P.length() - 1; i >= 0; i--) {
+                JSONObject p = P.optJSONObject(i);
+                String span = p.optString("span");
+                car.addView(Ui.lines(Ui.text(a, p.optString("icon") + " " + p.optString("employer") + " · " + it(p.optString("from")) + " → " + (p.isNull("to") ? (p.optBoolean("started") ? "oggi" : "…") : it(p.optString("to"))) + (span.isEmpty() || "null".equals(span) ? "" : " · " + span), 12, p.optBoolean("current") ? Ui.TEXT : Ui.MUTED), 2));
+            }
+            JSONArray M = o.optJSONArray("miles");
+            if (M != null && M.length() > 0) car.addView(Ui.lines(Ui.text(a, "🏁 Prossimo traguardo: " + M.optJSONObject(0).optString("text") + " (" + it(M.optJSONObject(0).optString("date")) + ")", 11, Ui.MUTED), 2));
+        });
     }
 
     private static String it(String d) { return d.length() >= 10 ? d.substring(8, 10) + "/" + d.substring(5, 7) + "/" + d.substring(0, 4) : d; }

@@ -1,3 +1,5 @@
+import { careerApi, careerEdit } from "./career.js";
+import { backupApi, restoreApi, autoListApi, autoFetchApi } from "./backup.js";
 import { actsApi } from "./acts.js";
 import { dispatchNow } from "./guard.js";
 import { airLive } from "./air.js";
@@ -214,6 +216,14 @@ export async function pcHandle(req, env, ctx, inner, send) {
     return new Response(res.body, { status: res.status, headers: { "content-type": "application/json; charset=utf-8" } });
   }
   if (p === "/pc/api/hellas") return json(await hellas(env));
+  // 💾 backup
+  if (p === "/pc/api/backup") return json(await backupApi(env));
+  if (p === "/pc/api/restore" && req.method === "POST") return json(await restoreApi(env, await req.json().catch(() => ({}))));
+  if (p === "/pc/api/backup-auto") return json(await autoListApi(env));
+  if (p === "/pc/api/backup-auto-fetch" && req.method === "POST") { const b = await req.json().catch(() => ({})); return json(await autoFetchApi(env, b.name)); }
+  if (p === "/pc/api/backup-done" && req.method === "POST") { const b = await req.json().catch(() => ({})); await env.KV.put("backup_manual", JSON.stringify({ at: Date.now(), bytes: +b.bytes || 0, items: +b.items || 0 })); return json({ ok: true }); }
+  if (p === "/pc/api/career" && req.method === "POST") return json(await careerEdit(env, await req.json().catch(() => ({}))));
+  if (p === "/pc/api/career") return json(await careerApi(env));
   if (p === "/pc/api/acts") return json(await actsApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));
   if (p === "/pc/api/garmin-now") return json(await dispatchNow(env));
   if (p === "/pc/api/airlive") return json(await airLive("1"));

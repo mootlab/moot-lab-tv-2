@@ -71,8 +71,8 @@ export async function vehiclesApi(env, req) {
   const today = romeToday();
   const list = (d.list || []).map((v) => {
     const words = [v.name, v.model].filter(Boolean).join(" ").toLowerCase().split(/\s+/).filter((w) => w.length > 3);
-    const dead = dlist.filter((x) => words.some((w) => String(x.title || x.name || "").toLowerCase().includes(w)))
-      .map((x) => ({ title: x.title || x.name, date: x.date || x.due, days: Math.round((new Date(x.date || x.due) - new Date(today)) / day) }))
+    const dead = dlist.filter((x) => words.some((w) => (String(x.title || x.name || "") + " " + String(x.group || "")).toLowerCase().includes(w)))
+      .map((x) => ({ title: (x.title || x.name) + (x.group && !String(x.title || "").includes(x.group) ? " " + x.group : ""), date: x.date || x.due, days: Math.round((new Date(x.date || x.due) - new Date(today)) / day) }))
       .filter((x) => x.date).sort((a, b) => a.date.localeCompare(b.date));
     return { ...v, status: vehicleStatus(v, today), deadlines: dead };
   });

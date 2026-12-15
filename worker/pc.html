@@ -241,12 +241,13 @@ const PAGES = [
   ["📍 Verona"], ["verona", "🚦", "Verona Live"],
   ["👨‍👩‍👦 Famiglia"], ["casa", "📅", "Calendario e turni"], ["scuola", "🏫", "Scuola di Edo"], ["studio", "📚", "Impara con Edo"], ["giulia", "💜", "Salute di Giulia"],
   ["🏡 Casa"], ["casanuova", "🏡", "Casa nuova"], ["smart", "🏠", "Casa e dispositivi"], ["bollette", "💡", "Bollette"], ["benzina", "⛽", "Benzina"], ["garage", "🔧", "Il mio garage"],
-  ["🏥 Lavoro"], ["lavoro", "🏥", "Lavoro AOUI"], ["busta", "💶", "Busta paga"],
+  ["🏥 Lavoro"], ["lavoro", "🏥", "Lavoro AOUI"], ["carriera", "🪪", "La mia carriera"], ["busta", "💶", "Busta paga"],
   ["🏃 Allenamento e salute"], ["piano", "🎯", "Obiettivi e piano"], ["gare", "🏁", "Prossime gare"], ["salute", "❤️", "La mia salute"], ["corsa", "🏃", "Corsa"], ["mappa", "🗺", "Mappa delle corse"], ["utmb", "🏔", "Gare e UTMB"], ["bici", "🚴", "Bici e garage bici"],
   ["⚽ Sport"], ["hellas", "💛", "Hellas Verona"], ["risultati", "🔴", "Live e risultati"],
   ["🌍 Mondo e viaggi"], ["notizie", "📰", "Notizie"], ["meteo", "🌤", "Meteo"], ["viaggi", "🚗", "Viaggi in auto"], ["voli", "✈️", "Voli"], ["treni", "🚆", "Treni"], ["webcam", "📷", "Webcam"], ["terremoti", "🌋", "Terremoti"],
   ["🎉 Tempo libero"], ["cucina", "🍝", "Cucina"], ["cantina", "🍷", "Cantina"], ["tv", "📺", "Stasera in TV"], ["film", "🎬", "Film e musica"], ["foto", "📸", "Fotografia"], ["giochi", "🧩", "Giochi"],
   ["🤓 Nerd"], ["gaming", "🎮", "Gaming"], ["nerd", "🤓", "Nerd"], ["sito", "🌲", "The Singletracks"], ["social", "📱", "Social"], ["cyber", "🔐", "Sicurezza online"], ["borsa", "📈", "Borsa e crypto"], ["down", "🚦", "Servizi down"], ["stato", "🩺", "Stato del sistema"],
+  ["⚙️ Impostazioni"], ["backup", "💾", "Backup e ripristino"],
 ].map((x) => (x.length === 1 ? { head: x[0] } : { id: x[0], ic: x[1], nm: x[2] }));
 const R = {};
 const LIVE = { hellas: null };
@@ -349,6 +350,8 @@ R.dash = async () => {
   if (sp && sp.items) tile(26, "casa", "Spesa", sp.items.length ? sp.items.length + " cose" : "vuota", sp.items.slice(0, 5).map((x) => E(x.t)).join(", "));
   if (rem && rem.items && rem.items[0]) { const r = rem.items[0]; tile(36, "casa", "Promemoria", hm(r.at), shortD(romeISO(new Date(r.at))) + " · " + E(r.text)); }
   tile(8, "casa", "Prossima festa", festa(), "");
+  const car = await get("career", 3600).catch(() => null);
+  if (car && car.startIn != null && car.startIn >= 0) tile(car.startIn <= 7 ? 93 : 87, "carriera", "🏥 Nuovo lavoro AOUI", car.startIn === 0 ? "Oggi! 🍀" : car.startIn === 1 ? "Domani" : "tra " + car.startIn + " giorni", "dal " + shortD(car.aouiFrom) + " · " + E(car.totYearsTxt) + " di lavoro finora", car.startIn <= 7 ? "warn" : "");
   const hz = await get("salute", 600);
   if (hz && hz.verdict) tile(0, "salute", "Salute", E(hz.verdict.title), [hz.hrv.last ? "HRV " + hz.hrv.last + " ms" : "", hz.rhr.last ? hz.rhr.last + " bpm" : "", hz.sleep.last ? hz.sleep.last + " h sonno" : "", hz.recovery && hz.recovery.pct ? "recupero " + hz.recovery.pct + "%" : ""].filter(Boolean).join(" · "), hz.verdict.level === "bad" ? "warn" : "");
   const scu = await get("scuola", 600);
@@ -860,6 +863,142 @@ R.bici = async () => {
     card("📰 Gravel", `<div class="scroll">${newsList(n1 && n1.items, 8)}</div>`) + card("📰 Zwift e rulli", `<div class="scroll">${newsList(n2 && n2.items, 8)}</div>`);
 };
 
+// ---------- 🪪 La mia carriera ----------
+const fullD = (d) => (d && d.length >= 10 ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : d || "");
+let carEdit = "";
+R.carriera = async () => {
+  const C = await get("career", 300);
+  if (!C || !C.periods) return card("🪪 La mia carriera", empty(), { cls: "full" });
+  const P = C.periods, first = P[0] ? P[0].from : C.today, tot = Math.max(1, (Date.parse(C.today) - Date.parse(first)) / 864e5);
+  const bar = `<div style="display:flex;height:34px;border-radius:10px;overflow:hidden;margin:10px 0 4px">${P.filter((p) => p.started).map((p) => `<div title="${E(p.employer)}" style="flex:${Math.max(1, p.days)};background:${E(p.color || "#888")};display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden">${E(p.icon || "")} ${p.days / tot > 0.12 ? E(p.employer.replace(/ S\.p\.A\.?/, "")) : ""}</div>`).join("")}</div><div class="small mut" style="display:flex;justify-content:space-between"><span>${fullD(first)}</span><span>oggi</span></div>`;
+  const o = [];
+  o.push(card("🪪 La mia carriera", `<div class="kpis">${kpi("Anni di lavoro", E(C.totYearsTxt), `${N(C.totWeeks)} settimane di contributi${C.estWeeks ? " (" + N(C.estWeeks) + " stimate, non ancora nell'estratto INPS)" : ""}`)}${C.startIn > 0 ? kpi("🏥 AOUI Borgo Trento", "tra " + C.startIn + " giorni", "dal " + fullD(C.aouiFrom), C.startIn <= 14 ? "warn" : "") : kpi("🏥 In AOUI da", E(C.aouiSpan || "oggi"), "dal " + fullD(C.aouiFrom))}${kpi("Datori di lavoro", P.length, P.map((p) => p.icon).join(" "))}</div>${bar}`, { cls: "full" }));
+  o.push(card("🧭 La linea del tempo", `<div class="list">${[...P].reverse().map((p) => li(`<span style="font-size:26px">${E(p.icon || "💼")}</span><span class="t"><b>${E(p.employer)}</b>${p.current ? ' <span class="chip">adesso</span>' : ""}<br><span class="small">${E(p.role || "")}${p.where ? " · " + E(p.where) : ""}${p.contract ? " · " + E(p.contract) : ""}</span><br><span class="small mut">${fullD(p.from)} → ${p.to ? fullD(p.to) : p.started ? "oggi" : "…"}${p.span ? " · <b>" + E(p.span) + "</b>" : " · inizia tra " + Math.max(0, Math.round((Date.parse(p.from) - Date.parse(C.today)) / 864e5)) + " giorni"}${p.regWeeks ? " · " + N(p.regWeeks) + " settimane INPS" : ""}${(p.notes || []).length ? " · " + E(p.notes.join(" · ")) : ""}</span></span><button data-cared="${E(p.id)}">✏️</button>`)).join("")}</div>`, { cls: "wide" }));
+  o.push(card("🎯 Prossimi traguardi", `<div class="list">${(C.miles || []).map((m) => li(`<span>🏁</span><span class="t">${E(m.text)}</span><span class="tm">${fullD(m.date)} · tra ${N(m.in)} gg</span>`)).join("") || empty()}</div><p class="small mut">Le date dei contributi sono stime: conta l'estratto conto INPS.</p>`));
+  const e = P.find((p) => p.id === carEdit) || {};
+  o.push(card(carEdit ? "✏️ Correggi periodo" : "✏️ Aggiungi un periodo di lavoro", `<div class="form" style="flex-wrap:wrap"><input id="cr_ic" placeholder="icona" value="${E(e.icon || "")}" style="width:60px"><input id="cr_em" placeholder="Datore di lavoro" value="${E(e.employer || "")}"><input id="cr_ro" placeholder="Ruolo e mansioni" value="${E(e.role || "")}" style="min-width:260px"><input id="cr_wh" placeholder="Dove" value="${E(e.where || "")}"><input id="cr_co" placeholder="Contratto (CCNL)" value="${E(e.contract || "")}"><label class="small">dal <input type="date" id="cr_fr" value="${E(e.from || "")}"></label><label class="small">al <input type="date" id="cr_to" value="${E(e.to || "")}"></label><input id="cr_wk" type="number" placeholder="settimane INPS" value="${e.regWeeks || ""}" style="width:140px"><input id="cr_no" placeholder="Nota" value="${E((e.notes || [])[0] || "")}"><button class="pri" data-carsave="${E(carEdit)}">💾 Salva</button>${carEdit ? `<button data-carcancel="1">Annulla</button><button class="x" data-cardel="${E(carEdit)}">🗑 Togli</button>` : ""}</div><p class="small mut">Fonte: ${E(C.source || "")}. Ricarica l'estratto INPS una volta l'anno (sito INPS con SPID) e aggiorna le settimane.</p>`, { cls: "full" }));
+  return o.join("");
+};
+// ---------- 💾 Backup e ripristino ----------
+// Il file si cifra NEL BROWSER col PIN (PBKDF2 + AES-GCM): il PIN non passa mai dal server.
+const BK = { loaded: null, mode: "merge", pick: {} };
+const bkB64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
+const bkUnb64 = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+async function bkKey(pin, salt) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(pin)), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function bkGzip(u8, back) {
+  if (typeof CompressionStream === "undefined") return null;
+  const st = new Blob([u8]).stream().pipeThrough(back ? new DecompressionStream("gzip") : new CompressionStream("gzip"));
+  return new Uint8Array(await new Response(st).arrayBuffer());
+}
+async function bkEncrypt(B, pin) {
+  let raw = new TextEncoder().encode(JSON.stringify(B)), gz = false;
+  const z = await bkGzip(raw).catch(() => null); if (z) { raw = z; gz = true; }
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await bkKey(pin, salt), raw));
+  return { format: "mootlab-backup", v: 1, at: B.at, app: "MOOT LAB", label: B.label || "Backup manuale",
+    info: B.sections.map((x) => ({ icon: x.icon, label: x.label, items: x.items })), enc: { alg: "AES-256-GCM", kdf: "PBKDF2-SHA256", iter: 600000, salt: bkB64(salt), iv: bkB64(iv), gzip: gz }, data: bkB64(ct) };
+}
+async function bkDecrypt(F, pin) {
+  if (!F || F.format !== "mootlab-backup") throw new Error("Questo non è un backup di MOOT LAB");
+  if (!F.enc) return F; // file in chiaro (vecchi formati)
+  let raw;
+  try { raw = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: bkUnb64(F.enc.iv) }, await bkKey(pin, bkUnb64(F.enc.salt)), bkUnb64(F.data))); } catch (e) { throw new Error("PIN sbagliato"); }
+  if (F.enc.gzip) raw = await bkGzip(raw, true);
+  return JSON.parse(new TextDecoder().decode(raw));
+}
+const bkDate = (ms) => (ms ? new Date(ms).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "mai");
+const bkSize = (n) => (n > 1048576 ? N(n / 1048576, 1) + " MB" : N(Math.max(1, n / 1024)) + " KB");
+function bkPinForm(id, label) {
+  return `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><input id="${id}" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" style="width:120px;font-size:20px;letter-spacing:6px;text-align:center"><span class="small mut">${label}</span></div>`;
+}
+R.backup = async () => {
+  const L = await get("bkauto", 300, "/pc/api/backup-auto");
+  const man = L && L.manual, auto = L && L.info, assets = (L && L.assets) || [];
+  const daysMan = man ? Math.floor((Date.now() - man.at) / 864e5) : null;
+  const o = [];
+  o.push(card("💾 Il tuo backup", `<p style="font-size:16px">Un solo file con <b>tutti i tuoi dati</b>: mezzi, scadenze, calendario, casa nuova, lavoro, gare, cibo, salute e impostazioni. Si apre solo col tuo PIN.</p>
+    <div class="kpis">${kpi("Ultimo backup tuo", man ? bkDate(man.at).slice(0, 10) : "mai", man ? `${daysMan ? daysMan + " giorni fa · " : "oggi · "}${bkSize(man.bytes)}` + (daysMan > 30 ? " · è ora di rifarlo" : "") : "fallo adesso 👇", daysMan == null || daysMan > 30 ? "warn" : "")}${kpi("Copia automatica", auto ? bkDate(auto.at).slice(0, 10) : "—", "ogni domenica notte · ne tengo 12")}${kpi("Copie salvate", N(assets.length), "le ultime 3 mesi circa")}</div>
+    <div style="margin:14px 0">${bkPinForm("bkpin", "il PIN che userai per riaprirlo")}</div>
+    <div class="row" style="gap:10px;flex-wrap:wrap"><button class="pri" data-bkdl="1" style="font-size:18px;padding:12px 22px">⬇️ Scarica backup</button><button data-bkprint="1" style="font-size:16px;padding:12px 18px">🖨 Versione stampabile (PDF)</button><span id="bkmsg" class="mut"></span></div>
+    <p class="small mut" style="margin-top:10px">🔒 Il file è cifrato nel tuo browser (AES-256): senza PIN è illeggibile. Tienilo sul PC e su una chiavetta. Le cache che si riscaricano da sole (meteo, notizie, guida TV) e le password restano fuori.</p>`, { cls: "full" }));
+  o.push(card("⬆️ Carica un backup", `<p>Scegli il file <b>mootlab-backup-….json</b>, metti il PIN e guarda cosa contiene <b>prima</b> di ripristinare.</p>
+    <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center"><input type="file" id="bkfile" accept=".json,application/json">${bkPinForm("bkpin2", "")}<button data-bkopen="1">🔓 Apri e controlla</button></div><div id="bkprev" style="margin-top:12px"></div>`, { cls: "full" }));
+  o.push(card("🗓 Copie automatiche settimanali", assets.length ? `<div class="list">${assets.map((a, i) => li(`<span>${i ? "📦" : "🆕"}</span><span class="t"><b>${E(a.name.slice(7, 17).split("-").reverse().join("/"))}</b> <span class="small mut">${bkSize(a.size)}</span></span><button data-bkauto="${E(a.name)}">👀 Controlla e ripristina</button>`)).join("")}</div><p class="small mut">Ogni domenica notte faccio una copia cifrata e la tengo per 12 settimane (fuori dal database, su GitHub). Puoi ripristinarne una se qualcosa va storto.</p>` : empty("La prima copia automatica arriva domenica notte"), { cls: "wide" }));
+  o.push(card("🛟 Copia di sicurezza", L && L.safetyAt ? `<p>Prima di ogni ripristino salvo com'era tutto un attimo prima. Ultima: <b>${bkDate(L.safetyAt)}</b>.</p><button data-bkauto="safety">↩️ Torna a com'era prima dell'ultimo ripristino</button>` : `<p class="mut">Prima di ogni ripristino salvo in automatico com'era tutto un attimo prima, così puoi sempre tornare indietro.</p>`));
+  return o.join("");
+};
+function bkPreview(B) {
+  BK.loaded = B; BK.pick = Object.fromEntries(B.sections.map((x) => [x.id, true]));
+  const box = $("bkprev");
+  const draw = () => {
+    box.innerHTML = `<div class="card" style="background:#0f1722"><h3>📦 ${E(B.label || "Backup")} · ${bkDate(B.at)}</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:10px 0">${B.sections.map((x) => `<label style="display:flex;gap:8px;align-items:center;padding:10px;border-radius:10px;background:#16212e;cursor:pointer"><input type="checkbox" data-bkpick="${x.id}" ${BK.pick[x.id] ? "checked" : ""}><span style="font-size:22px">${x.icon}</span><span><b>${E(x.label)}</b><br><span class="small mut">${N(x.items)} elementi</span></span></label>`).join("")}</div>
+      <div class="row" style="gap:16px;flex-wrap:wrap;margin:8px 0"><label><input type="radio" name="bkmode" data-bkmode="merge" ${BK.mode === "merge" ? "checked" : ""}> <b>Unisci</b> <span class="small mut">aggiunge quello che manca, non cancella niente (consigliato)</span></label><label><input type="radio" name="bkmode" data-bkmode="replace" ${BK.mode === "replace" ? "checked" : ""}> <b>Sostituisci</b> <span class="small mut">rimette le sezioni scelte esattamente come nel file</span></label></div>
+      <div class="row" style="gap:10px"><button class="pri" data-bkrestore="1" style="font-size:17px;padding:10px 20px">♻️ Ripristina le sezioni scelte</button><button data-bkprint2="1">🖨 Stampa questo backup</button><span id="bkrmsg"></span></div></div>`;
+  };
+  draw(); BK.draw = draw;
+}
+// 🖨 versione stampabile: pulita, in ordine, una sezione per capitolo (la salute in fondo)
+function bkPrint(B) {
+  const D = B.data || {}, it = (x) => (x && x.length >= 10 ? x.slice(8, 10) + "/" + x.slice(5, 7) + "/" + x.slice(0, 4) : x || "");
+  const esc = (x) => String(x == null ? "" : x).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const T = (head, rows) => (rows.length ? `<table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>` : `<p class="mut">Niente da mostrare</p>`);
+  const ch = [];
+  const add = (icon, title, html) => ch.push({ icon, title, html });
+  // 🔧 mezzi
+  const veh = ((D.vehicles || {}).list || []).concat(((D.vehicles_fam || {}).list || []).map((v) => ({ ...v, fam: true })));
+  if (veh.length) add("🔧", "Mezzi", veh.map((v) => `<h3>${esc(v.icon || "🚗")} ${esc(v.name)} <small>${esc(v.model || "")}${v.fam ? " · dei miei" : ""}</small></h3>
+    <p>Km: <b>${v.km ? N(v.km) : "—"}</b>${v.kmAt ? " (al " + it(v.kmAt) + ")" : ""} · Gomme: <b>${esc((v.tyres || {}).type || "—")}</b>${(v.tyres || {}).date ? " montate il " + it(v.tyres.date) : ""} · Ultimo tagliando: <b>${(v.service || {}).date ? it(v.service.date) : "—"}</b>${(v.service || {}).km ? " a " + N(v.service.km) + " km" : ""}</p>
+    ${T(["Data", "Lavoro", "Km", "Costo"], (v.works || []).map((w) => [it(w.date), w.what, w.km ? N(w.km) : "", w.cost ? N(w.cost) + " €" : ""]))}`).join(""));
+  const bikes = (D.garage || {}).bikes || [];
+  if (bikes.length) add("🚲", "Bici", bikes.map((b) => `<h3>${esc(b.name)} <small>${esc(b.model || "")}</small></h3>${b.notes ? `<p>${esc(b.notes)}</p>` : ""}${T(["Data", "Cosa", "Km", "Note"], (b.log || []).map((l) => [it(l.date), l.what || l.kind || "", l.km ? N(l.km) : "", l.note || ""]))}`).join(""));
+  // ⏰ scadenze
+  const dl = (D.deadlines || []).concat((D.deadlines_fam || []).map((x) => ({ ...x, group: (x.group ? x.group + " · " : "") + "dei miei" })));
+  if (dl.length) add("⏰", "Scadenze", T(["Scadenza", "Cosa", "Di chi", "Note"], [...dl].sort((a, b) => String(a.date).localeCompare(b.date)).map((x) => [it(x.date), x.title, x.group || "", x.note || ""])));
+  // 📅 calendario
+  const cal = D.calendar || {};
+  if ((cal.events || []).length || (cal.birthdays || []).length) add("📅", "Calendario", `<h3>Eventi</h3>${T(["Data", "Evento"], [...(cal.events || [])].sort((a, b) => a.date.localeCompare(b.date)).map((e) => [it(e.date), e.title]))}<h3>Compleanni e anniversari</h3>${T(["Giorno", "Chi", "Anno"], [...(cal.birthdays || [])].sort((a, b) => a.md.localeCompare(b.md)).map((b) => [b.md.slice(3) + "/" + b.md.slice(0, 2), (b.kind === "anniversary" ? "💍 " : "🎂 ") + b.name, b.year || ""]))}`);
+  // 🏡 casa nuova
+  const cn = D.casa_nuova;
+  if (cn) add("🏡", "Casa nuova", `<p><b>${esc(cn.addr || "")}</b>${cn.price ? " · " + N(+cn.price) + " €" : ""}</p>${cn.notes ? `<p>${esc(cn.notes)}</p>` : ""}${T(["Da fare", "Prezzo", "Fatto"], (cn.smart || []).map((x) => [x.t, x.price ? N(x.price) + " €" : "", x.done ? "✓" : ""]))}`);
+  // 🪪 lavoro
+  const J = D.my_job;
+  if (J) add("🪪", "Lavoro e carriera", `<p>${[`<b>${esc(J.role)}</b>`, esc(J.area || ""), esc(J.where || ""), J.start ? "dal " + it(J.start) : ""].filter(Boolean).join(" · ")}</p><p>${esc(J.act || "")}</p><p>${esc(J.ccnl || "")}</p>${J.career ? T(["Dal", "Al", "Datore di lavoro", "Ruolo", "Settimane INPS"], J.career.periods.map((p) => [it(p.from), p.to ? it(p.to) : "oggi", p.employer, p.role || "", p.weeks || ""])) : ""}`);
+  // 🏁 sport
+  const races = D.races || [], sd = D.sport_docs || {};
+  if (races.length || Object.keys(sd).length) add("🏁", "Sport, gare e documenti", `<h3>Documenti</h3>${T(["Cosa", "Dettagli", "Dal", "Al"], Object.values(sd).map((x) => [x.name, x.what || "", it(x.from), it(x.to)]))}<h3>Gare</h3>${T(["Data", "Gara", "Km", "D+", "Tempo", "Posizione", "Categoria"], [...races].sort((a, b) => a.date.localeCompare(b.date)).map((r) => [it(r.date), r.name, r.km || "", r.dplus || "", (r.result || {}).time || "", (r.result || {}).pos || "", (r.result || {}).cat || ""]))}`);
+  // 🍽 cibo
+  const pz = (D.pizze || {}).list || [];
+  if (pz.length) add("🍽", "Cibo: locali e negozi", T(["Nome", "Tipo", "Telefono", "Orari"], pz.map((x) => [x.name, x.cat || "", x.phone || x.tel || "", x.hours || x.orari || ""])));
+  const cel = D.cellar || [];
+  if (cel.length) add("🍷", "Cantina", T(["Vino", "Produttore", "Annata", "Bottiglie", "Da bere"], cel.map((w) => [w.name, w.producer || "", w.year || "", w.qty || "", w.drink || ""])));
+  // ❤️ salute (in fondo, così si può non stampare)
+  const sp = D.salute_prefs, sg = D.salute_prefs_g, g1 = D.garmin_ext, g2 = D.garmin2_ext;
+  if (sp || sg || g1) {
+    const lastDays = (g) => ((g && g.days) || []).slice(-14);
+    const tab = (g) => T(["Giorno", "Sonno", "FC riposo", "HRV", "Passi", "Body Battery"], lastDays(g).map((d) => [it(d.date), d.sleepSec ? (d.sleepSec / 3600).toFixed(1).replace(".", ",") + " h" : "", d.rhr || "", d.hrv || "", d.steps ? N(d.steps) : "", d.bbMax || d.bb || ""]));
+    add("❤️", "Salute", `<p class="mut">Capitolo riservato: puoi non stamparlo.</p><h3>Cri</h3>${sp && sp.exclude ? `<p>Alimenti da evitare: ${esc(sp.exclude.join(", "))}</p>` : ""}${g1 ? tab(g1) : ""}<h3>Giulia</h3>${sg && sg.exclude ? `<p>Alimenti da evitare: ${esc(sg.exclude.join(", "))}</p>` : ""}${g2 ? tab(g2) : ""}`);
+  }
+  const toc = ch.map((c, i) => `<li><span>${i + 1}. ${c.icon} ${esc(c.title)}</span><span class="mut">capitolo ${i + 1}</span></li>`).join("");
+  const html = `<!doctype html><html lang="it"><head><meta charset="utf-8"><title>MOOT LAB · backup del ${bkDate(B.at)}</title><style>
+    @page{size:A4;margin:16mm 14mm 18mm}body{font:11pt/1.45 -apple-system,Segoe UI,Roboto,sans-serif;color:#1b2330;margin:0}
+    .cover{height:240mm;display:flex;flex-direction:column;justify-content:center;page-break-after:always}.cover h1{font-size:34pt;margin:0}.cover .sub{font-size:14pt;color:#5b6b7d;margin:6px 0 30px}
+    .toc{list-style:none;padding:0;font-size:13pt}.toc li{display:flex;justify-content:space-between;border-bottom:1px dotted #c9d2dc;padding:6px 0}
+    section{page-break-before:always}h2{font-size:20pt;margin:0 0 10px;padding-bottom:6px;border-bottom:3px solid #4fa3ff}h3{font-size:13pt;margin:16px 0 6px}h3 small{color:#6b7a8c;font-weight:400}
+    table{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:10pt}th{background:#eef3f8;text-align:left;padding:5px 6px;border-bottom:2px solid #c9d2dc}td{padding:5px 6px;border-bottom:1px solid #e3e8ee;vertical-align:top}tr{page-break-inside:avoid}
+    .mut{color:#6b7a8c}footer{position:fixed;bottom:-10mm;left:0;right:0;font-size:8pt;color:#8a97a6;text-align:center}
+    @media screen{body{max-width:820px;margin:20px auto;padding:0 20px}.cover{height:auto;padding:40px 0}section{margin-top:40px}}
+  </style></head><body><div class="cover"><div style="font-size:60pt">💾</div><h1>MOOT LAB</h1><div class="sub">Backup di casa Soave · ${bkDate(B.at)}</div><ol class="toc">${toc}</ol></div>
+  ${ch.map((c, i) => `<section><h2>${i + 1}. ${c.icon} ${esc(c.title)}</h2>${c.html}</section>`).join("")}<footer>MOOT LAB · backup del ${bkDate(B.at)}</footer>
+  <scr${""}ipt>setTimeout(()=>print(),400)</scr${""}ipt></body></html>`;
+  const w = open("", "_blank");
+  if (!w) { toast("Il browser ha bloccato la finestra: consenti i popup per questo sito"); return; }
+  w.document.write(html); w.document.close();
+}
+
 // ---------- 🔧 Il mio garage (auto e moto) ----------
 R.garage = async () => {
   const d = await get("veicoli", 120);
@@ -1138,6 +1277,23 @@ document.addEventListener("click", async (e) => {
     if (t.id === "clSave") { await api("/pc/api/sportdoc?k=club", { card: $("clC").value, from: $("clF").value, to: $("clT").value }); bust("piano"); render(true); return; }
     if (t.id === "plSave") { await api("/pc/api/piano", { target: $("plT").value.trim(), strengthFrom: $("plS").value }); bust("piano"); render(true); return; }
     if (t.id === "cnSave") { const b = { op: "set", move: $("cnMove").value, exposure: $("cnExp").value }; if ($("cnAddr").value.trim()) b.addr = $("cnAddr").value.trim(); await api("/pc/api/casanuova", b); bust("casanuova"); render(true); return; }
+    if (d.cared) { carEdit = d.cared; render(true); setTimeout(() => $("cr_em") && $("cr_em").scrollIntoView({ behavior: "smooth", block: "center" }), 50); return; }
+    if (d.carcancel) { carEdit = ""; render(true); return; }
+    if (d.cardel) { if (!confirm("Togliere questo periodo?")) return; await api("/pc/api/career", { op: "del", id: d.cardel }); carEdit = ""; bust("career"); render(true); toast("🗑 Tolto"); return; }
+    if (d.carsave !== undefined) { const v = (k) => ($("cr_" + k) || {}).value || ""; const r = await api("/pc/api/career", { op: "save", id: d.carsave || "", icon: v("ic"), employer: v("em"), role: v("ro"), where: v("wh"), contract: v("co"), from: v("fr"), to: v("to"), weeks: v("wk"), note: v("no") }); toast((r.ok ? "✅ " : "⚠️ ") + r.msg); if (r.ok) { carEdit = ""; bust("career"); render(true); } return; }
+    if (d.bkdl) { const pin = $("bkpin").value.trim(); if (pin.length < 4) { $("bkmsg").textContent = "⚠️ Scrivi un PIN di almeno 4 cifre"; return; } t.disabled = true; $("bkmsg").textContent = "⏳ Preparo il backup…";
+      try { const B = await get("bkfull", 0, "/pc/api/backup"); const F = await bkEncrypt(B, pin); const txt = JSON.stringify(F); const u = URL.createObjectURL(new Blob([txt], { type: "application/json" })); const x = document.createElement("a"); x.href = u; x.download = "mootlab-backup-" + romeISO() + ".json"; x.click(); setTimeout(() => URL.revokeObjectURL(u), 3000);
+        await api("/pc/api/backup-done", { bytes: txt.length, items: B.sections.reduce((n, x) => n + x.items, 0) }); bust("bkauto"); bust("bkfull"); $("bkmsg").textContent = "✅ Backup scaricato (" + bkSize(txt.length) + "). Tienilo al sicuro e ricordati il PIN."; } catch (e) { $("bkmsg").textContent = "⚠️ " + e.message; }
+      t.disabled = false; return; }
+    if (d.bkprint) { $("bkmsg").textContent = "⏳ Preparo la versione stampabile…"; try { bkPrint(await get("bkfull", 0, "/pc/api/backup")); bust("bkfull"); $("bkmsg").textContent = ""; } catch (e) { $("bkmsg").textContent = "⚠️ " + e.message; } return; }
+    if (d.bkprint2) { if (BK.loaded) bkPrint(BK.loaded); return; }
+    if (d.bkopen) { const f = $("bkfile").files && $("bkfile").files[0]; if (!f) { toast("Scegli prima il file di backup"); return; } try { bkPreview(await bkDecrypt(JSON.parse(await f.text()), $("bkpin2").value.trim())); } catch (e) { $("bkprev").innerHTML = `<p class="bad">⚠️ ${E(e.message)}</p>`; } return; }
+    if (d.bkauto) { $("bkprev") ? ($("bkprev").innerHTML = "⏳ Apro la copia…") : 0; const B = await api("/pc/api/backup-auto-fetch", { name: d.bkauto }).catch((e) => ({ error: e.message })); if (B.error) { toast("⚠️ " + B.error); return; } bkPreview(B); $("bkprev").scrollIntoView({ behavior: "smooth" }); return; }
+    if (d.bkpick) { BK.pick[d.bkpick] = t.checked; return; }
+    if (d.bkmode) { BK.mode = d.bkmode; return; }
+    if (d.bkrestore) { const B = BK.loaded; if (!B) return; const keys = B.sections.filter((x) => BK.pick[x.id]).flatMap((x) => x.keys); if (!keys.length) { toast("Scegli almeno una sezione"); return; }
+      if (!confirm(`${BK.mode === "replace" ? "Sostituire" : "Unire"} ${keys.length} archivi dal backup del ${bkDate(B.at)}?\n\nPrima salvo una copia di sicurezza di com'è adesso.`)) return;
+      t.disabled = true; const data = Object.fromEntries(keys.map((k) => [k, B.data[k]])); const r = await api("/pc/api/restore", { data, mode: BK.mode }).catch((e) => ({ msg: "⚠️ " + e.message })); $("bkrmsg").textContent = (r.ok ? "✅ " : "") + r.msg; toast((r.ok ? "✅ " : "") + r.msg, 7000); bust("bkauto"); t.disabled = false; return; }
     if (d.actsi !== undefined) { actsOpen = +d.actsi; render(true); return; }
     if (d.actswho) { actsWho = d.actswho; actsOpen = 0; render(true); return; }
     if (d.actcopy) { try { await navigator.clipboard.writeText(actText || ""); $("actmsg").textContent = "✅ Copiato: incollalo nella chat del coach"; } catch (e) { $("actmsg").textContent = "Copia non riuscita: usa ⬇️ Scarica .txt"; } return; }

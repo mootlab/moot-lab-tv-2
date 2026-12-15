@@ -1,3 +1,5 @@
+import { careerApi, careerEvening } from "./career.js";
+import { collectAll, autoListApi } from "./backup.js";
 import { actsApi } from "./acts.js";
 import { dispatchNow } from "./guard.js";
 import { airLive } from "./air.js";
@@ -198,6 +200,11 @@ const worker = {
       await env.KV.put("actlink:" + code, a.text, { expirationTtl: 2 * 3600 });
       return json({ url: url.origin + "/a/" + code });
     }
+    // 🪪 la mia carriera (solo la nostra)
+    if (url.pathname === "/api/career") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      return json(await careerApi(env));
+    }
     // 📋 ultime 2 attività Garmin complete + 🔄 aggiorna Garmin adesso (solo la nostra)
     if (url.pathname === "/api/acts" || url.pathname === "/api/garmin-now") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
@@ -293,11 +300,16 @@ const worker = {
     // ---- backup dei miei dati (lo scarica GitHub una volta a settimana e lo salva cifrato)
     if (url.pathname === "/api/backup") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
-      const out = { at: Date.now(), data: {} };
-      for (const k of BACKUP_KEYS) { const v = await env.KV.get(k, "json"); if (v != null) out.data[k] = v; }
-      return json(out);
+      // tutti i miei dati (stesso elenco del backup dal PC: niente cache rigenerabili, niente segreti)
+      return json({ at: Date.now(), data: await collectAll(env) });
     }
 
+    // 💾 stato dei backup per la TV (Impostazioni)
+    if (url.pathname === "/api/backup-info") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      const L = await autoListApi(env);
+      return json({ manual: L.manual, auto: L.info, copies: L.assets.length, last: L.assets[0] || null });
+    }
     if (url.pathname === "/api/whoami") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
       const cf = req.cf || {};
@@ -881,6 +893,7 @@ async function run(env, all) {
   await siteWeekly(env, tgSend).catch((e) => console.log("settimana sito", e));
   await pcWarm(env).catch((e) => console.log("pc", e));
   await wasteReminder(env, tgSend).catch((e) => console.log("rifiuti", e));
+  await careerEvening(env, tgSend).catch((e) => console.log("carriera", e));
   await morningBriefing(env, tgSend).catch((e) => console.log("buongiorno", e));
   await giuliaTick(env, tgGiulia, { pharmacies: (lat, lon) => pharmacies(env, lat, lon) }).catch((e) => console.log("buongiorno giulia", e));
   state.updatedAt = Date.now();

@@ -287,12 +287,17 @@ public class SettingsScreen extends Screen {
         content.addView(Ui.text(a, "Versione " + BuildInfo.version(a), 12, Ui.MUTED));
         TextView bk = Ui.text(a, "", 12, Ui.MUTED);
         content.addView(bk);
-        if (!Config.GENITORI) Backend.api("/api/status", 30 * 60_000, (o, s2) -> {
-            org.json.JSONArray it = o != null ? o.optJSONArray("items") : null;
-            for (int i = 0; it != null && i < it.length(); i++) {
-                org.json.JSONObject x = it.optJSONObject(i);
-                if ("Copia di sicurezza".equals(x.optString("name"))) bk.setText(x.optLong("at") > 0 ? "💾 Ultima copia di sicurezza: " + Rss.ago(x.optLong("at")) + " (ogni domenica, cifrata)" : "💾 Copia di sicurezza: la prima parte domenica notte");
-            }
+        // 💾 backup: si fa dal PC (Impostazioni › Backup e ripristino); qui solo lo stato
+        TextView bk2 = Ui.text(a, "", 12, Ui.MUTED);
+        content.addView(bk2);
+        if (!Config.GENITORI) Backend.api("/api/backup-info", 30 * 60_000, (o, s2) -> {
+            if (o == null) return;
+            org.json.JSONObject m = o.optJSONObject("manual"), au = o.optJSONObject("auto");
+            long mAt = m != null ? m.optLong("at") : 0;
+            long days = mAt > 0 ? (System.currentTimeMillis() - mAt) / 86_400_000L : -1;
+            bk.setText(mAt > 0 ? "💾 Ultimo backup scaricato dal PC: " + Rss.ago(mAt) + (days > 30 ? " · ⚠️ è ora di rifarlo" : " ✓") : "💾 Backup dal PC: mai fatto · Impostazioni › Backup e ripristino sul PC");
+            bk.setTextColor(days > 30 || mAt == 0 ? Ui.ORANGE : Ui.MUTED);
+            bk2.setText(au != null && au.optLong("at") > 0 ? "🗓 Copia automatica cifrata: " + Rss.ago(au.optLong("at")) + " · " + o.optInt("copies") + " copie salvate (ogni domenica)" : "🗓 Copia automatica: la prima parte domenica notte");
         });
         LinearLayout r = chipRow();
         r.addView(Ui.chip(a, "🧹 Svuota la cache delle immagini", v -> { Img.clear(); a.toast("Cache delle immagini svuotata"); }));

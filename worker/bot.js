@@ -1,3 +1,4 @@
+import { careerLine } from "./career.js";
 // Bot Telegram "di casa": turni di Giulia ed eventi scritti direttamente nel calendario delle TV,
 // e un colpo d'occhio su treni, smog, bus, rifiuti, farmacie. Più il buongiorno delle 6:30.
 // Nessun dato personale qui: tutto sta nel KV (calendar, commute, rifiuti, veicoli).
@@ -191,6 +192,8 @@ export async function briefing(env, auto = false) {
   }
   const S = schoolSummary(sch, today);
   if (S) for (const u of S.upcoming.filter((u) => u.closed && u.from > today && u.from <= isoAdd(today, 7))) warn.push(`🏖 <b>Scuola chiusa</b> ${nice(u.from)}${u.to !== u.from ? " → " + nice(u.to) : ""}: ${h(u.name)}`);
+  // 💾 la domenica, se il backup dal PC è vecchio
+  if (p.wd === 7) { const bm = await env.KV.get("backup_manual", "json").catch(() => null); if (!bm || Date.now() - bm.at > 30 * 864e5) warn.push(`💾 <b>Fai il backup dal PC</b>: ${bm ? "l'ultimo è di " + Math.floor((Date.now() - bm.at) / 864e5) + " giorni fa" : "non l'hai ancora mai scaricato"} (Impostazioni › Backup e ripristino)`); }
   if (warn.length) sec(warn.join("\n"));
 
   // 📋 oggi
@@ -208,6 +211,8 @@ export async function briefing(env, auto = false) {
   for (const x of tv || []) oggi.push(`📺 Stasera <b>${h(x.label)}</b> alle ${x.time} su ${h(x.ch)}`);
   const cm = commuteLines(city.commute, today);
   if (cm.work) oggi.push("🚌 Lavoro (inizio " + h(city.commute.start) + ")", ...cm.lines);
+  const CL = await careerLine(env, "cri").catch(() => null);
+  if (CL && /Oggi|Domani|Ultimo giorno/.test(CL)) oggi.unshift(CL);
   if (oggi.length) sec("<b>📋 Oggi</b>\n" + oggi.join("\n"));
 
   // 🌡 meteo con mattina e pomeriggio
@@ -253,6 +258,7 @@ export async function briefing(env, auto = false) {
   for (const v of (votes || [])) { const d = Math.round((Date.parse(v.date) - Date.parse(today)) / 864e5); if (d >= 0 && d <= 7) ev.push(`🗳 ${d ? "tra " + d + " giorni" : "<b>oggi si vota</b>"}: ${h(v.name)}`); }
   for (const [fmd, name] of FIXED) { let iso = p.y + "-" + fmd; if (iso < today) iso = (p.y + 1) + "-" + fmd; const d = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5); if (d <= 14) ev.push(`${name} ${d ? "tra <b>" + d + "</b> giorni" : "<b>oggi!</b>"}`); }
   if (T && T.race) ev.push(T.race);
+  if (CL && !/Oggi|Domani|Ultimo giorno/.test(CL)) ev.unshift(CL);
   if (ev.length) sec("<b>⏳ In arrivo</b>\n" + ev.join("\n"));
   void auto; void otd;
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -334,6 +340,8 @@ export async function giuliaBriefing(env, deps = {}) {
   if (agenda.length || agendaD.length) sec(`📅 <b>In calendario</b>\n${agenda.length ? "<b>Oggi</b>\n" + agenda.join("\n") : "Oggi niente di segnato"}${agendaD.length ? "\n<b>Domani</b>\n" + agendaD.join("\n") : ""}`);
   for (let i = 2; i <= 7; i++) { const d = isoAdd(today, i); for (const e of (cal.events || []).filter((e) => e.date === d)) ev.push(`📅 ${short(d)} ${h(e.title)} <i>(tra ${i} ${i === 1 ? "giorno" : "giorni"})</i>`); for (const b of (cal.birthdays || []).filter((b) => b.md === d.slice(5))) ev.push(`🎂 ${short(d)} ${h(b.name)}`); }
   for (const [fmd, name] of FIXED) { let iso = p.y + "-" + fmd; if (iso < today) iso = (p.y + 1) + "-" + fmd; const d = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5); if (d <= 14) ev.push(`${name} ${d ? "tra <b>" + d + "</b> giorni" : "<b>oggi!</b>"}`); }
+  const CLg = await careerLine(env, "giulia").catch(() => null);
+  if (CLg) ev.unshift(CLg);
   if (ev.length) sec("<b>📅 In arrivo</b>\n" + ev.join("\n"));
   // strade chiuse e eventi (oggi e domani) sul percorso casa → Santa Giuliana
   const recent = (n, hrs) => ((n && n.items) || []).filter((x) => !x.time || Date.now() - x.time < hrs * 3600e3);
