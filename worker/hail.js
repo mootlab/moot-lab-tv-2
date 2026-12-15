@@ -63,16 +63,40 @@ export async function hailNow(env, force = false) {
   return out;
 }
 
-/** Messaggi: uno per livello e giorno; il rosso imminente passa anche di notte. */
-export async function hailAlerts(env, send, urgent) {
+/** Messaggi a Cri e Giulia:
+ *  - appena il rischio (🟠/🔴) compare: subito (di notte aspetta le 7, salvo che sia imminente);
+ *  - quando è imminente (entro 3 ore) o in corso: un aggiornamento ogni 20 minuti, a qualsiasi ora;
+ *  - quando il rischio sparisce: "✅ cessato allarme". */
+export async function hailAlerts(env, T) {
   const H = await hailNow(env);
-  if (LV[H.level] < 2) return;
-  const day = (H.first || "").slice(0, 10);
-  const k = "hail_sent:" + day + ":" + H.level;
-  if (await env.KV.get(k)) return;
-  await env.KV.put(k, "1", { expirationTtl: 2 * 86400 });
-  // ore che mancano, contate sull'ora italiana (vale con l'ora legale e senza)
-  const soon = H.first && (Date.parse(H.first + ":00Z") - Date.parse(romeNow().key + ":00Z")) < 8 * 3600e3;
-  const msg = `${H.level === "red" ? "🟥🧊 <b>GRANDINE PREVISTA SU CASA</b>" : "🟧🧊 <b>Possibile grandine in zona</b>"}\n📍 casa (37132) · ${H.when}\n\n${H.tips.join("\n")}\n\n<i>Fonte: modelli meteo ad alta risoluzione (DWD ICON-D2 e altri). Controlla anche il radar prima di uscire.</i>`;
-  await ((H.level === "red" && soon && urgent) ? urgent : send)(env, msg);
+  const st = (await env.KV.get("hail_alert", "json").catch(() => null)) || {};
+  const both = async (msg, urgent) => {
+    await (urgent && T.urgent ? T.urgent : T.send)(env, msg);
+    const g = urgent && T.urgentG ? T.urgentG : T.sendG;
+    if (g) await g(env, msg).catch(() => {});
+  };
+  if (LV[H.level] < 2) {
+    if (st.active) {
+      await env.KV.put("hail_alert", JSON.stringify({ active: false, at: Date.now() }), { expirationTtl: 7 * 86400 });
+      await both("✅🧊 <b>Grandine: cessato allarme</b>\nI modelli non la vedono più sopra casa nelle prossime 48 ore. Se il cielo è ancora nero, aspetta che passi prima di togliere il telo.", false);
+    }
+    return;
+  }
+  const hoursTo = H.first ? (Date.parse(H.first + ":00Z") - Date.parse(romeNow().key + ":00Z")) / 3600e3 : 99;
+  const imminent = hoursTo <= 3;
+  const head = H.level === "red" ? "🟥🧊 <b>GRANDINE PREVISTA SU CASA</b>" : "🟧🧊 <b>Possibile grandine in zona</b>";
+  const eta = hoursTo <= 0 ? "⚠️ <b>ADESSO</b>" : hoursTo <= 1 ? "⚠️ <b>entro un'ora</b>" : imminent ? `⏳ tra circa <b>${Math.round(hoursTo)} ore</b>` : "";
+  const msg = `${head}\n📍 casa (37132) · ${H.when}${eta ? "\n" + eta : ""}\n\n${H.tips.join("\n")}\n\n<i>Modelli ad alta risoluzione (DWD ICON-D2 e altri), aggiornati ogni 20 minuti. Guarda anche il radar.</i>`;
+  const now = Date.now();
+  const sig = H.level + "|" + (H.first || "");
+  if (!st.active || st.sig !== sig) {
+    // nuovo allarme (o cambiato): subito
+    await env.KV.put("hail_alert", JSON.stringify({ active: true, sig, last: now }), { expirationTtl: 7 * 86400 });
+    await both(msg, imminent || H.level === "red" && hoursTo <= 8);
+    return;
+  }
+  if (imminent && now - (st.last || 0) >= 19 * 60000) {
+    await env.KV.put("hail_alert", JSON.stringify({ ...st, last: now }), { expirationTtl: 7 * 86400 });
+    await both("🔁 " + msg, true);
+  }
 }

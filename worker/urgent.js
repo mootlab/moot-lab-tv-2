@@ -135,7 +135,7 @@ async function cyber(env, send) {
 /** Dal cron ogni 5 minuti. */
 export async function urgentAlerts(env, send, deps = {}) {
   URG.send = deps.urgent; URG.sendG = deps.urgentG;
-  for (const [name, fn] of [["terremoti", () => quakes(env, send, deps.giulia)], ["meteo", () => weather(env, send, deps.meteo, deps.meteoT, deps.giulia)], ["grandine", () => hailAlerts(env, send, URG.send)], ["cyber", () => cyber(env, send)]]) {
+  for (const [name, fn] of [["terremoti", () => quakes(env, send, deps.giulia)], ["meteo", () => weather(env, send, deps.meteo, deps.meteoT, deps.giulia)], ["grandine", () => hailAlerts(env, { send, urgent: URG.send, sendG: deps.giulia, urgentG: URG.sendG })], ["cyber", () => cyber(env, send)]]) {
     await fn().catch((e) => console.log("urgenti " + name, e));
   }
 }

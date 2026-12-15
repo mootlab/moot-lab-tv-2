@@ -21,6 +21,8 @@ import { getSchool, schoolSummary } from "./school.js";
 // I dati sono gli stessi della TV: il pannello chiama le stesse API del Worker, quindi è sempre sincronizzato.
 
 import PC_HTML from "./pc.html";
+// versione del pannello: se cambia, il pannello aperto si ricarica da solo
+const PC_VER = (() => { let h = 0; for (let i = 0; i < PC_HTML.length; i += 7) h = (h * 31 + PC_HTML.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + PC_HTML.length.toString(36); })();
 import { romeParts } from "./city.js";
 import { commuteLines, romeMs } from "./bot.js";
 import { alboApi } from "./aovr.js";
@@ -154,6 +156,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
   const ip = req.headers.get("cf-connecting-ip") || "";
   const badKey = "pcbad:" + ip + ":" + Math.floor(Date.now() / 3600000);
 
+  if (p === "/pc/ver") return json({ v: PC_VER });
   if (p === "/pc" || p === "/pc/") return new Response(PC_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com https://speed.cloudflare.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" } });
   if (p === "/pc/manifest.webmanifest") return new Response(JSON.stringify({ name: "MOOT LAB · Verona Panel", short_name: "MOOT Panel", start_url: "/pc", display: "standalone", background_color: "#0b0f14", theme_color: "#0b0f14", icons: [{ src: "/pc/icon.svg", sizes: "any", type: "image/svg+xml" }] }), { headers: { "content-type": "application/manifest+json" } });
   if (p === "/pc/icon.svg") return new Response(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b0f14"/><path d="M14 46V18l18 16 18-16v28" fill="none" stroke="#7cc4ff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/></svg>`, { headers: { "content-type": "image/svg+xml", "cache-control": "max-age=86400" } });

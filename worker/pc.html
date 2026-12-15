@@ -148,6 +148,16 @@ const gmap = (lat, lon) => `https://www.google.com/maps/search/?api=1&query=${en
 // ✏️ riquadro "Aggiungi" in fondo a ogni sezione + pulsante in alto che ci porta
 const addBox = (title, body) => `<div class="card full addbox" style="border:1px solid #2f6db3"><h2>✏️ ${title}</h2>${body}</div>`;
 const addTop = () => `<button data-goadd="1" style="font-size:13px;padding:4px 12px">＋ Aggiungi</button>`;
+// 🔄 nuova versione del pannello: mi ricarico da solo (se non stai scrivendo)
+let pcVer = null;
+async function checkVer() {
+  try {
+    const v = (await (await fetch("/pc/ver", { cache: "no-store" })).json()).v;
+    if (pcVer && v && v !== pcVer) { const busy = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName); if (!busy) { toast("🔄 Nuova versione del pannello: aggiorno…"); setTimeout(() => location.reload(), 1200); } }
+    pcVer = pcVer || v;
+  } catch (e) { /* offline */ }
+}
+if (typeof window !== "undefined") { setInterval(checkVer, 5 * 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); }); checkVer(); }
 // avviso in basso, sparisce da solo
 function toast(msg, ms = 4500) { let b = $("toastbox"); if (!b) { b = document.createElement("div"); b.id = "toastbox"; b.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d2a3a;color:#fff;padding:12px 20px;border-radius:12px;box-shadow:0 6px 24px #0008;z-index:99;font-size:15px;max-width:90vw"; document.body.appendChild(b); } b.textContent = msg; b.style.display = "block"; clearTimeout(b._t); b._t = setTimeout(() => (b.style.display = "none"), ms); }
 const card = (title, body, o = {}) => `<div class="card ${o.cls || ""}"><h2>${title}<span class="sp"></span>${o.right || ""}</h2>${body}</div>`;
