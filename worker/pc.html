@@ -145,6 +145,9 @@ const mins = (s) => { s = Math.round(+s || 0); const h = Math.floor(s / 3600), m
 const gmap = (lat, lon) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lat + "," + lon)}`;
 
 // ---------- componenti ----------
+// ✏️ riquadro "Aggiungi" in fondo a ogni sezione + pulsante in alto che ci porta
+const addBox = (title, body) => `<div class="card full addbox" style="border:1px solid #2f6db3"><h2>✏️ ${title}</h2>${body}</div>`;
+const addTop = () => `<button data-goadd="1" style="font-size:13px;padding:4px 12px">＋ Aggiungi</button>`;
 // avviso in basso, sparisce da solo
 function toast(msg, ms = 4500) { let b = $("toastbox"); if (!b) { b = document.createElement("div"); b.id = "toastbox"; b.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d2a3a;color:#fff;padding:12px 20px;border-radius:12px;box-shadow:0 6px 24px #0008;z-index:99;font-size:15px;max-width:90vw"; document.body.appendChild(b); } b.textContent = msg; b.style.display = "block"; clearTimeout(b._t); b._t = setTimeout(() => (b.style.display = "none"), ms); }
 const card = (title, body, o = {}) => `<div class="card ${o.cls || ""}"><h2>${title}<span class="sp"></span>${o.right || ""}</h2>${body}</div>`;
@@ -240,7 +243,7 @@ const PAGES = [
   ["☀️ Oggi"], ["dash", "🎛", "Cruscotto di oggi"],
   ["📍 Verona"], ["verona", "🚦", "Verona Live"],
   ["👨‍👩‍👦 Famiglia"], ["casa", "📅", "Calendario e turni"], ["scuola", "🏫", "Scuola di Edo"], ["studio", "📚", "Impara con Edo"], ["giulia", "💜", "Salute di Giulia"],
-  ["🏡 Casa"], ["casanuova", "🏡", "Casa nuova"], ["smart", "🏠", "Casa e dispositivi"], ["bollette", "💡", "Bollette"], ["benzina", "⛽", "Benzina"], ["garage", "🔧", "Il mio garage"],
+  ["🏡 Casa"], ["casanuova", "🏡", "Casa nuova"], ["smart", "🏠", "Casa e dispositivi"], ["bollette", "💡", "Bollette"], ["benzina", "⛽", "Benzina"], ["garage", "🔧", "Il mio garage"], ["scadenze", "⏰", "Scadenze"],
   ["🏥 Lavoro"], ["lavoro", "🏥", "Lavoro AOUI"], ["carriera", "🪪", "La mia carriera"], ["busta", "💶", "Busta paga"],
   ["🏃 Allenamento e salute"], ["piano", "🎯", "Obiettivi e piano"], ["gare", "🏁", "Prossime gare"], ["salute", "❤️", "La mia salute"], ["corsa", "🏃", "Corsa"], ["mappa", "🗺", "Mappa delle corse"], ["utmb", "🏔", "Gare e UTMB"], ["bici", "🚴", "Bici e garage bici"],
   ["⚽ Sport"], ["hellas", "💛", "Hellas Verona"], ["risultati", "🔴", "Live e risultati"],
@@ -866,6 +869,18 @@ R.bici = async () => {
     card("📰 Gravel", `<div class="scroll">${newsList(n1 && n1.items, 8)}</div>`) + card("📰 Zwift e rulli", `<div class="scroll">${newsList(n2 && n2.items, 8)}</div>`);
 };
 
+// ---------- ⏰ Scadenze (le mie e dei miei) ----------
+let scWho = "mine", scEdit = "";
+R.scadenze = async () => {
+  const d = await get("scad_" + scWho, 60, "/pc/api/scadenze?who=" + scWho);
+  const L = (d && d.list) || [];
+  const REP = { "": "una volta", "6m": "ogni 6 mesi", "1y": "ogni anno", "2y": "ogni 2 anni" };
+  const tabs = `<div class="tabs"><button data-scwho="mine" class="${scWho === "mine" ? "on" : ""}">🏠 Le nostre</button><button data-scwho="fam" class="${scWho === "fam" ? "on" : ""}">👴 Dei miei</button></div>`;
+  const row = (x) => li(`<span class="tm ${x.days < 0 ? "bad" : x.days <= 15 ? "warn" : ""}" style="min-width:86px">${x.days < 0 ? "scaduta" : x.days === 0 ? "oggi" : x.days + " gg"}</span><span class="t"><b>${E(x.title)}</b>${x.group ? " · " + E(x.group) : ""}<br><span class="small mut">${fullD(x.date)} · ${REP[x.repeat || ""]}${x.note ? " · " + E(x.note) : ""}</span></span><button data-scdone="${E(x.id)}" title="${x.repeat ? "Fatta: passa alla prossima" : "Fatta: la tolgo"}">✓ Fatta</button><button data-scedit="${E(x.id)}">✏️</button><button class="x" data-scdel="${E(x.id)}">🗑</button>`);
+  const e = L.find((x) => x.id === scEdit) || {};
+  return card("⏰ Scadenze", tabs + `<div class="list">${L.map(row).join("") || empty("Nessuna scadenza")}</div><p class="small mut">✓ Fatta: se si ripete passa alla data successiva (es. bollo dell'anno dopo), altrimenti sparisce. Telegram ti avvisa prima.</p>`, { cls: "wide", right: addTop() }) +
+    addBox(scEdit ? "Correggi scadenza" : "Aggiungi una scadenza" + (scWho === "fam" ? " dei miei" : ""), `<div class="form" style="flex-wrap:wrap"><input id="sc_t" placeholder="Cosa (es. Bollo, Passaporto, Visita)" value="${E(e.title || "")}" style="min-width:220px"><input id="sc_g" placeholder="Di chi / di cosa (es. Fiesta, Edo)" value="${E(e.group || "")}"><label class="small">scade il <input type="date" id="sc_d" value="${E(e.date || "")}"></label><select id="sc_r">${Object.entries(REP).map(([k, v]) => `<option value="${k}" ${(e.repeat || "") === k ? "selected" : ""}>${v}</option>`).join("")}</select><input id="sc_n" placeholder="Note" value="${E(e.note || "")}" style="min-width:200px"><button class="pri" data-scsave="${E(scEdit)}">💾 Salva</button>${scEdit ? `<button data-scedit="">Annulla</button>` : ""}</div>`);
+};
 // ---------- 🪪 La mia carriera ----------
 const fullD = (d) => (d && d.length >= 10 ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : d || "");
 let carEdit = "";
@@ -1003,30 +1018,36 @@ function bkPrint(B) {
 }
 
 // ---------- 🔧 Il mio garage (auto e moto) ----------
+let vhSel = "", vhFam = false;
 R.garage = async () => {
-  const d = await get("veicoli", 120);
-  const L = (d && d.list) || [];
+  const [d, df] = await Promise.all([get("veicoli", 120), get("veicoli_fam", 300, "/pc/api/veicoli?fam=1")]);
+  const L = (d && d.list) || [], LF = ((df && df.list) || []).map((v) => ({ ...v, fam: true }));
   if (!L.length) return card("🔧 Il mio garage", empty("Nessun mezzo"), { cls: "full" });
   const it = (x) => (x && x.length >= 10 ? x.slice(8, 10) + "/" + x.slice(5, 7) + "/" + x.slice(0, 4) : "");
   const col = { bad: "#e74c3c", warn: "#f39c12", ok: "#2ecc71", info: "#8ea0b4" };
-  const today = new Date().toISOString().slice(0, 10);
-  return L.map((v) => {
+  const today = romeISO();
+  const cards = L.concat(LF).map((v, n) => {
     const st = v.status || {}, ty = v.tyres || {}, sv = v.service || {};
     const checks = (st.checks || []).map((c) => li(`<span>${c.icon}</span><span class="t" style="color:${col[c.lvl]}">${E(c.text)}</span>`)).join("");
-    const dl = (v.deadlines || []).map((x) => li(`<span>⏰</span><span class="t">${E(x.title)}</span><span>${it(x.date)} · ${x.days} gg</span>`)).join("");
+    const dl = (v.deadlines || []).map((x) => li(`<span>⏰</span><span class="t">${E(x.title)}</span><span class="${x.days <= 15 ? "warn" : ""}">${it(x.date)} · ${x.days} gg</span>`)).join("");
     const works = (v.works || []).slice(0, 20).map((x) => `<tr><td class="small">${it(x.date)}</td><td>${E(x.what)}</td><td class="n">${x.km ? N(x.km) : ""}</td></tr>`);
-    const f = (k) => `vh_${k}_${v.id}`;
-    return card(`${v.icon || (st.moto ? "🛵" : "🚗")} ${E(v.name)} <span class="mut small">${E(v.model || "")}</span> <span style="color:${col[st.level] || "#8ea0b4"}">●</span>`,
+    return card(`${v.icon || (st.moto ? "🛵" : "🚗")} ${E(v.name)} <span class="mut small">${E(v.model || "")}${v.fam ? " · dei miei" : ""}</span> <span style="color:${col[st.level] || "#8ea0b4"}">●</span>`,
       `<div class="kpis">${kpi("Km", v.km ? N(v.km) : "—", v.kmAt ? "al " + it(v.kmAt) : "da inserire")}${kpi("🛞 Gomme", E(ty.type || "—"), ty.date ? "montate il " + it(ty.date) : "data da inserire")}${kpi("🧰 Tagliando", sv.date ? it(sv.date) : "—", sv.km ? N(sv.km) + " km" : "")}</div>
       <div class="list">${checks}${dl}</div>
-      <details style="margin-top:8px"><summary>✏️ Aggiorna</summary>
-        <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">Km attuali <input id="${f("km")}" type="number" style="width:110px"><button data-vh="km" data-vid="${v.id}">Salva km</button></div>
-        <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">🛞 <select id="${f("tt")}"><option>Estive</option><option>Invernali</option><option>4 stagioni</option></select> montate il <input id="${f("td")}" type="date" value="${E(ty.date || today)}"> <input id="${f("tn")}" placeholder="marca, misura, note" value="${E(ty.note || "")}"><button data-vh="tyres" data-vid="${v.id}">Salva gomme</button></div>
-        <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">🧰 Tagliando il <input id="${f("sd")}" type="date" value="${today}"> a km <input id="${f("sk")}" type="number" style="width:110px"><button data-vh="service" data-vid="${v.id}">Segna tagliando</button></div>
-        <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">🔩 <input id="${f("wd")}" type="date" value="${today}"> <input id="${f("ww")}" placeholder="Lavoro fatto (es. pastiglie freni, batteria)" style="flex:1;min-width:200px"> km <input id="${f("wk")}" type="number" style="width:100px"><button data-vh="work" data-vid="${v.id}">＋ Lavoro</button></div>
-      </details>
-      <p><b>🔩 Lavori fatti</b></p>${tbl(["Data", "Lavoro", "n:km"], works) || ""}`);
-  }).join("") + card("ℹ️", `<p class="mut">Bollo, revisione e assicurazione compaiono sotto ogni mezzo se nelle Scadenze il titolo contiene il nome (es. "Revisione Fiesta"). Le bici sono in Allenamento › Bici e garage bici.</p>`, { cls: "full" });
+      <p><b>🔩 Lavori fatti</b></p>${works.length ? tbl(["Data", "Lavoro", "n:km"], works) : `<p class="mut small">Ancora niente: aggiungi dal riquadro in fondo</p>`}`, n === 0 ? { right: addTop() } : {});
+  });
+  const all = L.concat(LF);
+  const sel = all.find((v) => v.id === vhSel) || all[0];
+  const opt = all.map((v) => `<option value="${E(v.id)}|${v.fam ? 1 : 0}" ${v.id === sel.id ? "selected" : ""}>${E(v.icon || "🚗")} ${E(v.name)}${v.fam ? " (dei miei)" : ""}</option>`).join("");
+  const R2 = (label, inner) => `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;padding:8px 0;border-top:1px solid #1f2b3a"><b style="min-width:240px">${label}</b>${inner}</div>`;
+  const box = addBox("Aggiungi o aggiorna", `<div class="row" style="gap:8px;align-items:center;margin-bottom:6px"><b>Mezzo</b> <select id="vh_sel" data-vhsel="1" style="font-size:16px">${opt}</select></div>
+    ${R2("📍 Km attuali", `<input id="vh_km" type="number" placeholder="es. 152300" style="width:140px"><button data-vh="km">Salva km</button>`)}
+    ${R2("🧰 Tagliando", `il <input id="vh_sd" type="date" value="${today}"> a km <input id="vh_sk" type="number" style="width:120px"> <input id="vh_sn" placeholder="officina, costo, note" style="min-width:200px"><button data-vh="service">Segna tagliando</button>`)}
+    ${R2("🛞 Gomme", `<select id="vh_tt"><option>Estive</option><option>Invernali</option><option>4 stagioni</option></select> montate il <input id="vh_td" type="date" value="${today}"> <input id="vh_tn" placeholder="marca, misura, note"><button data-vh="tyres">Salva gomme</button>`)}
+    ${R2("🔩 Lavoro fatto", `<input id="vh_wd" type="date" value="${today}"> <input id="vh_ww" placeholder="es. pastiglie freni, batteria, carrozzeria" style="flex:1;min-width:220px"> km <input id="vh_wk" type="number" style="width:110px"><button data-vh="work">＋ Lavoro</button>`)}
+    ${R2("⏰ Bollo, revisione, assicurazione", `<select id="vh_dk"><option>Bollo</option><option>Revisione</option><option>Assicurazione</option><option>Superbollo</option><option>Tagliando programmato</option></select> scade il <input id="vh_dd" type="date"> <input id="vh_dn" placeholder="note (es. compagnia, importo)"><button data-vh="dead">Salva scadenza</button>`)}
+    <p class="small mut">Le scadenze finiscono anche in ⏰ Scadenze, con il promemoria su Telegram. Quando le rinnovi, rimetti la data nuova: si aggiorna, non si duplica.</p>`);
+  return cards.join("") + box;
 };
 
 // ---------- 🍳 Cucina ----------
@@ -1049,7 +1070,8 @@ function pizzeCard(pz) {
 R.cucina = async () => {
   const [k, n, pz] = await Promise.all([get("kitchen", 1800), news("Cucina"), get("pizze", 3600)]);
   const x = k || {};
-  return pizzeCard(pz) + card("🥗 Le mie ricette senza latte e uova", `<div class="list scroll s2">${(x.safe || []).map((r) => recipe(r, true)).join("") || empty()}</div>`) +
+  const foodBox = addBox("Aggiungi o correggi un locale o un negozio", `<div class="form" style="flex-wrap:wrap"><input id="fd_n" placeholder="Nome" style="min-width:200px"><select id="fd_c"><option>🍕 Pizzerie</option><option>🥡 Cinese e sushi</option><option>🍽 Ristoranti e locali</option><option>🥩 Macellerie e spacci</option><option>🛒 Supermercati</option></select><input id="fd_a" placeholder="Indirizzo" style="min-width:220px"><input id="fd_p" placeholder="Telefono (anche più di uno, con la virgola)"><input id="fd_h" placeholder="Orari (es. mar-dom 18-22:30, chiuso lunedì)" style="min-width:260px"><input id="fd_d" placeholder="Consegna, note, menù" style="min-width:220px"><input id="fd_u" placeholder="Sito"><button class="pri" data-fdsave="1">💾 Salva</button></div><p class="small mut">Se scrivi il nome di un locale che c'è già, lo aggiorni (per esempio gli orari nuovi).</p>`);
+  return pizzeCard(pz) + foodBox + card("🥗 Le mie ricette senza latte e uova", `<div class="list scroll s2">${(x.safe || []).map((r) => recipe(r, true)).join("") || empty()}</div>`) +
     ((x.mine || []).length ? card("📒 Ricette salvate", `<div class="list scroll s2">${x.mine.map((r) => recipe(r)).join("")}</div>`) : "") +
     card("🍽 Idee di oggi", `<div class="list scroll s2">${(x.daily || []).map((r) => recipe(r)).join("") || empty()}</div>`) +
     card("📰 Cucina", `<div class="scroll s2">${newsList(n && n.items, 12)}</div>`);
@@ -1280,6 +1302,22 @@ document.addEventListener("click", async (e) => {
     if (t.id === "clSave") { await api("/pc/api/sportdoc?k=club", { card: $("clC").value, from: $("clF").value, to: $("clT").value }); bust("piano"); render(true); return; }
     if (t.id === "plSave") { await api("/pc/api/piano", { target: $("plT").value.trim(), strengthFrom: $("plS").value }); bust("piano"); render(true); return; }
     if (t.id === "cnSave") { const b = { op: "set", move: $("cnMove").value, exposure: $("cnExp").value }; if ($("cnAddr").value.trim()) b.addr = $("cnAddr").value.trim(); await api("/pc/api/casanuova", b); bust("casanuova"); render(true); return; }
+    if (d.redit !== undefined) { raceEdit = d.redit; render(true); if (raceEdit) setTimeout(() => document.querySelector(".addbox").scrollIntoView({ behavior: "smooth" }), 60); return; }
+    if (d.resave !== undefined || d.redel) {
+      if (d.redel && !confirm("Togliere questa gara?")) return;
+      const v = (k) => ($("re_" + k) || {}).value || "", c = (k) => !!($("re_" + k) || {}).checked;
+      const r = await api("/pc/api/edit", d.redel ? { what: "race", action: "del", id: d.redel } : { what: "race", id: d.resave || "", name: v("n"), date: v("d"), time: v("h"), km: v("k"), dplus: v("p"), city: v("c"), url: v("u"), trail: c("t"), registered: c("r"), insurance: c("i"), history: v("y") });
+      toast((r.ok ? "✅ " : "⚠️ ") + r.msg); if (r.ok) { raceEdit = ""; bust("gare"); render(true); } return; }
+    if (d.sdsave) { const v = (k) => ($("sd_" + k) || {}).value || ""; const r = await api("/pc/api/edit", { what: "sportdoc", kind: v("k"), name: v("n"), desc: v("w"), card: v("c"), from: v("f"), to: v("t") }); toast((r.ok ? "✅ " : "⚠️ ") + r.msg); if (r.ok) { bust("piano"); render(true); } return; }
+    if (d.fdsave) { const v = (k) => ($("fd_" + k) || {}).value || ""; const r = await api("/pc/api/edit", { what: "food", name: v("n"), cat: v("c"), address: v("a"), phone: v("p"), hours: v("h"), note: v("d"), url: v("u") }); toast((r.ok ? "✅ " : "⚠️ ") + r.msg); if (r.ok) { bust("pizze"); render(true); } return; }
+    if (d.scwho) { scWho = d.scwho; scEdit = ""; render(true); return; }
+    if (d.scedit !== undefined) { scEdit = d.scedit; render(true); if (scEdit) setTimeout(() => document.querySelector(".addbox").scrollIntoView({ behavior: "smooth" }), 60); return; }
+    if (d.scdone || d.scdel || d.scsave !== undefined) {
+      if (d.scdel && !confirm("Togliere questa scadenza?")) return;
+      const v = (k) => ($("sc_" + k) || {}).value || "";
+      const b = d.scdone ? { action: "done", id: d.scdone } : d.scdel ? { action: "del", id: d.scdel } : d.scsave ? { action: "edit", id: d.scsave, title: v("t"), group: v("g"), date: v("d"), repeat: v("r"), note: v("n") } : { action: "add", title: v("t"), group: v("g"), date: v("d"), repeat: v("r"), note: v("n") };
+      const r = await api("/pc/api/scadenze", { who: scWho, ...b }); if (r.ok === false) { toast("⚠️ " + r.msg); return; }
+      toast(d.scdone ? "✅ Fatta" : d.scdel ? "🗑 Tolta" : "✅ Salvata"); scEdit = ""; bust("scad_" + scWho); bust("state"); render(true); return; }
     if (d.cared) { carEdit = d.cared; render(true); setTimeout(() => $("cr_em") && $("cr_em").scrollIntoView({ behavior: "smooth", block: "center" }), 50); return; }
     if (d.carcancel) { carEdit = ""; render(true); return; }
     if (d.cardel) { if (!confirm("Togliere questo periodo?")) return; await api("/pc/api/career", { op: "del", id: d.cardel }); carEdit = ""; bust("career"); render(true); toast("🗑 Tolto"); return; }
@@ -1304,10 +1342,15 @@ document.addEventListener("click", async (e) => {
     if (d.garminnow) { t.disabled = true; const r = await api("/pc/api/garmin-now", {}).catch((e) => ({ msg: "Errore: " + e.message })); toast((r.ok ? "🔄 " : "⚠️ ") + r.msg); bust("acts_cri"); bust("acts_giulia"); bust("state"); return; }
     if (d.gsel !== undefined) { garaSel = d.gsel; render(true); window.scrollTo(0, 0); return; }
     if (d.gres) { await api("/pc/api/gare", { id: d.gres, result: { time: $("grT").value, pos: $("grP").value, cat: $("grC").value } }); bust("gar"); render(true); return; }
-    if (d.vh) { const id = d.vid, g = (k) => ($("vh_" + k + "_" + id) || {}).value; const b = { id, op: d.vh };
-      if (d.vh === "km") b.km = g("km"); if (d.vh === "tyres") Object.assign(b, { type: g("tt"), date: g("td"), note: g("tn") });
-      if (d.vh === "service") Object.assign(b, { date: g("sd"), km: g("sk") }); if (d.vh === "work") { Object.assign(b, { date: g("wd"), what: g("ww"), km: g("wk") }); if (!b.what) return; }
-      await api("/pc/api/veicoli", b); bust("veicoli"); render(true); return; }
+    if (d.vh) { const [id, fam] = ($("vh_sel").value || "").split("|"), g = (k) => ($("vh_" + k) || {}).value || ""; vhSel = id;
+      if (d.vh === "dead") { if (!g("dd")) { toast("Metti la data di scadenza"); return; } const r = await api("/pc/api/edit", { what: "vdead", id, fam: fam === "1", kind: g("dk"), date: g("dd"), note: g("dn") }); toast((r.ok ? "✅ " : "⚠️ ") + r.msg); bust("veicoli"); bust("veicoli_fam"); bust("scad_mine"); bust("scad_fam"); render(true); return; }
+      const b = { id, fam: fam === "1", op: d.vh };
+      if (d.vh === "km") { if (!g("km")) return; b.km = g("km"); }
+      if (d.vh === "tyres") Object.assign(b, { type: g("tt"), date: g("td"), note: g("tn") });
+      if (d.vh === "service") Object.assign(b, { date: g("sd"), km: g("sk"), note: g("sn") });
+      if (d.vh === "work") { Object.assign(b, { date: g("wd"), what: g("ww"), km: g("wk") }); if (!b.what) { toast("Scrivi il lavoro fatto"); return; } }
+      await api("/pc/api/veicoli" + (b.fam ? "?fam=1" : ""), b); toast("✅ Salvato"); bust("veicoli"); bust("veicoli_fam"); render(true); return; }
+    if (d.goadd) { const x = document.querySelector(".addbox"); if (x) { x.scrollIntoView({ behavior: "smooth", block: "start" }); const f = x.querySelector("input,select"); if (f) setTimeout(() => f.focus(), 400); } return; }
     if (d.cna) { const l = d.cna, v = $("cni_" + l).value.trim(); if (!v) return; await api("/pc/api/casanuova", { op: "add", list: l, t: v, price: $("cnp_" + l)?.value, date: $("cnd_" + l)?.value, months: $("cnm_" + l)?.value, where: $("cnw_" + l)?.value }); bust("casanuova"); render(true); return; }
     if (d.cnt) { const [l, id] = d.cnt.split(":"); await api("/pc/api/casanuova", { op: "toggle", list: l, id }); bust("casanuova"); render(true); return; }
     if (d.cnd) { const [l, id] = d.cnd.split(":"); if (!confirm("Togliere?")) return; await api("/pc/api/casanuova", { op: "del", list: l, id }); bust("casanuova"); render(true); return; }
@@ -1379,6 +1422,8 @@ async function render(keepScroll) {
     const html = await (R[pg] || R.dash)();
     if (pg === page) {
       $("main").innerHTML = html;
+      // ＋ Aggiungi sempre a portata: se la pagina ha un riquadro di inserimento, compare un pulsante fisso in basso a destra
+      { let fb = $("fabAdd"); const has = html.includes("addbox"); if (!fb && has) { fb = document.createElement("button"); fb.id = "fabAdd"; fb.dataset.goadd = "1"; fb.textContent = "＋ Aggiungi"; fb.style.cssText = "position:fixed;right:22px;bottom:22px;z-index:50;font-size:16px;padding:12px 20px;border-radius:24px;background:#2f6db3;color:#fff;border:0;box-shadow:0 6px 20px #0007;cursor:pointer"; document.body.appendChild(fb); } if (fb) fb.style.display = has ? "block" : "none"; }
       if (keepScroll) scrollTo(0, y);
       if (pg === "giochi") startGame();
       if (pg === "mappa") drawRunMap();
@@ -1553,7 +1598,7 @@ document.addEventListener("change", (e) => { if (e.target.id === "tripDay") { tr
 
 // ---------- 🪪 tessere e certificati ----------
 function docsCard(docs) {
-  const ic = { gym: "🏋️", pool: "🏊", cert: "🩺", club: "🏃" };
+  const ic = new Proxy({ gym: "🏋️", pool: "🏊", cert: "🩺", club: "🏃" }, { get: (o, k) => o[k] || "📄" });
   return card("🪪 Tessere e certificati", `<div class="list">${(docs || []).map((d) => li(`<span style="font-size:22px">${ic[d.k]}</span><span class="t"><b>${E(d.name)}</b>${d.card ? " · tessera <b>" + E(d.card) + "</b>" : ""}<br><span class="mut">${E(d.what)}${d.from ? " · dal " + shortD(d.from) : ""}${d.to ? " al " + shortD(d.to) : ""}</span>
     ${d.k === "club" ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><input id="clC" placeholder="numero tessera FIDAL" value="${E(d.card)}" size="12"><input type="date" id="clF" value="${E(d.from)}"><input type="date" id="clT" value="${E(d.to)}"><button id="clSave">Salva</button></div>` : ""}
     <div class="row" style="gap:6px;margin-top:6px">${d.hasDoc ? `<button data-sopen="${d.k}">📄 Apri il documento</button>` : ""}<label class="btn" style="cursor:pointer">📎 ${d.hasDoc ? "Sostituisci" : "Allega"} PDF o foto<input type="file" accept="application/pdf,image/*" data-sdoc="${d.k}" style="display:none"></label></div></span>
@@ -1588,6 +1633,7 @@ R.piano = async () => {
   o.push(card("📈 Carico e VO2max", `<div class="kpis">${kpi("VO2max", t.vo2 ?? "–")}${kpi("Km settimana", N(t.weekKm, 1), "media 4 sett. " + N(t.avgKm4, 1))}${kpi("Stato Garmin", E(String(t.load.status || "–").replace(/_\d+$/, "").toLowerCase()))}${kpi("Carico acuto/cronico", t.load.acwr != null ? N(t.load.acwr, 2) : "–", "ideale 0,8–1,3")}</div>
   ${(t.hist || []).length > 1 ? lines([{ name: "Livello", v: t.hist.map((x) => x.vdot), col: "#ffd23f" }], t.hist.map((x) => shortD(x.date))) : `<p class="mut">Il grafico parte da domenica: ogni settimana aggiungo un punto.</p>`}`));
   o.push(docsCard(t.docs));
+  o.push(addBox("Aggiungi o rinnova tessere, abbonamenti e certificati", `<div class="form" style="flex-wrap:wrap"><select id="sd_k"><option value="gym">🏋️ Palestra</option><option value="pool">🏊 Piscina</option><option value="cert">🩺 Certificato medico</option><option value="club">🏃 Tessera società</option><option value="altro">📄 Altro</option></select><input id="sd_n" placeholder="Nome (es. Virgin Active)"><input id="sd_w" placeholder="Cosa comprende" style="min-width:240px"><input id="sd_c" placeholder="n. tessera" style="width:120px"><label class="small">dal <input type="date" id="sd_f"></label><label class="small">al <input type="date" id="sd_t"></label><button class="pri" data-sdsave="1">💾 Salva</button></div><p class="small mut">Se scegli un tipo che c'è già, lo rinnovi (es. il certificato dell'anno dopo). Le scadenze arrivano anche su Telegram.</p>`));
   o.push(card("⚙️ Impostazioni", `<div class="row" style="gap:8px;flex-wrap:wrap"><label>🏁 Obiettivo mezza <input id="plT" value="${E(t.cfg.race.target)}" size="7"></label><label>🏋️ Palestra dal <input type="date" id="plS" value="${E(t.cfg.strengthFrom || "")}"></label><button id="plSave">Salva</button></div><p class="mut">Se il medico ti dà il via per la palestra in un'altra data, cambiala qui: il piano si adatta da solo.</p>`));
   return o.join("");
 };
@@ -1608,7 +1654,7 @@ R.stato = async () => {
 
 
 // ---------- 🏁 Prossime gare (fuori da UTMB: ogni gara col suo circuito) ----------
-let garaSel = "";
+let garaSel = "", raceEdit = "";
 async function garaPage(id) {
   const d = await get("gara", 1800, "/pc/api/gara?id=" + encodeURIComponent(id));
   const back = `<button data-gsel="">‹ Tutte le gare</button>`;
@@ -1632,7 +1678,7 @@ R.gare = async () => {
   const o = [card("🏁 Prossime gare", `<p class="mut">Ogni gara ha il suo circuito (UTMB è a parte). I semafori dicono se certificato medico e tessera coprono il giorno della gara.</p>`, { cls: "full" })];
   for (const r of L) {
     const wx = r.wx ? `${WMO(r.wx.code)} ${r.wx.min}°/${r.wx.max}° · pioggia ${r.wx.rain}%` : r.left <= 14 ? "meteo non disponibile" : "il meteo compare 14 giorni prima";
-    o.push(card(`${r.trail ? "⛰" : "🛣"} ${E(r.name)}${r.done ? " · ✅ fatta" : ""}${r.utmb ? " · UTMB" : ""} <button data-gsel="${E(r.id)}" style="float:right">Apri la gara ›</button>`, `<div class="kpis">${kpi("Quando", shortD(r.date) + (r.time ? " · " + E(r.time) : ""), r.left === 0 ? "OGGI!" : "tra " + r.left + " giorni", r.left <= 14 ? "warn" : "")}${kpi("Percorso", (r.km ? N(r.km, 1) + " km" : "–"), r.dplus ? N(r.dplus) + " m D+" : "piatto")}${kpi("Stima tempo", r.est ? fmtT(r.est.lo) + "–" + fmtT(r.est.hi) : "–", "dal tuo livello di oggi")}${kpi("Meteo", r.wx ? WMO(r.wx.code) : "⏳", wx)}</div>
+    o.push(card(`${r.trail ? "⛰" : "🛣"} ${E(r.name)}${r.done ? " · ✅ fatta" : ""}${r.utmb ? " · UTMB" : ""} <button data-gsel="${E(r.id)}" style="float:right">Apri la gara ›</button>${r.utmb ? "" : `<button data-redit="${E(r.id)}" style="float:right;margin-right:6px">✏️</button>`}`, `<div class="kpis">${kpi("Quando", shortD(r.date) + (r.time ? " · " + E(r.time) : ""), r.left === 0 ? "OGGI!" : "tra " + r.left + " giorni", r.left <= 14 ? "warn" : "")}${kpi("Percorso", (r.km ? N(r.km, 1) + " km" : "–"), r.dplus ? N(r.dplus) + " m D+" : "piatto")}${kpi("Stima tempo", r.est ? fmtT(r.est.lo) + "–" + fmtT(r.est.hi) : "–", "dal tuo livello di oggi")}${kpi("Meteo", r.wx ? WMO(r.wx.code) : "⏳", wx)}</div>
     <div class="list" style="margin-top:8px">${li(`<span class="t">🩺 Certificato medico</span><b>${dot(r.cert.ok, "valido per la gara", "scade prima: rinnovalo (scade il " + shortD(r.cert.to) + ")", "da inserire")}</b>`)}${li(`<span class="t">🪪 Tessera ${E(r.club.name || "società")}${r.club.card ? " n. " + E(r.club.card) : ""}</span><b>${dot(r.club.ok, "valida per la gara", "non copre la data: rinnovala", "da inserire quando la fai")}</b>`)}${li(`<span class="t">🛡 Assicurazione infortuni</span><b>${r.insurance ? "🟢 attiva" : "⚪ no"}</b>`)}${li(`<span class="t">📝 Iscrizione</span><b>${r.registered === false ? "🟡 da fare" : "🟢 iscritto"}</b>`)}</div>
     <p class="mut">${E(r.circuit || "")} · ${E(r.city || "")}${r.url ? " · " + ext(r.url, "sito della gara") : ""}</p><button data-gdel="${E(r.id)}">Togli</button>`, { cls: "wide" }));
   }
@@ -1640,6 +1686,8 @@ R.gare = async () => {
   const P = (d && d.past) || [];
   if (P.length) o.push(card("🗄 Archivio gare", tbl(["Data", "Gara", "n:km", "n:D+", "Tempo", "Posizione", "Categoria"], P.map((x) => `<tr><td class="small">${shortD(x.date)}</td><td>${E(x.name)} <span class="small mut">${x.src === "UTMB" ? "UTMB" : ""}</span></td><td class="n">${x.km ? N(x.km, 1) : ""}</td><td class="n">${N(x.dplus || 0)}</td><td>${x.dnf ? "DNF" : E(x.time || "—")}</td><td>${E(x.pos || "")}</td><td class="small">${E(x.cat || "")}</td></tr>`)), { cls: "full" }));
   o.push(card("➕ Aggiungi una gara", `<div class="row" style="gap:6px;flex-wrap:wrap"><input id="gN" placeholder="nome della gara" size="24"><input id="gC" placeholder="circuito" size="14"><input type="date" id="gD"><input id="gT" placeholder="ora 09:30" size="6"><input id="gK" placeholder="km" size="4"><input id="gP" placeholder="D+ m" size="5"><input id="gL" placeholder="città" size="10"><label><input type="checkbox" id="gTr"> trail</label><label><input type="checkbox" id="gI"> assicurazione</label><label><input type="checkbox" id="gR" checked> iscritto</label><button id="gAdd">Aggiungi</button></div>`, { cls: "full" }));
+  const RE = (L.find((x) => x.id === raceEdit) || {});
+  o.push(addBox(raceEdit ? "Correggi la gara" : "Aggiungi una gara", `<div class="form" style="flex-wrap:wrap"><input id="re_n" placeholder="Nome della gara" value="${E(RE.name || "")}" style="min-width:240px"><label class="small">il <input type="date" id="re_d" value="${E(RE.date || "")}"></label><input id="re_h" placeholder="ora (09:30)" value="${E(RE.time || "")}" style="width:90px"><input id="re_k" type="number" step="0.1" placeholder="km" value="${E(RE.km || "")}" style="width:80px"><input id="re_p" type="number" placeholder="D+ m" value="${E(RE.dplus || "")}" style="width:90px"><input id="re_c" placeholder="Luogo" value="${E(RE.city || "")}"><input id="re_u" placeholder="Sito della gara" value="${E(RE.url || "")}" style="min-width:200px"><label><input type="checkbox" id="re_t" ${RE.trail ? "checked" : ""}> trail</label><label><input type="checkbox" id="re_r" ${RE.registered ? "checked" : ""}> iscritto</label><label><input type="checkbox" id="re_i" ${RE.insurance ? "checked" : ""}> assicurazione</label><input id="re_y" placeholder="Storia della gara (facoltativo)" value="${E(RE.history || "")}" style="flex:1;min-width:260px"><button class="pri" data-resave="${E(raceEdit)}">💾 Salva</button>${raceEdit ? `<button data-redit="">Annulla</button><button class="x" data-redel="${E(raceEdit)}">🗑 Togli</button>` : ""}</div><p class="small mut">Il meteo storico, le previsioni e le notizie la pagina della gara le trova da sola. Il risultato lo metti dalla pagina della gara dopo averla corsa.</p>`));
   return o.join("");
 };
 const fmtT = (s) => { const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? h + "h" + String(m).padStart(2, "0") : m + "'"; };

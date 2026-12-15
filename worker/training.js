@@ -249,7 +249,8 @@ async function sessionWeather(kind) {
 /** 🪪 Abbonamento palestra, certificato medico, tessera della società: giorni alla scadenza. */
 function sportDocs(d) {
   const today = romeISO();
-  return ["gym", "pool", "cert", "club"].map((k) => {
+  const keys = ["gym", "pool", "cert", "club"].concat(Object.keys(d || {}).filter((k) => !["gym", "pool", "cert", "club"].includes(k)));
+  return keys.map((k) => {
     const x = (d || {})[k] || {};
     const left = x.to ? days(today, x.to) : null;
     return { k, name: x.name || "", what: x.what || "", card: x.card || "", from: x.from || "", to: x.to || "", hasDoc: !!x.doc, left,

@@ -51,7 +51,8 @@ export function vehicleStatus(v, today = romeToday()) {
 }
 
 export async function vehiclesApi(env, req) {
-  const K = env.FAMILY ? "vehicles_fam" : "vehicles";
+  const fam = env.FAMILY || (req && new URL(req.url).searchParams.get("fam") === "1");
+  const K = fam ? "vehicles_fam" : "vehicles";
   const d = (await env.KV.get(K, "json")) || { list: [] };
   if (req && req.method === "POST") {
     const b = await req.json().catch(() => ({}));
@@ -60,13 +61,13 @@ export async function vehiclesApi(env, req) {
     const clean = (s, n = 120) => String(s || "").slice(0, n);
     if (b.op === "work" && b.what) { v.works = v.works || []; v.works.unshift({ date: clean(b.date, 10) || romeToday(), what: clean(b.what), km: b.km ? +b.km : null }); v.works = v.works.slice(0, 60); if (b.km && (!v.km || +b.km > v.km)) { v.km = +b.km; v.kmAt = romeToday(); } }
     if (b.op === "tyres") v.tyres = { ...(v.tyres || {}), type: clean(b.type, 40), date: clean(b.date, 10), note: clean(b.note) };
-    if (b.op === "service") { v.service = { ...(v.service || {}), date: clean(b.date, 10), km: b.km ? +b.km : null }; v.works = v.works || []; v.works.unshift({ date: clean(b.date, 10), what: "Tagliando", km: b.km ? +b.km : null }); }
+    if (b.op === "service") { v.service = { ...(v.service || {}), date: clean(b.date, 10), km: b.km ? +b.km : null }; v.works = v.works || []; v.works.unshift({ date: clean(b.date, 10), what: "Tagliando" + (clean(b.note) ? " · " + clean(b.note) : ""), km: b.km ? +b.km : null }); if (b.km && (!v.km || +b.km > v.km)) { v.km = +b.km; v.kmAt = clean(b.date, 10); } }
     if (b.op === "km" && b.km) { v.km = +b.km; v.kmAt = romeToday(); }
     d.updated = romeToday();
     await env.KV.put(K, JSON.stringify(d));
   }
   // scadenze collegate (bollo, revisione, assicurazione) cercate per nome del veicolo
-  const dl = ((await env.KV.get(env.FAMILY ? "deadlines_fam" : "deadlines", "json")) || {});
+  const dl = ((await env.KV.get(fam ? "deadlines_fam" : "deadlines", "json")) || {});
   const dlist = Array.isArray(dl) ? dl : dl.list || [];
   const today = romeToday();
   const list = (d.list || []).map((v) => {

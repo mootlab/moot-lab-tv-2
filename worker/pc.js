@@ -1,3 +1,4 @@
+import { deadlinesApi, racesEdit, sportDocEdit, foodEdit, vehicleDeadline } from "./edits.js";
 import { hailNow } from "./hail.js";
 import { careerApi, careerEdit } from "./career.js";
 import { backupApi, restoreApi, autoListApi, autoFetchApi } from "./backup.js";
@@ -223,6 +224,13 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/backup-auto") return json(await autoListApi(env));
   if (p === "/pc/api/backup-auto-fetch" && req.method === "POST") { const b = await req.json().catch(() => ({})); return json(await autoFetchApi(env, b.name)); }
   if (p === "/pc/api/backup-done" && req.method === "POST") { const b = await req.json().catch(() => ({})); await env.KV.put("backup_manual", JSON.stringify({ at: Date.now(), bytes: +b.bytes || 0, items: +b.items || 0 })); return json({ ok: true }); }
+  // ✏️ inserimenti dal PC
+  if (p === "/pc/api/scadenze") return json(await deadlinesApi(env, req.method === "POST" ? await req.json().catch(() => ({})) : { who: url.searchParams.get("who") }));
+  if (p === "/pc/api/edit" && req.method === "POST") {
+    const b = await req.json().catch(() => ({}));
+    const fn = { race: racesEdit, sportdoc: sportDocEdit, food: foodEdit, vdead: vehicleDeadline }[b.what];
+    return json(fn ? await fn(env, b) : { ok: false, msg: "tipo non valido" });
+  }
   if (p === "/pc/api/hail") return json(await hailNow(env));
   if (p === "/pc/api/career" && req.method === "POST") return json(await careerEdit(env, await req.json().catch(() => ({}))));
   if (p === "/pc/api/career") return json(await careerApi(env));
