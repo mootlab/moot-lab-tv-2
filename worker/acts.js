@@ -38,11 +38,11 @@ const F = [
   ]],
   ["Altimetria", [
     ["elevationGain", "Dislivello positivo", (v) => int(v) + " m"], ["elevationLoss", "Dislivello negativo", (v) => int(v) + " m"],
-    ["maxElevation", "Quota massima", (v) => int(v) + " m"], ["minElevation", "Quota minima", (v) => int(v) + " m"],
+    ["maxElevation", "Quota massima", (v) => int(v) + " m"], ["minElevation", "Quota minima", (v) => int(v) + " m"], ["avgElevation", "Quota media", (v) => int(v) + " m"],
   ]],
   ["Effetto allenante e recupero", [
     ["trainingEffect", "Effetto allenante aerobico", (v) => n1(v)], ["anaerobicTrainingEffect", "Effetto allenante anaerobico", (v) => n1(v)],
-    ["activityTrainingLoad", "Carico di allenamento", int], ["trainingEffectLabel", "Beneficio principale", String],
+    ["activityTrainingLoad", "Carico di allenamento", int], ["trainingEffectLabel", "Beneficio principale", (v) => ({ RECOVERY: "recupero", BASE: "base aerobica", TEMPO: "tempo", LACTATE_THRESHOLD: "soglia del lattato", VO2MAX: "VO2max", ANAEROBIC_CAPACITY: "capacità anaerobica", SPRINT: "sprint" }[v] || String(v).toLowerCase())],
     ["moderateIntensityMinutes", "Minuti di intensità moderata", int], ["vigorousIntensityMinutes", "Minuti di intensità alta", int],
     ["differenceBodyBattery", "Body Battery consumata", int], ["avgRespirationRate", "Respirazione media", (v) => n1(v) + " resp/min"],
     ["beginPotentialStamina", "Stamina iniziale", int], ["endPotentialStamina", "Stamina finale", int], ["minAvailableStamina", "Stamina minima", int],
@@ -51,7 +51,7 @@ const F = [
     ["averageTemperature", "Temperatura media", (v) => n1(v) + " °C"], ["maxTemperature", "Temperatura massima", (v) => n1(v) + " °C"], ["minTemperature", "Temperatura minima", (v) => n1(v) + " °C"],
   ]],
 ];
-const KNOWN = new Set(F.flatMap(([, l]) => l.map((x) => x[0])).concat(["startLatitude", "startLongitude", "endLatitude", "endLongitude", "startTimeLocal", "startTimeGMT", "activityId"]));
+const KNOWN = new Set(F.flatMap(([, l]) => l.map((x) => x[0])).concat(["startLatitude", "startLongitude", "endLatitude", "endLongitude", "startTimeLocal", "startTimeGMT", "activityId", "avgElevation"]));
 
 const TYPES = { running: "Corsa", trail_running: "Trail running", treadmill_running: "Corsa su tapis roulant", track_running: "Corsa in pista", cycling: "Bici", road_biking: "Bici da strada", gravel_cycling: "Gravel", mountain_biking: "MTB", indoor_cycling: "Bici indoor", walking: "Camminata", hiking: "Escursione", strength_training: "Forza", lap_swimming: "Nuoto in piscina", open_water_swimming: "Nuoto in acque libere", yoga: "Yoga", breathwork: "Respirazione", fitness_equipment: "Palestra", cardio: "Cardio" };
 
@@ -92,8 +92,19 @@ export function activityText(a, who = "Cri") {
   const lat = S.startLatitude || (a.meta || {}).startLatitude, lon = S.startLongitude || (a.meta || {}).startLongitude;
   if (a.location || lat) L.push(`Luogo: ${a.location || ""}${lat ? ` (partenza ${(+lat).toFixed(5)}, ${(+lon).toFixed(5)} · https://www.google.com/maps?q=${(+lat).toFixed(5)},${(+lon).toFixed(5)})` : ""}`);
   const w = a.weather || {};
+  // il percorso: link a Google Maps con 9 punti lungo il tracciato
+  const SS = a.series || {};
+  if (SS.lat && SS.lon) {
+    const pts = SS.lat.map((la, i) => [la, SS.lon[i]]).filter(([la, lo]) => la != null && lo != null);
+    if (pts.length > 10) {
+      const pick = Array.from({ length: 9 }, (_, i) => pts[Math.round((i * (pts.length - 1)) / 8)]);
+      L.push(`Percorso su Google Maps: https://www.google.com/maps/dir/${pick.map(([la, lo]) => la.toFixed(5) + "," + lo.toFixed(5)).join("/")}/data=!4m2!4m1!3e2`);
+    }
+  }
   // Garmin dà il meteo dell'attività in °F e mph: converto
   const fc = (f) => Math.round(((f - 32) * 5) / 9);
+  const WD = { fair: "sereno", clear: "sereno", sunny: "sole", "mostly sunny": "quasi sereno", "partly cloudy": "poco nuvoloso", "mostly cloudy": "molto nuvoloso", cloudy: "nuvoloso", overcast: "coperto", rain: "pioggia", "light rain": "pioggia debole", "heavy rain": "pioggia forte", showers: "rovesci", drizzle: "pioviggine", fog: "nebbia", haze: "foschia", mist: "foschia", snow: "neve", "light snow": "neve debole", thunderstorm: "temporale", windy: "ventoso" };
+  if (w.desc) w.desc = WD[String(w.desc).toLowerCase()] || w.desc;
   if (Object.keys(w).length) L.push(`Meteo alla partenza: ${[w.desc, w.temp != null ? fc(w.temp) + " °C" : "", w.feels != null ? "percepiti " + fc(w.feels) + " °C" : "", w.hum != null ? "umidità " + w.hum + "%" : "", w.wind != null ? "vento " + Math.round(w.wind * 1.609) + " km/h" + (w.windDir ? " da " + w.windDir : "") : ""].filter(Boolean).join(" · ")}`);
   for (const [title, list] of F) {
     const rows = list.filter(([k]) => S[k] != null && S[k] !== "").map(([k, lab, fmt]) => `- ${lab}: ${fmt(S[k])}`).filter((r) => !/: $/.test(r));
