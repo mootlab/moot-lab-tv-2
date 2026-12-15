@@ -299,7 +299,7 @@ R.dash = async () => {
   const T = [];
   // ordine scelto da Cri: prima questi, nell'ordine; poi il resto per importanza. In cima salgono solo le vere urgenze.
   const FIRST = ["Meteo Verona", "Semaforo smog", "Pollini: graminacee e olivo", "Qualità dell'aria", "Oggi", "💍 Anniversario di matrimonio", "🗳 Elezioni", "Prossimo in calendario", "Giulia", "Scuola", "Salute", "Sicurezza siti", "Prossima festa"];
-  const URGENT = { "Allerta meteo": ["bad"], "Terremoti 24 h": ["bad"], "Scioperi": ["warn"], "The Singletracks": ["bad"], "Meteo per il lavoro": ["bad"] };
+  const URGENT = { "🧊 Grandine": ["bad", "warn"], "Allerta meteo": ["bad"], "Terremoti 24 h": ["bad"], "Scioperi": ["warn"], "The Singletracks": ["bad"], "Meteo per il lavoro": ["bad"] };
   const tile = (pr, pg, k, v, s, cls = "") => T.push({ pr: (URGENT[k] || []).includes(cls) || (/^Hellas/.test(k) && pr === 99) ? 1000 + pr : FIRST.includes(k) ? 900 - FIRST.indexOf(k) : pr, h: `<a class="tile ${cls}" href="#/${pg}"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s || ""}</span></a>` });
   const c = city || {};
   const s = (st && st.site) || {}, a = (st && st.analytics) || {};
@@ -307,6 +307,7 @@ R.dash = async () => {
   const al = (st && st.alerts) || {};
   tile(60, "meteo", "Allerta meteo", al.level === "red" ? "🟥 Rossa" : al.level === "orange" ? "🟧 Arancione" : al.level === "yellow" ? "🟨 Gialla" : "✅ Nessuna", al.items && al.items[0] ? E(al.items[0].event) : "Veneto", al.level === "red" || al.level === "orange" ? "bad" : al.level === "yellow" ? "warn" : "");
   { const D = a.days || [], n = D.length; tile(70, "sito", "The Singletracks", s.up === false ? "🔴 Offline" : `🟢 ${typeof a.realtime === "number" ? a.realtime + " online" : "Online"}`, `${a.today ? a.today.users + " utenti oggi" : ""}${n >= 14 ? " · 7 gg " + arrow(sumU(D, n - 7, n), sumU(D, n - 14, n - 7)) : ""}${a.d30 ? " · 30 gg " + arrow(a.d30.users, a.d30.prevUsers) : ""}`, s.up === false ? "bad" : ""); }
+  if (st && st.hail) tile(99, "meteo", "🧊 Grandine", st.hail.level === "red" ? "🔴 Prevista su casa" : st.hail.level === "orange" ? "🟠 Possibile" : "🟡 Temporali forti", E(st.hail.when) + (st.hail.level !== "yellow" ? " · copri le auto col telo" : ""), st.hail.level === "yellow" ? "" : st.hail.level === "red" ? "bad" : "warn");
   tile(55, "verona", "Scioperi", c.strike ? "⚠️ Sì" : "✅ No", c.strike ? E(c.strike.title).slice(0, 90) : "bus e treni regolari", c.strike ? "warn" : "");
   if (qk) { const big = (qk.italy || []).filter((q) => Date.now() - q.time < 86400000).sort((x, y) => y.mag - x.mag)[0]; tile(20, "terremoti", "Terremoti 24 h", big ? "M " + N(big.mag, 1) : "–", big ? E(big.place) + " · " + ago(big.time) : "niente di rilevante", big && big.mag >= 4.5 ? "bad" : big && big.mag >= 4 ? "warn" : ""); }
   // la giornata
@@ -472,8 +473,10 @@ R.treni = async () => {
 // ---------- 🌤 Meteo ----------
 const POLLEN = [["grass_pollen", "Graminacee"], ["olive_pollen", "Olivo"], ["birch_pollen", "Betulla"], ["alder_pollen", "Ontano"], ["mugwort_pollen", "Artemisia"], ["ragweed_pollen", "Ambrosia"]];
 R.meteo = async () => {
-  const [w, st, aq, tor, av] = await Promise.all([weather(), get("state", 60), airq(), get("tornado", 900), get("aval", 3600)]);
+  const [w, st, aq, tor, av, hl] = await Promise.all([weather(), get("state", 60), airq(), get("tornado", 900), get("aval", 3600), get("hail", 600)]);
   const o = [];
+  if (hl) { const col = { red: "bad", orange: "warn", yellow: "", none: "ok" }[hl.level] || "";
+    o.push(card("🧊 Grandine sopra casa (37132)", `<p class="${col}" style="font-size:20px;font-weight:700">${hl.level === "none" ? "✅ Nessuna grandine prevista nelle prossime 48 ore" : E(hl.title) + " · " + E(hl.when)}</p>${(hl.tips || []).length ? `<div class="list">${hl.tips.map((t) => li(`<span class="t">${E(t)}</span>`)).join("")}</div>` : ""}${(hl.hours || []).length ? `<p class="small">${hl.hours.map((x) => `${x.lv === "red" ? "🔴" : x.lv === "orange" ? "🟠" : "🟡"} ${E(x.t.slice(8, 10) + "/" + x.t.slice(5, 7) + " " + x.t.slice(11, 13))}h (${x.near}, CAPE ${N(x.cape)})`).join(" · ")}</p>` : ""}<p class="small mut">Controllo ogni 20 minuti i modelli ad alta risoluzione (ICON-D2 2 km) sulla casa e 4 punti intorno. Avviso su Telegram (di notte solo se imminente). ${ext("https://www.windy.com/-Hail-hail?hail,45.428,11.053,10", "Windy · grandine")} · ${ext("https://www.meteoradar.it/", "radar")}</p>`, { cls: hl.level === "none" ? "" : "full" })); }
   const month = +romeISO().slice(5, 7);
   if (w && w.current) {
     const c = w.current, d = w.daily, H = w.hourly;

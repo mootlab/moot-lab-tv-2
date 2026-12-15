@@ -115,6 +115,9 @@ const worker = {
       out.garage = buildGarage((await env.KV.get("garage", "json")) || {}, state.strava && state.strava.bike);
       // VO2max: se Garmin non lo fornisce via API, uso quello inserito a mano (dalla pagina Impostazioni)
       if (manual.vo2max && !(out.garmin && out.garmin.vo2max)) out.garmin = { ...(out.garmin || {}), vo2max: manual.vo2max, vo2maxDate: manual.vo2maxDate, vo2maxManual: true };
+      // 🧊 grandine sopra casa (calcolata ogni 20 minuti dal cron)
+      const hl = await env.KV.get("hail_now", "json").catch(() => null);
+      if (hl && hl.level && hl.level !== "none") out.hail = { level: hl.level, title: hl.title, when: hl.when, tips: hl.tips };
       return json(out);
     }
 

@@ -493,6 +493,15 @@ public class HomeScreen extends Screen {
                 dlLine.setFocusable(true);
                 dlLine.setVisibility(View.VISIBLE);
             } else { dlLine.setText(""); dlLine.setFocusable(false); dlLine.setVisibility(View.GONE); }
+            // 🧊 grandine sopra casa: barra in alto (rossa se prevista, arancione se possibile)
+            JSONObject hl = o != null ? o.optJSONObject("hail") : null;
+            if (hl != null && !"yellow".equals(hl.optString("level"))) {
+                boolean red = "red".equals(hl.optString("level"));
+                alertBar.setText(hl.optString("title") + " · " + hl.optString("when") + "  →  copri le auto col telo, pluriball sui vetri");
+                alertBar.setTextColor(red ? Color.WHITE : Color.BLACK);
+                alertBar.setBackground(Ui.round(red ? Ui.RED : Ui.ORANGE, dp(8)));
+                alertBar.setVisibility(View.VISIBLE);
+            } else if (o != null) alertBar.setVisibility(View.GONE);
             JSONObject al = o != null ? o.optJSONObject("alerts") : null;
             if (al == null) { alertLine.setText(o == null ? "" : "Allerta meteo: dato non disponibile"); return; }
             org.json.JSONArray items = al.optJSONArray("items");

@@ -1,3 +1,4 @@
+import { hailNow } from "./hail.js";
 import { careerApi, careerEdit } from "./career.js";
 import { backupApi, restoreApi, autoListApi, autoFetchApi } from "./backup.js";
 import { actsApi } from "./acts.js";
@@ -222,6 +223,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/backup-auto") return json(await autoListApi(env));
   if (p === "/pc/api/backup-auto-fetch" && req.method === "POST") { const b = await req.json().catch(() => ({})); return json(await autoFetchApi(env, b.name)); }
   if (p === "/pc/api/backup-done" && req.method === "POST") { const b = await req.json().catch(() => ({})); await env.KV.put("backup_manual", JSON.stringify({ at: Date.now(), bytes: +b.bytes || 0, items: +b.items || 0 })); return json({ ok: true }); }
+  if (p === "/pc/api/hail") return json(await hailNow(env));
   if (p === "/pc/api/career" && req.method === "POST") return json(await careerEdit(env, await req.json().catch(() => ({}))));
   if (p === "/pc/api/career") return json(await careerApi(env));
   if (p === "/pc/api/acts") return json(await actsApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));

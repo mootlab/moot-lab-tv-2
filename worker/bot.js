@@ -192,6 +192,8 @@ export async function briefing(env, auto = false) {
   }
   const S = schoolSummary(sch, today);
   if (S) for (const u of S.upcoming.filter((u) => u.closed && u.from > today && u.from <= isoAdd(today, 7))) warn.push(`🏖 <b>Scuola chiusa</b> ${nice(u.from)}${u.to !== u.from ? " → " + nice(u.to) : ""}: ${h(u.name)}`);
+  // 🧊 grandine sopra casa (le auto stanno fuori)
+  { const hl = await env.KV.get("hail_now", "json").catch(() => null); if (hl && (hl.level === "red" || hl.level === "orange")) warn.unshift(`${hl.level === "red" ? "🟥" : "🟧"} <b>${h(hl.title)}</b> ${h(hl.when)}: copri le auto col telo, pluriball sui vetri`); }
   // 💾 la domenica, se il backup dal PC è vecchio
   if (p.wd === 7) { const bm = await env.KV.get("backup_manual", "json").catch(() => null); if (!bm || Date.now() - bm.at > 30 * 864e5) warn.push(`💾 <b>Fai il backup dal PC</b>: ${bm ? "l'ultimo è di " + Math.floor((Date.now() - bm.at) / 864e5) + " giorni fa" : "non l'hai ancora mai scaricato"} (Impostazioni › Backup e ripristino)`); }
   if (warn.length) sec(warn.join("\n"));
