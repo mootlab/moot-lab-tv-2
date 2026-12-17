@@ -7,6 +7,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.TextView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -71,7 +72,17 @@ public class PizzaScreen extends Screen {
             JSONObject p = ps.optJSONObject(i);
             String cat = p.optString("cat", "🍕 Pizzerie");
             if (cat.isEmpty()) cat = "🍕 Pizzerie";
-            if (!cat.equals(lastCat)) { list.addView(SportViews.section(a, cat)); lastCat = cat; }
+            if (!cat.equals(lastCat)) {
+                // titolo della categoria ben visibile da lontano: grande, in grassetto, con una riga colorata sotto
+                TextView h = Ui.bold(a, cat, 20, Ui.TEXT);
+                h.setPadding(dp(4), dp(lastCat.isEmpty() ? 4 : 16), 0, dp(4));
+                list.addView(h);
+                View bar = new View(a);
+                bar.setBackgroundColor(RED);
+                list.addView(bar, new LinearLayout.LayoutParams(dp(90), dp(3)));
+                list.addView(Ui.space(a, 1, 6));
+                lastCat = cat;
+            }
             Boolean on = openNow(p);
             LinearLayout r = Ui.row(a);
             r.setGravity(Gravity.CENTER_VERTICAL);

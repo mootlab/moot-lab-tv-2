@@ -68,7 +68,7 @@ export async function sportDocEdit(env, b) {
   if (b.action === "del") delete D[k];
   else {
     if (!ISO.test(b.to || "")) return { ok: false, msg: "Serve la data di scadenza" };
-    D[k] = { ...(D[k] || {}), name: str(b.name, 80), what: str(b.desc, 300) || (D[k] && D[k].what) || "", card: str(b.card, 40) || (D[k] && D[k].card) || "", from: ISO.test(b.from || "") ? b.from : "", to: b.to };
+    D[k] = { ...(D[k] || {}), name: str(b.name, 80), what: str(b.desc, 300) || (D[k] && D[k].what) || "", card: str(b.card, 40) || (D[k] && D[k].card) || "", code: str(b.code, 20) || (D[k] && D[k].code) || "", from: ISO.test(b.from || "") ? b.from : "", to: b.to };
   }
   await env.KV.put("sport_docs", JSON.stringify(D));
   return { ok: true, msg: "Salvato" };

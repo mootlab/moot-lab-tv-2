@@ -164,6 +164,54 @@ public class TvGuideScreen extends Screen {
             setUpdated(o.optLong("at", saved), true);
             render();
         });
+        Backend.api("/api/tvshows", 6 * 3600_000L, (o, saved) -> {
+            if (o == null) return;
+            shows = o.optJSONArray("shows");
+            if (data != null) render();
+        });
+    }
+
+    private JSONArray shows;
+
+    /** la scheda del programma il cui nome comincia come il titolo in guida */
+    private JSONObject showFor(String title) {
+        String t = title.toLowerCase(Locale.ITALY);
+        for (int i = 0; shows != null && i < shows.length(); i++) {
+            JSONObject s = shows.optJSONObject(i);
+            if (t.startsWith(s.optString("q"))) return s;
+            JSONArray alt = s.optJSONArray("alt");
+            for (int k = 0; alt != null && k < alt.length(); k++) if (t.startsWith(alt.optString(k))) return s;
+        }
+        return null;
+    }
+
+    /** "tra X giorni inizia…" e i programmi che seguiamo, cliccabili */
+    private void ourShows() {
+        if (shows == null || shows.length() == 0) return;
+        list.addView(SportViews.section(a, "⭐ I programmi che seguiamo · OK per la scheda"));
+        LinearLayout row = Ui.row(a);
+        for (int i = 0; i < shows.length(); i++) {
+            JSONObject s = shows.optJSONObject(i);
+            String st = s.optString("state");
+            TextView c = Ui.chip(a, s.optString("emoji") + " " + s.optString("title").replace("Alessandro Borghese – ", "") + (st.equals("in onda") ? " ●" : ""), v -> a.open(new ShowScreen(a, s, data)));
+            if (first == null) first = c;
+            row.addView(c);
+            row.addView(Ui.space(a, 6, 1));
+        }
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(a);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.addView(row);
+        list.addView(hs);
+        for (int i = 0; i < shows.length(); i++) {
+            JSONObject s = shows.optJSONObject(i);
+            String cd = s.optString("countdown");
+            if (cd.isEmpty() && !s.optString("startNote").isEmpty() && "annunciata".equals(s.optString("state"))) cd = s.optString("title") + ": " + s.optString("startNote");
+            if (cd.isEmpty()) continue;
+            TextView t = Ui.oneLine(Ui.bold(a, "📅 " + cd.substring(0, 1).toUpperCase(Locale.ITALY) + cd.substring(1), 13, 0xFFFFE08A));
+            t.setPadding(dp(8), dp(3), dp(8), dp(3));
+            list.addView(t);
+        }
+        list.addView(Ui.space(a, 1, 6));
     }
 
     private void paintModes() {
@@ -223,6 +271,7 @@ public class TvGuideScreen extends Screen {
             list.addView(empty("Guida TV in preparazione: si aggiorna da GitHub ogni 3 ore"));
             return;
         }
+        if (mode == 0 && (filter == 0 || filter == 2)) ourShows();
         // ---- in primo piano su Sky: i programmi da seguire nelle prossime 36 ore, in ordine di orario
         if (filter == 0 || filter == 2) {
             java.util.List<Object[]> hl = new java.util.ArrayList<>();
@@ -254,6 +303,8 @@ public class TvGuideScreen extends Screen {
                     r.addView(Ui.bold(a, on ? "● ORA" : Espn.when((Long) h[0]), 12, on ? Ui.RED : GOLD), new LinearLayout.LayoutParams(dp(120), ViewGroup.LayoutParams.WRAP_CONTENT));
                     r.addView(Ui.oneLine(Ui.bold(a, (String) h[1], 13, Ui.TEXT)), Ui.weightW(1));
                     r.addView(Ui.text(a, "canale " + h[2] + " · " + h[3], 11, Ui.MUTED));
+                    final JSONObject sh = showFor((String) h[1]);
+                    if (sh != null) r.setOnClickListener(v -> a.open(new ShowScreen(a, sh, data)));
                     list.addView(r);
                     list.addView(Ui.space(a, 1, 3));
                 }

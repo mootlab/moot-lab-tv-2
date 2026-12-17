@@ -10,15 +10,15 @@ const DENY = new Set(["state", "epg_ext", "sports_ext", "esports_ext", "prices_e
 const DENY_RE = /^(airlog|feed|news|tr|read|og|fast|utmb|portscan|pcsess|tmpdl|hl|gh_dispatch|gh_now|sent|bad|pcbad|actlink|race_clim|brief|waste_sent|aovr_run|scores_|siteweek|geo_|trains_|city_cache|pc_)/;
 
 export const SECTIONS = [
-  ["mezzi", "🔧", "Mezzi e garage", ["vehicles", "vehicles_fam", "veicoli", "garage"]],
+  ["mezzi", "🔧", "Mezzi, garage e pieni", ["vehicles", "vehicles_fam", "veicoli", "garage", "fuel_log", "ev_cfg", "fuel_hist"]],
   ["scadenze", "⏰", "Scadenze", ["deadlines", "deadlines_fam"]],
   ["calendario", "📅", "Calendario, turni e tragitti", ["calendar", "turni_io", "commute", "torte"]],
   ["casa", "🏡", "Casa, casa nuova e bollette", ["casa_nuova", "energy", "rifiuti"]],
   ["lavoro", "🪪", "Lavoro e carriera", ["my_job"]],
-  ["sport", "🏃", "Sport, gare e allenamento", ["races", "sport_docs", "train_cfg", "train_hist", "gear", "gear_installed"]],
+  ["sport", "🏃", "Sport, gare e allenamento", ["races", "sport_docs", "athlete", "train_cfg", "train_hist", "gear", "gear_installed"]],
   ["cibo", "🍽", "Cibo, ricette e cantina", ["pizze", "recipes", "cellar", "kitchen_prefs"]],
   ["famiglia", "👨‍👩‍👦", "Edo, scuola e giochi", ["scuola", "games"]],
-  ["svago", "📺", "TV, social e foto", ["tv_watch", "ig_watch", "social", "album_index", "albumg_index", "visits_log", "manual"]],
+  ["svago", "📺", "TV, social e foto", ["tv_watch", "tv_shows", "bus_times", "ig_watch", "social", "album_index", "albumg_index", "visits_log", "manual"]],
   ["impostazioni", "⚙️", "Impostazioni e collegamenti", ["tg_chat", "tg_chat_g", "sleep_habits"]],
   ["salute", "❤️", "Salute (Cri, Giulia)", ["garmin_ext", "garmin2_ext", "garmin_hist", "garmin_acts_ext", "garmin2_acts_ext", "salute_prefs", "salute_prefs_g", "recupero", "diary_g", "health_notes"]],
 ];

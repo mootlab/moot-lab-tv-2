@@ -176,9 +176,12 @@ public class HomeScreen extends Screen {
         hRow.addView(hellasHome);
         hRow.addView(Ui.space(a, 6, 1));
         hellasTitle = Ui.oneLine(Ui.bold(a, "Hellas Verona", 14, Ui.TEXT));
-        hRow.addView(hellasTitle, Ui.weightW(1));
+        hellasTitle.setMaxWidth(dp(200));
+        hRow.setGravity(Gravity.CENTER_VERTICAL);
+        hRow.addView(hellasTitle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         hRow.addView(Ui.space(a, 6, 1));
-        hRow.addView(hellasAway);
+        hRow.addView(hellasAway); // lo stemma degli avversari subito dopo il nome, non in fondo a destra
+        hRow.addView(Ui.space(a, 1, 1), Ui.weightW(1));
         hellas.addView(hRow);
         hellasSub = Ui.oneLine(Ui.text(a, "Classifica e prossime partite", 12, Ui.MUTED));
         hellasSub.setPadding(0, dp(4), 0, 0);

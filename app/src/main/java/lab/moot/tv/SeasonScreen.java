@@ -28,6 +28,15 @@ public class SeasonScreen extends Screen {
             {"🍄 Funghi e tartufi", "Tartufo nero pregiato", 12, 3, "Norcia, Spoleto, Monti Lessini"},
             {"🍄 Funghi e tartufi", "Tartufo bianchetto", 1, 4, ""},
             {"🍄 Funghi e tartufi", "Tartufo estivo (scorzone)", 5, 8, ""},
+            {"🍄 Funghi e tartufi", "🌲 Nel bosco: aglio orsino", 3, 4, "sottobosco umido, Lessinia e Pariane"},
+            {"🍄 Funghi e tartufi", "🌲 Nel bosco: asparagi selvatici e bruscandoli", 3, 5, ""},
+            {"🍄 Funghi e tartufi", "🌲 Nel bosco: tarassaco e ortiche", 3, 5, "le foglie giovani"},
+            {"🍄 Funghi e tartufi", "🌲 Nel bosco: fiori di sambuco", 5, 6, "sciroppo e frittelle"},
+            {"🍄 Funghi e tartufi", "🌲 Nel bosco: fragoline e lamponi", 6, 8, ""},
+            {"🍄 Funghi e tartufi", "🌲 Nel bosco: mirtilli", 7, 8, "sopra i 1000 m, Lessinia e Baldo"},
+            {"🍄 Funghi e tartufi", "🌲 Nel bosco: more", 8, 9, ""},
+            {"🍄 Funghi e tartufi", "🌲 Nel bosco: castagne e nocciole", 9, 11, ""},
+            {"🍄 Funghi e tartufi", "🌲 Nel bosco: legna e pigne (raccolta)", 11, 3, "solo dove è permesso"},
             {"🥬 Verdura", "Radicchio rosso di Verona IGP", 10, 3, "di casa nostra"},
             {"🥬 Verdura", "Radicchio tardivo di Treviso", 11, 2, ""},
             {"🥬 Verdura", "Carciofi", 11, 5, "il meglio febbraio–aprile"},
@@ -89,7 +98,7 @@ public class SeasonScreen extends Screen {
         int next = m % 12 + 1;
         for (int c = 0; c < cats.length; c++) {
             LinearLayout p = Ui.panel(a);
-            p.addView(Ui.bold(a, cats[c], 15, Ui.TEXT));
+            p.addView(Ui.bold(a, c == 0 ? "🍄 Funghi, tartufi e bosco" : cats[c], 15, Ui.TEXT));
             p.addView(Ui.space(a, 1, 6));
             List<Object[]> now_ = new ArrayList<>(), soon = new ArrayList<>(), ending = new ArrayList<>();
             for (Object[] it : ITEMS) {

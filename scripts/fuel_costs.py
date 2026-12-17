@@ -100,6 +100,39 @@ try:
     res["power"] = {"avg30": round(sum(pr) / len(pr), 1) if pr else None, "last24": round(sum(day) / len(day), 1) if day else None, "unit": "€/MWh", "zone": "Nord Italia"}
 except Exception as e:
     print("::warning title=Prezzo luce::", str(e)[:200])
+# petrolio: Brent ultimo anno (settimanale), cambio euro/dollaro, notizie su petrolio e carburanti
+def oil():
+    def chart(sym, rng, iv):
+        j = json.loads(get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range={rng}&interval={iv}", 60))
+        m = j["chart"]["result"][0]
+        ts, cl = m.get("timestamp") or [], m["indicators"]["quote"][0]["close"]
+        return m["meta"]["regularMarketPrice"], [(datetime.date.fromtimestamp(t).isoformat(), round(c, 2)) for t, c in zip(ts, cl) if c]
+    price, series = chart("BZ=F", "1y", "1wk")
+    fx, _ = chart("EURUSD=X", "5d", "1d")
+    def ch(weeks):
+        if len(series) <= weeks: return None
+        return round((price - series[-1 - weeks][1]) / series[-1 - weeks][1] * 100, 1)
+    o = {"brent": round(price, 2), "eurusd": round(fx, 4), "brentEur": round(price / fx, 2), "ch1m": ch(4), "ch3m": ch(13), "ch1y": round((price - series[0][1]) / series[0][1] * 100, 1) if series else None, "series": series}
+    c3 = o["ch3m"] or 0
+    trend = "in salita" if c3 > 5 else "in discesa" if c3 < -5 else "stabile"
+    o["note"] = (f"Il Brent è {trend} negli ultimi 3 mesi ({c3:+.1f}%). I prezzi alla pompa seguono il petrolio con una o due settimane di ritardo, "
+                 "ma pesano molto anche le tasse (accise e IVA sono più della metà del prezzo) e il cambio euro/dollaro: "
+                 + ("con l'euro forte il calo si sente di più." if fx >= 1.12 else "con l'euro debole i cali si sentono meno."))
+    try:
+        import re, html
+        x = get("https://news.google.com/rss/search?q=" + urllib.request.quote("prezzo petrolio OR Brent OR OPEC OR carburanti when:7d") + "&hl=it&gl=IT&ceid=IT:it", 30).decode("utf-8", "replace")
+        news = []
+        for it in re.findall(r"<item>(.*?)</item>", x, re.S)[:8]:
+            g = lambda t: html.unescape((re.search(rf"<{t}[^>]*>(.*?)</{t}>", it, re.S) or [None, ""])[1]).replace("<![CDATA[", "").replace("]]>", "").strip()
+            title, src = g("title"), g("source")
+            if src and title.endswith(" - " + src): title = title[: -len(src) - 3]
+            news.append({"title": title, "link": g("link"), "source": src})
+        o["news"] = news
+    except Exception as e:
+        print("::warning title=Notizie petrolio::", str(e)[:200])
+    return o
+try: res["oil"] = oil()
+except Exception as e: print("::warning title=Petrolio::", str(e)[:200])
 json.dump(res, open(sys.argv[1], "w"), ensure_ascii=False)
 f = res["fuel"]
 print(f"::notice title=Carburanti Verona::benzina {f.get('benzina', {}).get('self')} diesel {f.get('diesel', {}).get('self')} impianti {f.get('benzina', {}).get('n')} · costi {len(res['costs'])}")

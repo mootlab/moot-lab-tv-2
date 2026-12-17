@@ -39,6 +39,9 @@ jobs:
         if: env.APP_KEY != ''
         continue-on-error: true
         run: |
+          # l'UTMB Index si ricalcola una volta al giorno: un giro alle 4 di notte, più domenica-martedì sera (risultati del weekend)
+          H=$(date -u +%H); D=$(date -u +%u)
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] && [ "$H" != "03" ] && ! { [ "$H" = "18" ] && { [ "$D" -ge 7 ] || [ "$D" -le 2 ]; }; }; then echo "UTMB: non è l'ora del giro, salto"; exit 0; fi
           python3 scripts/utmb_me.py utmbme.json
           python3 scripts/d1_put.py utmbme_ext utmbme.json
 

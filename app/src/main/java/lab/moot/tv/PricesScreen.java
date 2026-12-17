@@ -33,7 +33,11 @@ public class PricesScreen extends Screen {
         TextView b = Ui.chip(a, "📈 Borsa e crypto", v -> a.open(new MarketsScreen(a)));
         first = b;
         bar.addView(b);
+        bar.addView(Ui.space(a, 8, 1));
+        bar.addView(Ui.chip(a, "📈 Diesel in grande", v -> a.open(new FuelScreen(a, "diesel"))));
         if (!Config.GENITORI) {
+            bar.addView(Ui.space(a, 8, 1));
+            bar.addView(Ui.chip(a, "🔌 Auto elettrica: conviene?", v -> a.open(new EvScreen(a))));
             bar.addView(Ui.space(a, 8, 1));
             bar.addView(Ui.chip(a, "💡 Luce, gas e acqua di casa", v -> a.open(new EnergyScreen(a))));
         }
@@ -80,7 +84,9 @@ public class PricesScreen extends Screen {
             LinearLayout t = Ui.col(a);
             t.setPadding(dp(10), dp(8), dp(10), dp(8));
             Ui.focusable(t, 12, Ui.SURFACE_2);
-            t.addView(Ui.text(a, K[i][1], 12, Ui.MUTED));
+            final String kk = K[i][0];
+            t.setOnClickListener(v -> a.open(new FuelScreen(a, kk)));
+            t.addView(Ui.text(a, K[i][1] + "  ›", 12, Ui.MUTED));
             t.addView(Ui.bold(a, x.isNull("self") ? "–" : eur(x.optDouble("self")), 20, Ui.TEXT));
             t.addView(Ui.text(a, "self · servito " + (x.isNull("servito") ? "–" : eur(x.optDouble("servito"))), 11, Ui.FAINT));
             t.addView(Ui.bold(a, "min " + eur(x.optDouble("min")), 11, Ui.GREEN));
@@ -98,16 +104,20 @@ public class PricesScreen extends Screen {
             if (ch == null) continue;
             fuel.addView(Ui.space(a, 1, 8));
             fuel.addView(Ui.bold(a, (near ? "Più economici vicino a casa (37132, entro 7 km): " : "Dove costa meno in provincia: ") + k, 13, Ui.ACCENT));
+            final String kk = k;
             for (int i = 0; i < ch.length(); i++) {
                 JSONObject s = ch.optJSONObject(i);
                 LinearLayout r = Ui.row(a);
+                r.setPadding(dp(4), dp(2), dp(4), dp(2));
+                Ui.focusable(r, 8, Ui.SURFACE);
+                r.setOnClickListener(v -> a.open(new FuelScreen(a, kk)));
                 r.addView(Ui.bold(a, eur(s.optDouble("price")), 12, Ui.GREEN), new LinearLayout.LayoutParams(dp(80), ViewGroup.LayoutParams.WRAP_CONTENT));
                 if (s.has("km")) r.addView(Ui.text(a, String.format(Locale.ITALY, "%.1f km", s.optDouble("km")), 11, Ui.MUTED), new LinearLayout.LayoutParams(dp(56), ViewGroup.LayoutParams.WRAP_CONTENT));
                 r.addView(Ui.oneLine(Ui.text(a, s.optString("name").trim() + " · " + s.optString("addr") + ", " + s.optString("city"), 12, Ui.TEXT)), Ui.weightW(1));
                 fuel.addView(r);
             }
         }
-        fuel.addView(Ui.text(a, "Mediana dei prezzi comunicati dai distributori al Ministero alle 8 di oggi.", 10, Ui.FAINT));
+        fuel.addView(Ui.text(a, "Mediana dei prezzi comunicati al Ministero alle 8 di oggi · OK su un prezzo o un distributore per vederli in grande, con il grafico.", 10, Ui.FAINT));
     }
 
     private void renderCosts(JSONArray c) {

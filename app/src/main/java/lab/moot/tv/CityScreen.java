@@ -29,7 +29,7 @@ import java.util.TimeZone;
 public class CityScreen extends Screen {
 
     private static final String[][] SECTIONS = {
-            {"work", "🚌 Al lavoro"}, {"pvbus", "🚏 Porta Vescovo → Ospedale"}, {"smog", "🚫 Antismog e ZTL"}, {"ps", "🏥 Pronto soccorso"},
+            {"work", "🚌 Al lavoro"}, {"pvbus", "🚏 Bus per l'ospedale"}, {"tram", "🚎 Filovia (in arrivo)"}, {"smog", "🚫 Antismog e ZTL"}, {"ps", "🏥 Pronto soccorso"},
             {"waste", "♻️ Rifiuti"}, {"speed", "📸 Autovelox"}, {"num", "☎️ Numeri utili"}};
     private static final int TEAL = 0xFF1ABC9C;
     private final String start;
@@ -65,7 +65,7 @@ public class CityScreen extends Screen {
         cols.addView(side, new LinearLayout.LayoutParams(dp(210), ViewGroup.LayoutParams.WRAP_CONTENT));
         main.addView(cols, Ui.weightV(1));
         for (String[] sct : SECTIONS) {
-            if (Config.GENITORI && (sct[0].equals("work") || sct[0].equals("pvbus"))) continue;
+            if (Config.GENITORI && (sct[0].equals("work") || sct[0].equals("pvbus") || sct[0].equals("tram"))) continue;
             TextView t = Ui.bold(a, sct[1], 14, Ui.TEXT);
             t.setPadding(dp(14), dp(10), dp(14), dp(10));
             Ui.focusable(t, 12, Ui.SURFACE);
@@ -103,6 +103,19 @@ public class CityScreen extends Screen {
 
     // ---------- utilità ----------
     private static Calendar rome() { return Calendar.getInstance(TimeZone.getTimeZone("Europe/Rome")); }
+    /** festivi nazionali + San Zeno (21/5) + Pasquetta */
+    private static boolean holiday(Calendar c) {
+        int m = c.get(Calendar.MONTH) + 1, d = c.get(Calendar.DAY_OF_MONTH), y = c.get(Calendar.YEAR);
+        String md = String.format(Locale.US, "%02d-%02d", m, d);
+        for (String h : new String[]{"01-01", "01-06", "04-25", "05-01", "05-21", "06-02", "08-15", "11-01", "12-08", "12-25", "12-26"}) if (h.equals(md)) return true;
+        int a = y % 19, b = y / 100, cc = y % 100, dd = b / 4, e = b % 4, f = (b + 8) / 25, g = (b - f + 1) / 3, h = (19 * a + b - dd - g + 15) % 30, i = cc / 4, k = cc % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, mm = (a + 11 * h + 22 * l) / 451;
+        int em = (h + l - 7 * mm + 114) / 31, ed = ((h + l - 7 * mm + 114) % 31) + 1;
+        Calendar pm = Calendar.getInstance(TimeZone.getTimeZone("Europe/Rome"));
+        pm.set(y, em - 1, ed);
+        pm.add(Calendar.DAY_OF_MONTH, 1);
+        return pm.get(Calendar.MONTH) + 1 == m && pm.get(Calendar.DAY_OF_MONTH) == d;
+    }
+
     private static int mins(String hhmm) { try { String[] p = hhmm.split(":"); return Integer.parseInt(p[0]) * 60 + Integer.parseInt(p[1]); } catch (Exception e) { return 0; } }
     private static String hm(int m) { m = ((m % 1440) + 1440) % 1440; return String.format(Locale.ITALY, "%02d:%02d", m / 60, m % 60); }
 
@@ -148,6 +161,7 @@ public class CityScreen extends Screen {
         switch (section) {
             case "work": work(); break;
             case "pvbus": pvBus(); break;
+            case "tram": tram(); break;
             case "smog": smog(); break;
             case "ps": ps(); break;
             case "waste": waste(); break;
@@ -273,6 +287,8 @@ public class CityScreen extends Screen {
             k.addView(stepsView(steps));
             final JSONObject rr = r;
             onFocus(k, () -> qr(maps(rr.optString("q"), c.optString("destQ")), "📱 Orari veri sul telefono", "Inquadra: Google Maps con i bus da " + rr.optString("q").replace(", Verona", "") + " all'ospedale, con gli orari di oggi."));
+            k.setOnClickListener(v -> a.open(new RouteScreen(a, "🌅 " + rr.optString("name"), "Andata · arrivo in ospedale alle " + hm(target) + " · OK per leggere in grande", rr.optJSONArray("steps"), target, true)));
+            k.addView(Ui.text(a, "👆 OK per aprire il percorso in grande", 10, Ui.FAINT));
             if (i == 0) qr(maps(r.optString("q"), c.optString("destQ")), "📱 Orari veri sul telefono", "Inquadra: Google Maps con i bus e gli orari di oggi.");
             add(k);
         }
@@ -312,6 +328,7 @@ public class CityScreen extends Screen {
             k.addView(stepsView(back));
             final JSONObject rr = r;
             onFocus(k, () -> qr(maps(c.optString("destQ"), rr.optString("q")), "📱 Bus del ritorno", "Inquadra: Google Maps dall'ospedale a " + rr.optString("q").replace(", Verona", "") + "."));
+            k.setOnClickListener(v -> a.open(new RouteScreen(a, "🏠 " + to, "Ritorno · esci alle " + hm(endM) + " · OK per leggere in grande", back, endM, false)));
             add(k);
         }
         JSONArray tips = c.optJSONArray("tips");
@@ -319,55 +336,174 @@ public class CityScreen extends Screen {
         content.addView(Ui.text(a, "Orari stimati da frequenze e numero di fermate: ATV non pubblica dati aperti. Per l'orario esatto di oggi usa il QR a destra.", 10, Ui.FAINT));
     }
 
-    // ---------- Porta Vescovo → ospedale (quando mi accompagnano) ----------
+    // ---------- bus per l'ospedale: Porta Vescovo (un solo bus) e da piazza Madonna di Campagna ----------
     private static final String[] PV_STOPS = {"Porta Vescovo A", "Via San Nazaro / Santa Toscana A", "Via San Nazaro A", "Via Muro Padri / Via Carducci A",
             "Via Carducci", "Piazza Isolo", "Santo Stefano / Ponte Pietra", "San Giorgio", "Via Mameli / Porta San Giorgio", "Via Mameli / Via Cesiolo", "Ospedale Maggiore A"};
 
+    private JSONObject route(String id) {
+        JSONObject c = data.optJSONObject("commute");
+        JSONArray rs = c != null ? c.optJSONArray("routes") : null;
+        for (int i = 0; rs != null && i < rs.length(); i++) if (id.equals(rs.optJSONObject(i).optString("id"))) return rs.optJSONObject(i);
+        return null;
+    }
+
+    /** Partenze utili: orari veri della palina (inseriti dal PC) o, se non ci sono, stimati dalla frequenza. */
+    private List<String> departures(JSONArray real, int latest, int every, int n, boolean[] estimated) {
+        List<String> out = new ArrayList<>();
+        if (real != null && real.length() > 0) {
+            List<Integer> ok = new ArrayList<>();
+            for (int i = 0; i < real.length(); i++) { int m = mins(real.optString(i)); if (m > 0 && m <= latest) ok.add(m); }
+            Collections.sort(ok);
+            for (int i = Math.max(0, ok.size() - n); i < ok.size(); i++) out.add(hm(ok.get(i)));
+            estimated[0] = false;
+            if (!out.isEmpty()) return out;
+        }
+        estimated[0] = true;
+        for (int i = n - 1; i >= 0; i--) out.add(hm(latest - i * every));
+        return out;
+    }
+
     private void pvBus() {
         JSONObject c = data.optJSONObject("commute");
-        JSONObject pv = null;
-        JSONArray rs = c != null ? c.optJSONArray("routes") : null;
-        for (int i = 0; rs != null && i < rs.length(); i++) if ("pv".equals(rs.optJSONObject(i).optString("id"))) pv = rs.optJSONObject(i);
+        JSONObject bt = data.optJSONObject("busTimes");
         int startM = mins(c != null ? c.optString("start", "08:00") : "08:00"), endM = mins(c != null ? c.optString("end", "15:42") : "15:42");
-        int target = startM - (c != null ? c.optInt("arriveBefore", 10) : 10);
+        int target = 7 * 60 + 45; // in ospedale entro le 7:45 (turno alle 8)
+        JSONObject pv = route("pv");
         JSONObject bus = pv != null ? firstBus(pv.optJSONArray("steps")) : null;
         int ride = bus != null ? bus.optInt("min", 15) : 15, every = bus != null ? bus.optInt("every", 6) : 6;
         int lastAtStop = target - ride - 3;           // 3 min a piedi dalla fermata all'ingresso
-        int safeAtStop = lastAtStop - every - 5;       // un bus di scorta + 5 min di margine
 
+        content.addView(SportViews.section(a, "🚏 Porta Vescovo · un solo bus ospedale"));
         LinearLayout k = card(0xFF14261F);
-        k.addView(Ui.bold(a, "🚗 Fatti lasciare a Porta Vescovo → 🚌 un solo bus → 🏥 Ospedale", 16, Ui.TEXT));
+        k.addView(Ui.bold(a, "Bus diretti all'ospedale di Borgo Trento (fermata Ospedale Maggiore)", 15, Ui.TEXT));
+        k.addView(Ui.space(a, 1, 4));
+        String[][] L = {{"91", "direzione Santa Lucia"}, {"32", "direzione San Massimo"}, {"31", "direzione Saval"}};
+        for (String[] l : L) {
+            LinearLayout r = Ui.row(a);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            TextView chip = Ui.bold(a, " " + l[0] + " ", 16, 0xFF000000);
+            chip.setBackground(Ui.round(0xFF2ECC71, dp(6)));
+            r.addView(chip);
+            r.addView(Ui.space(a, 8, 1));
+            r.addView(Ui.text(a, l[1] + " · sali a Porta Vescovo A, scendi a Ospedale Maggiore A (11 fermate, ~" + ride + " min)", 12, Ui.MUTED), Ui.weightW(1));
+            k.addView(r);
+            k.addView(Ui.space(a, 1, 3));
+        }
         k.addView(Ui.space(a, 1, 6));
-        k.addView(Ui.bold(a, "1.  Scendi dalla macchina e vai alla fermata  Porta Vescovo A  (lato via San Nazaro)", 14, Ui.TEXT));
-        k.addView(Ui.bold(a, "2.  Prendi il primo che arriva tra  91 · 32 · 31  — vanno tutti all'ospedale", 14, Ui.GREEN));
-        k.addView(Ui.text(a, "     91 direzione Santa Lucia  ·  32 direzione San Massimo  ·  31 direzione Saval", 12, Ui.MUTED));
-        k.addView(Ui.bold(a, "3.  Scendi a  Ospedale Maggiore A  dopo 11 fermate (~" + ride + " min), poi 3 min a piedi", 14, Ui.TEXT));
-        k.addView(Ui.space(a, 1, 8));
+        k.addView(Ui.bold(a, "🕖 Per essere in ospedale entro le 7:45 · lunedì-venerdì", 14, 0xFFFFE08A));
+        boolean[] est = {true};
+        JSONObject pvT = bt != null ? bt.optJSONObject("pv") : null;
+        JSONArray all = new JSONArray();
+        if (pvT != null) for (String l : new String[]{"91", "32", "31"}) { JSONArray x = pvT.optJSONArray(l); for (int i = 0; x != null && i < x.length(); i++) all.put(x.optString(i)); }
+        List<String> dep = departures(all, lastAtStop, every, 4, est);
         LinearLayout times = Ui.row(a);
-        times.addView(timeBox("Sii in fermata entro", hm(safeAtStop), "con un bus di scorta", Ui.GREEN), Ui.weightW(1));
-        times.addView(Ui.space(a, 10, 1));
-        times.addView(timeBox("Ultimo momento utile", hm(lastAtStop), "se il bus arriva subito", Ui.ORANGE), Ui.weightW(1));
-        times.addView(Ui.space(a, 10, 1));
-        times.addView(timeBox("In ospedale alle", hm(target), "turno alle " + hm(startM), Ui.ACCENT), Ui.weightW(1));
+        for (int i = 0; i < dep.size(); i++) {
+            boolean last = i == dep.size() - 1;
+            times.addView(timeBox(last ? "ultimo utile" : i == dep.size() - 2 ? "consigliato" : "con calma", dep.get(i), last ? "arrivi alle 7:45" : "arrivi prima", last ? Ui.ORANGE : i == dep.size() - 2 ? Ui.GREEN : Ui.ACCENT), Ui.weightW(1));
+            if (!last) times.addView(Ui.space(a, 8, 1));
+        }
         k.addView(times);
+        k.addView(Ui.lines(Ui.text(a, est[0] ? "Orari stimati: le tre linee insieme passano circa ogni " + every + " minuti. Inserisci gli orari della palina dal PC (Lavoro AOUI → Orari della palina) e qui compaiono quelli veri." : "Orari della palina inseriti dal PC.", 11, Ui.FAINT), 3));
+        k.addView(Ui.lines(Ui.bold(a, "⚠️ ATV: dal 21/12 la fermata Via San Nazaro A è sospesa per le linee 31, 32, 33, 85 (il bus non si ferma lì, ma tu sali a Porta Vescovo e scendi in ospedale: per te non cambia niente).", 11, Ui.ORANGE), 3));
+        k.addView(Ui.text(a, "👆 OK per il percorso in grande", 10, Ui.FAINT));
+        final JSONObject pvR = pv;
         onFocus(k, () -> qr(maps("Porta Vescovo, Verona", c != null ? c.optString("destQ") : "Ospedale Borgo Trento, Verona"), "📱 Orari veri sul telefono", "Inquadra: Google Maps con i bus da Porta Vescovo all'ospedale e gli orari di oggi."));
+        k.setOnClickListener(v -> { if (pvR != null) a.open(new RouteScreen(a, "🚏 Porta Vescovo → Ospedale", "Un solo bus: 91, 32 o 31 · arrivo entro le 7:45", pvR.optJSONArray("steps"), target, true)); });
         qr(maps("Porta Vescovo, Verona", c != null ? c.optString("destQ") : "Ospedale Borgo Trento, Verona"), "📱 Orari veri sul telefono", "Inquadra: Google Maps con i bus da Porta Vescovo all'ospedale e gli orari di oggi.");
         add(k);
 
-        content.addView(SportViews.section(a, "🚏 Le fermate, una per una"));
-        LinearLayout st = card(Ui.SURFACE);
+        // ---- da piazza Madonna di Campagna: a piedi → 12 → Porta Vescovo → 91/32/31
+        JSONObject md = route("mdc");
+        content.addView(SportViews.section(a, "🏠 Da piazza Madonna di Campagna all'ospedale di Borgo Trento"));
+        LinearLayout m = card(Ui.SURFACE);
+        JSONArray st = md != null ? md.optJSONArray("steps") : null;
+        int tot = total(st);
+        int leave = target - tot;
+        JSONObject b12 = firstBus(st);
+        int every12 = b12 != null ? b12.optInt("every", 15) : 15, ride12 = b12 != null ? b12.optInt("min", 14) : 14;
+        int at12 = lastAtStop - every / 2 - ride12; // il 12 deve arrivare a Porta Vescovo con un margine per il cambio
+        m.addView(Ui.bold(a, "🚶 a piedi  →  🚌 12  →  🔁 Porta Vescovo  →  🚌 91 · 32 · 31  →  🏥 Ospedale Maggiore", 14, Ui.TEXT));
+        m.addView(Ui.space(a, 1, 6));
+        boolean[] est12 = {true};
+        List<String> dep12 = departures(bt != null ? bt.optJSONArray("mdc12") : null, at12, every12, 3, est12);
+        LinearLayout t12 = Ui.row(a);
+        for (int i = 0; i < dep12.size(); i++) {
+            boolean last = i == dep12.size() - 1;
+            t12.addView(timeBox(last ? "12 ultimo utile" : "12 consigliato", dep12.get(i), "da Madonna di Campagna", last ? Ui.ORANGE : Ui.GREEN), Ui.weightW(1));
+            t12.addView(Ui.space(a, 8, 1));
+        }
+        t12.addView(timeBox("esci di casa entro", hm(leave), "~" + tot + " min porta a porta", Ui.ACCENT), Ui.weightW(1));
+        m.addView(t12);
+        m.addView(Ui.space(a, 1, 6));
+        if (st != null) m.addView(stepsView(st));
+        m.addView(Ui.text(a, est12[0] ? "Orari del 12 stimati (passa ogni ~" + every12 + " min): inseriscili dal PC per vedere quelli veri." : "Orari del 12 dalla palina.", 11, Ui.FAINT));
+        m.addView(Ui.text(a, "👆 OK per il percorso in grande", 10, Ui.FAINT));
+        final JSONArray stF = st;
+        onFocus(m, () -> qr(maps("Piazza Madonna di Campagna, Verona", c != null ? c.optString("destQ") : "Ospedale Borgo Trento, Verona"), "📱 Orari veri sul telefono", "Inquadra: Google Maps da Madonna di Campagna all'ospedale."));
+        m.setOnClickListener(v -> { if (stF != null) a.open(new RouteScreen(a, "🏠 Madonna di Campagna → Ospedale", "12 fino a Porta Vescovo, poi 91 · 32 · 31 · arrivo entro le 7:45", stF, target, true)); });
+        add(m);
+
+        content.addView(SportViews.section(a, "🚏 Le fermate da Porta Vescovo, una per una"));
+        LinearLayout sl = card(Ui.SURFACE);
         for (int i = 0; i < PV_STOPS.length; i++) {
             boolean end = i == 0 || i == PV_STOPS.length - 1;
-            st.addView(Ui.oneLine(end ? Ui.bold(a, (i == 0 ? "🟢 " : "🏥 ") + PV_STOPS[i], 13, i == 0 ? Ui.GREEN : Ui.ACCENT) : Ui.text(a, "   " + (i + 1) + ". " + PV_STOPS[i], 12, Ui.MUTED)));
+            sl.addView(Ui.oneLine(end ? Ui.bold(a, (i == 0 ? "🟢 " : "🔴 SCENDI: ") + PV_STOPS[i], 13, i == 0 ? Ui.GREEN : 0xFFFF5A5A) : Ui.text(a, "   " + (i + 1) + ". " + PV_STOPS[i], 12, Ui.MUTED)));
         }
-        add(st);
+        add(sl);
 
         content.addView(SportViews.section(a, "🏠 Ritorno · fine turno alle " + hm(endM)));
         LinearLayout b = card(Ui.SURFACE);
         b.addView(Ui.bold(a, "Fermata  Ospedale Maggiore B  (lato opposto) → 91 · 32 · 31 direzione Porta Vescovo → scendi a  Porta Vescovo A", 13, Ui.TEXT));
-        b.addView(Ui.text(a, "Alla fermata verso le " + hm(endM + 5) + " · a Porta Vescovo verso le " + hm(endM + 5 + every / 2 + ride) + ": fatti venire a prendere lì.", 12, Ui.MUTED));
+        b.addView(Ui.text(a, "Alla fermata verso le " + hm(endM + 5) + " · a Porta Vescovo verso le " + hm(endM + 5 + every / 2 + ride) + ". Per casa: lì prendi il 12 direzione San Michele Sud.", 12, Ui.MUTED));
+        final JSONObject pvB = pv;
+        b.setOnClickListener(v -> { if (pvB != null) a.open(new RouteScreen(a, "🏠 Ospedale → Porta Vescovo", "Ritorno · esci alle " + hm(endM), pvB.optJSONArray("back"), endM, false)); });
         add(b);
-        content.addView(Ui.text(a, "Tempi stimati da frequenze e fermate (ATV non pubblica dati aperti). Le tre linee insieme passano circa ogni " + every + " minuti nell'ora di punta.", 10, Ui.FAINT));
+    }
+
+    // ---------- filovia: progetto del Comune, non ancora in servizio ----------
+    private void tram() {
+        LinearLayout k = card(0xFF1A1F2B);
+        LinearLayout top = Ui.row(a);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(Ui.bold(a, "🚎 Filovia di Verona", 18, Ui.TEXT), Ui.weightW(1));
+        top.addView(Ui.badge(a, "NON ANCORA ATTIVA", 0xFF5B2C2C, 0xFFFFB4A9));
+        k.addView(top);
+        k.addView(Ui.lines(Ui.text(a, "4 linee, circa 23 km e 39 filobus elettrici (AMT3). Prove sotto la rete a novembre 2026, collaudo ministeriale a dicembre: l'entrata in servizio è attesa a inizio 2027, se non ci sono intoppi. Fermate e orari definitivi li pubblicherà AMT3: qui ci sono le frequenze del progetto del Comune.", 12, Ui.MUTED), 5));
+        add(k);
+        String[][] LINES = {
+                {"1A", "San Michele ↔ Stazione Porta Nuova", "ogni 6 min", "Asse ovest-est: da San Michele Extra (parcheggio scambiatore) lungo corso Venezia e Porta Vescovo verso il centro e la stazione. È quella più vicina a casa."},
+                {"1B", "Rondò della Corte ↔ Stadio", "ogni 8 min", "Asse ovest-est: da Borgo Venezia allo stadio Bentegodi passando per il centro."},
+                {"2A", "Borgo Roma ↔ Ca' di Cozzi", "ogni 10 min", "Asse nord-sud: dal Policlinico di Borgo Roma, per la stazione, fino a Ca' di Cozzi passando da Borgo Trento (via Mameli)."},
+                {"2B", "Borgo Trento ↔ Verona Sud", "ogni 10 min", "Asse nord-sud: dall'ospedale di Borgo Trento per viale del Lavoro e viale delle Nazioni fino a Verona Sud."}};
+        for (String[] l : LINES) {
+            LinearLayout r = card(Ui.SURFACE);
+            LinearLayout h = Ui.row(a);
+            h.setGravity(Gravity.CENTER_VERTICAL);
+            TextView chip = Ui.bold(a, " " + l[0] + " ", 16, 0xFF000000);
+            chip.setBackground(Ui.round(l[0].startsWith("1") ? 0xFF60A5FA : 0xFFFFD23F, dp(6)));
+            h.addView(chip);
+            h.addView(Ui.space(a, 10, 1));
+            h.addView(Ui.bold(a, l[1], 15, Ui.TEXT), Ui.weightW(1));
+            h.addView(Ui.bold(a, l[2], 13, Ui.ACCENT));
+            r.addView(h);
+            r.addView(Ui.lines(Ui.text(a, l[3], 12, Ui.MUTED), 3));
+            add(r);
+        }
+        JSONObject c = data.optJSONObject("commute");
+        JSONObject tr = c != null ? c.optJSONObject("tram") : null;
+        if (tr != null) {
+            content.addView(SportViews.section(a, "🏥 Per andare al lavoro, quando partirà (stima)"));
+            int target = mins(c.optString("start", "08:00")) - c.optInt("arriveBefore", 10);
+            LinearLayout w = card(Ui.SURFACE);
+            w.addView(Ui.bold(a, "Esci verso le " + hm(target - total(tr.optJSONArray("steps"))) + " · ~" + total(tr.optJSONArray("steps")) + " min porta a porta", 15, Ui.ACCENT));
+            w.addView(stepsView(tr.optJSONArray("steps")));
+            w.addView(Ui.text(a, "Il punto del cambio tra 1A e 2A lo confermo quando escono le fermate ufficiali.", 11, Ui.FAINT));
+            final JSONArray steps = tr.optJSONArray("steps");
+            w.setOnClickListener(v -> a.open(new RouteScreen(a, "🚎 Filovia → Ospedale (stima)", "NON ANCORA ATTIVA · tempi dalle frequenze di progetto", steps, target, true)));
+            Ui.focusable(w, 12, Ui.SURFACE);
+            add(w);
+        }
+        qr("https://www.comune.verona.it/", "📱 Filovia sul sito del Comune", "Inquadra per le notizie ufficiali su lavori e avvio della filovia.");
     }
 
     private View timeBox(String label, String time, String sub, int color) {
@@ -395,7 +531,13 @@ public class CityScreen extends Screen {
             top.addView(Ui.space(a, 10, 1));
             LinearLayout tt = Ui.col(a);
             tt.addView(Ui.bold(a, "Semaforo smog: " + l.toUpperCase(Locale.ITALY) + (s.optBoolean("estimated") ? "  (stima)" : ""), 18, levelColor(l)));
-            tt.addView(Ui.text(a, !s.optBoolean("season") ? "Fuori stagione: nessun blocco fino al 1° ottobre" : s.optBoolean("now") ? "🔴 Blocco in corso adesso" : s.optBoolean("workday") ? "Blocco attivo 8:30-19:30 nei feriali" : "Oggi festivo o weekend: niente blocco", 12, Ui.MUTED));
+            // giorno e ora li calcolo qui sulla TV (Europe/Rome): un dato rimasto in memoria da un weekend non deve dire "oggi festivo" di giovedì
+            Calendar rn = rome();
+            int dow = rn.get(Calendar.DAY_OF_WEEK), hmn = rn.get(Calendar.HOUR_OF_DAY) * 100 + rn.get(Calendar.MINUTE);
+            boolean weekday = dow != Calendar.SATURDAY && dow != Calendar.SUNDAY && !holiday(rn);
+            boolean blockNow = s.optBoolean("season") && weekday && hmn >= 830 && hmn < 1930;
+            String wdn = new String[]{"", "domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"}[dow];
+            tt.addView(Ui.text(a, !s.optBoolean("season") ? "Fuori stagione: nessun blocco fino al 1° ottobre" : blockNow ? "🔴 Blocco in corso adesso (fino alle 19:30)" : weekday ? (hmn < 830 ? "Oggi " + wdn + ": blocco dalle 8:30 alle 19:30" : "Oggi " + wdn + ": blocco finito alle 19:30, domani dalle 8:30 se feriale") : "Oggi " + wdn + (dow == Calendar.SATURDAY || dow == Calendar.SUNDAY ? " (weekend)" : " (festivo)") + ": niente blocco", 12, Ui.MUTED));
             top.addView(tt, Ui.weightW(1));
             k.addView(top);
             k.addView(Ui.space(a, 1, 6));

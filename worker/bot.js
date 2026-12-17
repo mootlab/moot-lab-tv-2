@@ -1,3 +1,4 @@
+import { fillFromTelegram } from "./fuel.js";
 import { careerLine } from "./career.js";
 // Bot Telegram "di casa": turni di Giulia ed eventi scritti direttamente nel calendario delle TV,
 // e un colpo d'occhio su treni, smog, bus, rifiuti, farmacie. Più il buongiorno delle 6:30.
@@ -35,6 +36,7 @@ export const BOT_COMMANDS = [
   { command: "ricordami", description: "Promemoria: /ricordami domani 18:00 pacco" },
   { command: "promemoria", description: "I promemoria in attesa" },
   { command: "spesa", description: "Lista della spesa: /spesa latte, pane" },
+  { command: "pieno", description: "Ho fatto il pieno: /pieno 50 1,689 km 123400" },
   { command: "menu", description: "Tutti i tasti: tocca invece di scrivere" },
   { command: "aiuto", description: "Come si usa il bot (spiegato semplice)" },
   { command: "app", description: "Link dell'app MOOT per telefono e TV" },
@@ -51,7 +53,7 @@ export const BOT_COMMANDS = [
   { command: "codice", description: "Sigla del foglio turni: /codice M 7-14" },
   { command: "buongiorno", description: "Messaggio delle 6:30 on/off" },
 ];
-export const BOT_COMMANDS_VER = "11";
+export const BOT_COMMANDS_VER = "12";
 // nel menu "/" di Telegram solo questi: gli altri comandi funzionano lo stesso, ma non servono a memoria
 export const BOT_MENU = ["menu", "oggi", "salute", "scuola", "turno", "spesa", "ricordami", "aiuto"].map((c) => BOT_COMMANDS.find((x) => x.command === c) || { command: "aiuto", description: "Come si usa il bot (spiegato semplice)" });
 // tastiera fissa in basso: si tocca invece di scrivere
@@ -409,7 +411,7 @@ const HELP = `🏠 <b>MOOT LAB · come si usa</b>
 
 📍 Mandami la <b>posizione</b> → farmacie di turno vicine.
 
-<i>Per chi vuole i comandi veri:</i> /turno domani 7-14 · /ricordami 18:00 pacco · /spesa latte · /evento 20/12 cena · /recupero 03/12 · /scuola settimana 2 · /voto 24/05/2027 comunali · /buongiorno off
+<i>Per chi vuole i comandi veri:</i> /turno domani 7-14 · /ricordami 18:00 pacco · /spesa latte · /pieno 50 1,689 km 123400 · /evento 20/12 cena · /recupero 03/12 · /scuola settimana 2 · /voto 24/05/2027 comunali · /buongiorno off
 
 👉 Tieni premuto questo messaggio e <b>Fissalo</b> in alto: così le istruzioni sono sempre lì.`;
 
@@ -418,6 +420,7 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
   const today = p.iso;
   const arg = raw.replace(/^\/?\S+\s*/, "").trim();
 
+  if (cmd === "pieno" || cmd === "rifornimento" || cmd === "⛽") return send(env, await fillFromTelegram(env, raw)), true;
   if (cmd === "giulia") {
     const code = String(Math.floor(100000 + Math.random() * 900000));
     await env.KV.put("tg_gcode", code, { expirationTtl: 48 * 3600 });
@@ -797,6 +800,7 @@ Comandi possibili:
 /evento <data> <titolo>
 /ricordami <data opzionale> <HH:MM> <testo>  oppure  /ricordami tra <N> min|ore <testo>
 /spesa <cosa1>, <cosa2>
+/pieno <euro> <prezzo al litro opzionale> km <contachilometri opzionale> <fiesta|mitsubishi opzionale>  (rifornimento di carburante)
 /oggi /turni /treni /treni pv /bus /smog /rifiuti /farmacie /meteo /calendario /promemoria /hellas /notizie
 Rispondi SOLO con la riga del comando. Se non c'entra niente rispondi NO.`;
   let out = "";
@@ -806,7 +810,7 @@ Rispondi SOLO con la riga del comando. Se non c'entra niente rispondi NO.`;
   const line = (out.split("\n").find((l) => l.trim().startsWith("/")) || "").trim();
   if (!line) return false;
   const cmd = line.split(/\s+/)[0].slice(1).toLowerCase();
-  const allowed = ["turno", "cancella", "evento", "ricordami", "spesa", "oggi", "turni", "treni", "bus", "smog", "rifiuti", "farmacie", "calendario", "promemoria"];
+  const allowed = ["turno", "cancella", "evento", "ricordami", "spesa", "pieno", "oggi", "turni", "treni", "bus", "smog", "rifiuti", "farmacie", "calendario", "promemoria"];
   if (!allowed.includes(cmd)) return false;
   await send(env, `${prefix}🤖 Faccio: <code>${h(line)}</code>`);
   return botCommand(env, cmd, line, send, deps);

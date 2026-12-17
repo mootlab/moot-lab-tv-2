@@ -277,7 +277,8 @@ export async function cityApi(env, family) {
   if (c && Date.now() - c.at < 10 * 60000) return c;
   const [sm, ws, sp, st, rain] = await Promise.all([smog(env, family), waste(env, family), speed(env), strike(), rainMorning()]);
   const commute = family ? null : await env.KV.get("commute", "json");
-  const out = { at: Date.now(), smog: sm, ztl: ZTL, ps: PS, guardia: GUARDIA, numbers: NUMBERS, waste: ws, speed: sp, commute, strike: st, rain };
+  const busTimes = family ? null : await env.KV.get("bus_times", "json"); // orari della palina inseriti dal PC
+  const out = { at: Date.now(), smog: sm, ztl: ZTL, ps: PS, guardia: GUARDIA, numbers: NUMBERS, waste: ws, speed: sp, commute, busTimes, strike: st, rain };
   await env.KV.put(key, JSON.stringify(out), { expirationTtl: 3600 });
   return out;
 }

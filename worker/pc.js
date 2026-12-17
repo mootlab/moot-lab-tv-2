@@ -26,6 +26,10 @@ const PC_VER = (() => { let h = 0; for (let i = 0; i < PC_HTML.length; i += 7) h
 import { romeParts } from "./city.js";
 import { commuteLines, romeMs } from "./bot.js";
 import { alboApi } from "./aovr.js";
+import { fuelApi, fuelEdit } from "./fuel.js";
+import { tvShowsApi, tvShowsEdit } from "./tvshows.js";
+import { sportMeteoApi } from "./sportmeteo.js";
+import { athleteApi, athleteEdit } from "./athlete.js";
 import { bustaApi, ferieApi } from "./busta.js";
 
 const SESSION_DAYS = 90;
@@ -234,6 +238,25 @@ export async function pcHandle(req, env, ctx, inner, send) {
     const fn = { race: racesEdit, sportdoc: sportDocEdit, food: foodEdit, vdead: vehicleDeadline }[b.what];
     return json(fn ? await fn(env, b) : { ok: false, msg: "tipo non valido" });
   }
+  if (p === "/pc/api/fuel" && req.method === "POST") return json(await fuelEdit(env, await req.json().catch(() => ({}))));
+  if (p === "/pc/api/fuel") return json(await fuelApi(env, false));
+  if (p === "/pc/api/tvshows" && req.method === "POST") return json(await tvShowsEdit(env, await req.json().catch(() => ({}))));
+  if (p === "/pc/api/tvshows") return json(await tvShowsApi(env));
+  if (p === "/pc/api/sportmeteo") return json(await sportMeteoApi(env));
+  // 🚏 orari della palina (Porta Vescovo 91/32/31 e il 12 da Madonna di Campagna), scritti a mano dal PC
+  if (p === "/pc/api/bustimes") {
+    if (req.method === "POST") {
+      const b = await req.json().catch(() => ({}));
+      const clean = (v) => String(v || "").split(/[\s,;]+/).map((x) => x.replace(".", ":")).filter((x) => /^\d{1,2}:\d{2}$/.test(x)).map((x) => x.padStart(5, "0")).sort();
+      const T = { pv: { "91": clean(b.p91), "32": clean(b.p32), "31": clean(b.p31) }, mdc12: clean(b.m12), at: Date.now() };
+      await env.KV.put("bus_times", JSON.stringify(T));
+      await env.KV.delete("city_cache_o");
+      return json({ ok: true, msg: "Orari salvati: " + (T.pv["91"].length + T.pv["32"].length + T.pv["31"].length + T.mdc12.length) + " corse" });
+    }
+    return json((await env.KV.get("bus_times", "json")) || { pv: {}, mdc12: [] });
+  }
+  if (p === "/pc/api/atleta" && req.method === "POST") return json(await athleteEdit(env, await req.json().catch(() => ({}))));
+  if (p === "/pc/api/atleta") return json(await athleteApi(env));
   if (p === "/pc/api/hail") return json(await hailNow(env));
   if (p === "/pc/api/career" && req.method === "POST") return json(await careerEdit(env, await req.json().catch(() => ({}))));
   if (p === "/pc/api/career") return json(await careerApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));

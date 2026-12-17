@@ -253,9 +253,9 @@ const PAGES = [
   ["☀️ Oggi"], ["dash", "🎛", "Cruscotto di oggi"],
   ["📍 Verona"], ["verona", "🚦", "Verona Live"],
   ["👨‍👩‍👦 Famiglia"], ["casa", "📅", "Calendario e turni"], ["scuola", "🏫", "Scuola di Edo"], ["studio", "📚", "Impara con Edo"], ["giulia", "💜", "Salute di Giulia"],
-  ["🏡 Casa"], ["casanuova", "🏡", "Casa nuova"], ["smart", "🏠", "Casa e dispositivi"], ["bollette", "💡", "Bollette"], ["benzina", "⛽", "Benzina"], ["garage", "🔧", "Il mio garage"], ["scadenze", "⏰", "Scadenze"],
+  ["🏡 Casa"], ["casanuova", "🏡", "Casa nuova"], ["smart", "🏠", "Casa e dispositivi"], ["bollette", "💡", "Bollette"], ["benzina", "⛽", "Benzina e auto elettrica"], ["garage", "🔧", "Il mio garage"], ["scadenze", "⏰", "Scadenze"],
   ["🏥 Lavoro"], ["lavoro", "🏥", "Lavoro AOUI"], ["carriera", "📜", "Storico lavoro e pensione"], ["busta", "💶", "Busta paga"],
-  ["🏃 Allenamento e salute"], ["piano", "🎯", "Obiettivi e piano"], ["gare", "🏁", "Prossime gare"], ["salute", "❤️", "La mia salute"], ["corsa", "🏃", "Corsa"], ["mappa", "🗺", "Mappa delle corse"], ["utmb", "🏔", "Gare e UTMB"], ["bici", "🚴", "Bici e garage bici"],
+  ["🏃 Allenamento e salute"], ["piano", "🎯", "Obiettivi e piano"], ["documenti", "📁", "Documenti"], ["allenameteo", "🌦", "Meteo per allenarsi"], ["gare", "🏁", "Prossime gare"], ["salute", "❤️", "La mia salute"], ["corsa", "🏃", "Corsa"], ["mappa", "🗺", "Mappa delle corse"], ["utmb", "🏔", "Gare e UTMB"], ["bici", "🚴", "Bici e garage bici"],
   ["⚽ Sport"], ["hellas", "💛", "Hellas Verona"], ["risultati", "🔴", "Live e risultati"],
   ["🌍 Mondo e viaggi"], ["notizie", "📰", "Notizie"], ["meteo", "🌤", "Meteo"], ["viaggi", "🚗", "Viaggi in auto"], ["voli", "✈️", "Voli"], ["treni", "🚆", "Treni"], ["webcam", "📷", "Webcam"], ["terremoti", "🌋", "Terremoti"],
   ["🎉 Tempo libero"], ["cucina", "🍝", "Cucina"], ["cantina", "🍷", "Cantina"], ["tv", "📺", "Stasera in TV"], ["film", "🎬", "Film e musica"], ["foto", "📸", "Fotografia"], ["giochi", "🧩", "Giochi"],
@@ -422,7 +422,7 @@ R.lavoro = async () => {
   return jobHtml + card("🏥 Albo AOUI Verona · atti che ci riguardano", `<div class="tabs" style="margin-bottom:8px"><button data-af="" class="${!alboFilter ? "on" : ""}">Tutti</button>${tags.map((t) => `<button data-af="${t}" class="${alboFilter === t ? "on" : ""}">${t}</button>`).join("")}</div><div class="list scroll s2">${items.map(row).join("") || empty("Nessun atto rilevante in pubblicazione adesso")}</div><p class="small mut">Controllo alle 14 e alle 20 (ti avviso su Telegram delle novità) · ${albo ? albo.all + " atti in pubblicazione, aggiornato " + ago(albo.at) : ""} · ${ext("https://docs.aovr.veneto.it/pubblicazione.xml", "albo completo ↗")}</p>`, { cls: "full" }) +
     card("🏥 Novità AOUI Verona e Borgo Trento", `<div class="scroll s2">${newsList(na && na.items, 15)}</div>`, { right: "<small>investimenti, reparti, personale</small>" }) +
     card("📑 Contratto sanità, aumenti e scioperi", `<div class="scroll s2">${newsList(nc && nc.items, 15)}</div>`, { right: "<small>CCNL comparto</small>" }) +
-    card("🚌 Al lavoro", workHtml(work, city)) + card("🌦 Meteo per il tragitto", commuteWxHtml(w)) +
+    card("🚌 Al lavoro", workHtml(work, city)) + card("🌦 Meteo per il tragitto", commuteWxHtml(w)) + (await busTimesCard()) +
     card("💼 Lavoro, contratto e AOUI", `<div class="scroll s2">${newsList(nl && nl.items, 15)}</div>`, { cls: "wide" }) + card("🩺 Sanità", `<div class="scroll s2">${newsList(ns && ns.items, 10)}</div>`) +
     card("📄 Ultimi atti pubblicati", `<div class="list scroll s2">${((albo && albo.latest) || []).map((x) => li(`<span class="t"><b>${E(x.kind === "Delibere" ? "Del." : "Det.")} ${E(x.n)}</b> <span class="small mut">${E(x.date)}</span><br><span class="small">${E(x.title).slice(0, 160)}</span></span>${x.pdf ? ext(x.pdf, "📄") : ""}`)).join("") || empty()}</div>`, { cls: "wide" });
 };
@@ -1136,7 +1136,10 @@ R.film = async () => {
 
 // ---------- 📺 Stasera in TV ----------
 R.tv = async () => {
-  const e = (await get("epg", 1800)) || {};
+  const [e0, TS] = await Promise.all([get("epg", 1800), get("tvshows", 1800)]);
+  const e = e0 || {};
+  const showsHtml = TS && TS.shows ? card("⭐ I programmi che seguiamo", `<div class="list">${TS.shows.map((x) => li(`<span style="font-size:26px">${E(x.emoji || "📺")}</span><span class="t"><b>${E(x.title)}</b> <span class="small mut">${E(x.edition || "")}</span>${x.countdown ? ` <b class="warn">${E(x.countdown)}</b>` : ""}<br><span class="small">${E(x.channel)} · ${E(x.day || "")} · ${E(x.hosts || "")}</span><br><span class="small mut">${E(x.about || "")}</span>${x.outdoor ? `<br><span class="small">📍 ${E(x.outdoor)}</span>` : ""}
+    <details style="margin-top:4px"><summary class="small">✏️ Correggi date ed esterne</summary><div class="form" style="flex-wrap:wrap"><label class="small">inizio <input type="date" id="tv_start_${E(x.id)}" value="${E(x.start || "")}"></label><label class="small">fine <input type="date" id="tv_end_${E(x.id)}" value="${E(x.end || "")}"></label><input id="tv_last_${E(x.id)}" placeholder="ultima puntata vista/andata in onda" value="${E(x.last || "")}" style="min-width:220px"><input id="tv_startNote_${E(x.id)}" placeholder="nota sulla data" value="${E(x.startNote || "")}" style="min-width:220px"><input id="tv_outdoor_${E(x.id)}" placeholder="esterne / location" value="${E(x.outdoor || "")}" style="min-width:300px"><button class="pri" data-tvsave="${E(x.id)}">💾</button></div></details></span><b class="${x.state === "in onda" ? "ok" : x.state === "in arrivo" ? "warn" : "mut"}">${E(x.state)}</b>`)).join("")}</div>`, { cls: "full" }) : "";
   const now = Date.now(), d = new Date();
   const at = (h, m) => { const x = new Date(d); x.setHours(h, m, 0, 0); return x.getTime(); };
   const prime = (p) => (p || []).find((x) => x[0] >= at(20, 25) && x[0] <= at(22, 0)) || (p || []).find((x) => x[0] <= at(21, 15) && x[1] > at(21, 15));
@@ -1144,7 +1147,7 @@ R.tv = async () => {
   const chans = (e.channels || []).filter((c) => (c.p || []).length).sort((a, b) => (a.n || 999) - (b.n || 999));
   const groups = {};
   for (const c of chans) (groups[c.g || "Altri"] = groups[c.g || "Altri"] || []).push(c);
-  return Object.entries(groups).map(([g, cs]) => card("📺 " + E(g), `<div class="scroll s2">${tbl(["n:Can.", "Canale", "In onda ora", "Prima serata"], cs.map((c) => { const a = nowOn(c.p), b = prime(c.p); return `<tr><td class="n">${E(c.n || "")}</td><td><b>${E(c.name)}</b></td><td class="w small">${a ? E(a[2]) : ""}</td><td class="w">${b ? `<b>${E(hm(b[0]))}</b> ${E(b[2])}` : ""}</td></tr>`; }))}</div>`, { cls: cs.length > 8 ? "wide" : "" })).join("") || card("📺 Stasera in TV", empty("Guida non disponibile"));
+  return showsHtml + Object.entries(groups).map(([g, cs]) => card("📺 " + E(g), `<div class="scroll s2">${tbl(["n:Can.", "Canale", "In onda ora", "Prima serata"], cs.map((c) => { const a = nowOn(c.p), b = prime(c.p); return `<tr><td class="n">${E(c.n || "")}</td><td><b>${E(c.name)}</b></td><td class="w small">${a ? E(a[2]) : ""}</td><td class="w">${b ? `<b>${E(hm(b[0]))}</b> ${E(b[2])}` : ""}</td></tr>`; }))}</div>`, { cls: cs.length > 8 ? "wide" : "" })).join("") || card("📺 Stasera in TV", empty("Guida non disponibile"));
 };
 
 // ---------- 🕹 Giochi nel browser ----------
@@ -1253,11 +1256,65 @@ R.borsa = async () => {
   o.push(card("📰 Crypto e borsa", `<div class="scroll s2">${newsList(n && n.items, 10)}</div>`));
   return o.join("");
 };
+const FUELN = { benzina: "Benzina", diesel: "Diesel", gpl: "GPL", metano: "Metano (€/kg)" };
+const CARN = { mitsu: "Mitsubishi ASX", fiesta: "Ford Fiesta", beverly: "Beverly" };
+let fuelKind = "diesel";
 R.benzina = async () => {
-  const pr = await data("prices", 1800);
-  if (!pr || !pr.fuel) return card("⛽ Benzina", empty("Non disponibile"));
-  return card("⛽ Prezzi medi a Verona", `<div class="kpis">${Object.entries(pr.fuel).map(([k, v]) => kpi(E(k), N(v.self, 3) + " €", `servito ${N(v.servito, 3)} · minimo <span class="ok">${N(v.min, 3)}</span> · ${N(v.n)} impianti`)).join("")}</div>`, { cls: "full" }) +
-    Object.entries(pr.fuel).map(([k, v]) => card("⛽ " + E(k), `<h3>Più vicini</h3><div class="list">${(v.near || []).map((x) => li(`<span class="tm">${N(x.price, 3)}</span><span class="t">${E(x.name)}<br><span class="small mut">${E(x.addr)} · ${E(x.city)}</span></span><span class="small mut">${N(x.km, 1)} km</span>`)).join("") || empty()}</div><h3>Più economici in provincia</h3><div class="list">${(v.cheapest || []).map((x) => li(`<span class="tm ok">${N(x.price, 3)}</span><span class="t">${E(x.name)}<br><span class="small mut">${E(x.addr)} · ${E(x.city)}</span></span>`)).join("") || empty()}</div>`)).join("");
+  const F = await get("fuel", 600);
+  if (!F || !F.fuel) return card("⛽ Benzina", empty("Non disponibile"));
+  const o = [];
+  const H = F.hist || [];
+  o.push(card("⛽ Prezzi medi a Verona oggi", `<div class="kpis">${Object.entries(F.fuel).map(([k, v]) => kpi(`<a href="#" data-fk="${k}">${E(FUELN[k] || k)}</a>`, N(v.self, 3) + " €", `servito ${N(v.servito, 3)} · minimo <span class="ok">${N(v.min, 3)}</span> · ${N(v.n)} impianti`, k === fuelKind ? "ok" : "")).join("")}</div><p class="small mut">Mediana self dei prezzi comunicati al Ministero (MIMIT) alle 8. Clicca un carburante per il suo grafico e i distributori.</p>`, { cls: "full" }));
+  const v = F.fuel[fuelKind] || {};
+  const days = H.filter((x) => x[fuelKind] != null);
+  const chart = days.length >= 2 ? lines([{ name: (FUELN[fuelKind] || fuelKind) + " self · Verona", col: "var(--acc)", v: days.map((x) => x[fuelKind]), dots: days.length <= 45 }].concat(fuelKind === "diesel" || fuelKind === "benzina" ? [{ name: "il più economico vicino a casa", col: "var(--ok)", v: days.map((x) => x[fuelKind + "Near"] ?? null), dash: true, dots: false }] : []), days.map((x) => shortD(x.d))) : `<p class="mut">Il grafico si riempie da solo: salvo un punto al giorno da oggi (${days.length} finora).</p>`;
+  const first = days[0], last = days[days.length - 1];
+  const trend = first && last && first !== last ? `Dal ${shortD(first.d)}: ${sgn((last[fuelKind] - first[fuelKind]) * 100, 1)} centesimi al litro.` : "";
+  o.push(card("📈 " + E(FUELN[fuelKind] || fuelKind) + " · andamento", chart + `<p class="small">${E(trend)}</p>`, { cls: "wide" }));
+  o.push(card("📍 Distributori · " + E(FUELN[fuelKind] || fuelKind), `<h3>Più economici vicino a casa (entro 7 km)</h3><div class="list">${(v.near || []).map((x) => li(`<span class="tm ok">${N(x.price, 3)}</span><span class="t"><b>${E(x.name)}</b><br><span class="small mut">${E(x.addr)} · ${E(x.city)}</span></span><span class="small mut">${N(x.km, 1)} km</span>`)).join("") || empty()}</div><h3>Più economici in provincia</h3><div class="list">${(v.cheapest || []).map((x) => li(`<span class="tm ok">${N(x.price, 3)}</span><span class="t">${E(x.name)}<br><span class="small mut">${E(x.addr)} · ${E(x.city)}</span></span>`)).join("") || empty()}</div>`));
+  const oil = F.oil;
+  if (oil) o.push(card("🛢 Petrolio (Brent)", `<div class="kpis">${kpi("Brent", N(oil.brent, 1) + " $", `≈ ${N(oil.brentEur, 1)} € al barile · cambio ${N(oil.eurusd, 3)}`)}${kpi("1 mese", sgn(oil.ch1m, 1) + "%", "", oil.ch1m > 0 ? "bad" : "ok")}${kpi("3 mesi", sgn(oil.ch3m, 1) + "%", "", oil.ch3m > 0 ? "bad" : "ok")}${kpi("1 anno", sgn(oil.ch1y, 1) + "%", "", oil.ch1y > 0 ? "bad" : "ok")}</div>${oil.series && oil.series.length > 2 ? lines([{ name: "Brent $/barile, ultimo anno", col: "var(--warn)", v: oil.series.map((x) => x[1]), dots: false }], oil.series.map((x) => shortD(x[0]))) : ""}<p>${E(oil.note || "")}</p>${(oil.news || []).length ? `<h3>Notizie su petrolio e carburanti</h3>${newsList(oil.news, 6)}` : ""}`, { cls: "wide" }));
+  // 🔌 auto elettrica
+  const ev = F.ev;
+  if (ev) {
+    const c = ev.cfg;
+    const inp = (k, label, step = "any", w = 90) => `<label class="small">${label}<br><input id="ev_${k}" type="number" step="${step}" value="${E(c[k])}" style="width:${w}px"></label>`;
+    o.push(card("🔌 Auto elettrica: quanto risparmierei?", `<p><b class="${ev.payback != null && ev.payback <= 9 ? "ok" : "warn"}">${E(ev.verdict)}</b></p>
+      <div class="kpis">${kpi("Ogni 100 km · diesel", N(ev.per100.diesel, 2) + " €", `${N(ev.l100, 1)} l/100 km ${ev.l100FromLog ? "(dai tuoi pieni)" : "(stima)"} a ${N(ev.dieselPrice, 3)} €/l`, "bad")}${kpi("Ogni 100 km · elettrica", N(ev.per100.evMix, 2) + " €", `casa ${N(ev.per100.evHome, 2)} € · colonnina ${N(ev.per100.evPublic, 2)} €`, "ok")}${kpi("Al mese", N(ev.perMonth.diesel) + " → " + N(ev.perMonth.ev) + " €", `${N(ev.kmYear)} km all'anno ${ev.kmFromLog ? "(dai tuoi pieni)" : "(stima)"}`)}${kpi("Risparmio all'anno", N(ev.year.saving) + " €", "carburante + manutenzione + bollo", "ok")}${kpi("Rientri in", ev.payback != null ? N(ev.payback, 1) + " anni" : "mai", `differenza di prezzo ${N(c.extraPrice)} € + wallbox ${N(c.wallbox)} €`)}${kpi("Km all'anno per rientrare in 8 anni", ev.breakEven8 != null ? N(ev.breakEven8) : "–", "")}</div>
+      ${tbl(["Voce all'anno", "n:Diesel", "n:Elettrica"], [`<tr><td>Carburante / corrente</td><td class="n">${N(ev.year.fuelDiesel)} €</td><td class="n">${N(ev.year.fuelEv)} €</td></tr>`, `<tr><td>Manutenzione</td><td class="n">${N(ev.year.maintDiesel)} €</td><td class="n">${N(ev.year.maintEv)} €</td></tr>`, `<tr><td>Bollo (Veneto)</td><td class="n">${N(ev.year.bolloDiesel)} €</td><td class="n">0 € per ${N(c.bolloEvYears)} anni, poi ~${N(ev.year.bolloEvLater)} €</td></tr>`, `<tr><td><b>Risparmio di gestione in 5 anni</b> (senza la differenza di prezzo)</td><td class="n" colspan="2"><b>${N(ev.in5)} €</b> · in 10 anni ${N(ev.in10)} €</td></tr>`])}
+      <h3>I tuoi numeri</h3><div class="form" style="flex-wrap:wrap;align-items:flex-end"><label class="small">Auto<br><select id="ev_car">${Object.entries(CARN).filter(([k]) => k !== "beverly").map(([k, n]) => `<option value="${k}" ${c.car === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>${inp("kmYear", "km all'anno", "500", 90)}${inp("dieselL100", "diesel l/100 km", "0.1", 80)}${inp("evKwh100", "elettrica kWh/100 km", "0.5", 80)}${inp("homeShare", "% ricariche a casa", "5", 70)}${inp("homePrice", "€/kWh casa", "0.01", 80)}${inp("publicPrice", "€/kWh colonnina", "0.01", 80)}${inp("bolloDiesel", "bollo diesel €/anno", "1", 90)}${inp("extraPrice", "elettrica costa in più €", "500", 100)}${inp("wallbox", "wallbox €", "100", 80)}${inp("maintDiesel", "manut. diesel €/km", "0.005", 80)}${inp("maintEv", "manut. elettrica €/km", "0.005", 80)}<button class="pri" data-evsave="1">🔄 Ricalcola</button><button data-evreset="1">Valori di partenza</button></div>
+      <ul class="small mut">${ev.notes.map((n) => `<li>${E(n)}</li>`).join("")}</ul><p class="small mut">Se il consumo e i km li prendo dai tuoi pieni (con i km del contachilometri), il conto diventa il tuo vero.</p>`, { cls: "full" }));
+  }
+  // i miei pieni
+  if (F.log) {
+    const st = F.stats || {};
+    o.push(card("⛽ I miei pieni", `<div class="kpis">${kpi("Ultimi 12 mesi", N(st.spent12) + " €", N(st.liters12) + " litri")}${kpi("Consumo vero", st.l100 ? N(st.l100, 1) + " l/100 km" : "–", st.l100 ? `su ${N(st.kmMeasured)} km` : "servono 2 pieni con i km")}${kpi("Pieni salvati", N(st.n), "")}</div>${tbl(["Data", "Auto", "n:€", "n:€/l", "n:Litri", "n:Km", ""], F.log.map((x) => `<tr><td>${shortD(x.d)}</td><td>${E(CARN[x.car] || x.car)}${x.full === false ? ' <span class="small mut">parziale</span>' : ""}</td><td class="n">${N(x.eur, 2)}</td><td class="n">${N(x.ppl, 3)}</td><td class="n">${N(x.l, 1)}</td><td class="n">${x.km ? N(x.km) : ""}</td><td><button class="x" data-fudel="${E(x.id)}">🗑</button></td></tr>`))}<p class="small mut">Anche da Telegram: scrivi al bot <b>pieno 50 1,689 km 123400</b> (euro, prezzo al litro, contachilometri: bastano gli euro).</p>`, { cls: "wide", right: addTop() }));
+    o.push(addBox("Ho fatto il pieno", `<div class="form" style="flex-wrap:wrap"><label class="small">il <input type="date" id="fu_d" value="${romeISO()}"></label><select id="fu_c">${Object.entries(CARN).map(([k, n]) => `<option value="${k}" ${(ev && ev.cfg.car) === k ? "selected" : ""}>${n}</option>`).join("")}</select><input id="fu_e" type="number" step="0.01" placeholder="€ spesi" style="width:100px"><input id="fu_p" type="number" step="0.001" placeholder="€ al litro" style="width:100px"><input id="fu_l" type="number" step="0.01" placeholder="litri" style="width:90px"><input id="fu_k" type="number" placeholder="km contachilometri" style="width:150px"><label><input type="checkbox" id="fu_f" checked> pieno completo</label><button class="pri" data-fusave="1">💾 Salva</button></div><p class="small mut">Bastano due valori su tre tra euro, prezzo e litri: il terzo lo calcolo io.</p>`));
+  }
+  return o.join("");
+};
+async function busTimesCard() {
+  const T = (await get("bustimes", 600)) || { pv: {} };
+  const v = (a) => E((a || []).join(" "));
+  return card("🚏 Orari della palina (per la TV)", `<p class="small">Scrivi gli orari di partenza del mattino (lun-ven) come sono sulla palina, separati da spazi: es. <code>6:58 7:05 7:12</code>. Sulla TV compaiono quelli utili per arrivare entro le 7:45 al posto delle stime.</p><div class="form" style="flex-wrap:wrap"><label class="small">91 da Porta Vescovo A<br><input id="bt_91" value="${v(T.pv && T.pv["91"])}" style="min-width:260px"></label><label class="small">32 da Porta Vescovo A<br><input id="bt_32" value="${v(T.pv && T.pv["32"])}" style="min-width:260px"></label><label class="small">31 da Porta Vescovo A<br><input id="bt_31" value="${v(T.pv && T.pv["31"])}" style="min-width:260px"></label><label class="small">12 da piazza Madonna di Campagna<br><input id="bt_12" value="${v(T.mdc12)}" style="min-width:260px"></label><button class="pri" data-btsave="1">💾 Salva</button></div>${T.at ? `<p class="small mut">Ultimo aggiornamento ${dt(T.at)}</p>` : ""}`, { cls: "wide" });
+}
+
+// ---------- 📁 Documenti dell'atleta ----------
+R.documenti = async () => {
+  const A = await get("atleta", 300);
+  if (!A || !A.fields) return card("📁 Documenti", empty("Non disponibile"));
+  const miss = (A.ready && A.ready.missing) || [];
+  return docsCard(A.docs) + card("📝 Dati per le iscrizioni alle gare", `<p class="small">Tutto quello che chiedono i moduli d'iscrizione, pronto da copiare: clicca 📋 accanto a un campo.${miss.length ? ` <b class="warn">Mancano: ${E(miss.join(", "))}</b>` : ""}</p><div class="tw"><table>${A.fields.map((f) => `<tr><td class="small mut" style="white-space:nowrap">${E(f.label)}</td><td><input id="at_${f.k}" value="${E(f.v)}" style="width:100%;min-width:240px"></td><td><button data-copy="at_${f.k}" title="Copia">📋</button></td></tr>`).join("")}</table></div><div class="row" style="gap:8px;margin-top:8px"><button class="pri" data-atsave="1">💾 Salva</button><button data-atcopyall="1">📋 Copia tutto</button></div><p class="small mut">Salvati solo nel database privato, non nel codice e non nell'app dei miei. Controlla sempre il codice società sulla tessera.</p>`, { cls: "wide" });
+};
+
+// ---------- 🌦 Meteo per correre e pedalare ----------
+R.allenameteo = async () => {
+  const M = await get("sportmeteo", 900);
+  if (!M || !(M.days || []).length) return card("🌦 Meteo per allenarsi", empty("Previsioni non disponibili ora"));
+  const d0 = M.days[0];
+  const today = card("🌦 Oggi · " + E(d0.wd), `<div class="kpis">${kpi("Ora migliore", d0.best ? d0.best.h + ":00" : "–", d0.best ? `${d0.best.t}° · pioggia ${d0.best.rain}% · voto ${d0.best.score}/100` : "")}${kpi("Dopo il lavoro", d0.after ? d0.after.h + ":00" : "–", d0.after ? `${d0.after.t}° · pioggia ${d0.after.rain}%${d0.after.dark ? " · 🔦 al buio" : ""}` : "")}${kpi("Luce", d0.sunrise + " → " + d0.sunset, `${Math.floor(d0.light / 60)} h ${d0.light % 60} min${d0.lightDelta != null ? " · " + sgn(d0.lightDelta, 1) + " min da ieri" : ""}`)}${kpi("Vento", d0.wind + " km/h", "da " + E(d0.windFrom) + " (" + E(d0.windName) + ")")}${kpi("Aria", d0.pm10 != null ? "PM10 " + d0.pm10 : "–", d0.pollen ? "pollini " + d0.pollen + " (" + E(d0.pollenWhich) + ")" : "")}</div><ul>${d0.tips.map((t) => `<li>${E(t)}</li>`).join("")}</ul>${bars(d0.hours.map((h) => h[4]), d0.hours.map((h) => h[0] + ":00"), 90, "var(--ok)")}<p class="small mut">Barre = quanto è adatta ogni ora (0-100): pioggia, freddo o caldo percepito, vento, buio.</p>`, { cls: "full" });
+  const week = card("📅 La settimana", tbl(["Giorno", "Meteo", "n:Min/Max", "n:Pioggia", "Vento", "Ora migliore", "Dopo il lavoro", "Luce"], M.days.map((d) => `<tr><td><b>${E(d.wd)}</b> <span class="small mut">${shortD(d.day)}</span></td><td>${WMO(d.code)} <span class="small mut">${WMOT(d.code)}</span></td><td class="n">${d.tmin}° / ${d.tmax}°</td><td class="n">${d.rain}%${d.mm ? " · " + N(d.mm, 1) + " mm" : ""}</td><td class="small">${d.wind} km/h da ${E(d.windFrom)}</td><td>${d.best ? `<b class="${d.best.score >= 70 ? "ok" : d.best.score >= 45 ? "warn" : "bad"}">${d.best.h}:00</b>` : "–"}</td><td>${d.after ? d.after.h + ":00" + (d.after.dark ? " 🔦" : "") : "–"}</td><td class="small">${d.sunrise}–${d.sunset}</td></tr>`)), { cls: "full" });
+  return today + week;
 };
 // acqua: ultima bolletta, voci, costo al m³ e stima annua (calcolati dalle bollette salvate)
 function waterCard(w) {
@@ -1321,6 +1378,15 @@ document.addEventListener("click", async (e) => {
     if (d.gv) { await api("/pc/api/attrezzatura", { id: d.gv, v: $("gv_" + d.gv).value }); bust("attrezzatura"); render(true); return; }
     if (d.gdel) { if (!confirm("Togliere la gara?")) return; await api("/pc/api/gare", { del: d.gdel }); bust("gare"); render(true); return; }
     if (t.id === "gAdd") { if (!$("gN").value.trim() || !$("gD").value) return alert("Servono almeno nome e data"); await api("/pc/api/gare", { name: $("gN").value, circuit: $("gC").value, date: $("gD").value, time: $("gT").value, km: $("gK").value.replace(",", "."), dplus: $("gP").value, city: $("gL").value, trail: $("gTr").checked, insurance: $("gI").checked, registered: $("gR").checked }); bust("gare"); render(true); return; }
+    if (d.fk) { e.preventDefault(); fuelKind = d.fk; render(true); return; }
+    if (d.fusave) { const v = (k) => ($("fu_" + k) || {}).value || ""; const r = await api("/pc/api/fuel", { d: v("d"), car: v("c"), eur: v("e"), ppl: v("p"), l: v("l"), km: v("k"), full: $("fu_f").checked }); toast((r.ok ? "✅ " : "⚠️ ") + r.msg); if (r.ok) { bust("fuel"); render(true); } return; }
+    if (d.fudel) { if (!confirm("Togliere questo pieno?")) return; await api("/pc/api/fuel", { op: "del", id: d.fudel }); bust("fuel"); render(true); return; }
+    if (d.evsave || d.evreset) { const b = { op: "ev", reset: !!d.evreset }; for (const k of ["car", "kmYear", "dieselL100", "evKwh100", "homeShare", "homePrice", "publicPrice", "bolloDiesel", "extraPrice", "wallbox", "maintDiesel", "maintEv"]) { const el = $("ev_" + k); if (el) b[k] = el.value; } const r = await api("/pc/api/fuel", b); toast((r.ok ? "✅ " : "⚠️ ") + r.msg); bust("fuel"); render(true); return; }
+    if (d.btsave) { const r = await api("/pc/api/bustimes", { p91: $("bt_91").value, p32: $("bt_32").value, p31: $("bt_31").value, m12: $("bt_12").value }); toast((r.ok ? "✅ " : "⚠️ ") + r.msg); bust("bustimes"); render(true); return; }
+    if (d.atsave) { const b = {}; document.querySelectorAll('[id^="at_"]').forEach((el) => (b[el.id.slice(3)] = el.value)); const r = await api("/pc/api/atleta", b); toast((r.ok ? "✅ " : "⚠️ ") + r.msg); bust("atleta"); render(true); return; }
+    if (d.copy) { const el = $(d.copy); if (el) { await navigator.clipboard.writeText(el.value).catch(() => {}); toast("📋 Copiato: " + el.value); } return; }
+    if (d.atcopyall) { const txt = [...document.querySelectorAll('[id^="at_"]')].filter((el) => el.value).map((el) => el.closest("tr").firstElementChild.textContent + ": " + el.value).join("\n"); await navigator.clipboard.writeText(txt).catch(() => {}); toast("📋 Copiati tutti i dati"); return; }
+    if (d.tvsave) { const b = { id: d.tvsave }; for (const k of ["start", "end", "last", "outdoor", "startNote"]) { const el = $("tv_" + k + "_" + d.tvsave); if (el) b[k] = el.value; } const r = await api("/pc/api/tvshows", b); toast((r.ok ? "✅ " : "⚠️ ") + r.msg); bust("tvshows"); render(true); return; }
     if (t.id === "clSave") { await api("/pc/api/sportdoc?k=club", { card: $("clC").value, from: $("clF").value, to: $("clT").value }); bust("piano"); render(true); return; }
     if (t.id === "plSave") { await api("/pc/api/piano", { target: $("plT").value.trim(), strengthFrom: $("plS").value }); bust("piano"); render(true); return; }
     if (t.id === "cnSave") { const b = { op: "set", move: $("cnMove").value, exposure: $("cnExp").value }; if ($("cnAddr").value.trim()) b.addr = $("cnAddr").value.trim(); await api("/pc/api/casanuova", b); bust("casanuova"); render(true); return; }

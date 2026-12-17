@@ -25,6 +25,10 @@ import { guardTick, statusApi, dispatchTick } from "./guard.js";
 import { raceDetail } from "./extra2.js";
 import { gearApi, speedApi, wifiApi, fairsApi, racesApi } from "./extra2.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
+import { fuelApi, fuelHistAppend } from "./fuel.js";
+import { athleteApi } from "./athlete.js";
+import { tvShowsApi } from "./tvshows.js";
+import { sportMeteoApi } from "./sportmeteo.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia, tgUrgent, tgUrgentGiulia, nightDigest, quietNow } from "./mobile.js";
 /**
@@ -95,7 +99,7 @@ const worker = {
       if (reqKey && reqKey !== env.APP_KEY && !family && !url.pathname.startsWith("/tg/")) await env.KV.put(badKey, String(n + 1), { expirationTtl: 3700 });
     }
     if (family) {
-      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/api/games", "/api/version", "/api/status", "/api/visits", "/impostazioni/calendario", "/impostazioni/calendario/api", "/impostazioni/album", "/impostazioni/album/api", "/api/album", "/api/pharmacies", "/api/pizze", "/api/city", "/api/trains", "/api/tornado", "/api/world", "/api/hotflights", "/p", "/strava/connect", "/strava/callback", "/api/veicoli", "/api/energy", "/api/studio", "/api/scores"].includes(url.pathname) || url.pathname.startsWith("/tv/") || url.pathname.startsWith("/scadenze");
+      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/api/games", "/api/version", "/api/status", "/api/visits", "/impostazioni/calendario", "/impostazioni/calendario/api", "/impostazioni/album", "/impostazioni/album/api", "/api/album", "/api/pharmacies", "/api/pizze", "/api/city", "/api/trains", "/api/tornado", "/api/world", "/api/hotflights", "/p", "/strava/connect", "/strava/callback", "/api/veicoli", "/api/energy", "/api/studio", "/api/scores", "/api/fuel", "/api/tvshows"].includes(url.pathname) || url.pathname.startsWith("/tv/") || url.pathname.startsWith("/scadenze");
       if (!ok) return new Response("Non disponibile in questa versione", { status: 404 });
       env = new Proxy(env, { get: (t, p) => (p === "APP_KEY" ? famKey : p === "FAMILY" ? true : p === "__realKey" ? t.APP_KEY : t[p]) });
     }
@@ -220,6 +224,26 @@ const worker = {
       if (url.pathname === "/api/garmin-now") return json(await dispatchNow(env));
       return json(await actsApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));
     }
+    // ⛽ carburanti con storico e petrolio (per tutti); pieni e conto elettrica solo per noi
+    if (url.pathname === "/api/fuel") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      return json(await fuelApi(env, !!env.FAMILY));
+    }
+    // 📺 schede dei programmi in evidenza (conduttori, edizione, quando inizia e finisce, esterne)
+    if (url.pathname === "/api/tvshows") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      return json(await tvShowsApi(env));
+    }
+    // 📁 documenti dell'atleta e dati per le iscrizioni (solo nostra)
+    if (url.pathname === "/api/atleta") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      return json(await athleteApi(env));
+    }
+    // 🌦 meteo per correre e pedalare (solo nostra)
+    if (url.pathname === "/api/sportmeteo") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      return json(await sportMeteoApi(env));
+    }
     // 🔧 garage auto e moto (anche per i miei, con la loro lista)
     if (url.pathname === "/api/veicoli") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
@@ -257,6 +281,7 @@ const worker = {
         save = JSON.stringify(nu);
       }
       await env.KV.put(name, save);
+      if (name === "prices_ext") await fuelHistAppend(env, JSON.parse(save)).catch(() => {});
       const meta = (await env.KV.get("extmeta", "json")) || {};
       meta[name] = Date.now();
       await env.KV.put("extmeta", JSON.stringify(meta));

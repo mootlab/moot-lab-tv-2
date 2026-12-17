@@ -117,6 +117,27 @@ public class RunMapScreen extends Screen {
             if (!groups.containsKey(k)) { groups.put(k, new ArrayList<>()); pos.put(k, new double[]{x, y}); }
             groups.get(k).add(p);
         }
+        // zoomando i gruppi si aprono: dallo zoom 14 in su i punti ancora uno sopra l'altro (stessa partenza)
+        // si dispongono a raggiera intorno al punto, così ognuno si può scegliere col telecomando
+        if (zoom >= 14) {
+            Map<String, List<JSONArray>> split = new LinkedHashMap<>();
+            Map<String, double[]> spos = new LinkedHashMap<>();
+            for (Map.Entry<String, List<JSONArray>> e : groups.entrySet()) {
+                List<JSONArray> g = e.getValue();
+                double[] xy = pos.get(e.getKey());
+                if (g.size() == 1) { split.put(e.getKey(), g); spos.put(e.getKey(), xy); continue; }
+                double rad = dp(22 + Math.min(30, g.size() * 2));
+                for (int i = 0; i < g.size() && i < 40; i++) {
+                    double ang = 2 * Math.PI * i / Math.min(g.size(), 40) - Math.PI / 2;
+                    String k = e.getKey() + "#" + i;
+                    List<JSONArray> one = new ArrayList<>();
+                    one.add(g.get(i));
+                    split.put(k, one);
+                    spos.put(k, new double[]{xy[0] + Math.cos(ang) * rad, xy[1] + Math.sin(ang) * rad});
+                }
+            }
+            groups = split; pos = spos;
+        }
         int count = 0;
         for (Map.Entry<String, List<JSONArray>> e : groups.entrySet()) {
             List<JSONArray> g = e.getValue();
@@ -134,7 +155,15 @@ public class RunMapScreen extends Screen {
             dot.setBackground(bg);
             dot.setFocusable(true);
             dot.setOnFocusChangeListener((v, has) -> { v.setScaleX(has ? 1.5f : 1f); v.setScaleY(has ? 1.5f : 1f); if (has) showList(g); });
-            dot.setOnClickListener(v -> showList(g));
+            // OK su un gruppo: avvicino la mappa lì (due livelli), finché i punti non si separano
+            dot.setOnClickListener(v -> {
+                if (g.size() > 1 && zoom < 15) {
+                    panX += xy[0] - W / 2.0; panY += xy[1] - H / 2.0;
+                    int step = Math.min(2, 15 - zoom);
+                    zoom += step; panX *= 1 << step; panY *= 1 << step;
+                    draw();
+                } else showList(g);
+            });
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(sz, sz);
             lp.leftMargin = (int) xy[0] - sz / 2; lp.topMargin = (int) xy[1] - sz / 2;
             map.addView(dot, lp);

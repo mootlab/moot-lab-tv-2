@@ -26,6 +26,12 @@ public class TrainScreen extends Screen {
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🎯 Obiettivi e piano", "Ritmi calcolati dai tuoi dati · si ricalcola ogni domenica", 0xFFFF5A5A));
+        LinearLayout bar = Ui.row(a);
+        bar.addView(Ui.chip(a, "🌦 Meteo di oggi e della settimana", v -> a.open(new SportMeteoScreen(a))));
+        bar.addView(Ui.space(a, 8, 1));
+        bar.addView(Ui.chip(a, "📁 Documenti", v -> a.open(new DocsScreen(a))));
+        main.addView(bar);
+        main.addView(Ui.space(a, 1, 8));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         ScrollView s1 = new ScrollView(a); s1.setFocusable(false);
