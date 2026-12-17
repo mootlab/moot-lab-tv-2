@@ -53,6 +53,7 @@ export function pensionEstimate(R, birth, female, contribMonthsNow, firstContrib
 
 export async function careerApi(env, who = "cri") {
   const J = (await env.KV.get(KEY(who), "json")) || {};
+  if (who === "cri") { const me = (await env.KV.get("me", "json")) || {}; if (me.birth) J.birth = me.birth; } // dati base di Cri: valgono ovunque
   const C = J.career || { periods: [] };
   const today = romeISO();
   let weeks = 0, estWeeks = 0;
@@ -160,7 +161,10 @@ export async function careerEdit(env, b) {
     J.career.periods.sort((a, c) => a.from.localeCompare(c.from));
   }
   if (b.inpsAt && date(b.inpsAt)) J.career.inpsAt = b.inpsAt;
-  if (b.birth && date(b.birth)) J.birth = b.birth;
+  if (b.birth && date(b.birth)) {
+    J.birth = b.birth;
+    if (K === KEY("cri")) { const me = (await env.KV.get("me", "json")) || {}; me.birth = b.birth; await env.KV.put("me", JSON.stringify(me)); }
+  }
   if (b.op === "weeks" && /^\d{4}$/.test(String(b.year || ""))) { J.career.weeksByYear = J.career.weeksByYear || {}; if (b.weeks === "" || b.weeks == null) delete J.career.weeksByYear[b.year]; else J.career.weeksByYear[b.year] = Math.max(0, Math.min(53, +b.weeks)); }
   await env.KV.put(K, JSON.stringify(J));
   return { ok: true, msg: "Salvato" };
