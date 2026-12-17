@@ -136,7 +136,7 @@ public class HomeScreen extends Screen {
         dlLine.setFocusable(false);
         dlLine.setVisibility(View.GONE); // compare solo con una scadenza entro 30 giorni (prima restava un riquadro nero vuoto)
         dlLine.setOnClickListener(v -> a.open(new DeadlinesScreen(a)));
-        if (!Config.GENITORI) right.addView(dlLine); // le scadenze sono solo nostre
+        if (!Config.GENITORI && !Privacy.guest()) right.addView(dlLine); // le scadenze sono solo nostre (e mai agli ospiti)
         // c'è una versione nuova dell'app: un tasto porta ad Impostazioni → Aggiornamento
         updLine = Ui.oneLine(Ui.bold(a, "⬆  Nuova versione dell'app: premi per aggiornare", 13, 0xFF000000));
         updLine.setPadding(dp(12), dp(6), dp(12), dp(6));
@@ -235,13 +235,17 @@ public class HomeScreen extends Screen {
         LinearLayout sc = Ui.row(a);
         sc.setGravity(Gravity.CENTER);
                 // i 9 contenitori (vedi Hubs): massimo 2 passaggi per arrivare a qualsiasi cosa
+        boolean guest = Privacy.guest();
         for (Hubs.Hub h : Hubs.all()) {
+            if (guest) { boolean any = false; for (Hubs.Tile t : h.tiles) if (!Privacy.hiddenTile(a, t)) { any = true; break; } if (!any) continue; }
             addChip(sc, h.emoji + " " + h.name, () -> a.open(new HubScreen(a, h)));
             // 📺 Stasera in TV a portata di mano, subito dopo Casa (anche nella versione dei miei)
             if ("casa".equals(h.id)) addChip(sc, "📺 Stasera in TV", () -> a.open(new TvGuideScreen(a)));
         }
-        addChip(sc, "🧹", () -> Cleaner.run(a));
-        addChip(sc, "⚙️", () -> a.open(new SettingsScreen(a)));
+        if (!guest) addChip(sc, "🧹", () -> Cleaner.run(a));
+        if (!guest) addChip(sc, "⚙️", () -> a.open(new SettingsScreen(a)));
+        // 👥 modalità ospiti: accesa senza PIN, spenta solo col PIN (o da Telegram)
+        if (!Config.GENITORI) addChip(sc, guest ? "👥 Ospiti attiva · togli" : "👥", () -> { if (Privacy.guest()) a.open(new PinScreen(a, true)); else Privacy.guestOn(a); });
         android.widget.HorizontalScrollView hsc = new android.widget.HorizontalScrollView(a);
         hsc.setHorizontalScrollBarEnabled(false);
         hsc.setFillViewport(true);
@@ -386,7 +390,7 @@ public class HomeScreen extends Screen {
     /** 🏥 conto alla rovescia per il nuovo lavoro (la data arriva dal Worker, non è nel codice). */
     private long careerAt;
     private String aouiCountdown(Calendar now) {
-        if (Config.GENITORI) return "";
+        if (Config.GENITORI || Privacy.guest()) return "";
         if (System.currentTimeMillis() - careerAt > 6 * 3600_000L) {
             careerAt = System.currentTimeMillis();
             Backend.api("/api/career", 6 * 3600_000, (o, s2) -> { if (o != null && !o.optString("aouiFrom").isEmpty()) Prefs.put("aoui_from", o.optString("aouiFrom")); });

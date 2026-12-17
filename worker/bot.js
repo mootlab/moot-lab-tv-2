@@ -1,4 +1,5 @@
 import { fillFromTelegram } from "./fuel.js";
+import { guestGet, guestSet } from "./privacy.js";
 import { careerLine } from "./career.js";
 // Bot Telegram "di casa": turni di Giulia ed eventi scritti direttamente nel calendario delle TV,
 // e un colpo d'occhio su treni, smog, bus, rifiuti, farmacie. Più il buongiorno delle 6:30.
@@ -57,8 +58,8 @@ export const BOT_COMMANDS_VER = "12";
 // nel menu "/" di Telegram solo questi: gli altri comandi funzionano lo stesso, ma non servono a memoria
 export const BOT_MENU = ["menu", "oggi", "salute", "scuola", "turno", "spesa", "ricordami", "aiuto"].map((c) => BOT_COMMANDS.find((x) => x.command === c) || { command: "aiuto", description: "Come si usa il bot (spiegato semplice)" });
 // tastiera fissa in basso: si tocca invece di scrivere
-export const KEYS = { "☀️ Oggi": "oggi", "❤️ Salute": "salute", "🏫 Scuola": "scuola", "👩‍⚕️ Turni": "turni", "🛒 Spesa": "spesa", "📋 Tutto": "menu" };
-const KEYBOARD = { keyboard: [[{ text: "☀️ Oggi" }, { text: "❤️ Salute" }, { text: "🏫 Scuola" }], [{ text: "👩‍⚕️ Turni" }, { text: "🛒 Spesa" }, { text: "📋 Tutto" }]], resize_keyboard: true, is_persistent: true };
+export const KEYS = { "☀️ Oggi": "oggi", "❤️ Salute": "salute", "🏫 Scuola": "scuola", "👩‍⚕️ Turni": "turni", "🛒 Spesa": "spesa", "📋 Tutto": "menu", "👥 Ospiti": "ospiti" };
+export const KEYBOARD = { keyboard: [[{ text: "☀️ Oggi" }, { text: "❤️ Salute" }, { text: "🏫 Scuola" }], [{ text: "👩‍⚕️ Turni" }, { text: "🛒 Spesa" }, { text: "📋 Tutto" }], [{ text: "👥 Ospiti" }]], resize_keyboard: true, is_persistent: true };
 export const BOT_HOOK_VER = "3";
 
 const MENU = { inline_keyboard: [
@@ -421,6 +422,12 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
   const arg = raw.replace(/^\/?\S+\s*/, "").trim();
 
   if (cmd === "pieno" || cmd === "rifornimento" || cmd === "⛽") return send(env, await fillFromTelegram(env, raw)), true;
+  // 👥 modalità ospiti: dal tasto della tastiera la TV passa subito in modalità ospiti; il bottone sotto la toglie
+  if (cmd === "ospiti") {
+    const off = /fine|togli|off|stop/i.test(arg);
+    const r = await guestSet(env, !off, null, "telegram", true);
+    return send(env, guestText(r.on), guestKb(r.on)), true;
+  }
   if (cmd === "giulia") {
     const code = String(Math.floor(100000 + Math.random() * 900000));
     await env.KV.put("tg_gcode", code, { expirationTtl: 48 * 3600 });
@@ -662,12 +669,19 @@ function shiftKeyboard(iso) {
   return { inline_keyboard: rows };
 }
 
+const guestText = (on) => on ? "👥 <b>Modalità ospiti attiva</b>\nSulla TV restano solo guida TV, notizie, sport, meteo, Verona e giochi: le vostre cose personali sono nascoste.\nResta attiva finché non la togli tu." : "✅ <b>Modalità ospiti tolta</b>\nLa TV è tornata normale.";
+const guestKb = (on) => ({ inline_keyboard: [[on ? { text: "✅ Togli modalità ospiti", callback_data: "g:off" } : { text: "👥 Rimetti modalità ospiti", callback_data: "g:on" }]] });
+
 export async function botCallback(env, cq, send, deps = {}) {
   const data = String(cq.data || "");
   const chat = cq.message.chat.id, mid = cq.message.message_id;
   const edit = (text, markup) => tgApi(env, "editMessageText", { chat_id: chat, message_id: mid, text, parse_mode: "HTML", disable_web_page_preview: true, ...(markup ? { reply_markup: markup } : {}) });
   let toast = "";
-  if (data.startsWith("c:")) {
+  if (data === "g:off" || data === "g:on") {
+    const r = await guestSet(env, data === "g:on", null, "telegram", true);
+    await edit(guestText(r.on), guestKb(r.on));
+    toast = r.on ? "Modalità ospiti attiva" : "TV tornata normale";
+  } else if (data.startsWith("c:")) {
     const line = data.slice(2);
     const cmd = line.split(" ")[0];
     if (cmd === "turno") await edit("👩‍⚕️ Per quale giorno?", dayKeyboard(romeParts().iso));
@@ -800,6 +814,7 @@ Comandi possibili:
 /evento <data> <titolo>
 /ricordami <data opzionale> <HH:MM> <testo>  oppure  /ricordami tra <N> min|ore <testo>
 /spesa <cosa1>, <cosa2>
+/ospiti (o /ospiti fine)  (modalità ospiti della TV: nasconde le cose personali)
 /pieno <euro> <prezzo al litro opzionale> km <contachilometri opzionale> <fiesta|mitsubishi opzionale>  (rifornimento di carburante)
 /oggi /turni /treni /treni pv /bus /smog /rifiuti /farmacie /meteo /calendario /promemoria /hellas /notizie
 Rispondi SOLO con la riga del comando. Se non c'entra niente rispondi NO.`;
@@ -810,7 +825,7 @@ Rispondi SOLO con la riga del comando. Se non c'entra niente rispondi NO.`;
   const line = (out.split("\n").find((l) => l.trim().startsWith("/")) || "").trim();
   if (!line) return false;
   const cmd = line.split(/\s+/)[0].slice(1).toLowerCase();
-  const allowed = ["turno", "cancella", "evento", "ricordami", "spesa", "pieno", "oggi", "turni", "treni", "bus", "smog", "rifiuti", "farmacie", "calendario", "promemoria"];
+  const allowed = ["turno", "cancella", "evento", "ricordami", "spesa", "pieno", "ospiti", "oggi", "turni", "treni", "bus", "smog", "rifiuti", "farmacie", "calendario", "promemoria"];
   if (!allowed.includes(cmd)) return false;
   await send(env, `${prefix}🤖 Faccio: <code>${h(line)}</code>`);
   return botCommand(env, cmd, line, send, deps);

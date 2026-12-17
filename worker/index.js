@@ -26,12 +26,13 @@ import { raceDetail } from "./extra2.js";
 import { gearApi, speedApi, wifiApi, fairsApi, racesApi } from "./extra2.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
 import { fuelApi, fuelHistAppend } from "./fuel.js";
+import { pinCheck, guestGet, guestSet } from "./privacy.js";
 import { salaryApi, contractTick } from "./salary.js";
 import { athleteApi } from "./athlete.js";
 import { tvShowsApi } from "./tvshows.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
-import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia, tgUrgent, tgUrgentGiulia, nightDigest, quietNow } from "./mobile.js";
+import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia, tgUrgent, tgUrgentGiulia, nightDigest, quietNow, tgKeyboardRefresh } from "./mobile.js";
 /**
  * MOOT LAB TV — Worker Cloudflare (piano gratuito)
  *
@@ -234,6 +235,17 @@ const worker = {
     if (url.pathname === "/api/tvshows") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       return json(await tvShowsApi(env));
+    }
+    // 🔒 PIN e 👥 modalità ospiti (solo nostra)
+    if (url.pathname === "/api/pin" && req.method === "POST") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      const b = await req.json().catch(() => ({}));
+      return json(await pinCheck(env, b.pin));
+    }
+    if (url.pathname === "/api/guest") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      if (req.method === "POST") { const b = await req.json().catch(() => ({})); return json(await guestSet(env, !!b.on, b.pin, "tv")); }
+      return json(await guestGet(env));
     }
     // 💶 stipendio, contratto e carriera in AOUI (solo nostra)
     if (url.pathname === "/api/stipendio") {
@@ -931,6 +943,7 @@ async function run(env, all) {
   await urgentAlerts(env, tgSend, { meteo: alerts, meteoT: () => alerts("Toscana"), giulia: tgGiulia, urgent: tgUrgent, urgentG: tgUrgentGiulia }).catch((e) => console.log("urgenti", e));
   await alboTick(env, tgSend).catch((e) => console.log("albo", e));
   if (!env.FAMILY) await contractTick(env, tgSend).catch((e) => console.log("contratto", e));
+  await tgKeyboardRefresh(env).catch((e) => console.log("tastiera bot", e));
   await siteWeekly(env, tgSend).catch((e) => console.log("settimana sito", e));
   await pcWarm(env).catch((e) => console.log("pc", e));
   await wasteReminder(env, tgSend).catch((e) => console.log("rifiuti", e));

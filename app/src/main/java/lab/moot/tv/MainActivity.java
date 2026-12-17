@@ -50,6 +50,9 @@ public class MainActivity extends Activity {
     }
 
     public void open(Screen s) {
+        // 👥 in modalità ospiti le pagine personali non si aprono; 🔒 quelle private chiedono il PIN
+        if (Privacy.hidden(s)) { android.widget.Toast.makeText(this, "👥 Non disponibile in modalità ospiti", android.widget.Toast.LENGTH_SHORT).show(); return; }
+        if (Privacy.needsPin(s) && !Privacy.unlocked() && !(s instanceof PinScreen)) { s = new PinScreen(this, s); }
         Screen cur = stack.peek();
         if (cur != null) cur.onHide();
         stack.push(s);
@@ -95,6 +98,20 @@ public class MainActivity extends Activity {
         Screen top = stack.pop();
         top.onHide();
         show(stack.peek());
+    }
+
+    /** Rifà la Home da zero (es. quando entra o esce la modalità ospiti). */
+    public void rebuildHome() {
+        while (stack.size() > 0) stack.pop().onHide();
+        home = new HomeScreen(this);
+        stack.push(home);
+        show(home);
+    }
+
+    /** Dopo il PIN giusto: tolgo la schermata del PIN e apro la pagina chiesta. */
+    public void replaceTop(Screen s) {
+        if (stack.size() > 1) stack.pop().onHide();
+        open(s);
     }
 
     public void goHome() {

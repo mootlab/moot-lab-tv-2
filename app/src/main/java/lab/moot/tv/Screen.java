@@ -30,8 +30,12 @@ public abstract class Screen {
     public void onHide() { }
 
     /** Chiamato ogni 30 secondi mentre la pagina è visibile. */
+    private static long guestPollAt;
+
     public void tick() {
         if (headerClock != null) headerClock.setText(clock());
+        // 👥 la modalità ospiti può arrivare da Telegram: la controllo ogni minuto, qualunque pagina sia aperta
+        if (System.currentTimeMillis() - guestPollAt > 55_000) { guestPollAt = System.currentTimeMillis(); Privacy.poll(a); }
     }
 
     /** Ricarica dati (rispettando la cache). */

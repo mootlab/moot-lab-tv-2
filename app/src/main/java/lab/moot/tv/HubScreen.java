@@ -29,11 +29,14 @@ public class HubScreen extends Screen {
         grid.setPadding(0, dp(6), 0, dp(6));
         sv.addView(grid);
         main.addView(sv, Ui.weightV(1));
-        int cols = hub.tiles.size() <= 4 ? 2 : hub.tiles.size() <= 6 ? 3 : 4;
+        // 👥 modalità ospiti: niente riquadri personali
+        java.util.List<Hubs.Tile> tiles = new java.util.ArrayList<>();
+        for (Hubs.Tile t : hub.tiles) if (!Privacy.hiddenTile(a, t)) tiles.add(t);
+        int cols = tiles.size() <= 4 ? 2 : tiles.size() <= 6 ? 3 : 4;
         LinearLayout row = null;
-        for (int i = 0; i < hub.tiles.size(); i++) {
+        for (int i = 0; i < tiles.size(); i++) {
             if (i % cols == 0) { row = Ui.row(a); grid.addView(row); grid.addView(Ui.space(a, 1, 12)); }
-            Hubs.Tile t = hub.tiles.get(i);
+            Hubs.Tile t = tiles.get(i);
             LinearLayout c = Ui.col(a);
             c.setGravity(Gravity.CENTER_VERTICAL);
             c.setPadding(dp(18), dp(16), dp(18), dp(16));
@@ -50,7 +53,7 @@ public class HubScreen extends Screen {
             row.addView(c, lp);
         }
         // riempio l'ultima riga così i riquadri hanno tutti la stessa larghezza
-        int rest = hub.tiles.size() % cols;
+        int rest = tiles.size() % cols;
         if (rest != 0) for (int i = rest; i < cols; i++) row.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1));
         return root;
     }

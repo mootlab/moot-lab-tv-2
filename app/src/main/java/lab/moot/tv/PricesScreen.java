@@ -35,7 +35,7 @@ public class PricesScreen extends Screen {
         bar.addView(b);
         bar.addView(Ui.space(a, 8, 1));
         bar.addView(Ui.chip(a, "📈 Diesel in grande", v -> a.open(new FuelScreen(a, "diesel"))));
-        if (!Config.GENITORI) {
+        if (!Config.GENITORI && !Privacy.guest()) {
             bar.addView(Ui.space(a, 8, 1));
             bar.addView(Ui.chip(a, "🔌 Auto elettrica: conviene?", v -> a.open(new EvScreen(a))));
             bar.addView(Ui.space(a, 8, 1));

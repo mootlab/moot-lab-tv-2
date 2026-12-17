@@ -38,8 +38,8 @@ public class CityScreen extends Screen {
     private View first;
     private JSONObject data;
 
-    public CityScreen(MainActivity a) { this(a, Config.GENITORI ? "smog" : "work"); }
-    public CityScreen(MainActivity a, String section) { super(a); this.start = section; this.section = section; }
+    public CityScreen(MainActivity a) { this(a, Config.GENITORI || Privacy.guest() ? "smog" : "work"); }
+    public CityScreen(MainActivity a, String section) { super(a); String sct = Privacy.guest() && ("work".equals(section) || "pvbus".equals(section) || "tram".equals(section)) ? "smog" : section; this.start = sct; this.section = sct; }
 
     @Override
     protected View build() {
@@ -65,7 +65,7 @@ public class CityScreen extends Screen {
         cols.addView(side, new LinearLayout.LayoutParams(dp(210), ViewGroup.LayoutParams.WRAP_CONTENT));
         main.addView(cols, Ui.weightV(1));
         for (String[] sct : SECTIONS) {
-            if (Config.GENITORI && (sct[0].equals("work") || sct[0].equals("pvbus") || sct[0].equals("tram"))) continue;
+            if ((Config.GENITORI || Privacy.guest()) && (sct[0].equals("work") || sct[0].equals("pvbus") || sct[0].equals("tram"))) continue;
             TextView t = Ui.bold(a, sct[1], 14, Ui.TEXT);
             t.setPadding(dp(14), dp(10), dp(14), dp(10));
             Ui.focusable(t, 12, Ui.SURFACE);
@@ -471,7 +471,7 @@ public class CityScreen extends Screen {
         k.addView(Ui.lines(Ui.text(a, "4 linee, circa 23 km e 39 filobus elettrici (AMT3). Prove sotto la rete a novembre 2026, collaudo ministeriale a dicembre: l'entrata in servizio è attesa a inizio 2027, se non ci sono intoppi. Fermate e orari definitivi li pubblicherà AMT3: qui ci sono le frequenze del progetto del Comune.", 12, Ui.MUTED), 5));
         add(k);
         String[][] LINES = {
-                {"1A", "San Michele ↔ Stazione Porta Nuova", "ogni 6 min", "Asse ovest-est: da San Michele Extra (parcheggio scambiatore) lungo corso Venezia e Porta Vescovo verso il centro e la stazione. È quella più vicina a casa."},
+                {"1A", "San Michele ↔ Stazione Porta Nuova", "ogni 6 min", "Asse ovest-est: da San Michele (parcheggio scambiatore) per viale Monte Bianco, via Marmolada, via Caperle, via Fedeli, via Cernisone, via Corsini (Sporting) e via Mondadori, poi Porta Vescovo, centro e stazione. È quella più vicina a casa."},
                 {"1B", "Rondò della Corte ↔ Stadio", "ogni 8 min", "Asse ovest-est: da Borgo Venezia allo stadio Bentegodi passando per il centro."},
                 {"2A", "Borgo Roma ↔ Ca' di Cozzi", "ogni 10 min", "Asse nord-sud: dal Policlinico di Borgo Roma, per la stazione, fino a Ca' di Cozzi passando da Borgo Trento (via Mameli)."},
                 {"2B", "Borgo Trento ↔ Verona Sud", "ogni 10 min", "Asse nord-sud: dall'ospedale di Borgo Trento per viale del Lavoro e viale delle Nazioni fino a Verona Sud."}};
@@ -492,10 +492,11 @@ public class CityScreen extends Screen {
         JSONObject c = data.optJSONObject("commute");
         JSONObject tr = c != null ? c.optJSONObject("tram") : null;
         if (tr != null) {
-            content.addView(SportViews.section(a, "🏥 Per andare al lavoro, quando partirà (stima)"));
+            content.addView(SportViews.section(a, "🏥 Con la filovia all'ospedale di Borgo Trento (stima) · OK per il percorso in grande"));
             int target = mins(c.optString("start", "08:00")) - c.optInt("arriveBefore", 10);
             LinearLayout w = card(Ui.SURFACE);
             w.addView(Ui.bold(a, "Esci verso le " + hm(target - total(tr.optJSONArray("steps"))) + " · ~" + total(tr.optJSONArray("steps")) + " min porta a porta", 15, Ui.ACCENT));
+            w.addView(Ui.lines(Ui.text(a, tr.optString("note"), 12, Ui.MUTED), 5));
             w.addView(stepsView(tr.optJSONArray("steps")));
             w.addView(Ui.text(a, "Il punto del cambio tra 1A e 2A lo confermo quando escono le fermate ufficiali.", 11, Ui.FAINT));
             final JSONArray steps = tr.optJSONArray("steps");

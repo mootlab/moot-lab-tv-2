@@ -55,7 +55,7 @@ public class FuelScreen extends Screen {
             tabs.addView(c);
             tabs.addView(Ui.space(a, 8, 1));
         }
-        if (!Config.GENITORI) tabs.addView(Ui.chip(a, "🔌 Auto elettrica: conviene?", v -> a.open(new EvScreen(a))));
+        if (!Config.GENITORI && !Privacy.guest()) tabs.addView(Ui.chip(a, "🔌 Auto elettrica: conviene?", v -> a.open(new EvScreen(a))));
     }
 
     @Override public View firstFocus() { return first; }

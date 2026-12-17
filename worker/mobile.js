@@ -1,7 +1,7 @@
 // MOOT News per iPhone (stile Column): pagina dell'app, lettore pulito degli articoli,
 // notifiche push dell'app (Web Push con chiavi VAPID) e avvisi/comandi del bot Telegram.
 import APP_HTML from "./app.html";
-import { botCommand, botCallback, botMedia, BOT_COMMANDS, BOT_COMMANDS_VER, BOT_HOOK_VER, BOT_MENU, KEYS } from "./bot.js";
+import { botCommand, botCallback, botMedia, BOT_COMMANDS, BOT_COMMANDS_VER, BOT_HOOK_VER, BOT_MENU, KEYS, KEYBOARD } from "./bot.js";
 
 const ORIGIN = "https://mootlab-tv.mootlab.workers.dev";
 const UA = { "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", "accept-language": "it-IT,it;q=0.9", accept: "text/html,application/xhtml+xml,*/*" };
@@ -241,6 +241,14 @@ async function queueNight(env, chat, text) {
   const k = "tg_night:" + chat, q = (await env.KV.get(k, "json")) || [];
   q.push(String(text).slice(0, 1200));
   await env.KV.put(k, JSON.stringify(q.slice(-12)), { expirationTtl: 36 * 3600 });
+}
+/** Tastiera fissa del bot nuova (es. il tasto 👥 Ospiti): la rimando una volta a Cri quando cambia. */
+export async function tgKeyboardRefresh(env) {
+  const V = "2";
+  if ((await env.KV.get("tg_kb_ver")) === V) return;
+  if (quietNow()) return;
+  await env.KV.put("tg_kb_ver", V);
+  await tg(env, "👥 <b>Nuovo tasto: Ospiti</b>\nQuando arriva qualcuno a casa toccalo: la TV nasconde le vostre cose personali. Per tornare normale usa il bottone che ti mando.", false, undefined, KEYBOARD);
 }
 export async function tgSend(env, text) { if (quietNow()) return queueNight(env, await tgChat(env), text); return tg(env, text); }
 /** Messaggio a Giulia (se ha collegato il bot), con la stessa fascia oraria. */

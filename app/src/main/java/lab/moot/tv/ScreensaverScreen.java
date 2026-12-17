@@ -26,7 +26,7 @@ public class ScreensaverScreen extends Screen {
 
     /** Spento finché non lo accendiamo noi dalle Impostazioni. */
     static int minutes() { try { return Integer.parseInt(Prefs.str("saverMin", "0")); } catch (Exception e) { return 0; } }
-    static String bg() { return Prefs.str("saverBg", "home"); }
+    static String bg() { String b = Prefs.str("saverBg", "home"); return Privacy.guest() && "album".equals(b) ? "home" : b; } // 👥 niente foto di famiglia agli ospiti
 
     private FrameLayout root;
     private LinearLayout box;
@@ -140,7 +140,7 @@ public class ScreensaverScreen extends Screen {
         weather.setVisibility(Prefs.bool("saverWeather", true) && !night ? View.VISIBLE : View.GONE);
         air.setVisibility(Prefs.bool("saverAir", true) && !night && air.length() > 0 ? View.VISIBLE : View.GONE);
         alert.setVisibility(Prefs.bool("saverWeather", true) && alert.length() > 0 ? View.VISIBLE : View.GONE);
-        agenda.setVisibility(Prefs.bool("saverAgenda", true) && !night ? View.VISIBLE : View.GONE);
+        agenda.setVisibility(Prefs.bool("saverAgenda", true) && !night && !Privacy.guest() ? View.VISIBLE : View.GONE); // agenda di casa: mai agli ospiti
         // il blocco cambia angolo ogni minuto (niente segni sullo schermo)
         int[] g = {Gravity.BOTTOM | Gravity.START, Gravity.TOP | Gravity.END, Gravity.BOTTOM | Gravity.END, Gravity.TOP | Gravity.START, Gravity.CENTER};
         pos = (c.get(Calendar.MINUTE) / 2) % g.length;

@@ -1405,6 +1405,9 @@ document.addEventListener("click", async (e) => {
     if (d.gdel) { if (!confirm("Togliere la gara?")) return; await api("/pc/api/gare", { del: d.gdel }); bust("gare"); render(true); return; }
     if (t.id === "gAdd") { if (!$("gN").value.trim() || !$("gD").value) return alert("Servono almeno nome e data"); await api("/pc/api/gare", { name: $("gN").value, circuit: $("gC").value, date: $("gD").value, time: $("gT").value, km: $("gK").value.replace(",", "."), dplus: $("gP").value, city: $("gL").value, trail: $("gTr").checked, insurance: $("gI").checked, registered: $("gR").checked }); bust("gare"); render(true); return; }
     if (d.fk) { e.preventDefault(); fuelKind = d.fk; render(true); return; }
+    if (t.closest && t.closest("[data-gueston]")) { e.preventDefault(); const r = await api("/pc/api/guest", { on: true }); GUEST = { on: r.on }; navHtml(); render(); toast(r.msg); return; }
+    if (t.closest && t.closest("[data-guestoff]")) { e.preventDefault(); forcePin = true; render(); return; }
+    if (d.pin) { const pin = ($("pinIn") || {}).value || ""; if (d.pin === "guest") { const r = await api("/pc/api/guest", { on: false, pin }); toast(r.msg); if (r.ok) { GUEST = { on: false }; forcePin = false; pinUntil = Date.now() + 600000; navHtml(); render(); } } else { const r = await api("/pc/api/pin", { pin }); toast(r.msg); if (r.ok) { pinUntil = Date.now() + 600000; render(); } } return; }
     if (d.sal) { salTab = d.sal; render(true); return; }
     if (d.salsave) { const b = {}; for (const k of ["tab", "tabNew", "premio", "extraYear", "addCom", "calib"]) { const el = $("sl_" + k); if (el) b[k] = el.value; } const r = await api("/pc/api/stipendio", b); toast((r.ok ? "✅ " : "⚠️ ") + r.msg); bust("stipendio"); render(true); return; }
     if (d.fusave) { const v = (k) => ($("fu_" + k) || {}).value || ""; const r = await api("/pc/api/fuel", { d: v("d"), car: v("c"), eur: v("e"), ppl: v("p"), l: v("l"), km: v("k"), full: $("fu_f").checked }); toast((r.ok ? "✅ " : "⚠️ ") + r.msg); if (r.ok) { bust("fuel"); render(true); } return; }
@@ -1529,14 +1532,27 @@ function tick() {
 let page = "dash", busy = false;
 const REFRESH = { sito: 30, treni: 30, hellas: 30, giochi: 0 };
 function navHtml() {
-  $("nav").innerHTML = PAGES.map((p) => (p.head ? `<div class="nh">${E(p.head)}</div>` : `<a href="#/${p.id}" class="${p.id === page ? "on" : ""}"><span>${p.ic}</span><span>${E(p.nm)}</span></a>`)).join("") + `<div class="foot">Stessi dati della TV, sempre sincronizzati.<br><span id="upd"></span></div>`;
+  const hid = (p) => GUEST.on && GUESTHIDE.has(p.id);
+  const vis = PAGES.filter((p, i) => { if (!p.head) return !hid(p); for (let j = i + 1; j < PAGES.length && !PAGES[j].head; j++) if (!hid(PAGES[j])) return true; return false; });
+  $("nav").innerHTML = (GUEST.on ? `<a href="#" data-guestoff="1" style="background:#5b2c2c"><span>👥</span><span>Ospiti attiva · togli</span></a>` : `<a href="#" data-gueston="1"><span>👥</span><span>Modalità ospiti</span></a>`) + vis.map((p) => (p.head ? `<div class="nh">${E(p.head)}</div>` : `<a href="#/${p.id}" class="${p.id === page ? "on" : ""}"><span>${p.ic}</span><span>${E(p.nm)}</span></a>`)).join("") + `<div class="foot">Stessi dati della TV, sempre sincronizzati.<br><span id="upd"></span></div>`;
   const on = $("nav").querySelector("a.on"); if (on && innerWidth <= 820) on.scrollIntoView({ inline: "center", block: "nearest" });
 }
+// 🔒 PIN per le pagine private (10 minuti) e 👥 modalità ospiti (le pagine personali spariscono)
+const PRIV = new Set(["carriera", "lavoro", "busta", "casanuova", "bollette", "salute", "giulia", "documenti", "backup"]);
+const GUESTHIDE = new Set([...PRIV, "scadenze", "garage", "casa", "scuola", "studio", "piano", "gare", "corsa", "mappa", "utmb", "bici", "allenameteo", "cantina", "viaggi", "sito", "social", "cyber", "stato", "smart"]);
+let pinUntil = 0, GUEST = { on: false }, forcePin = false;
+async function guestRefresh() { try { const g = await api("/pc/api/guest"); if (!!g.on !== !!GUEST.on) { GUEST = g; navHtml(); render(); } else GUEST = g; } catch (e) { /* offline */ } }
+if (typeof window !== "undefined") { setInterval(guestRefresh, 60000); setTimeout(guestRefresh, 500); }
+function pinBox(why) {
+  return card(GUEST.on ? "👥 Modalità ospiti attiva" : "🔒 Pagina privata", `<p style="font-size:16px">${why}</p><div class="form"><input id="pinIn" type="password" inputmode="numeric" maxlength="4" placeholder="PIN" style="width:120px;font-size:22px;letter-spacing:6px"><button class="pri" data-pin="${GUEST.on ? "guest" : "page"}">${GUEST.on ? "✅ Togli modalità ospiti" : "🔓 Sblocca 10 minuti"}</button></div>`, { cls: "full" });
+}
+
 async function render(keepScroll) {
   if (busy) return; busy = true;
   const y = scrollY, pg = page;
   try {
-    const html = await (R[pg] || R.dash)();
+    const gate = forcePin ? pinBox("Metti il PIN per togliere la modalità ospiti.") : GUEST.on && GUESTHIDE.has(pg) ? pinBox("Questa pagina è nascosta finché c'è la modalità ospiti. Metti il PIN per toglierla.") : !GUEST.on && PRIV.has(pg) && Date.now() > pinUntil ? pinBox("Metti il PIN per vedere le cose private (resta sbloccato 10 minuti).") : "";
+    const html = gate || await (R[pg] || R.dash)();
     if (pg === page) {
       $("main").innerHTML = html;
       // ＋ Aggiungi sempre a portata: se la pagina ha un riquadro di inserimento, compare un pulsante fisso in basso a destra
