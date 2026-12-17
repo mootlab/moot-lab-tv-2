@@ -182,8 +182,9 @@ public class HomeScreen extends Screen {
         hRow.addView(Ui.space(a, 6, 1));
         hRow.addView(hellasAway); // lo stemma degli avversari subito dopo il nome, non in fondo a destra
         hRow.addView(Ui.space(a, 1, 1), Ui.weightW(1));
-        hellas.addView(hRow);
-        hellasSub = Ui.lines(Ui.text(a, "Classifica e prossime partite", 12, Ui.MUTED), 2);
+        // riga del titolo ad altezza fissa: gli stemmi non possono allargarla e spingere fuori la riga sotto (ora, stadio, classifica)
+        hellas.addView(hRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(26)));
+        hellasSub = Ui.lines(Ui.text(a, "Classifica e prossime partite", 12, 0xFFD6DEE8), 2);
         hellasSub.setPadding(0, dp(4), 0, 0);
         hellas.addView(hellasSub);
         hellas.setOnClickListener(v -> {
