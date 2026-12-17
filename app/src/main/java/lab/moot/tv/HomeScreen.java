@@ -183,14 +183,14 @@ public class HomeScreen extends Screen {
         hRow.addView(hellasAway); // lo stemma degli avversari subito dopo il nome, non in fondo a destra
         hRow.addView(Ui.space(a, 1, 1), Ui.weightW(1));
         hellas.addView(hRow);
-        hellasSub = Ui.oneLine(Ui.text(a, "Classifica e prossime partite", 12, Ui.MUTED));
+        hellasSub = Ui.lines(Ui.text(a, "Classifica e prossime partite", 12, Ui.MUTED), 2);
         hellasSub.setPadding(0, dp(4), 0, 0);
         hellas.addView(hellasSub);
         hellas.setOnClickListener(v -> {
             HellasData.Data d = HellasData.cached();
             if (d != null && d.live != null) a.open(new MatchScreen(a, d.live)); else a.open(new HellasScreen(a));
         });
-        info.addView(hellas, new LinearLayout.LayoutParams(dp(280), dp(74)));
+        info.addView(hellas, new LinearLayout.LayoutParams(dp(300), dp(84)));
         info.addView(Ui.space(a, 12, 1));
 
         LinearLayout site = infoCard();
@@ -205,7 +205,7 @@ public class HomeScreen extends Screen {
         siteSub.setPadding(0, dp(4), 0, 0);
         site.addView(siteSub);
         site.setOnClickListener(v -> a.open(new SiteScreen(a)));
-        info.addView(site, new LinearLayout.LayoutParams(dp(260), dp(74)));
+        info.addView(site, new LinearLayout.LayoutParams(dp(260), dp(84)));
         info.addView(Ui.space(a, 12, 1));
 
         LinearLayout crypto = infoCard();
@@ -218,7 +218,7 @@ public class HomeScreen extends Screen {
         fuelLine.setPadding(0, dp(2), 0, 0);
         crypto.addView(fuelLine);
         crypto.setOnClickListener(v -> a.open(new PricesScreen(a)));
-        info.addView(crypto, new LinearLayout.LayoutParams(dp(260), dp(74)));
+        info.addView(crypto, new LinearLayout.LayoutParams(dp(260), dp(84)));
         main.addView(info, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         main.addView(Ui.space(a, 1, 12));
@@ -573,24 +573,38 @@ public class HomeScreen extends Screen {
     private void loadHellas() {
         HellasData.load(d -> {
             if (d == null) return;
+            String pos = d.me != null ? d.me.rank + "° in " + d.league.name : "";
+            Espn.Match recent = !d.last.isEmpty() && System.currentTimeMillis() - d.last.get(0).time < 6 * 3600_000L ? d.last.get(0) : null;
+            String sub;
             if (d.live != null) {
+                // 🔴 in corso: risultato live nel titolo, minuto e stadio sotto
                 Espn.Match m = d.live;
-                hellasTitle.setText("LIVE  " + m.home.shortName + " " + m.home.score + "-" + m.away.score + " " + m.away.shortName);
+                hellasTitle.setText(m.home.shortName + " " + m.home.score + "-" + m.away.score + " " + m.away.shortName);
                 hellasTitle.setTextColor(Ui.RED);
-                hellasSub.setText(m.detail);
+                sub = "🔴 LIVE · " + m.detail + (m.venue.isEmpty() ? "" : " · " + m.venue);
                 Img.load(hellasHome, m.home.logo, 64);
                 Img.load(hellasAway, m.away.logo, 64);
+            } else if (recent != null) {
+                // finita da poco: resta il risultato per qualche ora
+                hellasTitle.setTextColor(Ui.TEXT);
+                hellasTitle.setText(recent.home.shortName + " " + recent.home.score + "-" + recent.away.score + " " + recent.away.shortName);
+                sub = "Finita" + (recent.venue.isEmpty() ? "" : " · " + recent.venue) + (pos.isEmpty() ? "" : " · " + pos);
+                Img.load(hellasHome, recent.home.logo, 64);
+                Img.load(hellasAway, recent.away.logo, 64);
             } else if (!d.next.isEmpty()) {
+                // prossima: giorno e ora, stadio, posizione in classifica
                 Espn.Match m = d.next.get(0);
                 hellasTitle.setTextColor(Ui.TEXT);
                 hellasTitle.setText(m.home.shortName + " – " + m.away.shortName);
-                String pos = d.me != null ? d.me.rank + "° in " + d.league.name + " · " : "";
-                hellasSub.setText(pos + Espn.when(m.time));
+                String when = Espn.when(m.time);
+                sub = (when.isEmpty() ? "" : when) + (m.venue.isEmpty() ? "" : (when.isEmpty() ? "" : " · ") + m.venue) + (pos.isEmpty() ? "" : " · " + pos);
                 Img.load(hellasHome, m.home.logo, 64);
                 Img.load(hellasAway, m.away.logo, 64);
-            } else if (d.me != null) {
-                hellasSub.setText(d.me.rank + "° in " + d.league.name + " · " + d.me.points + " punti");
+            } else {
+                sub = d.me != null ? pos + " · " + d.me.points + " punti" : "";
             }
+            hellasSub.setText(sub.trim().isEmpty() ? "Classifica e prossime partite" : sub);
+            hellasSub.setVisibility(View.VISIBLE);
         });
     }
 
