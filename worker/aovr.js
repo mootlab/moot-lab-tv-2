@@ -9,9 +9,9 @@ const BASE = "https://docs.aovr.veneto.it/";
 
 const RULES = [
   // livello 1: ci riguarda direttamente (profilo di Cri: OTS magazziniere, area degli operatori, ruolo tecnico)
-  { tag: "🪪 Il mio profilo (OTS)", lv: 1, w: 8, re: /operator[ei] tecnic[oi] specializzat|\bo\.?t\.?s\.?\b|area degli operatori|magazzinier|scorriment[oi].{0,80}(graduatori|operator|magazzin)|magazzino farmac/i },
+  { tag: "🪪 Il mio profilo (OTS)", lv: 1, w: 8, re: /operator[ei] tecnic[oi] specializzat|\bo\.?t\.?s\.?\b|area degli operatori|magazzinier|scorriment[oi].{0,80}(operator[ei] tecnic|magazzinier|\bo\.?t\.?s\.?\b)|magazzino farmac/i },
   { tag: "🔀 Mobilità e progressioni", lv: 1, w: 6, re: /progression[ei].{0,80}(area|operator|assistent)|passaggi[oi]? .{0,40}area degli assistenti|differenziali? economic.{0,60}operator|mobilit[aà] (intern|interaziendal|compartimental|volontari)/i },
-  { tag: "📦 Magazzino e logistica", lv: 1, w: 6, re: /magazzin|logistic|economato|movimentazione merci|scaffal|carrell|automazione (del )?magazzin|trasporti? interni|stoccaggio|deposito farmac|farmacia ospedaliera.*(distribu|logist)|gestionale (di )?magazzin|software .*(magazzin|logistic|scort)|scorte|tracciabilit/i },
+  { tag: "📦 Magazzino e logistica", lv: 1, w: 6, re: /magazzin|logistica (di|del|interna|ospedaliera|sanitaria|dei)|servizio di logistica|economato|movimentazione merci|scaffal|automazione (del )?magazzin|stoccaggio|deposito (centrale|farmac)|gestionale (di )?magazzin|software .*(magazzin|logistic)/i },
   { tag: "👷 Operatori tecnici", lv: 1, w: 6, re: /operator[ei] tecnic[oi](?! .*socio)|magazzinier|autist[ai]|collaborator[ei] tecnic|ruolo tecnico|personale tecnico/i },
   // livello 2: utile da dipendente
   { tag: "💶 Contratto e soldi", lv: 2, w: 4, re: /ccnl|contratt[oi] (collettivo|integrativ)|contrattazione integrativa|comparto sanit|fondi? contrattual|produttivit|premial|premi(o)? |differenziali? economic|fasc[ei] (retributiv|economic)|arretrat|indennit[aà] (di|del) comparto|aumenti? (retributiv|salarial)|sindacal|rsu\b|sciopero/i },
@@ -21,6 +21,11 @@ const RULES = [
   { tag: "📈 Concorsi tecnici", lv: 2, w: 3, re: /(concors|avviso|mobilit[aà]|graduatori|assunzion|stabilizzazion|progressione).{0,80}(tecnic|operator[ei] tecnic|magazzin|amministrativ|comparto)/i },
   { tag: "🏥 Borgo Trento", lv: 3, w: 1, re: /borgo trento|ospedale civile maggiore|polo chirurgico confortini|piazzale stefani/i },
 ];
+// acquisti di beni e servizi sanitari (gare, forniture, noleggi): non sono lavoro di magazzino, a meno che parlino proprio di magazzino/logistica
+const PROCURE = /fornitur|procedura (aperta|negoziata)|gara (centralizzata|regionale)|aggiudicazion|accordo quadro|noleggio|appalto|presa d.atto .*gara|affidamento del servizio/i;
+const WH = /magazzin|logistica (di|del|interna|ospedaliera|sanitaria|dei)|servizio di logistica|economato|stoccaggio|movimentazione merci|automazione/i;
+// atti che parlano di medici, dirigenti, ricerca: mai per il profilo OTS
+const DOCS = /dirigent[ei]|medic[oi]|incarico professionale|alta specializzazione|struttura (complessa|semplice)|direttore (della |di )?u\.?o\.?[cs]|comitato etico|sperimentazion|studio clinico|ricerca|universit|specializzand|borsa di studio|professore|docen/i;
 // cose che non ci riguardano: pensionamenti singoli, OSS, infermieri, medici
 const SKIP = /collocamento a riposo|quiescenza|pensionament|cessazion[ei] dal servizio|dimissioni volontarie|risoluzione del rapporto|o\.?s\.?s\.?\b|operator[ei] socio[- ]sanitari|infermier|dirigent[ei] medic|medico|specializzand|ostetric|tecnic[oi] (di radiologia|sanitari|della prevenzione|di laboratorio)|fisioterapist|universit[aà] .*professor/i;
 
@@ -42,10 +47,17 @@ export function parseAlbo(xml) {
     const tags = [];
     let lv = 9;
     for (const r of RULES) if (r.re.test(text)) { score += r.w; tags.push(r.tag); lv = Math.min(lv, r.lv); }
-    if (/provveditorato|logistica|economato|acquisti/i.test(it.office) && /magazzin|logistic|deposit|scaffal|carrell|scort/i.test(it.title)) { score += 2; lv = Math.min(lv, 1); }
+    if (/provveditorato|logistica|economato|acquisti/i.test(it.office) && /magazzin|scaffal|stoccaggio/i.test(it.title)) { score += 2; lv = Math.min(lv, 1); }
+    // il mio profilo per davvero: parole esplicite sul profilo OTS / magazziniere / area operatori
+    const strong = /operator[ei] tecnic[oi] specializzat|\bo\.?t\.?s\.?\b|magazzinier|area degli operatori/i.test(it.title);
+    // gare e forniture senza parole di magazzino: fuori; atti su medici, dirigenti e ricerca: fuori (se non nominano il mio profilo)
+    if (PROCURE.test(it.title) && !WH.test(it.title) && !strong) score = 0;
+    if (DOCS.test(it.title) && !strong) score = 0;
+    // OSS e ruolo socio-sanitario: stessa area degli operatori ma non è il mio profilo (tecnico)
+    if (/socio ?-?sanitar|\bo\.?s\.?s\.?\b/i.test(it.title) && !/tecnic|magazzin/i.test(it.title)) score = 0;
     // escludo le cose chiaramente mediche (professori, convenzioni con altri enti) se non toccano il personale tecnico
     if (/inserimento in attivit[aà] assistenziale|convenzion[ei] .*(universit|irccs|ulss)/i.test(it.title) && lv > 1) score = 0;
-    if (SKIP.test(it.title) && lv > 1) score = 0;
+    if (SKIP.test(it.title) && !strong) score = 0;
     if (lv === 3 && score < 4) score = 0; // solo "Borgo Trento" non basta
     it.score = score;
     it.lv = score ? lv : 9;
@@ -92,7 +104,8 @@ export async function alboTick(env, send) {
   const d = await alboApi(env, true);
   const seen = new Set((await env.KV.get("aovr_seen", "json")) || []);
   const first = seen.size === 0;
-  const fresh = d.items.filter((x) => !seen.has(x.id));
+  // su Telegram solo quello che riguarda davvero il mio profilo, il magazzino o il contratto/welfare del comparto
+  const fresh = d.items.filter((x) => !seen.has(x.id) && (x.lv === 1 || x.tags.some((t) => /Contratto|Welfare/.test(t))));
   for (const x of d.items) seen.add(x.id);
   await env.KV.put("aovr_seen", JSON.stringify([...seen].slice(-800)));
   if (first || !fresh.length) return;
