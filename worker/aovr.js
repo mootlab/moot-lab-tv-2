@@ -14,8 +14,9 @@ const RULES = [
   { tag: "📦 Magazzino e logistica", lv: 1, w: 6, re: /magazzin|logistica (di|del|interna|ospedaliera|sanitaria|dei)|servizio di logistica|economato|movimentazione merci|scaffal|automazione (del )?magazzin|stoccaggio|deposito (centrale|farmac)|gestionale (di )?magazzin|software .*(magazzin|logistic)/i },
   { tag: "👷 Operatori tecnici", lv: 1, w: 6, re: /operator[ei] tecnic[oi](?! .*socio)|magazzinier|autist[ai]|collaborator[ei] tecnic|ruolo tecnico|personale tecnico/i },
   // livello 2: utile da dipendente
-  { tag: "💶 Contratto e soldi", lv: 2, w: 4, re: /ccnl|contratt[oi] (collettivo|integrativ)|contrattazione integrativa|comparto sanit|fondi? contrattual|produttivit|premial|premi(o)? |differenziali? economic|fasc[ei] (retributiv|economic)|arretrat|indennit[aà] (di|del) comparto|aumenti? (retributiv|salarial)|sindacal|rsu\b|sciopero/i },
-  { tag: "🎁 Welfare e servizi", lv: 2, w: 4, re: /welfare|benefit|buoni pasto|mensa (aziendale|dipendenti|del personale)|servizio di ristorazione (per il|del) personale|asilo nido aziendale|parcheggi? (per il|del|dei) (personale|dipendenti)|convenzioni? per (il personale|i dipendenti)|fondo pensione|perseo|previdenza complementare|formazione (del|per il) personale/i },
+  // solo il NOSTRO contratto (comparto, personale dipendente): "CCNL dell'area sanità" è quello dei dirigenti medici → no
+  { tag: "💶 Contratto e soldi", lv: 2, w: 4, re: /ccnl (del |del personale del )?comparto|comparto sanit|contratt[oi] (collettivo|integrativ).{0,60}(comparto|personale|dipendent)|contrattazione integrativa|fondi? contrattual.{0,40}comparto|fondo .{0,40}(premialit|produttivit|condizioni di lavoro)|produttivit[aà] .{0,40}(personale|comparto|dipendent)|premi[oa]? .{0,40}(personale|dipendent|comparto)|differenziali? economic|arretrat.{0,40}(personale|comparto)|indennit[aà] .{0,40}(personale del comparto|dipendent)|aumenti? (retributiv|salarial)|\brsu\b|sciopero/i },
+  { tag: "🎁 Welfare e servizi", lv: 2, w: 4, re: /welfare|benefit|buoni pasto|mensa (aziendale|dipendenti|del personale)|servizio di ristorazione (per il|del) personale|asilo nido aziendale|parcheggi? (per il|del|dei|riservat\w* al) (personale|dipendenti)|convenzion\w* .{0,40}(per il personale|per i dipendenti|a favore de[il] (personale|dipendenti))|agevolazion\w* .{0,40}(dipendent|personale)|scont[oi] .{0,40}dipendent|fondo pensione|perseo|previdenza complementare|cral|circolo ricreativo/i },
   { tag: "🏗 Investimenti", lv: 2, w: 3, re: /pnrr|nuov[oa] (ospedale|padiglione|polo)|ristrutturazione|investiment|piano triennale (dei lavori|degli acquisti)|ammodernamento/i },
   { tag: "🎓 Formazione", lv: 2, w: 3, re: /formazione (del personale|obbligatori|aziendal)|piano (annuale )?(della )?formazione|corso (di|per) (aggiornamento|formazione)|sicurezza sul lavoro|d\.?lgs\.? 81|carrellist|patentino/i },
   { tag: "📈 Concorsi tecnici", lv: 2, w: 3, re: /(concors|avviso|mobilit[aà]|graduatori|assunzion|stabilizzazion|progressione).{0,80}(tecnic|operator[ei] tecnic|magazzin|amministrativ|comparto)/i },
@@ -27,7 +28,7 @@ const WH = /magazzin|logistica (di|del|interna|ospedaliera|sanitaria|dei)|serviz
 // atti che parlano di medici, dirigenti, ricerca: mai per il profilo OTS
 const DOCS = /dirigent[ei]|medic[oi]|incarico professionale|alta specializzazione|struttura (complessa|semplice)|direttore (della |di )?u\.?o\.?[cs]|comitato etico|sperimentazion|studio clinico|ricerca|universit|specializzand|borsa di studio|professore|docen/i;
 // cose che non ci riguardano: pensionamenti singoli, OSS, infermieri, medici
-const SKIP = /collocamento a riposo|quiescenza|pensionament|cessazion[ei] dal servizio|dimissioni volontarie|risoluzione del rapporto|o\.?s\.?s\.?\b|operator[ei] socio[- ]sanitari|infermier|dirigent[ei] medic|medico|specializzand|ostetric|tecnic[oi] (di radiologia|sanitari|della prevenzione|di laboratorio)|fisioterapist|universit[aà] .*professor/i;
+const SKIP = /libera professione|intramoenia|struttura sanitaria privata|resa di prestazioni sanitarie|area sanit[aà]\b|convenzion\w* .{0,60}prestazioni|collocamento a riposo|quiescenza|pensionament|cessazion[ei] dal servizio|dimissioni volontarie|risoluzione del rapporto|o\.?s\.?s\.?\b|operator[ei] socio[- ]sanitari|infermier|dirigent[ei] medic|medico|specializzand|ostetric|tecnic[oi] (di radiologia|sanitari|della prevenzione|di laboratorio)|fisioterapist|universit[aà] .*professor/i;
 
 function decode(s) {
   return String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
@@ -51,7 +52,7 @@ export function parseAlbo(xml) {
     // il mio profilo per davvero: parole esplicite sul profilo OTS / magazziniere / area operatori
     const strong = /operator[ei] tecnic[oi] specializzat|\bo\.?t\.?s\.?\b|magazzinier|area degli operatori/i.test(it.title);
     // gare e forniture senza parole di magazzino: fuori; atti su medici, dirigenti e ricerca: fuori (se non nominano il mio profilo)
-    if (PROCURE.test(it.title) && !WH.test(it.title) && !strong) score = 0;
+    if (PROCURE.test(it.title) && !WH.test(it.title) && !strong && !/mensa|ristorazione .{0,30}personale|buoni pasto|parcheggi .{0,30}(personale|dipendent)|asilo nido/i.test(it.title)) score = 0;
     if (DOCS.test(it.title) && !strong) score = 0;
     // OSS e ruolo socio-sanitario: stessa area degli operatori ma non è il mio profilo (tecnico)
     if (/socio ?-?sanitar|\bo\.?s\.?s\.?\b/i.test(it.title) && !/tecnic|magazzin/i.test(it.title)) score = 0;
