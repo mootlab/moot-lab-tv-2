@@ -148,7 +148,7 @@ export async function trainApi(env, opt = {}) {
   const feas = feasibility(G, H, today, cfg, goals[0]);
   const wx = await sessionWeather(week[0].kind).catch(() => null);
   return {
-    board, feas, wx,
+    board, feas, wx, coachNotes: await env.KV.get("coach_notes", "json").catch(() => null),
     at: G.at, day: today, cfg: { race: cfg.race, runs: cfg.runs, gym: cfg.gym, strengthFrom: cfg.strengthFrom },
     vdot: Math.round(V.vdot * 10) / 10, src: V.src, vo2: prof.vo2, vo2Hist: H.map((x) => [x.date, x.vo2]).filter((x) => x[1]),
     paces: Object.fromEntries(Object.entries(P).map(([k, v]) => [k, Array.isArray(v) ? v.map(fmtPace).join("–") : fmtPace(v)])),

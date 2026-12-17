@@ -88,7 +88,7 @@ public class AouiScreen extends Screen {
             tabs.addView(Ui.chip(a, (k.equals(kind) ? "● " : "") + k, v -> { kind = k; render(); }));
             tabs.addView(Ui.space(a, 8, 1));
         }
-        tabs.addView(Ui.chip(a, "🪪 Il mio lavoro", v -> job()));
+        tabs.addView(Ui.chip(a, "📇 Il mio lavoro", v -> job()));
         left.addView(tabs);
         job();
         JSONArray it = last != null ? last.optJSONArray("items") : null;
@@ -117,12 +117,12 @@ public class AouiScreen extends Screen {
         }
     }
 
-    /** 🪪 Il mio lavoro: profilo, conto alla rovescia, contratto (dati dal Worker, non nel codice). */
+    /** 📇 Il mio lavoro: profilo, conto alla rovescia, contratto (dati dal Worker, non nel codice). */
     private void job() {
         JSONObject j = last != null ? last.optJSONObject("job") : null;
         mid.removeAllViews();
         if (j == null) { mid.addView(Ui.text(a, "Scegli un atto a sinistra", 12, Ui.FAINT)); return; }
-        mid.addView(Ui.bold(a, "🪪 Il mio lavoro", 17, Ui.ACCENT));
+        mid.addView(Ui.bold(a, "📇 Il mio lavoro", 17, Ui.ACCENT));
         mid.addView(Ui.bold(a, j.optString("role"), 14, Ui.TEXT));
         mid.addView(Ui.text(a, j.optString("area") + " · " + j.optString("where"), 11, Ui.MUTED));
         int in = j.optInt("startIn");
@@ -135,30 +135,21 @@ public class AouiScreen extends Screen {
         mid.addView(Ui.lines(Ui.text(a, "📑 " + j.optString("ccnl"), 11, Ui.TEXT), 4));
         JSONArray f = j.optJSONArray("facts");
         for (int i = 0; f != null && i < f.length(); i++) mid.addView(Ui.lines(Ui.text(a, "• " + f.optString(i), 11, Ui.MUTED), 3));
-        // 🪪 la mia carriera: anni di lavoro e linea del tempo
-        LinearLayout car = Ui.col(a);
-        mid.addView(Ui.space(a, 1, 8));
-        mid.addView(car);
-        Backend.api("/api/career", 60 * 60_000, (o, s2) -> {
-            if (o == null || o.optJSONArray("periods") == null) return;
-            car.removeAllViews();
-            car.addView(Ui.bold(a, "🪪 La mia carriera: " + o.optString("totYearsTxt") + " di lavoro", 15, Ui.ACCENT));
-            car.addView(Ui.text(a, o.optInt("totWeeks") + " settimane di contributi", 11, Ui.MUTED));
-            JSONArray P = o.optJSONArray("periods");
-            for (int i = P.length() - 1; i >= 0; i--) {
-                JSONObject p = P.optJSONObject(i);
-                String span = p.optString("span");
-                car.addView(Ui.lines(Ui.text(a, p.optString("icon") + " " + p.optString("employer") + " · " + it(p.optString("from")) + " → " + (p.isNull("to") ? (p.optBoolean("started") ? "oggi" : "…") : it(p.optString("to"))) + (span.isEmpty() || "null".equals(span) ? "" : " · " + span), 12, p.optBoolean("current") ? Ui.TEXT : Ui.MUTED), 2));
-            }
-            JSONArray M = o.optJSONArray("miles");
-            if (M != null && M.length() > 0) car.addView(Ui.lines(Ui.text(a, "🏁 Prossimo traguardo: " + M.optJSONObject(0).optString("text") + " (" + it(M.optJSONObject(0).optString("date")) + ")", 11, Ui.MUTED), 2));
-        });
+        // tutto il riquadro è selezionabile: OK apre il contratto a tutto schermo, scritto grande
+        mid.addView(Ui.space(a, 1, 6));
+        mid.addView(Ui.bold(a, "OK per leggere tutto in grande ›", 12, Ui.ACCENT));
+        Ui.focusable(mid, 14, Ui.SURFACE);
+        mid.setFocusable(true);
+        final JSONObject jj = j;
+        mid.setOnClickListener(v -> a.open(new ContractScreen(a, jj)));
     }
 
     private static String it(String d) { return d.length() >= 10 ? d.substring(8, 10) + "/" + d.substring(5, 7) + "/" + d.substring(0, 4) : d; }
 
     private void show(JSONObject x) {
         mid.removeAllViews();
+        mid.setOnClickListener(null);
+        mid.setFocusable(false);
         mid.addView(Ui.bold(a, x.optString("kind") + " n. " + x.optString("n"), 15, Ui.TEXT));
         mid.addView(Ui.text(a, "del " + x.optString("date") + " · in pubblicazione dal " + x.optString("from") + " al " + x.optString("to"), 11, Ui.MUTED));
         mid.addView(Ui.text(a, x.optString("office"), 11, Ui.MUTED));

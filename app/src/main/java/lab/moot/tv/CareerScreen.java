@@ -1,0 +1,155 @@
+package lab.moot.tv;
+
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** 📜 Storico lavoro e pensione: anni lavorati, contributi anno per anno, stima indicativa della pensione. Cri e Giulia. */
+public class CareerScreen extends Screen {
+
+    private static final int COL = 0xFF4FD1C5;
+    private LinearLayout body;
+    private String who = "cri";
+    private View first;
+
+    public CareerScreen(MainActivity a) { super(a); }
+
+    @Override
+    protected View build() {
+        FrameLayout root = Ui.safeRoot(a);
+        root.setBackgroundColor(Ui.BG);
+        LinearLayout main = Ui.col(a);
+        root.addView(main);
+        main.addView(header("📜 Storico lavoro e pensione", "Anni lavorati, contributi anno per anno e quando si potrebbe andare in pensione (stima)", COL));
+        ScrollView sc = new ScrollView(a);
+        sc.setFillViewport(true);
+        body = Ui.col(a);
+        sc.addView(body);
+        main.addView(sc, Ui.weightV(1));
+        body.addView(empty("Carico lo storico…"));
+        return root;
+    }
+
+    @Override public View firstFocus() { return first; }
+
+    @Override
+    public void refresh() { load(); }
+
+    private void load() {
+        Backend.api("/api/career?who=" + who, 30 * 60_000, (o, s) -> { setUpdated(s, o != null); paint(o); });
+    }
+
+    private static String it(String d) { return d != null && d.length() >= 10 ? d.substring(8, 10) + "/" + d.substring(5, 7) + "/" + d.substring(0, 4) : ""; }
+
+    private LinearLayout kpi(String label, String value, String sub, int col) {
+        LinearLayout c = Ui.panel(a);
+        c.addView(Ui.text(a, label, 12, Ui.MUTED));
+        c.addView(Ui.bold(a, value, 24, col));
+        if (sub != null && !sub.isEmpty()) c.addView(Ui.lines(Ui.text(a, sub, 12, Ui.MUTED), 3));
+        return c;
+    }
+
+    private void paint(JSONObject o) {
+        body.removeAllViews();
+        LinearLayout tabs = Ui.row(a);
+        View tc = Ui.chip(a, ("cri".equals(who) ? "● " : "") + "👨 Cri", v -> { who = "cri"; load(); });
+        View tg = Ui.chip(a, ("giulia".equals(who) ? "● " : "") + "👩 Giulia", v -> { who = "giulia"; load(); });
+        tabs.addView(tc);
+        tabs.addView(Ui.space(a, 8, 1));
+        tabs.addView(tg);
+        body.addView(tabs);
+        body.addView(Ui.space(a, 1, 10));
+        first = "cri".equals(who) ? tc : tg;
+        if (o == null) { body.addView(empty("Dati non disponibili")); first.post(first::requestFocus); return; }
+        if (o.optBoolean("empty")) {
+            body.addView(empty("Per " + o.optString("name") + " serve l'estratto conto contributivo INPS (dal sito INPS con SPID): si carica dal PC, in Lavoro › Storico lavoro e pensione."));
+            first.post(first::requestFocus);
+            return;
+        }
+        // in alto: i numeri grandi
+        LinearLayout row = Ui.row(a);
+        int in = o.optInt("startIn", -1);
+        LinearLayout k1 = kpi("Anni di lavoro", o.optString("totYearsTxt"), o.optInt("totWeeks") + " settimane di contributi", COL);
+        LinearLayout k2 = in > 0 ? kpi("🏥 AOUI Borgo Trento", "tra " + in + " giorni", "dal " + it(o.optString("aouiFrom")), Ui.ORANGE)
+                : kpi("🏥 In AOUI da", o.isNull("aouiSpan") ? "oggi" : o.optString("aouiSpan"), "dal " + it(o.optString("aouiFrom")), Ui.GREEN);
+        JSONObject P = o.optJSONObject("pension");
+        JSONObject pn = P != null ? P.optJSONObject("now") : null;
+        JSONObject an = pn != null ? pn.optJSONObject("anticipata") : null;
+        LinearLayout k3 = kpi("🧓 Pensione anticipata (stima)", an != null ? an.optString("date").substring(0, 4) : "—", an != null ? "a " + an.optInt("age") + " anni con le regole di oggi" : "", Ui.TEXT);
+        for (LinearLayout k : new LinearLayout[]{k1, k2, k3}) {
+            LinearLayout.LayoutParams p = Ui.weightW(1);
+            p.setMargins(0, 0, dp(10), 0);
+            row.addView(k, p);
+        }
+        body.addView(row);
+        body.addView(Ui.space(a, 1, 10));
+
+        LinearLayout cols = Ui.row(a);
+        cols.setGravity(Gravity.TOP);
+        LinearLayout L = Ui.col(a), R = Ui.col(a);
+        // linea del tempo
+        LinearLayout tl = Ui.panel(a);
+        Ui.focusable(tl, 14, Ui.SURFACE);
+        tl.addView(Ui.bold(a, "🧭 I lavori", 17, COL));
+        JSONArray per = o.optJSONArray("periods");
+        for (int i = per == null ? -1 : per.length() - 1; i >= 0; i--) {
+            JSONObject p = per.optJSONObject(i);
+            String span = p.optString("span");
+            tl.addView(Ui.space(a, 1, 6));
+            tl.addView(Ui.bold(a, p.optString("icon") + "  " + p.optString("employer") + (p.optBoolean("current") ? "  · adesso" : ""), 16, Ui.TEXT));
+            tl.addView(Ui.lines(Ui.text(a, p.optString("role") + (p.optString("where").isEmpty() ? "" : " · " + p.optString("where")), 12, Ui.MUTED), 2));
+            tl.addView(Ui.text(a, it(p.optString("from")) + " → " + (p.isNull("to") ? (p.optBoolean("started") ? "oggi" : "…") : it(p.optString("to"))) + (span.isEmpty() || "null".equals(span) ? "" : "  ·  " + span) + (p.optInt("regWeeks") > 0 ? "  ·  " + p.optInt("regWeeks") + " settimane" : ""), 13, Ui.TEXT));
+        }
+        L.addView(tl);
+        L.addView(Ui.space(a, 1, 10));
+        // pensione
+        LinearLayout pc = Ui.panel(a);
+        Ui.focusable(pc, 14, Ui.SURFACE);
+        pc.addView(Ui.bold(a, "🧓 Pensione: stima indicativa", 17, COL));
+        if (P == null) pc.addView(Ui.text(a, "Manca la data di nascita (si aggiunge dal PC)", 13, Ui.MUTED));
+        else {
+            JSONObject pf = P.optJSONObject("future");
+            String[][] rows = {{"anticipata", "🏁 Anticipata"}, {"vecchiaia", "🎂 Vecchiaia"}, {"contributiva", "⏩ Anticipata contributiva"}};
+            pc.addView(Ui.text(a, "                                       regole di oggi        con aumenti futuri stimati", 11, Ui.FAINT));
+            for (String[] r : rows) {
+                JSONObject x = pn != null ? pn.optJSONObject(r[0]) : null, y = pf != null ? pf.optJSONObject(r[0]) : null;
+                if (x == null && y == null) continue;
+                LinearLayout rr = Ui.row(a);
+                rr.addView(Ui.bold(a, r[1], 14, Ui.TEXT), new LinearLayout.LayoutParams(dp(230), -2));
+                rr.addView(Ui.text(a, x != null ? it(x.optString("date")) + " (" + x.optInt("age") + " anni)" : "—", 14, Ui.TEXT), new LinearLayout.LayoutParams(dp(200), -2));
+                rr.addView(Ui.text(a, y != null ? it(y.optString("date")) + " (" + y.optInt("age") + " anni)" : "—", 14, Ui.MUTED));
+                pc.addView(rr);
+            }
+            pc.addView(Ui.space(a, 1, 6));
+            pc.addView(Ui.lines(Ui.text(a, "⚠️ Stima, non è il calcolo INPS: suppone di lavorare senza interruzioni. Regole: " + P.optString("source") + " · aggiornate al " + it(P.optString("rulesAt")) + ". " + P.optString("futureNote"), 11, Ui.FAINT), 5));
+        }
+        L.addView(pc);
+        // anno per anno
+        LinearLayout yt = Ui.panel(a);
+        Ui.focusable(yt, 14, Ui.SURFACE);
+        yt.addView(Ui.bold(a, "📊 Anno per anno", 17, COL));
+        JSONArray T = o.optJSONArray("table");
+        for (int i = T == null ? -1 : T.length() - 1; i >= 0; i--) {
+            JSONObject r = T.optJSONObject(i);
+            LinearLayout rr = Ui.row(a);
+            rr.addView(Ui.bold(a, String.valueOf(r.optInt("y")), 13, Ui.TEXT), new LinearLayout.LayoutParams(dp(56), -2));
+            rr.addView(Ui.text(a, r.optInt("weeks") + (r.optBoolean("est") ? "*" : "") + " sett.", 13, Ui.TEXT), new LinearLayout.LayoutParams(dp(80), -2));
+            rr.addView(Ui.text(a, r.optString("totTxt"), 13, Ui.MUTED), new LinearLayout.LayoutParams(dp(150), -2));
+            rr.addView(Ui.oneLine(Ui.text(a, r.optString("who"), 12, Ui.FAINT)));
+            yt.addView(rr);
+        }
+        yt.addView(Ui.text(a, "* stima, non ancora nell'estratto INPS", 11, Ui.FAINT));
+        R.addView(yt);
+        LinearLayout.LayoutParams pl = Ui.weightW(3);
+        pl.setMargins(0, 0, dp(10), 0);
+        cols.addView(L, pl);
+        cols.addView(R, Ui.weightW(2));
+        body.addView(cols);
+        first.post(first::requestFocus);
+    }
+}

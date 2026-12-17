@@ -22,8 +22,37 @@ export function ymdTxt(o) {
   return p.length > 1 ? p.slice(0, -1).join(", ") + " e " + p[p.length - 1] : p[0];
 }
 
-export async function careerApi(env) {
-  const J = (await env.KV.get("my_job", "json")) || {};
+const KEY = (who) => (who === "giulia" ? "my_job_g" : "my_job");
+
+/** 🧓 Stima indicativa della pensione con le regole salvate in D1 ("pension_rules", aggiornate dal guardiano mensile). */
+export function pensionEstimate(R, birth, female, contribMonthsNow, firstContrib, today) {
+  if (!R || !birth) return null;
+  const req = (steps, y, fut) => {
+    let m = 0;
+    for (const s of steps || []) if (y >= s.from) m = s.m;
+    if (fut && R.future && y >= R.future.fromYear) m += Math.floor((y - R.future.fromYear) / R.future.everyYears + 1) * R.future.months;
+    return m;
+  };
+  const addM = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); };
+  const mDiff = (a, b) => { const x = new Date(a + "T12:00:00Z"), y = new Date(b + "T12:00:00Z"); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); };
+  const out = {};
+  for (const fut of [false, true]) {
+    const res = {};
+    // scorro mese per mese da oggi (contributi continui da qui in avanti)
+    for (let k = 0; k < 12 * 45; k++) {
+      const d = addM(today, k), y = +d.slice(0, 4), age = mDiff(birth, d), contrib = contribMonthsNow + k;
+      if (!res.anticipata) { const need = req(R.anticipata.men, y, fut) - (female ? R.anticipata.womenLess || 0 : 0); if (contrib >= need) res.anticipata = { date: addM(d, R.anticipata.windowMonths || 0), age: Math.floor((age + (R.anticipata.windowMonths || 0)) / 12), contribY: Math.floor(contrib / 12), need: need }; }
+      if (!res.vecchiaia && age >= req(R.vecchiaia.steps, y, fut) && contrib >= (R.vecchiaia.minContribYears || 20) * 12) res.vecchiaia = { date: d, age: Math.floor(age / 12), contribY: Math.floor(contrib / 12), need: req(R.vecchiaia.steps, y, fut) };
+      if (!res.contributiva && R.contributiva && firstContrib >= (R.contributiva.onlyIfFirstAfter || "1996-01-01") && age >= req(R.contributiva.steps, y, fut) && contrib >= (R.contributiva.minContribYears || 20) * 12) res.contributiva = { date: d, age: Math.floor(age / 12), contribY: Math.floor(contrib / 12), need: req(R.contributiva.steps, y, fut) };
+      if (res.anticipata && res.vecchiaia && (res.contributiva || !R.contributiva)) break;
+    }
+    out[fut ? "future" : "now"] = res;
+  }
+  return { ...out, rulesAt: R.updated, source: R.source, futureNote: R.future && R.future.note, contribNote: R.contributiva && R.contributiva.note, links: R.links || [] };
+}
+
+export async function careerApi(env, who = "cri") {
+  const J = (await env.KV.get(KEY(who), "json")) || {};
   const C = J.career || { periods: [] };
   const today = romeISO();
   let weeks = 0, estWeeks = 0;
@@ -53,7 +82,25 @@ export async function careerApi(env) {
     for (const y of [1, 5, 10]) add(String(+aoui.from.slice(0, 4) + y) + aoui.from.slice(4), `${y} ${y === 1 ? "anno" : "anni"} all'AOUI${y === 5 ? " · fine permanenza minima" : ""}`);
   }
   miles.sort((a, b) => a.date.localeCompare(b.date));
+  // tabella anno per anno: settimane registrate (estratto INPS) + stima per gli anni non ancora registrati
+  const byYear = { ...(C.weeksByYear || {}) };
+  const years = Object.keys(byYear).map(Number);
+  const y0 = years.length ? Math.min(...years) : (periods[0] ? +periods[0].from.slice(0, 4) : +today.slice(0, 4));
+  let run = 0;
+  const table = [];
+  for (let y = y0; y <= +today.slice(0, 4); y++) {
+    let w = byYear[y], est = false;
+    if (w == null) { const active = periods.some((p) => p.started && p.from.slice(0, 4) <= String(y) && (!p.to || p.to.slice(0, 4) >= String(y))); w = active ? (y === +today.slice(0, 4) ? Math.round(days(y + "-01-01", today) / 7) : 52) : 0; est = true; }
+    else if (y === +today.slice(0, 4) && C.periods && estWeeks) { w += estWeeks; est = true; }
+    run += w;
+    const who2 = periods.filter((p) => p.started && p.from.slice(0, 4) <= String(y) && (!p.to || p.to.slice(0, 4) >= String(y))).map((p) => p.employer.replace(/ S\.p\.A\.?/, ""));
+    table.push({ y, weeks: w, est, totWeeks: run, totTxt: ymdTxt({ y: Math.floor(run / 52.18), m: Math.floor(((run / 52.18) % 1) * 12), d: 0 }).replace(/ e 0 giorni|, 0 giorni/, ""), who: who2.join(" + ") });
+  }
+  const R = await env.KV.get("pension_rules", "json").catch(() => null);
+  const first = periods[0] ? periods[0].from : today;
+  const pension = J.birth && periods.length ? pensionEstimate(R, J.birth, !!J.female, Math.round((totWeeks / 52.18) * 12), first, today) : null;
   return {
+    who, name: J.name || (who === "giulia" ? "Giulia" : "Cri"), empty: !periods.length, birth: J.birth || null, table, pension,
     today, periods, regWeeks: weeks, estWeeks, totWeeks, totYearsTxt: ymdTxt({ y: Math.floor(totYears), m: Math.floor((totYears % 1) * 12), d: 0 }),
     inpsAt: C.inpsAt || null, source: C.source || "", startIn, aouiFrom: aoui ? aoui.from : null, aouiSpan: aoui && aoui.started ? ymdTxt(ymd(aoui.from, today)) : null, miles: miles.slice(0, 5),
   };
@@ -97,7 +144,8 @@ export { it as itDate };
 
 /** Modifiche dal PC: aggiungi, correggi o togli un periodo; aggiorna le settimane INPS. */
 export async function careerEdit(env, b) {
-  const J = (await env.KV.get("my_job", "json")) || {};
+  const K = KEY(b.who);
+  const J = (await env.KV.get(K, "json")) || (b.who === "giulia" ? { name: "Giulia", female: true } : {});
   J.career = J.career || { periods: [] };
   const P = J.career.periods;
   const clean = (x, n = 120) => String(x || "").slice(0, n).trim();
@@ -112,6 +160,8 @@ export async function careerEdit(env, b) {
     J.career.periods.sort((a, c) => a.from.localeCompare(c.from));
   }
   if (b.inpsAt && date(b.inpsAt)) J.career.inpsAt = b.inpsAt;
-  await env.KV.put("my_job", JSON.stringify(J));
+  if (b.birth && date(b.birth)) J.birth = b.birth;
+  if (b.op === "weeks" && /^\d{4}$/.test(String(b.year || ""))) { J.career.weeksByYear = J.career.weeksByYear || {}; if (b.weeks === "" || b.weeks == null) delete J.career.weeksByYear[b.year]; else J.career.weeksByYear[b.year] = Math.max(0, Math.min(53, +b.weeks)); }
+  await env.KV.put(K, JSON.stringify(J));
   return { ok: true, msg: "Salvato" };
 }

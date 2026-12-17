@@ -77,6 +77,8 @@ public class RacesScreen extends Screen implements MainActivity.Overlay {
                 w.addView(Ui.text(a, left > 14 ? "Le previsioni vere arrivano 14 giorni prima" : "", 11, Ui.FAINT));
             } else w.addView(Ui.text(a, "🌦 Meteo: sto calcolando il clima di quel giorno", 13, Ui.MUTED));
             L.addView(w);
+            JSONObject rt = r.optJSONObject("route");
+            if (rt != null) { L.addView(Ui.space(a, 1, 8)); LinearLayout rp = Ui.panel(a); Ui.focusable(rp, 14, Ui.SURFACE); rp.addView(Ui.bold(a, "🗺 Il percorso · " + rt.optInt("km") + " km · ↗ " + rt.optInt("up") + " m · ↘ " + rt.optInt("down") + " m · quota max ~" + rt.optInt("maxAlt") + " m", 15, Ui.ACCENT)); rp.addView(Ui.lines(Ui.text(a, rt.optString("note"), 13, Ui.TEXT), 8)); L.addView(rp); }
             if (!o.optString("history").isEmpty()) { L.addView(Ui.space(a, 1, 8)); LinearLayout st = Ui.panel(a); st.addView(Ui.bold(a, "📜 La storia", 16, Ui.ACCENT)); st.addView(Ui.lines(Ui.text(a, o.optString("history"), 13, Ui.TEXT), 10)); L.addView(st); }
             JSONObject map = o.optJSONObject("map");
             if (map != null) {
@@ -87,6 +89,18 @@ public class RacesScreen extends Screen implements MainActivity.Overlay {
                 try { q.setImageBitmap(Ui.qr(map.optString("gmaps"), dp(120))); } catch (Exception ignored) { }
                 mp.addView(q, new LinearLayout.LayoutParams(dp(120), dp(120)));
                 L.addView(mp);
+            }
+            JSONArray ph = o.optJSONArray("photos");
+            if (ph != null && ph.length() > 0) {
+                LinearLayout pp = Ui.panel(a);
+                Ui.focusable(pp, 14, Ui.SURFACE);
+                pp.addView(Ui.bold(a, "📸 Mappa e profilo", 15, Ui.ACCENT));
+                android.widget.ImageView im = new android.widget.ImageView(a);
+                im.setAdjustViewBounds(true);
+                pp.addView(im, new LinearLayout.LayoutParams(-1, dp(420)));
+                Img.load(im, ph.optString(0), 900);
+                R.addView(pp);
+                R.addView(Ui.space(a, 1, 8));
             }
             LinearLayout nw = Ui.panel(a);
             nw.addView(Ui.bold(a, "📰 Notizie", 16, Ui.ACCENT));
@@ -128,7 +142,7 @@ public class RacesScreen extends Screen implements MainActivity.Overlay {
             p.addView(Ui.text(a, wx != null ? "🌤 Meteo previsto: " + wx.optInt("min") + "° / " + wx.optInt("max") + "° · pioggia " + wx.optInt("rain") + "%" : "🌤 Il meteo compare 14 giorni prima", 13, Ui.MUTED));
             JSONObject c = x.optJSONObject("cert"), cl = x.optJSONObject("club");
             p.addView(light("🩺 Certificato medico", c, "valido per la gara", "scade prima: rinnovalo", "da inserire"));
-            p.addView(light("🪪 Tessera " + (cl != null ? cl.optString("name") : ""), cl, "valida per la gara", "non copre la data: rinnovala", "da inserire quando la fai"));
+            p.addView(light("📇 Tessera " + (cl != null ? cl.optString("name") : ""), cl, "valida per la gara", "non copre la data: rinnovala", "da inserire quando la fai"));
             p.addView(Ui.text(a, (x.optBoolean("insurance") ? "🟢 Assicurazione infortuni attiva" : "⚪ Senza assicurazione") + "   ·   " + (x.optBoolean("registered", true) ? "🟢 Iscritto" : "🟡 Iscrizione da fare"), 13, Ui.TEXT));
             p.addView(Ui.text(a, "OK per la pagina della gara: meteo di quel giorno, vestiti, mappa e notizie ›", 11, Ui.FAINT));
             list.addView(p);

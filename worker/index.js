@@ -1,3 +1,4 @@
+import { eveningEvents } from "./eve.js";
 import { careerApi, careerEvening } from "./career.js";
 import { collectAll, autoListApi } from "./backup.js";
 import { actsApi } from "./acts.js";
@@ -203,10 +204,15 @@ const worker = {
       await env.KV.put("actlink:" + code, a.text, { expirationTtl: 2 * 3600 });
       return json({ url: url.origin + "/a/" + code });
     }
+    // 🎉 novità di MOOT LAB (solo la nostra)
+    if (url.pathname === "/api/changes") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      return json({ list: ((await env.KV.get("changelog", "json")) || []).slice(0, 30) });
+    }
     // 🪪 la mia carriera (solo la nostra)
     if (url.pathname === "/api/career") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
-      return json(await careerApi(env));
+      return json(await careerApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));
     }
     // 📋 ultime 2 attività Garmin complete + 🔄 aggiorna Garmin adesso (solo la nostra)
     if (url.pathname === "/api/acts" || url.pathname === "/api/garmin-now") {
@@ -897,6 +903,7 @@ async function run(env, all) {
   await pcWarm(env).catch((e) => console.log("pc", e));
   await wasteReminder(env, tgSend).catch((e) => console.log("rifiuti", e));
   await careerEvening(env, tgSend).catch((e) => console.log("carriera", e));
+  await eveningEvents(env, tgSend).catch((e) => console.log("sera", e));
   await morningBriefing(env, tgSend).catch((e) => console.log("buongiorno", e));
   await giuliaTick(env, tgGiulia, { pharmacies: (lat, lon) => pharmacies(env, lat, lon) }).catch((e) => console.log("buongiorno giulia", e));
   state.updatedAt = Date.now();

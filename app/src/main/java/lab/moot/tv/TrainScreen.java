@@ -80,6 +80,17 @@ public class TrainScreen extends Screen {
             left.addView(fb);
             left.addView(Ui.space(a, 1, 10));
         }
+        JSONObject cn = t.optJSONObject("coachNotes");
+        JSONObject cnc = cn != null ? cn.optJSONObject("cri") : null;
+        if (cnc != null) {
+            LinearLayout cb = box();
+            cb.addView(Ui.bold(a, "🗓 Il punto del mese", 16, Ui.ACCENT));
+            if (!cnc.optString("trend").isEmpty()) cb.addView(Ui.lines(Ui.text(a, cnc.optString("trend"), 13, Ui.TEXT), 3));
+            JSONArray cs = cnc.optJSONArray("consigli");
+            for (int i = 0; cs != null && i < cs.length() && i < 4; i++) cb.addView(Ui.lines(Ui.text(a, "👉 " + cs.optString(i), 12, Ui.MUTED), 2));
+            left.addView(cb);
+            left.addView(Ui.space(a, 1, 10));
+        }
         JSONObject bd = t.optJSONObject("board");
         if (bd != null) {
             LinearLayout bb = box();
@@ -134,12 +145,12 @@ public class TrainScreen extends Screen {
         String[][] P = {{"🟢 Facile", "easy"}, {"🛣 Lungo", "long"}, {"🟠 Soglia", "threshold"}, {"🔥 Ripetute", "interval"}, {"⚡ Velocità", "rep"}};
         for (String[] p : P) pb.addView(Ui.text(a, p[0] + "   " + pc.optString(p[1]) + "/km", 14, Ui.TEXT));
         right.addView(pb);
-        // 🪪 tessere e certificati: scadenze in vista
+        // 📇 tessere e certificati: scadenze in vista
         JSONArray docs = t.optJSONArray("docs");
         if (docs != null && docs.length() > 0) {
             right.addView(Ui.space(a, 1, 10));
             LinearLayout db = box();
-            db.addView(Ui.bold(a, "🪪 Tessere e certificati", 16, Ui.ACCENT));
+            db.addView(Ui.bold(a, "📇 Tessere e certificati", 16, Ui.ACCENT));
             String[] ic = {"🏋️", "🏊", "🩺", "🏃"};
             for (int i = 0; i < docs.length(); i++) {
                 JSONObject d = docs.optJSONObject(i);

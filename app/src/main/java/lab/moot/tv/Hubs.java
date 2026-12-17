@@ -61,6 +61,7 @@ public final class Hubs {
                 .t("🔧", "Il mio garage", "Mitsubishi, Fiesta e Beverly: gomme, tagliando, lavori", VehicleScreen::new));
             l.add(new Hub("lavoro", "🏥", "Lavoro", "AOUI Borgo Trento e come arrivarci", 0xFF4FD1C5)
                 .t("🏥", "Lavoro AOUI", "Delibere, determine, notizie e contratto", AouiScreen::new)
+                .t("📜", "Storico lavoro e pensione", "Anni lavorati, contributi e pensione (stima) · Cri e Giulia", CareerScreen::new)
                 .t("🚌", "Andare al lavoro", "Bus, bici, a piedi, scooter e auto", a -> new CityScreen(a, "work")));
             l.add(new Hub("allenamento", "🏃", "Allenamento e salute", "Salute, corsa, bici, gare", 0xFFFF5A5A)
                 .t("🎯", "Obiettivi e piano", "Allenamento di oggi, ritmi e gara di febbraio", TrainScreen::new)
@@ -101,6 +102,7 @@ public final class Hubs {
             .t("🧩", "Giochi", "Giochi da fare sulla TV", GamesScreen::new));
         if (!G) {
             l.add(new Hub("nerd", "🤓", "Nerd", "Gaming, sito, sicurezza, borsa", 0xFF818CF8)
+                .t("🎉", "Novità di MOOT LAB", "Cosa è cambiato e dove lo trovi", ChangesScreen::new)
                 .t("🎮", "Gaming", "Counter-Strike, GTA, Battlefield, Steam", GamingScreen::new)
                 .t("🤓", "Nerd", "Tecnologia, speed test, Wi-Fi", NerdScreen::new)
                 .t("🌲", "The Singletracks", "Il sito: visite, classifica, articoli", SiteScreen::new)

@@ -236,7 +236,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
   }
   if (p === "/pc/api/hail") return json(await hailNow(env));
   if (p === "/pc/api/career" && req.method === "POST") return json(await careerEdit(env, await req.json().catch(() => ({}))));
-  if (p === "/pc/api/career") return json(await careerApi(env));
+  if (p === "/pc/api/career") return json(await careerApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));
   if (p === "/pc/api/acts") return json(await actsApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));
   if (p === "/pc/api/garmin-now") return json(await dispatchNow(env));
   if (p === "/pc/api/airlive") return json(await airLive("1"));

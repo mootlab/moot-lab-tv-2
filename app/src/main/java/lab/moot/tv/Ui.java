@@ -46,9 +46,24 @@ public final class Ui {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics()));
     }
 
+    // emoji nuove (Unicode 13-15) che il font di alcune TV non sa disegnare: le sostituisco con una simile, solo se mancano
+    private static final String[][] EMO = {{"🪪", "📇"}, {"🛞", "⚙️"}, {"🫧", "💧"}, {"🫁", "💨"}, {"🛟", "⛑"}, {"🫀", "❤️"}, {"🪫", "🔋"}, {"🩻", "🩺"}, {"🫶", "❤️"}, {"🪴", "🌱"}, {"🛻", "🚙"}, {"🪨", "⛰"}, {"🪵", "🌲"}, {"🧋", "🥤"}, {"🫐", "🍇"}, {"🪣", "🧺"}, {"🪜", "🔧"}, {"🫂", "🤗"}, {"🥷", "👤"}, {"🪄", "✨"}, {"🩷", "💗"}, {"🩵", "💙"}, {"🩶", "🤍"}, {"🫠", "😅"}, {"🥹", "🥲"}, {"🫡", "👍"}, {"🪬", "🧿"}};
+    private static String[][] emoMissing;
+    public static String emo(String s) {
+        if (s == null || s.isEmpty()) return s;
+        if (emoMissing == null) {
+            java.util.ArrayList<String[]> m = new java.util.ArrayList<>();
+            android.graphics.Paint p = new android.graphics.Paint();
+            for (String[] e : EMO) { boolean ok; try { ok = android.os.Build.VERSION.SDK_INT >= 23 && p.hasGlyph(e[0]); } catch (Throwable x) { ok = false; } if (!ok) m.add(e); }
+            emoMissing = m.toArray(new String[0][]);
+        }
+        for (String[] e : emoMissing) if (s.contains(e[0])) s = s.replace(e[0], e[1]);
+        return s;
+    }
+
     public static TextView text(Context c, String s, float sp, int color) {
         TextView t = new TextView(c);
-        t.setText(s);
+        t.setText(emo(s));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
         t.setIncludeFontPadding(false);
