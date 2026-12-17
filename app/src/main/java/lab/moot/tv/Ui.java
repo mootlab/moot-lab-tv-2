@@ -163,13 +163,19 @@ public final class Ui {
     public static void focusable(View v, float radiusDp, int baseColor) {
         Context c = v.getContext();
         StateListDrawable s = new StateListDrawable();
-        s.addState(new int[]{android.R.attr.state_focused}, roundStroke(lighten(baseColor), dp(c, radiusDp), dp(c, 2), FOCUS));
+        s.addState(new int[]{android.R.attr.state_focused}, roundStroke(lighten(lighten(baseColor)), dp(c, radiusDp), dp(c, 3), FOCUS));
         s.addState(new int[]{}, round(baseColor, dp(c, radiusDp)));
         v.setBackground(s);
         v.setFocusable(true);
         v.setClickable(true);
         v.setOnFocusChangeListener((view, has) -> {
-            float sc = has ? 1.05f : 1f;
+            // ingrandimento solo per le cose piccole e al massimo di pochi pixel per lato: i riquadri larghi
+            // (schede, righe a tutta larghezza) non crescono, così non escono mai dallo schermo; si vede il bordo
+            float sc = 1f;
+            if (has && view.getWidth() > 0) {
+                int screenW = view.getResources().getDisplayMetrics().widthPixels;
+                if (view.getWidth() < screenW * 0.35f) sc = Math.min(1.05f, 1f + dp(c, 10) / (float) Math.max(1, Math.max(view.getWidth(), view.getHeight())));
+            }
             view.animate().scaleX(sc).scaleY(sc).setDuration(120).start();
             if (has) view.setElevation(dp(c, 6)); else view.setElevation(0);
         });

@@ -100,8 +100,19 @@ export async function careerApi(env, who = "cri") {
   const R = await env.KV.get("pension_rules", "json").catch(() => null);
   const first = periods[0] ? periods[0].from : today;
   const pension = J.birth && periods.length ? pensionEstimate(R, J.birth, !!J.female, Math.round((totWeeks / 52.18) * 12), first, today) : null;
+  // ⏳ conto alla rovescia: anticipata (per contributi) e vecchiaia (per età), con le regole e gli aumenti stimati
+  const cm = Math.round((totWeeks / 52.18) * 12);
+  const countdown = [];
+  for (const [k, label, what] of [["anticipata", "🏁 Pensione anticipata", "per gli anni di contributi, a qualsiasi età"], ["vecchiaia", "🎂 Pensione di vecchiaia", "quella \"normale\", per età (con almeno 20 anni di contributi)"]]) {
+    const f = pension && pension.future && pension.future[k], n = pension && pension.now && pension.now[k];
+    const x = f || n;
+    if (!x || !x.date) continue;
+    const left = x.date > today ? ymd(today, x.date) : { y: 0, m: 0, d: 0 }, dl = Math.max(0, days(today, x.date));
+    const monthsLeft = left.y * 12 + left.m;
+    countdown.push({ k, label, what, date: x.date, age: x.age, contribY: x.contribY, left, leftTxt: ymdTxt(left), days: dl, pct: Math.round((cm / Math.max(1, cm + monthsLeft)) * 100), todayRules: n ? { date: n.date, age: n.age } : null, withIncreases: !!f });
+  }
   return {
-    who, name: J.name || (who === "giulia" ? "Giulia" : "Cri"), empty: !periods.length, birth: J.birth || null, table, pension,
+    who, name: J.name || (who === "giulia" ? "Giulia" : "Cri"), empty: !periods.length, birth: J.birth || null, table, pension, countdown,
     today, periods, regWeeks: weeks, estWeeks, totWeeks, totYearsTxt: ymdTxt({ y: Math.floor(totYears), m: Math.floor((totYears % 1) * 12), d: 0 }),
     inpsAt: C.inpsAt || null, source: C.source || "", startIn, aouiFrom: aoui ? aoui.from : null, aouiSpan: aoui && aoui.started ? ymdTxt(ymd(aoui.from, today)) : null, miles: miles.slice(0, 5),
   };

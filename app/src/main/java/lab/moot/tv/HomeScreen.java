@@ -234,7 +234,11 @@ public class HomeScreen extends Screen {
         LinearLayout sc = Ui.row(a);
         sc.setGravity(Gravity.CENTER);
                 // i 9 contenitori (vedi Hubs): massimo 2 passaggi per arrivare a qualsiasi cosa
-        for (Hubs.Hub h : Hubs.all()) addChip(sc, h.emoji + " " + h.name, () -> a.open(new HubScreen(a, h)));
+        for (Hubs.Hub h : Hubs.all()) {
+            addChip(sc, h.emoji + " " + h.name, () -> a.open(new HubScreen(a, h)));
+            // 📺 Stasera in TV a portata di mano, subito dopo Casa (anche nella versione dei miei)
+            if ("casa".equals(h.id)) addChip(sc, "📺 Stasera in TV", () -> a.open(new TvGuideScreen(a)));
+        }
         addChip(sc, "🧹", () -> Cleaner.run(a));
         addChip(sc, "⚙️", () -> a.open(new SettingsScreen(a)));
         android.widget.HorizontalScrollView hsc = new android.widget.HorizontalScrollView(a);

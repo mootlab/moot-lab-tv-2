@@ -2,6 +2,7 @@ package lab.moot.tv;
 
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -88,6 +89,42 @@ public class CareerScreen extends Screen {
         }
         body.addView(row);
         body.addView(Ui.space(a, 1, 10));
+
+        // ⏳ conto alla rovescia: anticipata e vecchiaia, grandi; OK per la spiegazione in grande
+        JSONArray cd = o.optJSONArray("countdown");
+        if (cd != null && cd.length() > 0) {
+            LinearLayout cr = Ui.row(a);
+            for (int i = 0; i < cd.length(); i++) {
+                JSONObject x = cd.optJSONObject(i);
+                LinearLayout b = Ui.col(a);
+                b.setPadding(dp(14), dp(10), dp(14), dp(10));
+                Ui.focusable(b, 14, i == 0 ? 0xFF14261F : Ui.SURFACE);
+                b.addView(Ui.bold(a, x.optString("label"), 17, i == 0 ? Ui.GREEN : COL));
+                b.addView(Ui.bold(a, "tra " + x.optString("leftTxt"), 24, Ui.TEXT));
+                b.addView(Ui.text(a, "il " + it(x.optString("date")) + " · a " + x.optInt("age") + " anni · " + String.format(java.util.Locale.ITALY, "%,d giorni", x.optInt("days")), 14, Ui.MUTED));
+                // barra di quanto è già fatto
+                FrameLayout bar = new FrameLayout(a);
+                bar.setBackground(Ui.round(0xFF22303F, dp(5)));
+                View fill = new View(a);
+                fill.setBackground(Ui.round(i == 0 ? Ui.GREEN : COL, dp(5)));
+                bar.addView(fill, new FrameLayout.LayoutParams(0, dp(10)));
+                final int pct = x.optInt("pct");
+                bar.post(() -> { ViewGroup.LayoutParams lp = fill.getLayoutParams(); lp.width = bar.getWidth() * pct / 100; fill.setLayoutParams(lp); });
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, dp(10));
+                blp.setMargins(0, dp(6), 0, dp(2));
+                b.addView(bar, blp);
+                b.addView(Ui.text(a, pct + "% del percorso già fatto", 13, Ui.FAINT));
+                final String label = x.optString("label"), what = x.optString("what"), when = "Il " + it(x.optString("date")) + ", a " + x.optInt("age") + " anni, con " + x.optInt("contribY") + " anni di contributi.\nMancano " + x.optString("leftTxt") + ".";
+                JSONObject tr = x.optJSONObject("todayRules");
+                final String today = tr != null ? "Con le regole di oggi, senza gli aumenti futuri: il " + it(tr.optString("date")) + " a " + tr.optInt("age") + " anni." : "";
+                b.setOnClickListener(v -> a.open(new BigTextScreen(a, "⏳ " + label, what, new String[][]{{"Quando", when}, {"Regole di oggi", today}, {"Attenzione", "È una stima: suppone di lavorare senza interruzioni e usa gli aumenti previsti di età e contributi (aspettativa di vita). Non è il calcolo INPS; le regole le aggiorna il guardiano ogni mese."}}, null)));
+                LinearLayout.LayoutParams p = Ui.weightW(1);
+                p.setMargins(0, 0, dp(10), 0);
+                cr.addView(b, p);
+            }
+            body.addView(cr);
+            body.addView(Ui.space(a, 1, 10));
+        }
 
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);

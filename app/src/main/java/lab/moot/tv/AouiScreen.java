@@ -133,7 +133,9 @@ public class AouiScreen extends Screen {
             r.addView(Ui.lines(Ui.text(a, x.optString("title"), 12, Ui.TEXT), 2));
             if (tg.length() > 0) r.addView(Ui.oneLine(Ui.text(a, tg.toString(), 10, Ui.MUTED)));
             r.setOnFocusChangeListener((v, has) -> { if (has) show(x); });
-            r.setOnClickListener(v -> show(x));
+            final String tgs = tg.toString();
+            r.setOnClickListener(v -> a.open(new BigTextScreen(a, "🏥 " + k + " n. " + x.optString("n"), "del " + x.optString("date") + " · " + x.optString("office"),
+                    new String[][]{{x.optBoolean("career") ? "🎯 PUOI PARTECIPARE ANCHE TU" : null, x.optString("title")}, {"Perché te lo segnalo", tgs}, {"Ufficio", x.optString("office")}}, x.optString("pdf"))));
             left.addView(r);
             left.addView(Ui.space(a, 1, 4));
         }

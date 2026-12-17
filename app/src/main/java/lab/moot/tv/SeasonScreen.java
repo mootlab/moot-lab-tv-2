@@ -123,6 +123,12 @@ public class SeasonScreen extends Screen {
             }
             Ui.focusable(p, 14, Ui.SURFACE);
             if (c == 0) first = p;
+            // OK su una colonna: la stessa lista scritta grande
+            StringBuilder sbNow = new StringBuilder(), sbSoon = new StringBuilder();
+            for (Object[] it : now_) sbNow.append(sbNow.length() > 0 ? "\n" : "").append("● ").append(it[1]).append(ending.contains(it) ? " · ultime settimane" : "").append(((String) it[4]).isEmpty() ? "" : " — " + it[4]);
+            for (Object[] it : soon) sbSoon.append(sbSoon.length() > 0 ? "\n" : "").append("○ ").append(it[1]);
+            final String colTitle = c == 0 ? "🍄 Funghi, tartufi e bosco" : cats[c], nowTxt = sbNow.length() > 0 ? sbNow.toString() : "Niente di particolare adesso", soonTxt = sbSoon.toString(), nextName = MONTHS[next - 1];
+            p.setOnClickListener(v -> a.open(new BigTextScreen(a, colTitle, "Di stagione adesso", new String[][]{{"Adesso", nowTxt}, {"Da " + nextName.toLowerCase(Locale.ITALY), soonTxt}}, null)));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
             if (c > 0) lp.setMargins(dp(10), 0, 0, 0);
             cols.addView(p, lp);

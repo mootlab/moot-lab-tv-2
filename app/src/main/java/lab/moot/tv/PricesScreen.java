@@ -138,6 +138,8 @@ public class PricesScreen extends Screen {
             if (!x.isNull("prev")) { double d = x.optDouble("value") - x.optDouble("prev"); cmp += (d > 0 ? "▲ " : d < 0 ? "▼ " : "= ") + String.format(Locale.ITALY, "%+.2f", d) + " dall'ultima rilevazione"; }
             if (!x.isNull("yearAgo")) cmp += " · un anno fa " + String.format(Locale.ITALY, "%.2f", x.optDouble("yearAgo")) + " " + unit;
             r.addView(Ui.text(a, x.optString("note") + (cmp.isEmpty() ? "" : "\n" + cmp) + " · " + x.optString("date"), 11, Ui.MUTED));
+            final String nm = x.optString("name"), val = h.getChildCount() > 1 ? ((android.widget.TextView) h.getChildAt(1)).getText().toString() : "", det = x.optString("note") + (cmp.isEmpty() ? "" : "\n" + cmp) + "\nDato del " + x.optString("date");
+            r.setOnClickListener(v -> a.open(new BigTextScreen(a, "📊 " + nm, "Costi da tenere d'occhio", new String[][]{{nm, val}, {"Cosa vuol dire", det}}, null)));
             LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, dp(6), 0, 0);
             costs.addView(r, lp);

@@ -914,6 +914,12 @@ R.scadenze = async () => {
 // ---------- 🪪 La mia carriera ----------
 const fullD = (d) => (d && d.length >= 10 ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : d || "");
 let carEdit = "", carWho = "cri";
+// ⏳ conto alla rovescia per la pensione: anticipata e vecchiaia, con una barra di quanto è già fatto
+function countdownCard(C) {
+  const L = C.countdown || [];
+  if (!L.length) return "";
+  return card("⏳ Conto alla rovescia per la pensione · " + E(C.name), `<div class="kpis">${L.map((x) => kpi(E(x.label), E(x.leftTxt), `il <b>${fullD(x.date)}</b> a ${x.age} anni · ${N(x.days)} giorni<br><span class="small mut">${E(x.what)}</span><div style="background:#22303f;border-radius:6px;height:10px;margin-top:6px"><div style="width:${x.pct}%;background:var(--ok);height:10px;border-radius:6px"></div></div><span class="small">${x.pct}% del percorso fatto</span>${x.todayRules && x.todayRules.date !== x.date ? `<br><span class="small mut">con le regole di oggi: ${fullD(x.todayRules.date)}</span>` : ""}`, x.k === "anticipata" ? "ok" : "")).join("")}</div><p class="small mut">Stima con le regole in vigore e gli aumenti previsti dell'età e dei contributi (aspettativa di vita); suppone di lavorare senza interruzioni. Non è il calcolo INPS: il guardiano mensile aggiorna le regole.</p>`, { cls: "full" });
+}
 function pensionCard(C) {
   const P = C.pension;
   const tabs = `<div class="tabs"><button data-carwho="cri" class="${carWho === "cri" ? "on" : ""}">👨 Cri</button><button data-carwho="giulia" class="${carWho === "giulia" ? "on" : ""}">👩 Giulia</button></div>`;
@@ -929,7 +935,7 @@ R.carriera = async () => {
   if (!C || !C.periods) return card("🪪 La mia carriera", empty(), { cls: "full" });
   const P = C.periods, first = P[0] ? P[0].from : C.today, tot = Math.max(1, (Date.parse(C.today) - Date.parse(first)) / 864e5);
   const bar = `<div style="display:flex;height:34px;border-radius:10px;overflow:hidden;margin:10px 0 4px">${P.filter((p) => p.started).map((p) => `<div title="${E(p.employer)}" style="flex:${Math.max(1, p.days)};background:${E(p.color || "#888")};display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden">${E(p.icon || "")} ${p.days / tot > 0.12 ? E(p.employer.replace(/ S\.p\.A\.?/, "")) : ""}</div>`).join("")}</div><div class="small mut" style="display:flex;justify-content:space-between"><span>${fullD(first)}</span><span>oggi</span></div>`;
-  const o = [];
+  const o = [countdownCard(C)];
   o.push(card("📜 Storico lavoro di " + E(C.name || "Cri"), `<div class="kpis">${kpi("Anni di lavoro", E(C.totYearsTxt), `${N(C.totWeeks)} settimane di contributi${C.estWeeks ? " (" + N(C.estWeeks) + " stimate, non ancora nell'estratto INPS)" : ""}`)}${C.startIn > 0 ? kpi("🏥 AOUI Borgo Trento", "tra " + C.startIn + " giorni", "dal " + fullD(C.aouiFrom), C.startIn <= 14 ? "warn" : "") : kpi("🏥 In AOUI da", E(C.aouiSpan || "oggi"), "dal " + fullD(C.aouiFrom))}${kpi("Datori di lavoro", P.length, P.map((p) => p.icon).join(" "))}</div>${bar}`, { cls: "full" }));
   o.push(pensionCard(C));
   o.push(card("📊 Anno per anno", `<div class="scroll s2">${tbl(["Anno", "Dove", "n:Settimane", "n:Totale settimane", "Anni lavorati"], [...(C.table || [])].reverse().map((r) => `<tr><td><b>${r.y}</b></td><td class="small">${E(r.who || "")}</td><td class="n">${r.weeks}${r.est ? " <span class=\"mut\" title=\"stima: non ancora nell'estratto INPS\">*</span>" : ""}</td><td class="n">${N(r.totWeeks)}</td><td>${E(r.totTxt)}</td></tr>`))}</div><p class="small mut">* stima, non ancora nell'estratto INPS. Una settimana di contributi = una settimana lavorata a tempo pieno.</p>`, { cls: "wide" }));
