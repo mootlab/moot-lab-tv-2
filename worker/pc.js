@@ -30,6 +30,7 @@ import { fuelApi, fuelEdit } from "./fuel.js";
 import { tvShowsApi, tvShowsEdit } from "./tvshows.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { athleteApi, athleteEdit } from "./athlete.js";
+import { salaryApi, salaryEdit } from "./salary.js";
 import { bustaApi, ferieApi } from "./busta.js";
 
 const SESSION_DAYS = 90;
@@ -255,6 +256,8 @@ export async function pcHandle(req, env, ctx, inner, send) {
     }
     return json((await env.KV.get("bus_times", "json")) || { pv: {}, mdc12: [] });
   }
+  if (p === "/pc/api/stipendio" && req.method === "POST") return json(await salaryEdit(env, await req.json().catch(() => ({}))));
+  if (p === "/pc/api/stipendio") return json(await salaryApi(env));
   if (p === "/pc/api/atleta" && req.method === "POST") return json(await athleteEdit(env, await req.json().catch(() => ({}))));
   if (p === "/pc/api/atleta") return json(await athleteApi(env));
   if (p === "/pc/api/hail") return json(await hailNow(env));

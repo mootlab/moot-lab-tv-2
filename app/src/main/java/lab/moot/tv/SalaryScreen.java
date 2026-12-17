@@ -1,0 +1,235 @@
+package lab.moot.tv;
+
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.Locale;
+
+/**
+ * 💶 Il mio stipendio in AOUI: netto stimato al mese, cosa cambia col nuovo contratto, quanto posso crescere
+ * restando OTS magazziniere o passando di area, e i rami di carriera con i requisiti. Solo nella nostra app.
+ * Il calcolo diventa preciso quando Cri manda la prima busta paga (valori in D1 "salary_cfg").
+ */
+public class SalaryScreen extends Screen {
+
+    private static final int C = 0xFF4FD1C5, RED = 0xFFFF5A5A;
+    private String tab;
+    private LinearLayout body, tabs;
+    private View first;
+    private JSONObject data;
+
+    public SalaryScreen(MainActivity a, String tab) { super(a); this.tab = tab; }
+
+    @Override
+    protected View build() {
+        FrameLayout root = Ui.safeRoot(a);
+        root.setBackgroundColor(Ui.BG);
+        LinearLayout main = Ui.col(a);
+        root.addView(main);
+        main.addView(header("💶 Stipendio, contratto e carriera", "Netto stimato · nuovo contratto · quanto posso crescere · che strade ci sono in ospedale", C));
+        tabs = Ui.row(a);
+        main.addView(tabs);
+        main.addView(Ui.space(a, 1, 8));
+        ScrollView sc = new ScrollView(a);
+        body = Ui.col(a);
+        sc.addView(body);
+        main.addView(sc, Ui.weightV(1));
+        body.addView(empty("Faccio i conti…"));
+        paintTabs();
+        return root;
+    }
+
+    private void paintTabs() {
+        tabs.removeAllViews();
+        String[][] T = {{"netto", "💶 Il mio netto"}, {"contratto", "📑 Il mio contratto"}, {"crescita", "📈 Quanto posso crescere"}, {"carriera", "🧭 Strade in ospedale"}};
+        for (String[] t : T) {
+            TextView c = Ui.chip(a, (t[0].equals(tab) ? "● " : "") + t[1], v -> { tab = t[0]; paintTabs(); render(); });
+            if (t[0].equals(tab)) first = c;
+            tabs.addView(c);
+            tabs.addView(Ui.space(a, 8, 1));
+        }
+    }
+
+    @Override public View firstFocus() { return first; }
+
+    @Override
+    public void refresh() {
+        Backend.api("/api/stipendio", 30 * 60_000, (o, saved) -> {
+            if (o == null || o.optJSONObject("now") == null) return;
+            data = o;
+            setUpdated(o.optLong("at", saved), true);
+            render();
+        });
+    }
+
+    private static String e(double v) { return String.format(Locale.ITALY, "%,.0f €", v); }
+
+    private void render() {
+        if (data == null) return;
+        body.removeAllViews();
+        switch (tab) {
+            case "contratto": contract(); break;
+            case "crescita": growth(); break;
+            case "carriera": paths(); break;
+            default: net();
+        }
+    }
+
+    private void net() {
+        JSONObject n = data.optJSONObject("now"), af = data.optJSONObject("after"), c = data.optJSONObject("contract");
+        LinearLayout row = Ui.row(a);
+        row.addView(box("Netto al mese, oggi", "~" + e(n.optDouble("month")), "lordo " + e(n.optDouble("monthLordo")) + " al mese · 13 mensilità", Ui.GREEN), Ui.weightW(1));
+        row.addView(Ui.space(a, 10, 1));
+        row.addView(box("Col nuovo contratto (2027)", "~" + e(af.optDouble("month")), "+" + c.optInt("plusMonthNet") + " € netti al mese", C), Ui.weightW(1));
+        row.addView(Ui.space(a, 10, 1));
+        row.addView(box("Netto in un anno", "~" + e(n.optDouble("net")), "lordo " + e(n.optDouble("gross")) + " con premio", 0xFFFFE08A), Ui.weightW(1));
+        add(row);
+        LinearLayout t = block();
+        t.addView(Ui.bold(a, "📋 Da lordo a netto, in un anno (stima)", 19, Ui.TEXT));
+        t.addView(line("Lordo (tabellare × 13 + premio)", e(n.optDouble("gross"))));
+        t.addView(line("− Contributi pensione (circa 9%)", e(n.optDouble("contrib"))));
+        t.addView(line("− IRPEF (dopo le detrazioni)", e(n.optDouble("irpef"))));
+        t.addView(line("− Addizionali Veneto e Verona", e(n.optDouble("add"))));
+        if (n.optDouble("bonus") > 0) t.addView(line("+ Bonus cuneo fiscale", e(n.optDouble("bonus"))));
+        t.addView(line("= Netto", e(n.optDouble("net"))));
+        t.addView(Ui.text(a, "Trattenute totali circa " + String.format(Locale.ITALY, "%.1f%%", n.optDouble("taxRate")) + " del lordo. Senza il premio annuo il netto è circa " + e(data.optJSONObject("nowNoPremio").optDouble("month")) + " al mese.", 15, Ui.MUTED));
+        add(t);
+        LinearLayout p = block();
+        p.addView(Ui.bold(a, data.optBoolean("fromPayslip") ? "✅ Calcolo corretto con la tua busta paga" : "⏳ È una stima", 18, data.optBoolean("fromPayslip") ? Ui.GREEN : Ui.ORANGE));
+        JSONArray notes = data.optJSONArray("notes");
+        for (int i = 0; notes != null && i < notes.length(); i++) p.addView(Ui.lines(Ui.text(a, "• " + notes.optString(i), 15, Ui.MUTED), 3));
+        p.addView(Ui.text(a, "Quando arriva la prima busta paga AOUI, mandamela: correggo tutto e diventa preciso.", 15, Ui.TEXT));
+        add(p);
+    }
+
+    private void contract() {
+        JSONObject c = data.optJSONObject("contract"), st = c.optJSONObject("status");
+        LinearLayout s = block();
+        s.addView(Ui.bold(a, "📑 " + c.optString("name"), 20, Ui.TEXT));
+        s.addView(Ui.lines(Ui.bold(a, st.optString("text"), 18, st.optInt("step") >= 4 ? Ui.GREEN : 0xFFFFE08A), 3));
+        if (!st.optString("convocation").isEmpty()) s.addView(Ui.lines(Ui.bold(a, "📅 " + st.optString("convocation"), 18, RED), 3));
+        s.addView(Ui.space(a, 1, 6));
+        JSONArray ms = c.optJSONArray("milestones");
+        for (int i = 0; ms != null && i < ms.length(); i++) {
+            JSONObject m = ms.optJSONObject(i);
+            String d = m.optString("d");
+            s.addView(Ui.text(a, (m.optBoolean("done") ? "✅ " : "⬜ ") + (d.length() >= 10 ? d.substring(8, 10) + "/" + d.substring(5, 7) + "/" + d.substring(0, 4) + " · " : "") + m.optString("t"), 16, m.optBoolean("done") ? Ui.TEXT : Ui.MUTED));
+        }
+        add(s);
+        LinearLayout m = block();
+        m.addView(Ui.bold(a, "💶 Per te, se e quando firmano", 19, Ui.TEXT));
+        TextView big = Ui.bold(a, "+" + c.optInt("plusMonthNet") + " € netti al mese", 30, Ui.GREEN);
+        m.addView(big);
+        m.addView(Ui.text(a, "Dal " + c.optString("from") + " · +" + e(c.optDouble("plusYearGross")) + " lordi in un anno sul tabellare", 15, Ui.MUTED));
+        m.addView(Ui.lines(Ui.text(a, c.optString("arrears"), 15, Ui.MUTED), 3));
+        add(m);
+        LinearLayout b = block();
+        b.addView(Ui.bold(a, "🎁 Cosa porta il contratto (oltre all'aumento)", 18, Ui.TEXT));
+        JSONArray bn = c.optJSONArray("benefits");
+        for (int i = 0; bn != null && i < bn.length(); i++) b.addView(Ui.lines(Ui.text(a, "• " + bn.optString(i), 15, Ui.TEXT), 3));
+        add(b);
+        body.addView(SportViews.section(a, "📰 Notizie solo sul tuo contratto (comparto sanità, non medici e dirigenti)"));
+        JSONArray nw = c.optJSONArray("news");
+        for (int i = 0; nw != null && i < nw.length(); i++) {
+            JSONObject x = nw.optJSONObject(i);
+            TextView t = Ui.lines(Ui.text(a, "📰 " + x.optString("title") + "  · " + x.optString("source"), 16, Ui.TEXT), 2);
+            t.setPadding(dp(12), dp(8), dp(12), dp(8));
+            Ui.focusable(t, 10, Ui.SURFACE);
+            final Rss.Item ri = new Rss.Item();
+            ri.title = x.optString("title"); ri.link = x.optString("link"); ri.source = x.optString("source");
+            t.setOnClickListener(v -> a.open(new ArticleScreen(a, ri)));
+            add(t);
+        }
+        if (nw == null || nw.length() == 0) body.addView(Ui.text(a, "Nessuna notizia recente.", 15, Ui.FAINT));
+        body.addView(Ui.text(a, "Quando cambia qualcosa (certificazione, data della firma, firma definitiva) ti scrivo su Telegram.", 13, Ui.FAINT));
+    }
+
+    private void growth() {
+        JSONObject g = data.optJSONObject("growth");
+        LinearLayout h = block();
+        h.addView(Ui.bold(a, "📈 Restando OTS magazziniere", 19, Ui.TEXT));
+        h.addView(Ui.lines(Ui.text(a, String.format(Locale.ITALY, "Ogni differenziale economico vale circa %s lordi l'anno (≈ +%d € netti al mese) e di solito arriva ogni %d anni, fino a %d. In più gli aumenti dei contratti futuri.", e(g.optDouble("depValue")), g.optInt("depMonthNet"), g.optInt("depEvery"), g.optInt("depMax")), 16, Ui.MUTED), 3));
+        h.addView(Ui.lines(Ui.text(a, "Passando all'area degli assistenti (ipotesi: dopo 5 anni): circa +" + g.optInt("assMonthNet") + " € netti al mese subito, poi i suoi differenziali (più alti).", 16, Ui.MUTED), 3));
+        add(h);
+        LinearLayout t = block();
+        LinearLayout hd = Ui.row(a);
+        hd.addView(Ui.bold(a, "Anno", 15, Ui.MUTED), new LinearLayout.LayoutParams(dp(90), ViewGroup.LayoutParams.WRAP_CONTENT));
+        hd.addView(Ui.bold(a, "Restando OTS (netto/mese)", 15, Ui.MUTED), Ui.weightW(1));
+        hd.addView(Ui.bold(a, "Da assistente (netto/mese)", 15, Ui.MUTED), Ui.weightW(1));
+        t.addView(hd);
+        JSONArray ys = g.optJSONArray("years");
+        for (int i = 0; ys != null && i < ys.length(); i++) {
+            JSONObject y = ys.optJSONObject(i);
+            LinearLayout r = Ui.row(a);
+            r.setPadding(0, dp(3), 0, dp(3));
+            r.addView(Ui.bold(a, String.valueOf(y.optInt("y")), 17, Ui.TEXT), new LinearLayout.LayoutParams(dp(90), ViewGroup.LayoutParams.WRAP_CONTENT));
+            r.addView(Ui.text(a, e(y.optDouble("stayMonth")) + (y.optInt("dep") > 0 ? "  (" + y.optInt("dep") + " diff.)" : ""), 17, Ui.TEXT), Ui.weightW(1));
+            r.addView(Ui.text(a, y.isNull("assMonth") ? "–" : e(y.optDouble("assMonth")), 17, y.isNull("assMonth") ? Ui.FAINT : Ui.GREEN), Ui.weightW(1));
+            t.addView(r);
+        }
+        t.addView(Ui.text(a, "Cifre di oggi, senza gli aumenti dei contratti futuri, notti, festivi o straordinari.", 13, Ui.FAINT));
+        add(t);
+    }
+
+    private void paths() {
+        JSONArray ps = data.optJSONArray("paths");
+        LinearLayout i0 = block();
+        i0.addView(Ui.lines(Ui.bold(a, "Le strade possibili dentro l'ospedale, dalla più vicina alla più lontana. Quando l'AOUI pubblica una selezione interna o un concorso che puoi fare, ti avviso subito su Telegram e lo vedi in rosso in Lavoro AOUI.", 16, Ui.TEXT), 4));
+        add(i0);
+        for (int i = 0; ps != null && i < ps.length(); i++) {
+            JSONObject p = ps.optJSONObject(i);
+            String col = p.optString("col");
+            int cc = col.equals("ok") ? Ui.GREEN : col.equals("warn") ? Ui.ORANGE : RED;
+            LinearLayout b = block();
+            LinearLayout h = Ui.row(a);
+            h.setGravity(Gravity.CENTER_VERTICAL);
+            h.addView(Ui.bold(a, Ui.emo(p.optString("icon")) + " " + p.optString("title"), 19, Ui.TEXT), Ui.weightW(1));
+            h.addView(Ui.bold(a, p.optString("state"), 15, cc));
+            b.addView(h);
+            b.addView(Ui.text(a, p.optString("area"), 14, C));
+            b.addView(Ui.lines(Ui.text(a, p.optString("how"), 16, Ui.MUTED), 4));
+            b.addView(Ui.lines(Ui.bold(a, "Serve: " + p.optString("need"), 16, Ui.TEXT), 4));
+            add(b);
+        }
+        body.addView(Ui.text(a, "Requisiti generali dal contratto nazionale: i dettagli li fissa ogni bando o regolamento aziendale.", 13, Ui.FAINT));
+    }
+
+    private View line(String k, String v) {
+        LinearLayout r = Ui.row(a);
+        r.setPadding(0, dp(3), 0, dp(3));
+        r.addView(Ui.text(a, k, 17, Ui.TEXT), Ui.weightW(1));
+        r.addView(Ui.bold(a, v, 18, Ui.TEXT));
+        return r;
+    }
+
+    private LinearLayout block() {
+        LinearLayout b = Ui.panel(a);
+        Ui.focusable(b, 14, Ui.SURFACE);
+        return b;
+    }
+
+    private View box(String label, String v, String sub, int color) {
+        LinearLayout b = Ui.col(a);
+        b.setGravity(Gravity.CENTER_HORIZONTAL);
+        b.setPadding(dp(10), dp(10), dp(10), dp(10));
+        Ui.focusable(b, 14, Ui.SURFACE);
+        b.addView(Ui.text(a, label, 15, Ui.MUTED));
+        b.addView(Ui.bold(a, v, 30, color));
+        b.addView(Ui.lines(Ui.text(a, sub, 13, Ui.FAINT), 2));
+        return b;
+    }
+
+    private void add(View v) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, dp(8), 0, 0);
+        body.addView(v, lp);
+    }
+}

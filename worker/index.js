@@ -26,6 +26,7 @@ import { raceDetail } from "./extra2.js";
 import { gearApi, speedApi, wifiApi, fairsApi, racesApi } from "./extra2.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
 import { fuelApi, fuelHistAppend } from "./fuel.js";
+import { salaryApi, contractTick } from "./salary.js";
 import { athleteApi } from "./athlete.js";
 import { tvShowsApi } from "./tvshows.js";
 import { sportMeteoApi } from "./sportmeteo.js";
@@ -233,6 +234,11 @@ const worker = {
     if (url.pathname === "/api/tvshows") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       return json(await tvShowsApi(env));
+    }
+    // 💶 stipendio, contratto e carriera in AOUI (solo nostra)
+    if (url.pathname === "/api/stipendio") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
+      return json(await salaryApi(env));
     }
     // 📁 documenti dell'atleta e dati per le iscrizioni (solo nostra)
     if (url.pathname === "/api/atleta") {
@@ -924,6 +930,7 @@ async function run(env, all) {
   await dispatchTick(env).catch((e) => console.log("giri GitHub", e));
   await urgentAlerts(env, tgSend, { meteo: alerts, meteoT: () => alerts("Toscana"), giulia: tgGiulia, urgent: tgUrgent, urgentG: tgUrgentGiulia }).catch((e) => console.log("urgenti", e));
   await alboTick(env, tgSend).catch((e) => console.log("albo", e));
+  if (!env.FAMILY) await contractTick(env, tgSend).catch((e) => console.log("contratto", e));
   await siteWeekly(env, tgSend).catch((e) => console.log("settimana sito", e));
   await pcWarm(env).catch((e) => console.log("pc", e));
   await wasteReminder(env, tgSend).catch((e) => console.log("rifiuti", e));

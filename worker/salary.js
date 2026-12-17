@@ -1,0 +1,176 @@
+// 💶 Stipendio, contratto e carriera in AOUI (solo per Cri, mai nell'app dei miei).
+// - Netto stimato dal tabellare (IRPEF 2026, contributi del dipendente pubblico, cuneo fiscale, addizionali Veneto/Verona).
+// - Quanto può crescere restando OTS magazziniere (differenziali economici) e con i passaggi di area.
+// - Il contratto CCNL Comparto Sanità: a che punto è, quanto cambia il netto, benefit; notizie molto filtrate.
+// Le cifre vere della busta paga (quando arriva) stanno solo in D1 ("salary_cfg"), mai nel codice.
+
+const romeISO = (d = new Date()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(d);
+const r0 = (v) => Math.round(v);
+
+// valori di partenza (pubblici: tabelle CCNL); sovrascrivibili da D1 "salary_cfg"
+export const SAL_DEFAULT = {
+  tab: 21545.34,          // tabellare annuo area operatori (12 mensilità), CCNL 2022-2024 dal 1/1/2024
+  tabNew: 22896.54,       // ipotesi CCNL 2025-2027, dal 1/1/2027 (quando sarà firmato in via definitiva)
+  extraYear: 0,           // altre voci fisse annue lorde (indennità, DEP già maturati…)
+  premio: 600,            // premio di produttività / risultato annuo lordo (stima, dipende dal fondo aziendale)
+  contrib: 9.15,          // % contributi a carico del dipendente (pensione 8,80% + fondo credito 0,35%)
+  addReg: 1.23,           // addizionale regionale Veneto %
+  addCom: 0.8,            // addizionale comunale Verona % (stima)
+  calib: 1,               // correzione dopo la prima busta paga vera (netto vero / netto stimato)
+  depValue: 800,          // un differenziale economico di professionalità, area operatori (€/anno lordi, circa)
+  depMax: 6,
+  depEvery: 3,            // anni tra un differenziale e l'altro (di solito servono 3 anni nel precedente)
+};
+
+/** Netto annuo da lordo annuo (lavoro dipendente, 2026). Restituisce anche il dettaglio. */
+export function netFromGross(g, c = SAL_DEFAULT) {
+  const contrib = g * c.contrib / 100;
+  const R = g - contrib;
+  const irpefL = Math.min(R, 28000) * 0.23 + Math.max(0, Math.min(R, 50000) - 28000) * 0.33 + Math.max(0, R - 50000) * 0.43;
+  let detr = R <= 15000 ? 1955 : R <= 28000 ? 1910 + 1190 * (28000 - R) / 13000 : R <= 50000 ? 1910 * (50000 - R) / 22000 : 0;
+  if (R > 25000 && R <= 35000) detr += 65;
+  // cuneo fiscale 2025+: sotto 20.000 € un bonus esente, tra 20.000 e 40.000 € una detrazione in più
+  const bonus = R <= 8500 ? g * 0.071 : R <= 15000 ? g * 0.053 : R <= 20000 ? g * 0.048 : 0;
+  const detrCuneo = R > 20000 && R <= 32000 ? 1000 : R > 32000 && R <= 40000 ? 1000 * (40000 - R) / 8000 : 0;
+  const irpef = Math.max(0, irpefL - detr - detrCuneo);
+  const add = R * (c.addReg + c.addCom) / 100;
+  const net = (g - contrib - irpef - add + bonus) * (c.calib || 1);
+  return { gross: r0(g), contrib: r0(contrib), irpef: r0(irpef), add: r0(add), bonus: r0(bonus), net: r0(net), month: r0(net / 13), taxRate: Math.round(((g - net) / g) * 1000) / 10 };
+}
+
+/** Netto in più al mese per un aumento lordo annuo, partendo da un lordo annuo. */
+const deltaMonth = (g, plus, c) => r0((netFromGross(g + plus, c).net - netFromGross(g, c).net) / 13);
+
+// rami di carriera nel comparto sanità (CCNL 2022-2024 / ipotesi 2025-2027). Requisiti generali: ogni azienda
+// li precisa nel suo regolamento e nei bandi. "need": cosa serve; "ok": se il profilo di Cri ci arriva.
+const PATHS = [
+  { id: "dep", icon: "🪜", title: "Restare OTS magazziniere e salire di differenziale", area: "Area degli operatori", how: "Differenziali economici di professionalità (DEP): aumenti stabili assegnati con una selezione periodica (valutazioni, esperienza, formazione), di solito dopo circa 3 anni dal precedente.", need: "Essere in servizio a tempo indeterminato, valutazioni positive, anni nel differenziale precedente.", state: "Dopo i primi anni", col: "ok" },
+  { id: "funzione", icon: "🧑‍🔧", title: "Incarico di funzione (es. referente o capo squadra di magazzino)", area: "Area degli operatori", how: "L'azienda può dare incarichi di organizzazione anche nell'area degli operatori, con un'indennità annua che si aggiunge allo stipendio finché dura l'incarico.", need: "Avviso interno dell'azienda; contano esperienza e capacità di organizzare ({exp}).", state: "Quando esce un avviso interno", col: "ok" },
+  { id: "assistente", icon: "📋", title: "Assistente tecnico o amministrativo (passaggio all'area degli assistenti)", area: "Area degli assistenti", how: "Due strade: progressione tra le aree (selezione interna riservata ai dipendenti) oppure concorso pubblico da assistente tecnico/amministrativo, in AOUI o in un'altra azienda.", need: "Diploma di scuola superiore ({edu}) e, per la selezione interna, alcuni anni nell'area degli operatori (di solito 5, lo dice il regolamento aziendale). Il concorso pubblico lo puoi fare subito.", state: "Concorso: subito · interno: dopo qualche anno", col: "ok" },
+  { id: "professionista", icon: "🎓", title: "Collaboratore tecnico-professionale / coordinatore", area: "Area dei professionisti della salute e dei funzionari", how: "Ruoli da funzionario: gestione di servizi tecnici, logistica, acquisti; il coordinamento di un servizio è un incarico di questa area.", need: "Serve la laurea (triennale) adatta al profilo, es. ingegneria gestionale, economia, logistica. Si può prendere anche lavorando (università online o serali).", state: "Serve la laurea", col: "warn" },
+  { id: "eq", icon: "🏅", title: "Elevata qualificazione / responsabile di settore", area: "Area di elevata qualificazione", how: "Incarichi di alta responsabilità su un settore (es. logistica o magazzini aziendali).", need: "Laurea magistrale e diversi anni nell'area dei professionisti.", state: "Lungo periodo", col: "bad" },
+];
+
+// tappe del contratto 2025-2027 (pubbliche); lo stato si aggiorna da solo con le notizie
+const MILESTONES = [
+  { d: "2026-07-29", t: "Ipotesi di contratto firmata all'ARAN con i sindacati" },
+  { d: "2026-12-03", t: "Via libera del Consiglio dei ministri (con le indicazioni del MEF)" },
+  { d: "", t: "Certificazione della Corte dei conti" },
+  { d: "", t: "Firma definitiva all'ARAN → aumenti e arretrati in busta paga" },
+];
+
+const KEEP = /(comparto sanit|ccnl sanit|contratto (della |del )?sanit|personale (del )?comparto|ccnl 2025.?2027|rinnovo .{0,30}sanit|aran.{0,40}sanit)/i;
+const DROP = /dirigen|medic[oi]\b|veterinar|area sanit[aà]\b(?!.*comparto)|farmacist|scuol|istruzione|funzioni (locali|centrali)|universit|metalmeccan|commercio|privat[ao]|rsa\b|aiop|aris|sanit[aà] privata/i;
+
+async function contractNews(env) {
+  const c = await env.KV.get("contract_news", "json");
+  if (c && Date.now() - c.at < 3 * 3600_000) return c;
+  const qs = ["\"comparto sanità\" contratto 2025-2027", "\"ccnl sanità\" firma definitiva", "Aran comparto sanità contratto", "\"comparto sanità\" aumenti busta paga arretrati"];
+  const seen = new Set(), items = [];
+  for (const q of qs) {
+    try {
+      const x = await (await fetch("https://news.google.com/rss/search?q=" + encodeURIComponent(q + " when:60d") + "&hl=it&gl=IT&ceid=IT:it", { cf: { cacheTtl: 1800 } })).text();
+      for (const m of x.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+        const g = (t) => ((m[1].match(new RegExp("<" + t + "[^>]*>([\\s\\S]*?)</" + t + ">")) || [])[1] || "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
+        let title = g("title"); const src = g("source");
+        if (src && title.endsWith(" - " + src)) title = title.slice(0, -(src.length + 3));
+        const key = title.toLowerCase().slice(0, 60);
+        if (seen.has(key) || !KEEP.test(title) || DROP.test(title)) continue;
+        seen.add(key);
+        items.push({ title, link: g("link"), source: src, at: Date.parse(g("pubDate")) || 0 });
+      }
+    } catch (e) { /* prossima */ }
+  }
+  items.sort((a, b) => b.at - a.at);
+  const out = { at: Date.now(), items: items.slice(0, 20) };
+  await env.KV.put("contract_news", JSON.stringify(out), { expirationTtl: 86400 });
+  return out;
+}
+
+/** Stato del contratto dedotto dalle notizie (e corretto a mano da D1 "contract_state" se serve). */
+function contractStatus(news, manual) {
+  const t = (news.items || []).map((x) => x.title.toLowerCase());
+  const has = (re) => t.some((x) => re.test(x));
+  let step = 2, text = "Il Governo ha dato il via libera: manca la certificazione della Corte dei conti, poi la firma definitiva all'ARAN.";
+  if (has(/corte dei conti.{0,40}(ok|via libera|certifica|positiv)/)) { step = 3; text = "La Corte dei conti ha certificato: manca solo la firma definitiva all'ARAN (di solito pochi giorni)."; }
+  if (has(/(firma|sottoscri\w*|firmato).{0,30}definitiv|definitivamente (firmat|sottoscritt)/)) { step = 4; text = "Contratto firmato in via definitiva: aumenti e arretrati arrivano nelle prossime buste paga."; }
+  const conv = (news.items || []).find((x) => /convocat|convocazione|firma (fissata|prevista)|(il|giorno) \d{1,2} (gennaio|febbraio|marzo|dicembre)/i.test(x.title) && /firma/i.test(x.title));
+  return { step, text, convocation: conv ? conv.title : "", ...(manual || {}) };
+}
+
+export async function salaryApi(env) {
+  const [cfgDb, job, me, manual] = await Promise.all([env.KV.get("salary_cfg", "json"), env.KV.get("my_job", "json"), env.KV.get("me", "json"), env.KV.get("contract_state", "json")]);
+  const c = { ...SAL_DEFAULT, ...(cfgDb || {}) };
+  const gYear = (tab) => tab * 13 / 12 + c.extraYear; // 12 mensilità + tredicesima + voci fisse
+  const now = netFromGross(gYear(c.tab) + c.premio, c), nowNoPremio = netFromGross(gYear(c.tab), c);
+  const after = netFromGross(gYear(c.tabNew) + c.premio, c);
+  const contractPlus = r0((after.net - now.net) / 13);
+
+  // proiezione anno per anno restando nell'area degli operatori (DEP ogni ~3 anni) e con il passaggio ad assistente
+  const start = (job && job.start) || "2027-02-01";
+  const y0 = +start.slice(0, 4);
+  const tabAss = 24401.79, depAss = 1000;
+  const years = [];
+  for (let i = 0; i <= 15; i++) {
+    const nDep = Math.min(c.depMax, Math.floor(i / c.depEvery));
+    const stay = netFromGross(gYear(c.tabNew) + nDep * c.depValue + c.premio, c);
+    const assN = Math.min(c.depMax, Math.max(0, Math.floor((i - 5) / c.depEvery)));
+    const ass = i >= 5 ? netFromGross(gYear(tabAss) + assN * depAss + c.premio, c) : null; // ipotesi: passaggio dopo 5 anni
+    years.push({ y: y0 + i, dep: nDep, stayYear: stay.net, stayMonth: stay.month, assYear: ass ? ass.net : null, assMonth: ass ? ass.month : null });
+  }
+  const news = await contractNews(env).catch(() => ({ items: [] }));
+  const status = contractStatus(news, manual);
+  const birthY = me && me.birth ? +me.birth.slice(0, 4) : null;
+  return {
+    at: Date.now(), cfg: c, fromPayslip: !!(cfgDb && cfgDb.fromPayslip), payslipAt: (cfgDb && cfgDb.payslipAt) || null,
+    now: { ...now, monthLordo: r0(c.tab / 12), year: r0(gYear(c.tab)) }, nowNoPremio, after: { ...after, monthLordo: r0(c.tabNew / 12) },
+    contract: {
+      name: "CCNL Comparto Sanità 2025-2027", status, milestones: MILESTONES.map((m, i) => ({ ...m, done: i < status.step })),
+      plusMonthNet: contractPlus, plusYearGross: r0((c.tabNew - c.tab) * 13 / 12),
+      from: "1° gennaio 2027", arrears: "Gli arretrati 2025-2026 riguardano chi era già in servizio: tu entri il 1° febbraio 2027, quindi per te conta l'aumento del 2027.",
+      benefits: [
+        "Aumenti del tabellare per tutte le aree (circa +5,36% sul triennio)",
+        "Premi e produttività: dipendono dal fondo e dal contratto integrativo dell'AOUI (si decide in azienda con la RSU)",
+        "Buoni pasto, welfare, mensa e parcheggi: li decide l'azienda; li seguo dall'albo AOUI",
+        "Nuove regole sull'intelligenza artificiale e tutele per chi subisce aggressioni sul lavoro",
+      ],
+      news: news.items.slice(0, 12),
+    },
+    growth: { years, depValue: c.depValue, depEvery: c.depEvery, depMax: c.depMax, depMonthNet: deltaMonth(gYear(c.tabNew) + c.premio, c.depValue, c), assMonthNet: deltaMonth(gYear(c.tabNew) + c.premio, tabAss * 13 / 12 - c.tabNew * 13 / 12, c) },
+    paths: PATHS.map((x) => ({ ...x, need: x.need.replace("{exp}", me && me.experience ? "conta la tua esperienza: " + me.experience : "conta l'esperienza che hai").replace("{edu}", me && me.education ? "ce l'hai: " + me.education.toLowerCase() : "da verificare") })), age: birthY ? new Date().getFullYear() - birthY : null,
+    notes: [
+      "Netto stimato con IRPEF 2026 (23% fino a 28.000 €, 33% fino a 50.000 €), detrazioni da lavoro dipendente, cuneo fiscale e addizionali Veneto e Verona. Non contano detrazioni per familiari, notti, festivi, straordinari.",
+      "Con la prima busta paga vera correggo il calcolo e diventa preciso.",
+      "I requisiti dei passaggi di area li fissa ogni azienda nel suo regolamento: quando l'AOUI pubblica un avviso interno ti avviso subito.",
+    ],
+  };
+}
+
+/** Telegram: quando cambia lo stato del contratto (certificazione, firma definitiva, convocazione per la firma). */
+export async function contractTick(env, send) {
+  const p = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Rome" }));
+  if (p.getMinutes() >= 10 || p.getHours() < 8 || p.getHours() > 21 || p.getHours() % 3) return;
+  const news = await contractNews(env).catch(() => null);
+  if (!news) return;
+  const st = contractStatus(news, await env.KV.get("contract_state", "json"));
+  const last = (await env.KV.get("contract_last", "json")) || { step: 2, convocation: "" };
+  if (st.step === last.step && st.convocation === last.convocation) return;
+  await env.KV.put("contract_last", JSON.stringify({ step: st.step, convocation: st.convocation, at: Date.now() }));
+  const S = await salaryApi(env).catch(() => null);
+  const plus = S ? S.contract.plusMonthNet : null;
+  if (st.step > last.step) await send(env, `📑 <b>Il tuo contratto (CCNL Comparto Sanità 2025-2027)</b>\n${st.text}${plus ? `\n💶 Per te: circa <b>+${plus} € netti al mese</b> dal 2027.` : ""}\n\nDettagli: TV o PC → Lavoro AOUI → Notizie sul mio contratto.`);
+  else if (st.convocation && st.convocation !== last.convocation) await send(env, `📅 <b>Contratto sanità: c'è una data per la firma</b>\n${st.convocation}${plus ? `\nSe firmano, il tuo netto sale di circa <b>${plus} € al mese</b>.` : ""}`);
+}
+
+/** Dal PC (o da me dopo la busta paga): correggere i valori del calcolo. */
+export async function salaryEdit(env, b) {
+  const cur = (await env.KV.get("salary_cfg", "json")) || {};
+  for (const k of Object.keys(SAL_DEFAULT)) {
+    if (b[k] === undefined || b[k] === "") continue;
+    const v = parseFloat(String(b[k]).replace(",", "."));
+    if (isFinite(v) && v >= 0 && v < 1e6) cur[k] = v;
+  }
+  if (b.reset) { await env.KV.delete("salary_cfg"); return { ok: true, msg: "Rimessi i valori di partenza" }; }
+  await env.KV.put("salary_cfg", JSON.stringify(cur));
+  return { ok: true, msg: "Calcolo aggiornato" };
+}

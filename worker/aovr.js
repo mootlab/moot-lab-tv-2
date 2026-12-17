@@ -59,6 +59,11 @@ export function parseAlbo(xml) {
     if (/inserimento in attivit[aà] assistenziale|convenzion[ei] .*(universit|irccs|ulss)/i.test(it.title) && lv > 1) score = 0;
     if (SKIP.test(it.title) && !strong) score = 0;
     if (lv === 3 && score < 4) score = 0; // solo "Borgo Trento" non basta
+    // 🎯 occasioni di carriera per me: selezioni interne, progressioni, differenziali, incarichi di funzione,
+    // concorsi da assistente tecnico/amministrativo (non medici, non dirigenti, non OSS)
+    const careerRe = /progression[ei] (vertical|tra (le )?aree|economic)|selezion[ei] intern|avvis[oi] intern|procedur[ae] (comparativ|selettiv)[ae]? (intern|riservat)|riservat[oa] al personale|differenziali? economic|incarich?[io] di funzione|passaggio all.?area|area degli assistenti|assistent[ei] (tecnic|amministrativ)|(concors|avviso).{0,60}(operator[ei] tecnic|magazzinier|assistent[ei] tecnic|collaborator[ei] (tecnic|amministrativ))/i;
+    it.career = careerRe.test(it.title) && !DOCS.test(it.title) && !/socio ?-?sanitar|\bo\.?s\.?s\.?\b|infermier|ostetric|fisioterap|tecnic[oi] sanitar|dirigent/i.test(it.title);
+    if (it.career) { score = Math.max(score, 10); lv = 1; if (!tags.includes("🎯 Puoi partecipare")) tags.unshift("🎯 Puoi partecipare"); }
     it.score = score;
     it.lv = score ? lv : 9;
     it.level = it.lv === 1 ? "Ci riguarda direttamente" : it.lv === 2 ? "Utile come dipendente" : "";
@@ -88,24 +93,60 @@ export async function alboApi(env, force) {
   const r = await fetch(URL_XML, { headers: { "user-agent": "Mozilla/5.0 MootLab" } }).catch(() => null);
   if (!r || !r.ok) return c || { at: Date.now(), items: [], all: 0, err: "albo non raggiungibile" };
   const all = parseAlbo(await r.text());
-  const items = all.filter((x) => x.score >= 3 && x.lv <= 2).sort((a, b) => a.lv - b.lv || b.score - a.score || (+b.n || 0) - (+a.n || 0));
-  const out = { at: Date.now(), all: all.length, items, mine: items.filter((x) => x.lv === 1).length, latest: all.slice(-40).reverse().map(({ id, kind, n, date, title, office, pdf }) => ({ id, kind, n, date, title, office, pdf })) };
+  const items = all.filter((x) => x.score >= 3 && x.lv <= 2).sort((a, b) => (b.career ? 1 : 0) - (a.career ? 1 : 0) || a.lv - b.lv || b.score - a.score || (+b.n || 0) - (+a.n || 0));
+  const out = { at: Date.now(), all: all.length, items, mine: items.filter((x) => x.lv === 1).length, career: items.filter((x) => x.career).length, latest: all.slice(-40).reverse().map(({ id, kind, n, date, title, office, pdf }) => ({ id, kind, n, date, title, office, pdf })) };
   await env.KV.put("aovr", JSON.stringify(out));
   return { ...out, job };
 }
 
+/** 🎯 Ogni ora (8-21): se compare un'occasione di carriera (selezione interna, progressione, concorso da assistente…)
+ * lo dico SUBITO su Telegram, ben visibile, senza aspettare il giro delle 14 e delle 20. */
+async function careerTick(env, send) {
+  const p = romeParts();
+  if (p.mm >= 10 || p.hh < 8 || p.hh > 21 || p.hh === 14 || p.hh === 20) return;
+  const flag = `aovr_career_${p.iso}_${p.hh}`;
+  if (await env.KV.get(flag)) return;
+  await env.KV.put(flag, "1", { expirationTtl: 86400 });
+  const d = await alboApi(env, true);
+  await careerSend(env, send, d);
+}
+
+async function careerSend(env, send, d) {
+  const seen = new Set((await env.KV.get("aovr_career_seen", "json")) || []);
+  const first = seen.size === 0 && !(await env.KV.get("aovr_career_init"));
+  const fresh = d.items.filter((x) => x.career && !seen.has(x.id));
+  for (const x of d.items) if (x.career) seen.add(x.id);
+  await env.KV.put("aovr_career_seen", JSON.stringify([...seen].slice(-300)));
+  if (first) { await env.KV.put("aovr_career_init", "1"); return; } // al primo giro non mando gli atti vecchi
+  if (!fresh.length) return;
+  const h = (s) => String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  for (const x of fresh.slice(0, 5)) {
+    await send(env, `🔴🔴 <b>OCCASIONE DI CARRIERA IN AOUI</b> 🔴🔴
+🎯 <b><u>PUOI PARTECIPARE ANCHE TU</u></b> (controlla requisiti e scadenza)
+
+<b>${h(x.kind.replace(/e$/, "a"))} n. ${h(x.n)}</b> del ${h(x.date)}
+<b>${h(x.title).slice(0, 300)}</b>${x.pdf ? `
+
+📄 <a href="${h(x.pdf)}">Apri il bando / l'atto</a>` : ""}
+
+Sulla TV e sul PC lo trovi in alto in rosso in Lavoro AOUI.`);
+  }
+}
+
 /** Dal cron: alle 14 e alle 20 controllo l'albo e mando su Telegram le novità che ci riguardano. */
 export async function alboTick(env, send) {
+  await careerTick(env, send).catch(() => {});
   const p = romeParts();
   if (!((p.hh === 14 || p.hh === 20) && p.mm < 10)) return;
   const flag = `aovr_run_${p.iso}_${p.hh}`;
   if (await env.KV.get(flag)) return;
   await env.KV.put(flag, "1", { expirationTtl: 86400 });
   const d = await alboApi(env, true);
+  await careerSend(env, send, d).catch(() => {});
   const seen = new Set((await env.KV.get("aovr_seen", "json")) || []);
   const first = seen.size === 0;
   // su Telegram solo quello che riguarda davvero il mio profilo, il magazzino o il contratto/welfare del comparto
-  const fresh = d.items.filter((x) => !seen.has(x.id) && (x.lv === 1 || x.tags.some((t) => /Contratto|Welfare/.test(t))));
+  const fresh = d.items.filter((x) => !seen.has(x.id) && !x.career && (x.lv === 1 || x.tags.some((t) => /Contratto|Welfare/.test(t))));
   for (const x of d.items) seen.add(x.id);
   await env.KV.put("aovr_seen", JSON.stringify([...seen].slice(-800)));
   if (first || !fresh.length) return;
