@@ -49,7 +49,7 @@ public class SalaryScreen extends Screen {
 
     private void paintTabs() {
         tabs.removeAllViews();
-        String[][] T = {{"netto", "💶 Il mio netto"}, {"contratto", "📑 Il mio contratto"}, {"crescita", "📈 Quanto posso crescere"}, {"carriera", "🧭 Strade in ospedale"}};
+        String[][] T = {{"netto", "💶 Il mio netto"}, {"contratto", "📑 Il mio contratto"}, {"crescita", "📈 Quanto posso crescere"}, {"carriera", "🧭 Strade in ospedale"}, {"benefit", "🎁 Benefit e tutele"}};
         for (String[] t : T) {
             TextView c = Ui.chip(a, (t[0].equals(tab) ? "● " : "") + t[1], v -> { tab = t[0]; paintTabs(); render(); });
             if (t[0].equals(tab)) first = c;
@@ -79,6 +79,7 @@ public class SalaryScreen extends Screen {
             case "contratto": contract(); break;
             case "crescita": growth(); break;
             case "carriera": paths(); break;
+            case "benefit": benefits(); break;
             default: net();
         }
     }
@@ -195,6 +196,56 @@ public class SalaryScreen extends Screen {
         }
         t.addView(Ui.lines(Ui.text(a, g.optString("note", "Cifre di oggi, senza notti, festivi o straordinari."), 13, Ui.FAINT), 4));
         add(t);
+    }
+
+    /** 🎁 Benefit, premi e tutele: ✅ sicuro · 🔎 da verificare in AOUI · ❌ non c'è. OK su una voce per leggerla in grande. */
+    private void benefits() {
+        JSONObject bd = data.optJSONObject("benefits");
+        if (bd == null) { body.addView(empty("Benefit non disponibili")); return; }
+        LinearLayout i0 = block();
+        i0.addView(Ui.lines(Ui.bold(a, "Cosa hai lavorando nella sanità pubblica, e cosa c'è in AOUI. " + bd.optString("legend") + ". OK su una voce per leggerla tutta.", 16, Ui.TEXT), 4));
+        add(i0);
+        JSONArray gs = bd.optJSONArray("groups");
+        for (int g = 0; gs != null && g < gs.length(); g++) {
+            JSONObject gr = gs.optJSONObject(g);
+            body.addView(SportViews.section(a, gr.optString("name")));
+            JSONArray it = gr.optJSONArray("items");
+            for (int i = 0; it != null && i < it.length(); i++) {
+                JSONObject x = it.optJSONObject(i);
+                String st = x.optString("state");
+                String mark = st.equals("ok") ? "✅" : st.equals("no") ? "❌" : "🔎";
+                int col = st.equals("ok") ? Ui.GREEN : st.equals("no") ? RED : Ui.ORANGE;
+                LinearLayout b = block();
+                LinearLayout h = Ui.row(a);
+                h.setGravity(Gravity.CENTER_VERTICAL);
+                h.addView(Ui.bold(a, Ui.emo(x.optString("icon")) + " " + x.optString("title"), 19, Ui.TEXT), Ui.weightW(1));
+                h.addView(Ui.bold(a, mark, 20, col));
+                b.addView(h);
+                b.addView(Ui.lines(Ui.text(a, x.optString("short"), 16, Ui.MUTED), 3));
+                JSONArray d = x.optJSONArray("detail");
+                int n = d == null ? 0 : d.length();
+                final String[][] bl = new String[n + 1][];
+                bl[0] = new String[]{"In breve", x.optString("short")};
+                for (int j = 0; j < n; j++) { JSONArray y = d.optJSONArray(j); bl[j + 1] = new String[]{y.optString(0), y.optString(1)}; }
+                final String tt = Ui.emo(x.optString("icon")) + " " + x.optString("title"), sub = mark + " " + (st.equals("ok") ? "sicuro (contratto o legge)" : st.equals("no") ? "non c'è" : "c'è, ma cifre e regole le decide l'AOUI");
+                b.setOnClickListener(v -> a.open(new BigTextScreen(a, tt, sub, bl, null)));
+                add(b);
+            }
+        }
+        JSONArray acts = bd.optJSONArray("acts");
+        if (acts != null && acts.length() > 0) {
+            body.addView(SportViews.section(a, "📰 Dalle delibere AOUI (welfare e contratto)"));
+            for (int i = 0; i < acts.length(); i++) {
+                JSONObject x = acts.optJSONObject(i);
+                LinearLayout b = block();
+                b.addView(Ui.lines(Ui.bold(a, x.optString("kind") + " n. " + x.optString("n") + " del " + x.optString("date"), 15, C), 1));
+                b.addView(Ui.lines(Ui.text(a, x.optString("title"), 16, Ui.TEXT), 3));
+                final String tt = x.optString("kind") + " n. " + x.optString("n"), sub = "del " + x.optString("date"), tx = x.optString("title"), pdf = x.optString("pdf");
+                b.setOnClickListener(v -> a.open(new BigTextScreen(a, "📰 " + tt, sub, new String[][]{{"Oggetto", tx}, {"Cosa vuol dire per te", "Scrivimi in chat e la leggiamo insieme: ti dico se c'è un premio, un'agevolazione o un cambiamento che vi riguarda."}}, pdf)));
+                add(b);
+            }
+        }
+        body.addView(Ui.text(a, "Informazioni dal contratto nazionale e da fonti pubbliche. Le controllo e aggiorno ogni mese; con la prima busta paga metto le cifre vere.", 13, Ui.FAINT));
     }
 
     private void paths() {

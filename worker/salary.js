@@ -1,3 +1,4 @@
+import { benefitsData } from "./benefits.js";
 // 💶 Stipendio, contratto e carriera in AOUI (solo per Cri, mai nell'app dei miei).
 // - Netto stimato dal tabellare (IRPEF 2026, contributi del dipendente pubblico, cuneo fiscale, addizionali Veneto/Verona).
 // - Quanto può crescere restando OTS magazziniere (differenziali economici) e con i passaggi di area.
@@ -223,6 +224,7 @@ export async function salaryApi(env) {
     growth: { years, top: { stay: top("stayMonth"), ass: top("assMonth"), inc: top("incMonth") }, incarico, depAss,
       note: "Stima a soldi di oggi: dentro ci sono i differenziali (DEP) e una stima nella media del contratto 2028-2030 (+5,4% a regime dal 2030, cifre non ancora uscite); non ci sono i contratti dopo il 2030, notti, festivi e straordinari. Nel pubblico non esistono scatti di anzianità automatici: si sale con i differenziali, i passaggi d'area e gli incarichi.",
       depValue: c.depValue, depEvery: c.depEvery, depMax: c.depMax, depMonthNet: deltaMonth(gYear(c.tabNew) + c.premio, c.depValue, c), assMonthNet: deltaMonth(gYear(c.tabNew) + c.premio, tabAss * 13 / 12 - c.tabNew * 13 / 12, c) },
+    benefits: await benefitsData(env).catch(() => null),
     paths: PATHS.map((x) => ({ ...x, need: fill(x.need, me), how: fill(x.how, me), detail: (x.detail || []).map(([t, v]) => [t, fill(v, me)]) })), age: birthY ? new Date().getFullYear() - birthY : null,
     profile: me ? { role: [job && job.role, job && job.area ? job.area.split("·")[0].trim() : ""].filter(Boolean).join(", "), education: me.education || "", titles: me.titles || [], experience: me.experience || "", skills: me.skills || [] } : null,
     notes: [
