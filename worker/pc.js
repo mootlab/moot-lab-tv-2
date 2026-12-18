@@ -61,7 +61,9 @@ function ev(e, teamId) {
 }
 async function hellas(env) {
   const c = await env.KV.get("pc_hellas", "json");
-  if (c && Date.now() - c.at < 5 * 60000) return c;
+  // partita in corso o vicina: si rilegge ogni minuto (altrimenti ogni 5)
+  const hotM = c && (c.next || []).some((m) => m.state === "in" || (m.date && Date.now() >= m.date - 15 * 60000 && Date.now() <= m.date + 3 * 3600000));
+  if (c && Date.now() - c.at < (hotM ? 60000 : 5 * 60000)) return c;
   const errs = [];
   for (const lg of ["ita.2", "ita.1"]) {
     let st = null;
@@ -75,11 +77,11 @@ async function hellas(env) {
     const table = st.entries.map((e) => { const o = { id: e.team.id, name: e.team.shortDisplayName || e.team.displayName, logo: (e.team.logos || [])[0]?.href || "", note: (e.note || {}).description || "", color: (e.note || {}).color || "" }; for (const x of e.stats || []) o[x.name] = Math.round(x.value || 0); return o; }).sort((a, b) => (a.rank || 99) - (b.rank || 99) || b.points - a.points);
     const us = table.find((t) => /verona/i.test(t.name));
     if (!us) continue;
-    const [res, fix] = await Promise.all([espn(`https://site.api.espn.com/apis/site/v2/sports/soccer/${lg}/teams/${us.id}/schedule?lang=it&region=it`, 900).catch(() => null), espn(`https://site.api.espn.com/apis/site/v2/sports/soccer/${lg}/teams/${us.id}/schedule?lang=it&region=it&fixture=true`, 900).catch(() => null)]);
+    const [res, fix] = await Promise.all([espn(`https://site.api.espn.com/apis/site/v2/sports/soccer/${lg}/teams/${us.id}/schedule?lang=it&region=it`, hotM ? 45 : 900).catch(() => null), espn(`https://site.api.espn.com/apis/site/v2/sports/soccer/${lg}/teams/${us.id}/schedule?lang=it&region=it&fixture=true`, hotM ? 45 : 900).catch(() => null)]);
     const all = [...((res && res.events) || []), ...((fix && fix.events) || [])].map((e) => ev(e, us.id));
     const seen = new Set(), list = all.filter((m) => (seen.has(m.id) ? false : seen.add(m.id))).sort((a, b) => a.date - b.date);
     const out = { at: Date.now(), league: lg === "ita.1" ? "Serie A" : "Serie B", teamId: us.id, table: table.map((t) => ({ id: t.id, name: t.name, logo: t.logo, pos: t.rank, pts: t.points, gp: t.gamesPlayed, w: t.wins, d: t.ties, l: t.losses, gd: t.pointDifferential, note: t.note, color: t.color })),
-      past: list.filter((m) => m.state === "post").slice(-8).reverse(), next: list.filter((m) => m.state !== "post").slice(0, 6) };
+      past: list.filter((m) => m.state === "post").slice(-8).reverse(), next: list.filter((m) => m.state !== "post").slice(0, 6), live: list.find((m) => m.state === "in") || null };
     await env.KV.put("pc_hellas", JSON.stringify(out), { expirationTtl: 86400 });
     return out;
   }

@@ -68,8 +68,10 @@ public final class HellasData {
         long now = System.currentTimeMillis();
         // calendario completo (passate + future)
         List<Espn.Match> all = new ArrayList<>();
-        all.addAll(Espn.parseSchedule(Net.sync("sch-" + teamId, Espn.teamScheduleUrl(d.league, teamId, false), null, 30 * 60_000), d.league.name));
-        all.addAll(Espn.parseSchedule(Net.sync("fix-" + teamId, Espn.teamScheduleUrl(d.league, teamId, true), null, 30 * 60_000), d.league.name));
+        // durante la partita il calendario della squadra ha già punteggio e minuto: lo rileggo ogni 30 secondi
+        long schTtl = hot() ? 30_000 : 30 * 60_000;
+        all.addAll(Espn.parseSchedule(Net.sync("sch-" + teamId, Espn.teamScheduleUrl(d.league, teamId, false), null, schTtl), d.league.name));
+        all.addAll(Espn.parseSchedule(Net.sync("fix-" + teamId, Espn.teamScheduleUrl(d.league, teamId, true), null, schTtl), d.league.name));
 
         List<String> ids = new ArrayList<>();
         for (Espn.Match m : all) {
@@ -108,6 +110,7 @@ public final class HellasData {
                 }
             }
         }
+        if (d.live == null) for (Espn.Match m : d.next) if (m.live()) { d.live = m; break; }
         // Classifica "in diretta": durante le partite di oggi applico i punteggi attuali alla classifica
         if (d.live != null && d.table != null) {
             String body = Net.sync("sb-live-" + d.league.code + "-" + Espn.ymd(Calendar.getInstance()), Espn.scoreboardUrl(d.league, Espn.ymd(Calendar.getInstance())), null, 20_000);
