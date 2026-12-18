@@ -182,24 +182,52 @@ public class SalaryScreen extends Screen {
     private void paths() {
         JSONArray ps = data.optJSONArray("paths");
         LinearLayout i0 = block();
-        i0.addView(Ui.lines(Ui.bold(a, "Le strade possibili dentro l'ospedale, dalla più vicina alla più lontana. Quando l'AOUI pubblica una selezione interna o un concorso che puoi fare, ti avviso subito su Telegram e lo vedi in rosso in Lavoro AOUI.", 16, Ui.TEXT), 4));
+        i0.addView(Ui.lines(Ui.bold(a, "Cosa puoi diventare, dalla strada più vicina alla più lontana. ✅ = basta il tuo diploma · 🎓 = serve la laurea. Premi OK su una strada per leggerla tutta in grande.", 16, Ui.TEXT), 4));
         add(i0);
+        JSONObject pr = data.optJSONObject("profile");
+        if (pr != null) {
+            LinearLayout b0 = block();
+            b0.addView(Ui.bold(a, "🧰 Da dove parti", 19, C));
+            StringBuilder sb = new StringBuilder(pr.optString("role").isEmpty() ? "Il tuo ruolo di partenza" : "👷 " + pr.optString("role"));
+            JSONArray ti = pr.optJSONArray("titles");
+            for (int i = 0; ti != null && i < ti.length(); i++) sb.append("\n🎓 ").append(ti.optString(i));
+            if (!pr.optString("experience").isEmpty()) sb.append("\n🏭 ").append(pr.optString("experience"));
+            JSONArray sk = pr.optJSONArray("skills");
+            StringBuilder ss = new StringBuilder();
+            for (int i = 0; sk != null && i < sk.length(); i++) ss.append(i > 0 ? ", " : "").append(sk.optString(i));
+            if (ss.length() > 0) sb.append("\n🛠 Sai fare: ").append(ss);
+            b0.addView(Ui.lines(Ui.text(a, sb.toString(), 16, Ui.MUTED), 6));
+            final String txt = sb.toString();
+            b0.setOnClickListener(v -> a.open(new BigTextScreen(a, "🧰 Da dove parti", "Titoli, esperienza e competenze", new String[][]{{null, txt}}, null)));
+            add(b0);
+        }
         for (int i = 0; ps != null && i < ps.length(); i++) {
             JSONObject p = ps.optJSONObject(i);
             String col = p.optString("col");
             int cc = col.equals("ok") ? Ui.GREEN : col.equals("warn") ? Ui.ORANGE : RED;
+            boolean dip = "diploma".equals(p.optString("can"));
             LinearLayout b = block();
             LinearLayout h = Ui.row(a);
             h.setGravity(Gravity.CENTER_VERTICAL);
-            h.addView(Ui.bold(a, Ui.emo(p.optString("icon")) + " " + p.optString("title"), 19, Ui.TEXT), Ui.weightW(1));
+            h.addView(Ui.bold(a, (dip ? "✅ " : "🎓 ") + Ui.emo(p.optString("icon")) + " " + p.optString("title"), 19, Ui.TEXT), Ui.weightW(1));
             h.addView(Ui.bold(a, p.optString("state"), 15, cc));
             b.addView(h);
-            b.addView(Ui.text(a, p.optString("area"), 14, C));
-            b.addView(Ui.lines(Ui.text(a, p.optString("how"), 16, Ui.MUTED), 4));
-            b.addView(Ui.lines(Ui.bold(a, "Serve: " + p.optString("need"), 16, Ui.TEXT), 4));
+            b.addView(Ui.text(a, p.optString("area") + (dip ? " · basta il diploma" : " · serve la laurea"), 14, C));
+            b.addView(Ui.lines(Ui.text(a, p.optString("how"), 16, Ui.MUTED), 3));
+            b.addView(Ui.lines(Ui.bold(a, "Serve: " + p.optString("need"), 16, Ui.TEXT), 3));
+            b.addView(Ui.text(a, "OK per leggere tutto ›", 13, Ui.FAINT));
+            JSONArray d = p.optJSONArray("detail");
+            int n = d == null ? 0 : d.length();
+            final String[][] bl = new String[n + 3][];
+            bl[0] = new String[]{"In breve", p.optString("how")};
+            for (int j = 0; j < n; j++) { JSONArray x = d.optJSONArray(j); bl[j + 1] = new String[]{x.optString(0), x.optString(1)}; }
+            bl[n + 1] = new String[]{"Serve", p.optString("need")};
+            bl[n + 2] = new String[]{"Quando", p.optString("state") + (dip ? " · ✅ basta il tuo diploma" : " · 🎓 serve la laurea")};
+            final String tt = Ui.emo(p.optString("icon")) + " " + p.optString("title"), sub = p.optString("area");
+            b.setOnClickListener(v -> a.open(new BigTextScreen(a, tt, sub, bl, null)));
             add(b);
         }
-        body.addView(Ui.text(a, "Requisiti generali dal contratto nazionale: i dettagli li fissa ogni bando o regolamento aziendale.", 13, Ui.FAINT));
+        body.addView(Ui.text(a, "Requisiti generali dal contratto nazionale: i dettagli li fissa ogni bando o regolamento aziendale (lo cerco e aggiorno).", 13, Ui.FAINT));
     }
 
     private View line(String k, String v) {

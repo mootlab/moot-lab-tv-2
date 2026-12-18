@@ -269,6 +269,9 @@ export async function nightDigest(env) {
   }
 }
 
+/** Messaggio con bottoni (es. 🔓 Sblocca PIN): arriva anche di notte, è una cosa di sicurezza. */
+export async function tgButtons(env, text, markup) { return tg(env, text, false, undefined, markup); }
+
 async function tg(env, text, preview = false, chat, markup) {
   chat = chat || await tgChat(env);
   if (!env.TELEGRAM_BOT_TOKEN || !chat) return;

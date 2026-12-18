@@ -30,6 +30,7 @@ import { pinCheck, guestGet, guestSet } from "./privacy.js";
 import { salaryApi, contractTick } from "./salary.js";
 import { athleteApi } from "./athlete.js";
 import { tvShowsApi } from "./tvshows.js";
+import { upcomingApi, upcomingEdit, bellsTick } from "./upcoming.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia, tgUrgent, tgUrgentGiulia, nightDigest, quietNow, tgKeyboardRefresh } from "./mobile.js";
@@ -101,7 +102,7 @@ const worker = {
       if (reqKey && reqKey !== env.APP_KEY && !family && !url.pathname.startsWith("/tg/")) await env.KV.put(badKey, String(n + 1), { expirationTtl: 3700 });
     }
     if (family) {
-      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/api/games", "/api/version", "/api/status", "/api/visits", "/impostazioni/calendario", "/impostazioni/calendario/api", "/impostazioni/album", "/impostazioni/album/api", "/api/album", "/api/pharmacies", "/api/pizze", "/api/city", "/api/trains", "/api/tornado", "/api/world", "/api/hotflights", "/p", "/strava/connect", "/strava/callback", "/api/veicoli", "/api/energy", "/api/studio", "/api/scores", "/api/fuel", "/api/tvshows"].includes(url.pathname) || url.pathname.startsWith("/tv/") || url.pathname.startsWith("/scadenze");
+      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/api/games", "/api/version", "/api/status", "/api/visits", "/impostazioni/calendario", "/impostazioni/calendario/api", "/impostazioni/album", "/impostazioni/album/api", "/api/album", "/api/pharmacies", "/api/pizze", "/api/city", "/api/trains", "/api/tornado", "/api/world", "/api/hotflights", "/p", "/strava/connect", "/strava/callback", "/api/veicoli", "/api/energy", "/api/studio", "/api/scores", "/api/fuel", "/api/tvshows", "/api/upcoming"].includes(url.pathname) || url.pathname.startsWith("/tv/") || url.pathname.startsWith("/scadenze");
       if (!ok) return new Response("Non disponibile in questa versione", { status: 404 });
       env = new Proxy(env, { get: (t, p) => (p === "APP_KEY" ? famKey : p === "FAMILY" ? true : p === "__realKey" ? t.APP_KEY : t[p]) });
     }
@@ -236,11 +237,21 @@ const worker = {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       return json(await tvShowsApi(env));
     }
+    // 🍿 prossimamente in uscita (per piattaforma) e 🔔 campanelle (in modalità ospiti le campanelle non si toccano)
+    if (url.pathname === "/api/upcoming") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      if (req.method === "POST") {
+        const b = await req.json().catch(() => ({}));
+        if (!env.FAMILY && (await guestGet(env)).on) return json({ ok: false, msg: "👥 In modalità ospiti le campanelle non si cambiano" });
+        return json(await upcomingEdit(env, { op: "bell", id: b.id }));
+      }
+      return json(await upcomingApi(env));
+    }
     // 🔒 PIN e 👥 modalità ospiti (solo nostra)
     if (url.pathname === "/api/pin" && req.method === "POST") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
       const b = await req.json().catch(() => ({}));
-      return json(await pinCheck(env, b.pin));
+      return json(await pinCheck(env, b.pin, "tv"));
     }
     if (url.pathname === "/api/guest") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
@@ -468,16 +479,22 @@ const worker = {
       const cakes = (await env.KV.get("torte", "json")) || [];
       const rings = (await env.KV.get("fedi", "json")) || []; // anniversario di matrimonio: due fedi accanto all'orologio
       const votes = (await env.KV.get("voti", "json")) || []; // elezioni: conto alla rovescia sulla TV dalla settimana prima
+      const memorials = (await env.KV.get("ricordi", "json")) || []; // 🕯 in ricordo (es. un nonno): tortina con candelina, niente auguri né Telegram
       if (env.FAMILY) {
         // genitori: anche i turni di Cri (cartiera/ospedale) e la scuola di Edo con il menù
         const mineF = await myShifts(env, new Date(Date.now() + 3600e3).toISOString().slice(0, 10)).catch(() => null);
         const schoolF = schoolSummary(await getSchool(env).catch(() => null));
-        return json({ at: Date.now(), birthdays: cal.birthdays || [], events: (cal.events || []).filter((e) => e && e.family !== false), shifts: cal.shifts || {}, deadlines: [], cakes, rings, votes, mine: mineF, school: schoolF });
+        return json({ at: Date.now(), birthdays: cal.birthdays || [], events: (cal.events || []).filter((e) => e && e.family !== false), shifts: cal.shifts || {}, deadlines: [], cakes, rings, votes, memorials, mine: mineF, school: schoolF });
       }
       const dl = (await env.KV.get("deadlines", "json")) || [];
+      if ((await guestGet(env)).on) {
+        // 👥 ospiti: calendario e turni restano (es. la mamma di Giulia vede i turni), ma niente visite mediche né scadenze
+        const PRIVATE = /dentist|medic|visita|esam[ei]|analisi|prelievo|terapi|fisio|ginecolog|oculist|dermatolog|cardiolog|psicolog|odontoiatr|ortodont|vaccin|ecografi|radiograf|risonanz|tac\b|specialist|farmac|bite\b|avvocat|notaio|banca|mutuo/i;
+        return json({ at: Date.now(), guest: true, birthdays: cal.birthdays || [], events: (cal.events || []).filter((e) => e && !e.private && !PRIVATE.test((e.title || "") + " " + (e.note || "") + " " + (e.place || ""))), shifts: cal.shifts || {}, cakes, rings, votes, memorials, school: null, mine, deadlines: [] });
+      }
       const school = schoolSummary(await getSchool(env).catch(() => null));
       const mine = await myShifts(env, new Date(Date.now() + 3600e3).toISOString().slice(0, 10)).catch(() => null);
-      return json({ at: Date.now(), ...cal, cakes, rings, votes, school, mine, deadlines: enrichDeadlines(dl).map((d) => ({ title: d.title, date: d.date, next: d.next || d.date, days: d.days, group: d.group || "" })) });
+      return json({ at: Date.now(), ...cal, cakes, rings, votes, memorials, school, mine, deadlines: enrichDeadlines(dl).map((d) => ({ title: d.title, date: d.date, next: d.next || d.date, days: d.days, group: d.group || "" })) });
     }
 
     // ---- app iPhone (MOOT News): service worker, lettore, notifiche, bot Telegram
@@ -528,11 +545,13 @@ const worker = {
       const saved = await env.KV.get("fast:" + kind, "json");
       const maxAge = { traffic: 3, gaming: 8, sports: 60, sitehealth: 360, editorial: 10 }[kind] * 60000 || 20 * 60000;
       const refreshSave = async () => { const v = await run(); await env.KV.put("fast:" + kind, JSON.stringify(v), { expirationTtl: 3 * 86400 }); return v; };
+      // UTMB: date di iscrizione e sorteggio di Chamonix (D1 "utmb_lottery", aggiornate a mano o dal guardiano)
+      const plus = async (v) => kind === "utmb" && v && !v.error ? { ...v, lottery: await env.KV.get("utmb_lottery", "json") } : v;
       if (saved && !url.searchParams.get("fresh")) {
         if (Date.now() - (saved.at || 0) > maxAge) ctx.waitUntil(refreshSave().catch((e) => console.log("refresh " + kind, e)));
-        return json(saved);
+        return json(await plus(saved));
       }
-      try { return json(await refreshSave()); } catch (e) { return saved ? json(saved) : json({ error: String(e.message || e) }, 500); }
+      try { return json(await plus(await refreshSave())); } catch (e) { return saved ? json(await plus(saved)) : json({ error: String(e.message || e) }, 500); }
     }
 
     // ---- Garage: bici, km e manutenzione (pagina dal telefono)
@@ -943,6 +962,7 @@ async function run(env, all) {
   await urgentAlerts(env, tgSend, { meteo: alerts, meteoT: () => alerts("Toscana"), giulia: tgGiulia, urgent: tgUrgent, urgentG: tgUrgentGiulia }).catch((e) => console.log("urgenti", e));
   await alboTick(env, tgSend).catch((e) => console.log("albo", e));
   if (!env.FAMILY) await contractTick(env, tgSend).catch((e) => console.log("contratto", e));
+  if (!env.FAMILY) await bellsTick(env, tgSend).catch((e) => console.log("campanelle", e));
   await tgKeyboardRefresh(env).catch((e) => console.log("tastiera bot", e));
   await siteWeekly(env, tgSend).catch((e) => console.log("settimana sito", e));
   await pcWarm(env).catch((e) => console.log("pc", e));

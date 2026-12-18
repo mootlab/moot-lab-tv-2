@@ -43,13 +43,78 @@ const deltaMonth = (g, plus, c) => r0((netFromGross(g + plus, c).net - netFromGr
 
 // rami di carriera nel comparto sanità (CCNL 2022-2024 / ipotesi 2025-2027). Requisiti generali: ogni azienda
 // li precisa nel suo regolamento e nei bandi. "need": cosa serve; "ok": se il profilo di Cri ci arriva.
+// Strade di carriera nel comparto sanità. Testi generici: i dati di Cri ({edu}, {exp}, {skills}) arrivano da D1 "me".
+// can: "diploma" = si può fare con il diploma che ha · "laurea" = serve la laurea. detail: blocchi per la lettura in grande.
 const PATHS = [
-  { id: "dep", icon: "🪜", title: "Restare OTS magazziniere e salire di differenziale", area: "Area degli operatori", how: "Differenziali economici di professionalità (DEP): aumenti stabili assegnati con una selezione periodica (valutazioni, esperienza, formazione), di solito dopo circa 3 anni dal precedente.", need: "Essere in servizio a tempo indeterminato, valutazioni positive, anni nel differenziale precedente.", state: "Dopo i primi anni", col: "ok" },
-  { id: "funzione", icon: "🧑‍🔧", title: "Incarico di funzione (es. referente o capo squadra di magazzino)", area: "Area degli operatori", how: "L'azienda può dare incarichi di organizzazione anche nell'area degli operatori, con un'indennità annua che si aggiunge allo stipendio finché dura l'incarico.", need: "Avviso interno dell'azienda; contano esperienza e capacità di organizzare ({exp}).", state: "Quando esce un avviso interno", col: "ok" },
-  { id: "assistente", icon: "📋", title: "Assistente tecnico o amministrativo (passaggio all'area degli assistenti)", area: "Area degli assistenti", how: "Due strade: progressione tra le aree (selezione interna riservata ai dipendenti) oppure concorso pubblico da assistente tecnico/amministrativo, in AOUI o in un'altra azienda.", need: "Diploma di scuola superiore ({edu}) e, per la selezione interna, alcuni anni nell'area degli operatori (di solito 5, lo dice il regolamento aziendale). Il concorso pubblico lo puoi fare subito.", state: "Concorso: subito · interno: dopo qualche anno", col: "ok" },
-  { id: "professionista", icon: "🎓", title: "Collaboratore tecnico-professionale / coordinatore", area: "Area dei professionisti della salute e dei funzionari", how: "Ruoli da funzionario: gestione di servizi tecnici, logistica, acquisti; il coordinamento di un servizio è un incarico di questa area.", need: "Serve la laurea (triennale) adatta al profilo, es. ingegneria gestionale, economia, logistica. Si può prendere anche lavorando (università online o serali).", state: "Serve la laurea", col: "warn" },
-  { id: "eq", icon: "🏅", title: "Elevata qualificazione / responsabile di settore", area: "Area di elevata qualificazione", how: "Incarichi di alta responsabilità su un settore (es. logistica o magazzini aziendali).", need: "Laurea magistrale e diversi anni nell'area dei professionisti.", state: "Lungo periodo", col: "bad" },
+  { id: "dep", icon: "🪜", can: "diploma", title: "Restare nel tuo ruolo e salire di differenziale", area: "Area degli operatori (dove parti)", state: "Dopo i primi anni", col: "ok",
+    how: "Resti nel tuo ruolo e ogni qualche anno prendi un aumento stabile (differenziale economico).",
+    need: "Essere a tempo indeterminato, valutazioni positive, anni nel differenziale precedente.",
+    detail: [["Cosa fai", "Lo stesso lavoro di magazziniere: ricevimento merci, scorte, consegne ai reparti, inventari."],
+      ["Come si sale", "Differenziali economici di professionalità (DEP): una selezione interna periodica che guarda valutazioni, esperienza in azienda e formazione. Di solito ne prendi uno ogni circa 3 anni; restano per sempre in busta paga."],
+      ["Quando", "Dopo il periodo di prova e i primi anni in azienda (lo fissa il contratto integrativo AOUI)."],
+      ["Perché fa per te", "È la strada sicura: nessun concorso, lo stipendio cresce comunque. Si può fare insieme a tutte le altre."]] },
+  { id: "funzione", icon: "🧑‍🔧", can: "diploma", title: "Incarico di funzione in magazzino (referente, capo squadra, inventari)", area: "Area degli operatori", state: "Con un avviso interno", col: "ok",
+    how: "L'azienda ti affida un compito di organizzazione e ti dà un'indennità in più finché dura l'incarico.",
+    need: "Un avviso interno dell'AOUI; contano esperienza e capacità di organizzare ({exp}).",
+    detail: [["Cosa fai", "Organizzi il lavoro di un gruppo o di un settore del magazzino: turni della squadra, inventari, scorte minime, rapporti con i reparti e con l'ufficio acquisti."],
+      ["Come si ottiene", "Incarico di funzione: l'azienda pubblica un avviso interno, valuta curriculum e colloquio. Dura qualche anno ed è rinnovabile. Paga un'indennità annua che si aggiunge allo stipendio."],
+      ["Quando", "Dopo il periodo di prova, quando esce un avviso (te lo segnalo in rosso dall'albo AOUI)."],
+      ["Perché fa per te", "Qui conta tantissimo quello che hai già fatto ({exp}). Competenze utili: {skills}."]] },
+  { id: "rifiuti", icon: "♻️", can: "diploma", title: "Referente rifiuti e logistica (formulari, RENTRI, ritiri)", area: "Area degli operatori o degli assistenti", state: "Con un avviso interno", col: "ok",
+    how: "Un ospedale produce tanti rifiuti speciali e sanitari: serve chi segue formulari, registri, ritiri e depositi.",
+    need: "Esperienza con formulari e registri dei rifiuti; meglio con un corso RENTRI o sulla gestione rifiuti.",
+    detail: [["Cosa fai", "Segui i rifiuti dell'ospedale: formulari (FIR), registro elettronico RENTRI, ritiri con le ditte, depositi temporanei, controllo dei contenitori nei reparti."],
+      ["Come si ottiene", "Di solito come incarico di funzione (in magazzino o nell'ufficio ambiente / servizio tecnico) oppure come assistente tecnico."],
+      ["Perché può fare per te", "Chi ha già esperienza con formulari e registri dei rifiuti parte avvantaggiato: in un magazzino d'ospedale sono in pochi ad averla. Le tue competenze: {skills}."],
+      ["Cosa ti aiuta", "Un corso RENTRI / gestione rifiuti e, se ti piace il tema, il corso ADR per le merci pericolose."]] },
+  { id: "asstec", icon: "🔧", can: "diploma", title: "Assistente tecnico – perito meccanico", area: "Area degli assistenti (un gradino sopra)", state: "Concorso: subito · interno: dopo qualche anno", col: "ok",
+    how: "Lavoro tecnico di media complessità: manutenzioni, impianti, logistica, apparecchiature.",
+    need: "Diploma di perito ({edu}). Per la selezione interna, anche alcuni anni nell'area degli operatori (di solito 5: lo dice il regolamento AOUI).",
+    detail: [["Cosa fai", "Nel servizio tecnico o nella logistica: segui manutenzioni e ditte esterne, ricambi, impianti, controlli; nell'ingegneria clinica le apparecchiature. Più ufficio e organizzazione, meno fatica."],
+      ["Due strade", "1) Concorso pubblico da assistente tecnico (perito meccanico/industriale): lo puoi fare subito, in AOUI o in un'altra azienda sanitaria (AULSS 9 Scaligera, Azienda Zero del Veneto, altre). 2) Progressione tra le aree: selezione interna riservata ai dipendenti, con il titolo di studio e gli anni nell'area degli operatori."],
+      ["Quanto cambia", "Stipendio dell'area degli assistenti: circa 1.500 € lordi l'anno in più di tabellare, più differenziali più alti."],
+      ["Perché può fare per te", "Il titolo richiesto è un diploma tecnico da perito: il tuo è {eduRaw}. Conta anche quello che sai già fare: {skills}."],
+      ["Attenzione", "Per le selezioni interne di solito contano gli anni nel pubblico, non quelli nel privato; nei concorsi invece l'esperienza fatta prima conta nel curriculum."]] },
+  { id: "assamm", icon: "🧾", can: "diploma", title: "Assistente amministrativo – acquisti, logistica, magazzino economale", area: "Area degli assistenti (un gradino sopra)", state: "Concorso: subito · interno: dopo qualche anno", col: "ok",
+    how: "Lavoro d'ufficio negli acquisti (provveditorato), nella logistica o nella gestione del magazzino con il gestionale.",
+    need: "Un diploma di scuola superiore qualsiasi ({edu}). Per la selezione interna, anche alcuni anni nell'area degli operatori.",
+    detail: [["Cosa fai", "Ordini, richieste di offerta, rapporti con i fornitori, controllo consegne e fatture, anagrafiche articoli e scorte nel gestionale, statistiche dei consumi."],
+      ["Due strade", "Come per l'assistente tecnico: concorso pubblico (subito) oppure progressione interna dopo qualche anno."],
+      ["Perché può fare per te", "Conta quello che sai già fare: {skills}."],
+      ["Cosa ti aiuta", "Conoscere bene Excel e il gestionale dell'ospedale; un corso sul codice degli appalti pubblici (acquisti nella pubblica amministrazione) fa la differenza."]] },
+  { id: "funzass", icon: "📌", can: "diploma", title: "Incarico di funzione da assistente (referente di ufficio o di settore)", area: "Area degli assistenti", state: "Dopo il passaggio ad assistente", col: "ok",
+    how: "Dopo essere diventato assistente, puoi avere un incarico di organizzazione con indennità più alta.",
+    need: "Essere nell'area degli assistenti e un avviso interno.",
+    detail: [["Cosa fai", "Coordini il lavoro di un piccolo ufficio o di un settore (es. magazzino economale, ricevimento merci, ufficio ordini)."],
+      ["Quanto vale", "Indennità annua che si aggiunge allo stipendio, più alta di quella dell'area operatori."],
+      ["Quando", "Dopo la strada assistente tecnico o amministrativo."]] },
+  { id: "fuori", icon: "🚪", can: "diploma", title: "Concorsi in altre aziende e mobilità", area: "Tutte le aree", state: "Concorsi: sempre · mobilità: dopo 5 anni", col: "ok",
+    how: "Puoi sempre vincere un concorso in un'altra azienda pubblica; il trasferimento in mobilità invece dopo 5 anni.",
+    need: "Il titolo richiesto dal bando ({edu}).",
+    detail: [["Cosa vuol dire", "Se esce un concorso da assistente (tecnico o amministrativo) in un'altra azienda sanitaria o ente vicino a Verona, lo puoi fare quando vuoi. Se lo vinci, passi lì con il nuovo ruolo."],
+      ["Mobilità", "Lo spostamento nello stesso ruolo verso un altro ente pubblico (senza concorso) è possibile solo dopo 5 anni in AOUI."],
+      ["Io ti avviso", "Ti segnalo i concorsi da assistente tecnico e amministrativo delle aziende sanitarie di Verona e dintorni."]] },
+  { id: "funzionari", icon: "🎓", can: "laurea", title: "Collaboratore tecnico o amministrativo (funzionario)", area: "Area dei professionisti della salute e dei funzionari", state: "Serve la laurea", col: "warn",
+    how: "Ruoli da funzionario: gestione di servizi tecnici, della logistica, degli acquisti.",
+    need: "Laurea triennale adatta al profilo (es. ingegneria gestionale, economia, logistica).",
+    detail: [["Cosa fai", "Responsabile di procedure di acquisto, programmazione della logistica, gestione di contratti e servizi."],
+      ["Requisiti", "Serve la laurea. Le deroghe del contratto che permettevano il passaggio con la sola esperienza scadevano il 31/12/2026: per chi entra dal 2027 non valgono (controllo se il nuovo contratto ne prevede altre)."],
+      ["Si può fare lavorando", "Lauree triennali online o serali, ad esempio ingegneria gestionale (L-9) o economia (L-18); con un diploma tecnico ({eduRaw}) parti avvantaggiato in ingegneria."],
+      ["Quando", "Lungo periodo: dopo la laurea, con concorso o progressione interna."]] },
+  { id: "eq", icon: "🏅", can: "laurea", title: "Coordinamento ed elevata qualificazione (responsabile di settore)", area: "Area di elevata qualificazione", state: "Lungo periodo", col: "bad",
+    how: "Incarichi di alta responsabilità su un settore (es. logistica o magazzini aziendali).",
+    need: "Laurea magistrale e diversi anni nell'area dei funzionari.",
+    detail: [["Cosa fai", "Dirigi un intero settore (es. tutta la logistica dell'ospedale)."],
+      ["Requisiti", "Laurea magistrale ed esperienza nell'area dei funzionari."],
+      ["Quando", "Molto lungo periodo."]] },
 ];
+
+function fill(t, me) {
+  const sk = me && Array.isArray(me.skills) && me.skills.length ? me.skills.join(", ") : "gestione magazzino, ordini e fornitori";
+  return String(t).replace("{exp}", me && me.experience ? me.experience : "l'esperienza che hai")
+    .replace("{edu}", me && me.education ? "ce l'hai: " + me.education.toLowerCase() : "da verificare").replace("{skills}", sk)
+    .replace("{eduRaw}", me && me.education ? me.education.toLowerCase() : "il tuo diploma");
+}
 
 // tappe del contratto 2025-2027 (pubbliche); lo stato si aggiorna da solo con le notizie
 const MILESTONES = [
@@ -137,7 +202,8 @@ export async function salaryApi(env) {
       news: news.items.slice(0, 12),
     },
     growth: { years, depValue: c.depValue, depEvery: c.depEvery, depMax: c.depMax, depMonthNet: deltaMonth(gYear(c.tabNew) + c.premio, c.depValue, c), assMonthNet: deltaMonth(gYear(c.tabNew) + c.premio, tabAss * 13 / 12 - c.tabNew * 13 / 12, c) },
-    paths: PATHS.map((x) => ({ ...x, need: x.need.replace("{exp}", me && me.experience ? "conta la tua esperienza: " + me.experience : "conta l'esperienza che hai").replace("{edu}", me && me.education ? "ce l'hai: " + me.education.toLowerCase() : "da verificare") })), age: birthY ? new Date().getFullYear() - birthY : null,
+    paths: PATHS.map((x) => ({ ...x, need: fill(x.need, me), how: fill(x.how, me), detail: (x.detail || []).map(([t, v]) => [t, fill(v, me)]) })), age: birthY ? new Date().getFullYear() - birthY : null,
+    profile: me ? { role: [job && job.role, job && job.area ? job.area.split("·")[0].trim() : ""].filter(Boolean).join(", "), education: me.education || "", titles: me.titles || [], experience: me.experience || "", skills: me.skills || [] } : null,
     notes: [
       "Netto stimato con IRPEF 2026 (23% fino a 28.000 €, 33% fino a 50.000 €), detrazioni da lavoro dipendente, cuneo fiscale e addizionali Veneto e Verona. Non contano detrazioni per familiari, notti, festivi, straordinari.",
       "Con la prima busta paga vera correggo il calcolo e diventa preciso.",

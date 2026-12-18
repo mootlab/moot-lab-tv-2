@@ -413,6 +413,8 @@ R.verona = async () => {
 // ---------- 🏥 Lavoro AOUI ----------
 let alboFilter = "";
 // 💶 stipendio, contratto e carriera (stime; precise dopo la prima busta paga)
+const OPENP = new Set(); // strade aperte: restano aperte quando la pagina si ricarica da sola
+document.addEventListener("toggle", (ev) => { const el = ev.target; if (el && el.dataset && el.dataset.pid) { if (el.open) OPENP.add(el.dataset.pid); else OPENP.delete(el.dataset.pid); } }, true);
 let salTab = "netto";
 function salaryHtml(S) {
   if (!S || !S.now) return "";
@@ -426,7 +428,11 @@ function salaryHtml(S) {
   else if (salTab === "contratto") body = `<p style="font-size:16px"><b class="${st.step >= 4 ? "ok" : "warn"}">${E(st.text)}</b></p>${st.convocation ? `<p style="font-size:16px"><b style="color:#ff5a5a">📅 ${E(st.convocation)}</b></p>` : ""}<div class="list">${c.milestones.map((m) => li(`<span>${m.done ? "✅" : "⬜"}</span><span class="t">${m.d ? shortD(m.d) + " · " : ""}${E(m.t)}</span>`)).join("")}</div>
     <div class="kpis">${kpi("Per te, quando firmano", "+" + c.plusMonthNet + " € netti/mese", "dal " + E(c.from) + " · +" + N(c.plusYearGross) + " € lordi l'anno", "ok")}</div><p class="small">${E(c.arrears)}</p><h3>🎁 Cosa porta</h3><ul>${c.benefits.map((x) => `<li>${E(x)}</li>`).join("")}</ul><h3>📰 Notizie solo sul tuo contratto</h3>${newsList(c.news, 12)}<p class="small mut">Ti scrivo su Telegram quando arriva la certificazione, una data per la firma o la firma definitiva.</p>`;
   else if (salTab === "crescita") body = `<p>Ogni differenziale economico vale circa <b>${N(g.depValue)} € lordi l'anno</b> (≈ +${g.depMonthNet} € netti al mese) e di solito arriva ogni ${g.depEvery} anni, fino a ${g.depMax}. Passando all'area degli assistenti (ipotesi: dopo 5 anni) circa <b>+${g.assMonthNet} € netti al mese</b> subito.</p>${lines([{ name: "Restando OTS (netto/mese)", col: "var(--acc)", v: g.years.map((y) => y.stayMonth) }, { name: "Da assistente (netto/mese)", col: "var(--ok)", v: g.years.map((y) => y.assMonth) }], g.years.map((y) => String(y.y)))}${tbl(["Anno", "n:Restando OTS", "n:Da assistente"], g.years.map((y) => `<tr><td>${y.y}</td><td class="n">${N(y.stayMonth)} €${y.dep ? ` <span class="small mut">(${y.dep} diff.)</span>` : ""}</td><td class="n">${y.assMonth ? N(y.assMonth) + " €" : "–"}</td></tr>`))}<p class="small mut">Cifre di oggi, senza gli aumenti dei contratti futuri, notti, festivi o straordinari.</p>`;
-  else body = `<p>Dalla strada più vicina alla più lontana. Quando l'AOUI pubblica una selezione interna o un concorso che puoi fare, ti avviso subito su Telegram e lo vedi qui in rosso.</p><div class="list">${S.paths.map((p) => li(`<span style="font-size:24px">${E(p.icon)}</span><span class="t"><b style="font-size:16px">${E(p.title)}</b> <span class="chip">${E(p.area)}</span><br>${E(p.how)}<br><b>Serve:</b> ${E(p.need)}</span><b class="${p.col === "ok" ? "ok" : p.col === "warn" ? "warn" : "bad"}">${E(p.state)}</b>`)).join("")}</div><p class="small mut">Requisiti generali dal contratto nazionale: i dettagli li fissa ogni bando o regolamento aziendale.</p>`;
+  else {
+    const P = S.profile;
+    const prof = P ? `<div class="list">${li(`<span style="font-size:24px">🧰</span><span class="t"><b style="font-size:16px">Da dove parti</b>${P.role ? "<br>👷 " + E(P.role) : ""}${(P.titles || []).map((t) => "<br>🎓 " + E(t)).join("")}${P.experience ? "<br>🏭 " + E(P.experience) : ""}${(P.skills || []).length ? "<br>🛠 <b>Sai fare:</b> " + E(P.skills.join(", ")) : ""}</span>`)}</div>` : "";
+    body = `<p>Cosa puoi diventare, dalla strada più vicina alla più lontana. ✅ = basta il tuo diploma · 🎓 = serve la laurea. <b>Clicca su una strada per leggerla tutta.</b> Quando l'AOUI pubblica una selezione o un concorso che puoi fare, ti avviso subito su Telegram e lo vedi qui in rosso.</p>${prof}<div class="list">${S.paths.map((p) => `<details class="path" data-pid="${E(p.id)}" ${OPENP.has(p.id) ? "open" : ""} style="border-bottom:1px solid var(--line,#2a3442);padding:10px 4px"><summary style="cursor:pointer;list-style:none;display:flex;gap:10px;align-items:flex-start"><span style="font-size:24px">${E(p.icon)}</span><span class="t" style="flex:1"><b style="font-size:16px">${p.can === "diploma" ? "✅" : "🎓"} ${E(p.title)}</b> <span class="chip">${E(p.area)}</span><br>${E(p.how)}<br><b>Serve:</b> ${E(p.need)}<br><span class="small mut">▸ clicca per leggere tutto</span></span><b class="${p.col === "ok" ? "ok" : p.col === "warn" ? "warn" : "bad"}">${E(p.state)}</b></summary><div style="padding:8px 0 4px 38px;font-size:15px;line-height:1.5">${(p.detail || []).map(([t, v]) => `<p><b>${E(t)}</b><br>${E(v)}</p>`).join("")}<p><b>Quando</b><br>${E(p.state)} · ${p.can === "diploma" ? "✅ basta il tuo diploma" : "🎓 serve la laurea"}</p></div></details>`).join("")}</div><p class="small mut">Requisiti generali dal contratto nazionale: i dettagli li fissa ogni bando o regolamento aziendale (lo cerco e aggiorno).</p>`;
+  }
   return card("💶 Stipendio, contratto e carriera", tabs + body, { cls: "full" });
 }
 
@@ -459,6 +465,7 @@ R.casa = async () => {
   for (let i = 0; i <= 45; i++) {
     const iso = addDays(today, i);
     for (const e of (cal && cal.events) || []) if (e.date === iso) ev.push(li(`<span class="tm" style="min-width:90px">${shortD(iso)}</span><span class="t">📌 ${E(e.title)}</span><button class="x" data-ev="${E(iso)}" data-t="${E(e.title)}">✕</button>`));
+    for (const m of (cal && cal.memorials) || []) if (m.md === iso.slice(5)) ev.push(li(`<span class="tm" style="min-width:90px">${shortD(iso)}</span><span class="t">🕯 ${E(m.name)}${m.born ? ` <b>${+iso.slice(0, 4) - m.born}</b>` : ""} ❤️</span>`));
     for (const b of (cal && cal.birthdays) || []) if (b.md === iso.slice(5)) ev.push(li(`<span class="tm" style="min-width:90px">${shortD(iso)}</span><span class="t">${b.kind === "anniversary" ? "💍" : "🎂"} ${E(b.name)}${b.year ? ` <span class="mut">(${+iso.slice(0, 4) - b.year})</span>` : ""}</span>`));
   }
   const oc = out && out.current;
@@ -837,6 +844,7 @@ R.utmb = async () => {
   const lst = rk[uCat + "_" + uSex] || [];
   const up = (u.races || []).filter((r) => !/conclus|finish|past/i.test(r.status || "")).slice(0, 30);
   return card("🏔 Il mio UTMB Index" + (me.name ? " · " + E(me.name) : ""), me.index ? `<div class="kpis">${Object.entries(me.index).map(([k, v]) => kpi(E(k === "general" ? "Generale" : k.toUpperCase()), v == null ? "–" : N(v), v == null ? "nessuna gara" : "")).join("")}</div>${me.link ? `<p class="small">${ext(me.link, "Il mio profilo UTMB ↗")}</p>` : ""}` : empty("Profilo non collegato"), { cls: "full", right: u.live ? ext(u.live, "🔴 Live") : "" }) +
+    (u.lottery && u.lottery.steps ? card("📅 " + E(u.lottery.title || "Iscrizioni e sorteggio"), `<div class="list">${u.lottery.steps.map((st) => { const t = new Date().toISOString().slice(0, 10), past = (st.to || st.date) < t, now = !past && st.date <= t; return li(`<span>${past ? "✔" : now ? "🟢" : "•"}</span><span class="t ${past ? "mut" : ""}"><b>${E(st.when)}</b><br>${E(st.what)}</span>`); }).join("")}</div>${u.lottery.note ? `<p class="small mut">${E(u.lottery.note)}</p>` : ""}<p class="small">${ext("https://my.utmb.world", "Apri MyUTMB ↗")}</p>`, { cls: "wide" }) : "") +
     card("🏆 Classifiche UTMB Index", `<div class="tabs" style="margin-bottom:6px">${cats.map(([k, n]) => `<button data-uc="${k}" class="${k === uCat ? "on" : ""}">${n}</button>`).join("")}</div><div class="tabs" style="margin-bottom:8px"><button data-us="H" class="${uSex === "H" ? "on" : ""}">Uomini</button><button data-us="F" class="${uSex === "F" ? "on" : ""}">Donne</button></div><div class="scroll s2">${tbl(["#", "Atleta", "n:Index", "Naz."], lst.map((a) => `<tr class="${/ita/i.test(a.nat) ? "us" : ""}"><td>${a.rank}</td><td>${ext(a.uri, E(a.name))}</td><td class="n"><b>${N(a.index)}</b></td><td>${E(a.nat)}</td></tr>`))}</div>`, { cls: "wide" }) +
     card("🗓 Gare UTMB World Series", `<div class="list scroll s2">${up.map((r) => li(`<span class="tm" style="min-width:100px">${E(r.date)}</span><span class="t"><b>${E(r.name)}</b><br><span class="small mut">${E(r.place)}${r.km ? " · " + N(r.km) + " km" : ""}${r.elev ? " · " + N(r.elev) + " m D+" : ""}${r.status ? " · " + E(r.status) : ""}</span></span>`)).join("") || empty()}</div>`) +
     card("📰 Notizie UTMB e trail", `<div class="scroll s2">${newsList(u.news, 15)}</div>`);
@@ -1161,8 +1169,21 @@ R.film = async () => {
 };
 
 // ---------- 📺 Stasera in TV ----------
+// 🍿 Prossimamente in uscita per piattaforma, con le 🔔 campanelle (avviso in Home e su Telegram il giorno dell'uscita)
+let upTab = "hot";
+function upcomingCard(U) {
+  if (!U || !U.all) return "";
+  const P = Object.fromEntries((U.platforms || []).map((p) => [p.id, p]));
+  const tabs = [["hot", "⭐ I più attesi"], ["all", "📅 Tutte"], ...(U.groups || []).map((g) => [g.id, g.emoji + " " + g.name]), ["bell", "🔔 Le mie campanelle"]];
+  const items = upTab === "hot" ? U.hot : upTab === "all" ? U.all : upTab === "bell" ? U.all.filter((x) => x.bell) : ((U.groups || []).find((g) => g.id === upTab) || {}).items || [];
+  const dd = (d) => d.slice(8, 10) + "/" + d.slice(5, 7);
+  const rows = (items || []).map((x) => { const p = P[x.plat] || {}; return li(`<span class="tm" style="min-width:74px"><b style="${x.hot ? "color:#FFC857" : ""}">${dd(x.date)}</b><br><span class="small ${x.inDays <= 1 ? "ok" : "mut"}">${x.inDays === 0 ? "OGGI" : x.inDays === 1 ? "domani" : "tra " + x.inDays + " gg"}</span></span><span class="t"><b style="font-size:15px;${x.hot ? "color:#FFC857" : ""}">${x.hot ? "⭐ " : ""}${E(x.title)}</b><br><span class="small" style="color:${E(p.color || "#4FA3FF")}">${E((p.emoji || "") + " " + (p.name || ""))}${x.kind ? " · " + E(x.kind) : ""}</span><br><span class="small mut">${E(x.desc || "")}</span></span><button data-upbell="${E(x.id)}" title="Campanella" style="font-size:20px">${x.bell ? "🔔" : "🔕"}</button>${x.id.startsWith("u-") ? `<button data-updel="${E(x.id)}" class="small">🗑</button>` : ""}`); }).join("");
+  return card("🍿 Prossimamente in uscita", `<div class="tabs" style="margin-bottom:8px">${tabs.map(([k, l]) => `<button data-uptab="${E(k)}" class="${upTab === k ? "on" : ""}">${E(l)}</button>`).join("")}</div><div class="list">${rows || empty(upTab === "bell" ? "Nessuna campanella: clicca 🔕 su un titolo" : "Nessuna uscita annunciata")}</div><p class="small mut">🔔 accesa = il giorno dell'uscita lo vedi in Home sulla TV e ti arriva una riga su Telegram al mattino. Date annunciate dalle piattaforme: possono cambiare.</p>
+    <details><summary class="small">➕ Aggiungi un'uscita</summary><div class="form" style="flex-wrap:wrap"><select id="up_plat">${(U.platforms || []).map((p) => `<option value="${E(p.id)}">${E(p.emoji + " " + p.name)}</option>`).join("")}</select><input id="up_title" placeholder="titolo" style="min-width:200px"><input id="up_date" type="date"><input id="up_kind" placeholder="tipo (film, serie stagione 2…)" style="min-width:180px"><input id="up_desc" placeholder="di cosa parla" style="min-width:300px"><label class="small"><input id="up_hot" type="checkbox"> ⭐ tra i più attesi</label><button class="pri" data-upadd="1">➕ Aggiungi</button></div></details>`, { cls: "full" });
+}
+
 R.tv = async () => {
-  const [e0, TS] = await Promise.all([get("epg", 1800), get("tvshows", 1800)]);
+  const [e0, TS, U] = await Promise.all([get("epg", 1800), get("tvshows", 1800), get("upcoming", 600)]);
   const e = e0 || {};
   const showsHtml = TS && TS.shows ? card("⭐ I programmi che seguiamo", `<div class="list">${TS.shows.map((x) => li(`<span style="font-size:26px">${E(x.emoji || "📺")}</span><span class="t"><b>${E(x.title)}</b> <span class="small mut">${E(x.edition || "")}</span>${x.countdown ? ` <b class="warn">${E(x.countdown)}</b>` : ""}<br><span class="small">${E(x.channel)} · ${E(x.day || "")} · ${E(x.hosts || "")}</span><br><span class="small mut">${E(x.about || "")}</span>${x.outdoor ? `<br><span class="small">📍 ${E(x.outdoor)}</span>` : ""}
     <details style="margin-top:4px"><summary class="small">✏️ Correggi date ed esterne</summary><div class="form" style="flex-wrap:wrap"><label class="small">inizio <input type="date" id="tv_start_${E(x.id)}" value="${E(x.start || "")}"></label><label class="small">fine <input type="date" id="tv_end_${E(x.id)}" value="${E(x.end || "")}"></label><input id="tv_last_${E(x.id)}" placeholder="ultima puntata vista/andata in onda" value="${E(x.last || "")}" style="min-width:220px"><input id="tv_startNote_${E(x.id)}" placeholder="nota sulla data" value="${E(x.startNote || "")}" style="min-width:220px"><input id="tv_outdoor_${E(x.id)}" placeholder="esterne / location" value="${E(x.outdoor || "")}" style="min-width:300px"><button class="pri" data-tvsave="${E(x.id)}">💾</button></div></details></span><b class="${x.state === "in onda" ? "ok" : x.state === "in arrivo" ? "warn" : "mut"}">${E(x.state)}</b>`)).join("")}</div>`, { cls: "full" }) : "";
@@ -1173,7 +1194,8 @@ R.tv = async () => {
   const chans = (e.channels || []).filter((c) => (c.p || []).length).sort((a, b) => (a.n || 999) - (b.n || 999));
   const groups = {};
   for (const c of chans) (groups[c.g || "Altri"] = groups[c.g || "Altri"] || []).push(c);
-  return showsHtml + Object.entries(groups).map(([g, cs]) => card("📺 " + E(g), `<div class="scroll s2">${tbl(["n:Can.", "Canale", "In onda ora", "Prima serata"], cs.map((c) => { const a = nowOn(c.p), b = prime(c.p); return `<tr><td class="n">${E(c.n || "")}</td><td><b>${E(c.name)}</b></td><td class="w small">${a ? E(a[2]) : ""}</td><td class="w">${b ? `<b>${E(hm(b[0]))}</b> ${E(b[2])}` : ""}</td></tr>`; }))}</div>`, { cls: cs.length > 8 ? "wide" : "" })).join("") || card("📺 Stasera in TV", empty("Guida non disponibile"));
+  const gName = (g) => ({ "Sky Cinema": "🎬 Film · Sky Cinema", "Film e serie": "🎬 Film e serie · in chiaro", "Sky Sport": "⚽ Sport · Sky", "Sport": "⚽ Sport · in chiaro e DAZN", "Sky": "📡 Sky · intrattenimento" }[g] || (g.startsWith("Eurosport") ? "⚽ Sport · Eurosport" : g.startsWith("Sky") ? "📡 " + g : "📺 " + g));
+  return upcomingCard(U) + showsHtml + Object.entries(groups).map(([g, cs]) => card(E(gName(g)), `<div class="scroll s2">${tbl(["n:Can.", "Canale", "In onda ora", "Prima serata"], cs.map((c) => { const a = nowOn(c.p), b = prime(c.p); return `<tr><td class="n">${E(c.n || "")}</td><td><b>${E(c.name)}</b></td><td class="w small">${a ? E(a[2]) : ""}</td><td class="w">${b ? `<b>${E(hm(b[0]))}</b> ${E(b[2])}` : ""}</td></tr>`; }))}</div>`, { cls: cs.length > 8 ? "wide" : "" })).join("") || card("📺 Stasera in TV", empty("Guida non disponibile"));
 };
 
 // ---------- 🕹 Giochi nel browser ----------
@@ -1417,6 +1439,10 @@ document.addEventListener("click", async (e) => {
     if (d.atsave) { const b = {}; document.querySelectorAll('[id^="at_"]').forEach((el) => (b[el.id.slice(3)] = el.value)); const r = await api("/pc/api/atleta", b); toast((r.ok ? "✅ " : "⚠️ ") + r.msg); bust("atleta"); render(true); return; }
     if (d.copy) { const el = $(d.copy); if (el) { await navigator.clipboard.writeText(el.value).catch(() => {}); toast("📋 Copiato: " + el.value); } return; }
     if (d.atcopyall) { const txt = [...document.querySelectorAll('[id^="at_"]')].filter((el) => el.value).map((el) => el.closest("tr").firstElementChild.textContent + ": " + el.value).join("\n"); await navigator.clipboard.writeText(txt).catch(() => {}); toast("📋 Copiati tutti i dati"); return; }
+    if (d.uptab) { upTab = d.uptab; render(true); return; }
+    if (d.upbell) { const r = await api("/pc/api/upcoming", { op: "bell", id: d.upbell }); toast(r.msg || "Fatto"); bust("upcoming"); render(true); return; }
+    if (d.updel) { const r = await api("/pc/api/upcoming", { op: "del", id: d.updel }); toast(r.msg || "Fatto"); bust("upcoming"); render(true); return; }
+    if (d.upadd) { const v = (k) => ($("up_" + k) || {}).value || ""; const r = await api("/pc/api/upcoming", { op: "add", plat: v("plat"), title: v("title"), date: v("date"), kind: v("kind"), desc: v("desc"), hot: ($("up_hot") || {}).checked }); toast((r.ok ? "✅ " : "⚠️ ") + r.msg); bust("upcoming"); render(true); return; }
     if (d.tvsave) { const b = { id: d.tvsave }; for (const k of ["start", "end", "last", "outdoor", "startNote"]) { const el = $("tv_" + k + "_" + d.tvsave); if (el) b[k] = el.value; } const r = await api("/pc/api/tvshows", b); toast((r.ok ? "✅ " : "⚠️ ") + r.msg); bust("tvshows"); render(true); return; }
     if (t.id === "clSave") { await api("/pc/api/sportdoc?k=club", { card: $("clC").value, from: $("clF").value, to: $("clT").value }); bust("piano"); render(true); return; }
     if (t.id === "plSave") { await api("/pc/api/piano", { target: $("plT").value.trim(), strengthFrom: $("plS").value }); bust("piano"); render(true); return; }
@@ -1515,6 +1541,7 @@ async function header() {
   if (casa && casa.tomorrow) o.push(`<a class="chip warn" href="#/verona">♻️ stasera ${E(casa.tomorrow)}</a>`);
   if (city && city.strike) o.push(`<a class="chip warn" href="#/verona">✊ sciopero</a>`);
   if (cal) {
+    for (const m of (cal.memorials || []).filter((x) => x.md === today.slice(5))) o.push(`<span class="chip">🕯 ${E(m.name)}${m.born ? " " + (+today.slice(0, 4) - m.born) : ""} ❤️</span>`);
     for (const b of (cal.birthdays || []).filter((x) => x.md === today.slice(5))) o.push(`<a class="chip warn" href="#/casa">${b.kind === "anniversary" ? "💍" : "🎂"} ${E(b.name)}</a>`);
     for (const e of (cal.events || []).filter((x) => x.date === today)) o.push(`<a class="chip" href="#/casa">📌 ${E(e.title)}</a>`);
     const sh = cal.shifts && cal.shifts.days && cal.shifts.days[today];

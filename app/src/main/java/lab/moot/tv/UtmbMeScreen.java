@@ -124,7 +124,28 @@ public class UtmbMeScreen extends Screen {
         cd.addView(ct, Ui.weightW(1));
         c2.addView(cd);
         c2.addView(Ui.space(a, 1, 6));
-        c2.addView(Ui.text(a, "📅 Iscrizioni e sorteggio: le date esatte escono a gennaio 2027. Di solito la preiscrizione resta aperta circa 10 giorni, poi l'estrazione e il pagamento entro fine mese.", 10, Ui.MUTED));
+        JSONObject lot = all != null ? all.optJSONObject("lottery") : null;
+        JSONArray steps = lot != null ? lot.optJSONArray("steps") : null;
+        if (steps != null && steps.length() > 0) {
+            LinearLayout lb = Ui.col(a);
+            lb.setPadding(dp(6), dp(4), dp(6), dp(4));
+            Ui.focusable(lb, 10, Ui.BG);
+            lb.addView(Ui.bold(a, "📅 " + lot.optString("title", "Iscrizioni e sorteggio"), 12, ORANGE));
+            StringBuilder big = new StringBuilder();
+            String today = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
+            for (int i = 0; i < steps.length(); i++) {
+                JSONObject st = steps.optJSONObject(i);
+                boolean past = st.optString("to", st.optString("date")).compareTo(today) < 0;
+                boolean now = !past && st.optString("date").compareTo(today) <= 0;
+                String line = (past ? "✔ " : now ? "🟢 " : "• ") + st.optString("when") + " — " + st.optString("what");
+                lb.addView(Ui.text(a, line, 11, past ? Ui.FAINT : now ? Ui.GREEN : Ui.TEXT));
+                big.append(line).append("\n");
+            }
+            if (!lot.optString("note").isEmpty()) { lb.addView(Ui.lines(Ui.text(a, lot.optString("note"), 10, Ui.MUTED), 3)); big.append("\n").append(lot.optString("note")); }
+            final String bt = big.toString(), title = lot.optString("title", "Iscrizioni e sorteggio");
+            lb.setOnClickListener(v -> a.open(new BigTextScreen(a, "📅 " + title, "Ti avviso anche su Telegram al mattino", new String[][]{{null, bt}}, "https://my.utmb.world")));
+            c2.addView(lb);
+        } else c2.addView(Ui.text(a, "📅 Iscrizioni e sorteggio: le date escono di solito a dicembre/gennaio. Di solito la preiscrizione resta aperta circa 10 giorni, poi l'estrazione e la conferma entro metà febbraio.", 10, Ui.MUTED));
         c2.addView(Ui.text(a, "🚴 Nel 2027 Chamonix ospita anche i Mondiali di ciclismo UCI: il programma delle gare è stato adattato.", 10, Ui.FAINT));
         TextView link = Ui.oneLine(Ui.bold(a, "Le mie Running Stones su MyUTMB ›", 11, Ui.ACCENT));
         link.setPadding(dp(6), dp(6), dp(6), dp(4));

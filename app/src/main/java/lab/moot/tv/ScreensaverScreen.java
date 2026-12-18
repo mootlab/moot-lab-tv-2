@@ -60,6 +60,10 @@ public class ScreensaverScreen extends Screen {
 
     public ScreensaverScreen(MainActivity a) { super(a); }
 
+    /** Stile scelto in Impostazioni: "classic" (questo) o "clock" (🌌 Orologio con le nuvole colorate). */
+    static String style() { return Prefs.str("saverStyle", "classic"); }
+    static ScreensaverScreen create(MainActivity a) { return "clock".equals(style()) ? new ClockSaverScreen(a) : new ScreensaverScreen(a); }
+
     @Override
     protected View build() {
         root = new FrameLayout(a);

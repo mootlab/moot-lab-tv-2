@@ -100,7 +100,7 @@ public class TvGuideScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Guida TV", "In chiaro, Sky, Sky Cinema, Sky Sport, Eurosport e DAZN · OK su un canale per tutta la giornata", GOLD));
+        main.addView(header("Guida TV", "OK su un canale per la giornata · a destra OK su un programma per la scheda · 🍿 Prossimamente per le uscite", GOLD));
         LinearLayout bar = Ui.row(a);
         String[] modes = {"🌙 Stasera in TV", "▶ In onda adesso"};
         for (int i = 0; i < modes.length; i++) {
@@ -112,7 +112,7 @@ public class TvGuideScreen extends Screen {
             modeChips.add(t);
         }
         bar.addView(Ui.space(a, 12, 1));
-        String[] fl = {"Tutti", "📺 In chiaro", "Sky", "🎬 Film (Sky Cinema e chiaro)", "⚽ Sport (Sky, Eurosport, DAZN)"};
+        String[] fl = {"Tutti", "📺 In chiaro", "📡 Sky", "🎬 Film", "⚽ Sport"};
         for (int i = 0; i < fl.length; i++) {
             final int f = i;
             TextView t = Ui.chip(a, fl[i], v -> { filter = f; paintModes(); render(); });
@@ -121,7 +121,9 @@ public class TvGuideScreen extends Screen {
             bar.addView(t, p);
             filterChips.add(t);
         }
-        bar.addView(Ui.chip(a, "🎟 Prima Fila e prime TV", v -> primaFila()));
+        bar.addView(Ui.chip(a, "🎟 Prime TV", v -> primaFila()));
+        bar.addView(Ui.space(a, 6, 1));
+        bar.addView(Ui.chip(a, "🍿 Prossimamente", v -> a.open(new UpcomingScreen(a))));
         android.widget.HorizontalScrollView hb = new android.widget.HorizontalScrollView(a);
         hb.setHorizontalScrollBarEnabled(false);
         hb.setFocusable(false);
@@ -317,7 +319,7 @@ public class TvGuideScreen extends Screen {
             if (p == null || p.length() == 0) continue;
             String g = c.optString("g");
             if (!keep(g)) continue;
-            if (!g.equals(lastGroup)) { lastGroup = g; list.addView(SportViews.section(a, g)); }
+            if (!g.equals(lastGroup)) { lastGroup = g; list.addView(SportViews.section(a, shortGroup(g))); }
             list.addView(row(c, p));
             list.addView(Ui.space(a, 1, 3));
         }
@@ -374,6 +376,21 @@ public class TvGuideScreen extends Screen {
         return r;
     }
 
+    /** Nomi dei gruppi corti e chiari: "Film · Sky Cinema", "Sport · Sky", … */
+    private static String shortGroup(String g) {
+        switch (g) {
+            case "Sky Cinema": return "🎬 Film · Sky Cinema";
+            case "Film e serie": return "🎬 Film e serie · in chiaro";
+            case "Sky Sport": return "⚽ Sport · Sky";
+            case "Sport": return "⚽ Sport · in chiaro e DAZN";
+            case "Sky": return "📡 Sky · intrattenimento";
+            default:
+                if (g.startsWith("Eurosport")) return "⚽ Sport · Eurosport";
+                if (g.startsWith("Sky")) return "📡 " + g;
+                return "📺 " + g;
+        }
+    }
+
     private static int indexOf(JSONArray p, JSONArray x) {
         for (int i = 0; i < p.length(); i++) if (p.optJSONArray(i).optLong(0) == x.optLong(0)) return i;
         return -1;
@@ -400,8 +417,15 @@ public class TvGuideScreen extends Screen {
             LinearLayout tx = Ui.col(a);
             tx.addView(Ui.lines(Ui.bold(a, (onAir ? "● " : isPrime ? "🌙 " : "") + x.optString(2), 12, past ? Ui.FAINT : Ui.TEXT), 2));
             String desc = x.optString(4);
-            if ((onAir || isPrime) && !desc.isEmpty()) tx.addView(Ui.lines(Ui.text(a, desc, 10, Ui.MUTED), 3));
+            if (!desc.isEmpty() && !past) tx.addView(Ui.lines(Ui.text(a, desc, 10, Ui.MUTED), onAir || isPrime ? 3 : 1));
             r.addView(tx, Ui.weightW(1));
+            if (!past) {
+                // la scheda del programma: OK per leggerla in grande
+                Ui.focusable(r, 6, onAir ? 0xFF2A2412 : Ui.BG);
+                final String tt = x.optString(2), cat = x.optString(3), when = hm(a0) + "–" + hm(b0) + " · " + c.optInt("n") + " " + c.optString("name");
+                final String dd = desc.isEmpty() ? "Nessuna descrizione nella guida." : desc;
+                r.setOnClickListener(v -> a.open(new BigTextScreen(a, "📺 " + tt, when, new String[][]{{cat.isEmpty() ? "Il programma" : cat, dd}}, null)));
+            }
             right.addView(r);
         }
     }

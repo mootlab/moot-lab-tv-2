@@ -28,6 +28,7 @@ import { commuteLines, romeMs } from "./bot.js";
 import { alboApi } from "./aovr.js";
 import { fuelApi, fuelEdit } from "./fuel.js";
 import { tvShowsApi, tvShowsEdit } from "./tvshows.js";
+import { upcomingApi, upcomingEdit } from "./upcoming.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { athleteApi, athleteEdit } from "./athlete.js";
 import { salaryApi, salaryEdit } from "./salary.js";
@@ -244,6 +245,11 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/fuel") return json(await fuelApi(env, false));
   if (p === "/pc/api/tvshows" && req.method === "POST") return json(await tvShowsEdit(env, await req.json().catch(() => ({}))));
   if (p === "/pc/api/tvshows") return json(await tvShowsApi(env));
+  if (p === "/pc/api/upcoming" && req.method === "POST") {
+    if ((await guestGet(env)).on) return json({ ok: false, msg: "👥 In modalità ospiti le uscite non si cambiano" });
+    return json(await upcomingEdit(env, await req.json().catch(() => ({}))));
+  }
+  if (p === "/pc/api/upcoming") return json(await upcomingApi(env));
   if (p === "/pc/api/sportmeteo") return json(await sportMeteoApi(env));
   // 🚏 orari della palina (Porta Vescovo 91/32/31 e il 12 da Madonna di Campagna), scritti a mano dal PC
   if (p === "/pc/api/bustimes") {
@@ -257,7 +263,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
     }
     return json((await env.KV.get("bus_times", "json")) || { pv: {}, mdc12: [] });
   }
-  if (p === "/pc/api/pin" && req.method === "POST") { const b = await req.json().catch(() => ({})); return json(await pinCheck(env, b.pin)); }
+  if (p === "/pc/api/pin" && req.method === "POST") { const b = await req.json().catch(() => ({})); return json(await pinCheck(env, b.pin, "pc")); }
   if (p === "/pc/api/guest" && req.method === "POST") { const b = await req.json().catch(() => ({})); return json(await guestSet(env, !!b.on, b.pin, "pc")); }
   if (p === "/pc/api/guest") return json(await guestGet(env));
   if (p === "/pc/api/stipendio" && req.method === "POST") return json(await salaryEdit(env, await req.json().catch(() => ({}))));

@@ -20,7 +20,7 @@ import java.util.Set;
  */
 final class FestiveView extends View {
     static final int NONE = 0, MADONNA = 1, TREE = 2, FIREWORKS = 3, BEFANA = 4, FERRAGOSTO = 5, CAKE = 6,
-            LUCIA = 7, XMAS = 8, HEART = 9, MASK = 10, TIE = 11, EGG = 12, FLAG = 13, FLOWERS = 14, FISH = 15, PUMPKIN = 16, RINGS = 17;
+            LUCIA = 7, XMAS = 8, HEART = 9, MASK = 10, TIE = 11, EGG = 12, FLAG = 13, FLOWERS = 14, FISH = 15, PUMPKIN = 16, RINGS = 17, MEMORIAL = 18;
     private static final Set<String> cakes = new HashSet<>(), rings = new HashSet<>();
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -34,6 +34,21 @@ final class FestiveView extends View {
 
     static void setCakes(Iterable<String> mds) { cakes.clear(); for (String s : mds) cakes.add(s); }
     static void setRings(Iterable<String> mds) { rings.clear(); for (String s : mds) rings.add(s); }
+
+    /** In ricordo: [MM-GG, nome, anno di nascita]. Tortina con una candelina, il nome e gli anni con un cuoricino. */
+    private static final java.util.List<String[]> memorials = new java.util.ArrayList<>();
+    private static String[] memToday;
+    static void setMemorials(java.util.List<String[]> m) { memorials.clear(); memorials.addAll(m); }
+    private static String[] memorialFor(Calendar now) {
+        String md = String.format(java.util.Locale.ROOT, "%02d-%02d", now.get(Calendar.MONTH) + 1, now.get(Calendar.DAY_OF_MONTH));
+        for (String[] x : memorials) if (x.length >= 3 && md.equals(x[0])) return x;
+        return null;
+    }
+    static String memorialText(Calendar now) {
+        String[] x = memorialFor(now);
+        if (x == null) return "";
+        try { return "🕯  " + x[1] + "  " + (now.get(Calendar.YEAR) - Integer.parseInt(x[2])) + " ❤️"; } catch (Exception e) { return "🕯  " + x[1] + " ❤️"; }
+    }
 
     /** Elezioni: [data ISO, nome]. Il conto alla rovescia compare sotto l'orologio dalla settimana prima. */
     private static final java.util.List<String[]> votes = new java.util.ArrayList<>();
@@ -58,6 +73,8 @@ final class FestiveView extends View {
     static int kindFor(Calendar now) {
         int m = now.get(Calendar.MONTH) + 1, d = now.get(Calendar.DAY_OF_MONTH);
         String md = String.format(java.util.Locale.ROOT, "%02d-%02d", m, d);
+        memToday = memorialFor(now);
+        if (memToday != null) return MEMORIAL;
         if (rings.contains(md)) return RINGS;
         if (cakes.contains(md)) return CAKE;
         if (m == 12 && d == 8) return MADONNA;
@@ -121,10 +138,11 @@ final class FestiveView extends View {
             case FISH: fish(c, s); break;
             case PUMPKIN: pumpkin(c, s, t); break;
             case RINGS: rings(c, s, t); break;
+            case MEMORIAL: memorial(c, s, t); break;
         }
         c.restore();
         // animazioni leggere: lucine, fiamme e fuochi (circa 12 fotogrammi al secondo)
-        if (kind == TREE || kind == XMAS || kind == FIREWORKS || kind == CAKE || kind == LUCIA || kind == HEART || kind == FLAG || kind == PUMPKIN || kind == RINGS) postInvalidateDelayed(kind == FIREWORKS ? 50 : 90);
+        if (kind == TREE || kind == XMAS || kind == FIREWORKS || kind == CAKE || kind == LUCIA || kind == HEART || kind == FLAG || kind == PUMPKIN || kind == RINGS || kind == MEMORIAL) postInvalidateDelayed(kind == FIREWORKS ? 50 : 90);
     }
 
     private void tree(Canvas c, float s, long t) {
@@ -302,6 +320,34 @@ final class FestiveView extends View {
             p.setColor(0xFFFFB13B); c.drawOval(new RectF(x - s * 0.02f + fl, s * 0.21f, x + s * 0.02f + fl, s * 0.29f), p);
             p.setColor(0xFFFFF3C4); c.drawOval(new RectF(x - s * 0.009f + fl, s * 0.24f, x + s * 0.009f + fl, s * 0.285f), p);
         }
+    }
+
+    /** In ricordo: tortina color crema con una sola candelina che tremola piano, gli anni e un cuoricino. Colori caldi, niente festa. */
+    private void memorial(Canvas c, float s, long t) {
+        p.setStyle(Paint.Style.FILL);
+        // alone caldo della candela
+        float fl = (float) Math.sin(t / 260.0) * s * 0.006f, pulse = 0.85f + 0.15f * (float) Math.sin(t / 700.0);
+        p.setColor(((int) (0x30 * pulse) << 24) | 0xFFC46A); c.drawCircle(s * 0.5f, s * 0.24f, s * 0.2f, p);
+        // piattino e tortina
+        p.setColor(0xFFB9A894); c.drawOval(new RectF(s * 0.16f, s * 0.84f, s * 0.84f, s * 0.92f), p);
+        p.setColor(0xFFE9D8BF); c.drawRoundRect(new RectF(s * 0.22f, s * 0.5f, s * 0.78f, s * 0.88f), s * 0.05f, s * 0.05f, p);
+        p.setColor(0xFFF6ECDD); c.drawRect(s * 0.22f, s * 0.5f, s * 0.78f, s * 0.55f, p);
+        for (int i = 0; i < 4; i++) c.drawCircle(s * (0.28f + i * 0.147f), s * 0.555f, s * 0.022f, p);
+        // gli anni e il cuoricino sul davanti
+        int age = 0;
+        try { age = Calendar.getInstance().get(Calendar.YEAR) - Integer.parseInt(memToday[2]); } catch (Exception ignored) { }
+        p.setColor(0xFF8A5A44); p.setTextAlign(Paint.Align.CENTER); p.setTextSize(s * 0.17f); p.setFakeBoldText(true);
+        c.drawText(age > 0 ? String.valueOf(age) : "", s * 0.44f, s * 0.78f, p);
+        p.setFakeBoldText(false);
+        float hx = s * 0.66f, hy = s * 0.72f, hr = s * 0.035f;
+        p.setColor(0xFFD9534F);
+        c.drawCircle(hx - hr * 0.9f, hy, hr, p); c.drawCircle(hx + hr * 0.9f, hy, hr, p);
+        path.reset(); path.moveTo(hx - hr * 1.9f, hy + hr * 0.3f); path.lineTo(hx + hr * 1.9f, hy + hr * 0.3f); path.lineTo(hx, hy + hr * 2.4f); path.close();
+        c.drawPath(path, p);
+        // una candelina
+        p.setColor(0xFFF5EEDC); c.drawRect(s * 0.48f, s * 0.3f, s * 0.52f, s * 0.5f, p);
+        p.setColor(0xFFFFB13B); c.drawOval(new RectF(s * 0.475f + fl, s * 0.2f, s * 0.525f + fl, s * 0.3f), p);
+        p.setColor(0xFFFFF3C4); c.drawOval(new RectF(s * 0.488f + fl, s * 0.24f, s * 0.512f + fl, s * 0.295f), p);
     }
 
     // ---------------------------------------------------------------- altre feste

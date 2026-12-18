@@ -199,6 +199,11 @@ public class CalendarScreen extends Screen {
                 else out.add("🎂 Compleanno di " + x.optString("name") + (yr > 0 ? " (" + n + " anni)" : ""));
             }
         }
+        JSONArray m = data.optJSONArray("memorials");
+        for (int i = 0; m != null && i < m.length(); i++) {
+            JSONObject x = m.optJSONObject(i);
+            if (x != null && md.equals(x.optString("md"))) out.add("🕯 " + x.optString("name") + (x.optInt("born") > 0 ? "  " + (c.get(Calendar.YEAR) - x.optInt("born")) : "") + " ❤️");
+        }
         return out;
     }
 

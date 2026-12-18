@@ -12,13 +12,13 @@ const DENY_RE = /^(airlog|feed|news|tr|read|og|fast|utmb|portscan|pcsess|tmpdl|h
 export const SECTIONS = [
   ["mezzi", "🔧", "Mezzi, garage e pieni", ["vehicles", "vehicles_fam", "veicoli", "garage", "fuel_log", "ev_cfg", "fuel_hist"]],
   ["scadenze", "⏰", "Scadenze", ["deadlines", "deadlines_fam"]],
-  ["calendario", "📅", "Calendario, turni e tragitti", ["calendar", "turni_io", "commute", "torte"]],
+  ["calendario", "📅", "Calendario, turni e tragitti", ["calendar", "turni_io", "commute", "torte", "ricordi"]],
   ["casa", "🏡", "Casa, casa nuova e bollette", ["casa_nuova", "energy", "rifiuti"]],
   ["lavoro", "🪪", "Lavoro, carriera e dati base", ["my_job", "me", "salary_cfg", "contract_state"]],
   ["sport", "🏃", "Sport, gare e allenamento", ["races", "sport_docs", "athlete", "train_cfg", "train_hist", "gear", "gear_installed"]],
   ["cibo", "🍽", "Cibo, ricette e cantina", ["pizze", "recipes", "cellar", "kitchen_prefs"]],
   ["famiglia", "👨‍👩‍👦", "Edo, scuola e giochi", ["scuola", "games"]],
-  ["svago", "📺", "TV, social e foto", ["tv_watch", "tv_shows", "bus_times", "ig_watch", "social", "album_index", "albumg_index", "visits_log", "manual"]],
+  ["svago", "📺", "TV, social e foto", ["tv_watch", "tv_shows", "tv_upcoming", "tv_bells", "bus_times", "ig_watch", "social", "album_index", "albumg_index", "visits_log", "manual"]],
   ["impostazioni", "⚙️", "Impostazioni e collegamenti", ["tg_chat", "tg_chat_g", "sleep_habits"]],
   ["salute", "❤️", "Salute (Cri, Giulia)", ["garmin_ext", "garmin2_ext", "garmin_hist", "garmin_acts_ext", "garmin2_acts_ext", "salute_prefs", "salute_prefs_g", "recupero", "diary_g", "health_notes"]],
 ];

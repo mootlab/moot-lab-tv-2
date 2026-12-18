@@ -99,6 +99,7 @@ public final class Hubs {
             .mine("🍷", "Cantina", "I miei vini e le annate", WineScreen::new)
             .theirs("🍷", "Vino", "Annate e notizie", WineScreen::new)
             .t("📺", "Stasera in TV", "Guida dei programmi", TvGuideScreen::new)
+            .t("🍿", "Prossimamente", "Film e serie in uscita · 🔔", UpcomingScreen::new)
             .t("🎬", "Film e musica", "Uscite, classifiche, concerti", FunScreen::new)
             .mine("📸", "Fotografia", "La mia attrezzatura e i droni", PhotoScreen::new)
             .t("🧩", "Giochi", "Giochi da fare sulla TV", GamesScreen::new));

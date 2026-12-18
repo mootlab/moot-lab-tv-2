@@ -87,11 +87,11 @@ public class MainActivity extends Activity {
         int min = ScreensaverScreen.minutes();
         Screen s = stack.peek();
         if (min <= 0 || s == null || s instanceof ScreensaverScreen || s instanceof GamePlayScreen || s instanceof CamerasScreen) return;
-        if (System.currentTimeMillis() - lastInput >= min * 60_000L) { saverAt = System.currentTimeMillis(); open(new ScreensaverScreen(this)); }
+        if (System.currentTimeMillis() - lastInput >= min * 60_000L) { saverAt = System.currentTimeMillis(); open(ScreensaverScreen.create(this)); }
     }
 
     /** "Prova adesso" dalle Impostazioni. */
-    public void startScreensaver() { lastInput = saverAt = System.currentTimeMillis(); open(new ScreensaverScreen(this)); }
+    public void startScreensaver() { lastInput = saverAt = System.currentTimeMillis(); open(ScreensaverScreen.create(this)); }
 
     public void back() {
         if (stack.size() <= 1) return;

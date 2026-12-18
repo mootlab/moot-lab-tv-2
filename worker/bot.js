@@ -1,5 +1,5 @@
 import { fillFromTelegram } from "./fuel.js";
-import { guestGet, guestSet } from "./privacy.js";
+import { guestGet, guestSet, pinUnlock } from "./privacy.js";
 import { careerLine } from "./career.js";
 // Bot Telegram "di casa": turni di Giulia ed eventi scritti direttamente nel calendario delle TV,
 // e un colpo d'occhio su treni, smog, bus, rifiuti, farmacie. Più il buongiorno delle 6:30.
@@ -677,7 +677,11 @@ export async function botCallback(env, cq, send, deps = {}) {
   const chat = cq.message.chat.id, mid = cq.message.message_id;
   const edit = (text, markup) => tgApi(env, "editMessageText", { chat_id: chat, message_id: mid, text, parse_mode: "HTML", disable_web_page_preview: true, ...(markup ? { reply_markup: markup } : {}) });
   let toast = "";
-  if (data === "g:off" || data === "g:on") {
+  if (data === "pin:reset") {
+    await pinUnlock(env);
+    await edit("🔓 <b>PIN sbloccato</b>: si può riprovare subito su TV e PC.");
+    toast = "PIN sbloccato";
+  } else if (data === "g:off" || data === "g:on") {
     const r = await guestSet(env, data === "g:on", null, "telegram", true);
     await edit(guestText(r.on), guestKb(r.on));
     toast = r.on ? "Modalità ospiti attiva" : "TV tornata normale";

@@ -417,9 +417,11 @@ public class HomeScreen extends Screen {
         String d = days[c.get(Calendar.DAY_OF_WEEK)];
         date.setText(Character.toUpperCase(d.charAt(0)) + d.substring(1) + " " + c.get(Calendar.DAY_OF_MONTH) + " " + months[c.get(Calendar.MONTH)] + " " + c.get(Calendar.YEAR));
         festive.update();
-        String cd = FestiveView.voteText(c);
+        String cd = FestiveView.memorialText(c);
+        if (cd.isEmpty()) cd = FestiveView.voteText(c);
         if (cd.isEmpty()) cd = Feste.next(c);
         cd = cd + aouiCountdown(c);
+        if (!bellLine.isEmpty()) cd = cd + (cd.isEmpty() ? "" : "   ·   ") + bellLine;
         if (!cd.contentEquals(countdown.getText())) countdown.setText(cd);
         long checked = 0;
         try { checked = Long.parseLong(Prefs.str("upd_checked", "0")); } catch (Exception ignored) { }
@@ -428,8 +430,22 @@ public class HomeScreen extends Screen {
         refresh();
     }
 
+    /** 🔔 "Oggi esce…": i titoli con la campanella che escono oggi (da Prossimamente). */
+    private String bellLine = "";
+    private long lastBells;
+
     @Override
     public void refresh() {
+        if (System.currentTimeMillis() - lastBells > 60 * 60_000) {
+            lastBells = System.currentTimeMillis();
+            Backend.api("/api/upcoming", 60 * 60_000, (o, s2) -> {
+                org.json.JSONArray tb = o != null ? o.optJSONArray("todayBells") : null;
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; tb != null && i < Math.min(2, tb.length()); i++) sb.append(i == 0 ? "🔔 Oggi esce: " : ", ").append(tb.optJSONObject(i).optString("title"));
+                if (tb != null && tb.length() > 2) sb.append(" e altri ").append(tb.length() - 2);
+                bellLine = sb.toString();
+            });
+        }
         // giorni delle torte di compleanno (dal backend, non scritti nell'app)
         Backend.api("/api/calendar", 3 * 3600_000L, (o, s2) -> {
             if (o == null) return;
@@ -445,6 +461,10 @@ public class HomeScreen extends Screen {
             java.util.List<String[]> lv = new java.util.ArrayList<>();
             for (int i = 0; vv != null && i < vv.length(); i++) { org.json.JSONObject x = vv.optJSONObject(i); if (x != null) lv.add(new String[]{x.optString("date"), x.optString("name")}); }
             FestiveView.setVotes(lv);
+            org.json.JSONArray mm = o.optJSONArray("memorials");
+            java.util.List<String[]> lm = new java.util.ArrayList<>();
+            for (int i = 0; mm != null && i < mm.length(); i++) { org.json.JSONObject x = mm.optJSONObject(i); if (x != null) lm.add(new String[]{x.optString("md"), x.optString("name"), x.optString("born")}); }
+            FestiveView.setMemorials(lm);
             if (festive != null) festive.update();
         });
         long now = System.currentTimeMillis();

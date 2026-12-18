@@ -155,7 +155,16 @@ public class SettingsScreen extends Screen {
             m.addView(t);
             m.addView(Ui.space(a, 6, 1));
         }
-        content.addView(Ui.bold(a, "Sfondo", 13, Ui.TEXT));
+        content.addView(Ui.bold(a, "Stile", 13, Ui.TEXT));
+        LinearLayout st = chipRow();
+        for (String[] g : new String[][]{{"classic", "🌙 Classico (foto, meteo, impegni)"}, {"clock", "🌌 Orologio (nuvole colorate, meteo, crypto)"}}) {
+            boolean on = ScreensaverScreen.style().equals(g[0]);
+            TextView t = Ui.chip(a, (on ? "✓ " : "") + g[1], x -> { Prefs.put("saverStyle", g[0]); show(); refocusChip(g[1]); });
+            if (on) { t.setTextColor(0xFF000000); Ui.focusable(t, 18, Ui.ACCENT); }
+            st.addView(t);
+            st.addView(Ui.space(a, 6, 1));
+        }
+        content.addView(Ui.bold(a, "Sfondo (stile classico)", 13, Ui.TEXT));
         LinearLayout b = chipRow();
         String[][] bgs = Config.GENITORI ? new String[][]{{"album", "📷 Le nostre foto"}, {"home", "Come la Home"}, {"black", "Nero (risparmio)"}} : new String[][]{{"album", "📷 Le nostre foto"}, {"home", "Come la Home"}, {"photo", "La mia foto"}, {"black", "Nero (risparmio)"}};
         for (String[] g : bgs) {
