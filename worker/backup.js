@@ -12,7 +12,7 @@ const DENY_RE = /^(airlog|feed|news|tr|read|og|fast|utmb|portscan|pcsess|tmpdl|h
 export const SECTIONS = [
   ["mezzi", "🔧", "Mezzi, garage e pieni", ["vehicles", "vehicles_fam", "veicoli", "garage", "fuel_log", "ev_cfg", "fuel_hist"]],
   ["scadenze", "⏰", "Scadenze", ["deadlines", "deadlines_fam"]],
-  ["calendario", "📅", "Calendario, turni e tragitti", ["calendar", "turni_io", "commute", "torte", "ricordi"]],
+  ["calendario", "📅", "Calendario, turni e tragitti", ["calendar", "turni_io", "commute", "torte", "ricordi", "annunci"]],
   ["casa", "🏡", "Casa, casa nuova e bollette", ["casa_nuova", "energy", "rifiuti"]],
   ["lavoro", "🪪", "Lavoro, carriera e dati base", ["my_job", "me", "salary_cfg", "contract_state"]],
   ["sport", "🏃", "Sport, gare e allenamento", ["races", "sport_docs", "athlete", "train_cfg", "train_hist", "gear", "gear_installed"]],

@@ -431,12 +431,14 @@ public class HomeScreen extends Screen {
         String d = days[c.get(Calendar.DAY_OF_WEEK)];
         date.setText(Character.toUpperCase(d.charAt(0)) + d.substring(1) + " " + c.get(Calendar.DAY_OF_MONTH) + " " + months[c.get(Calendar.MONTH)] + " " + c.get(Calendar.YEAR));
         festive.update();
-        String cd = FestiveView.memorialText(c);
+        String cd = annLine.isEmpty() ? FestiveView.memorialText(c) : annLine;
         if (cd.isEmpty()) cd = FestiveView.voteText(c);
         if (cd.isEmpty()) cd = Feste.next(c);
         cd = cd + aouiCountdown(c);
         if (!bellLine.isEmpty()) cd = cd + (cd.isEmpty() ? "" : "   ·   ") + bellLine;
         if (!cd.contentEquals(countdown.getText())) countdown.setText(cd);
+        countdown.setTextColor(annLine.isEmpty() ? 0xFFB9D7F0 : annColor);
+        countdown.setTypeface(null, annLine.isEmpty() ? android.graphics.Typeface.NORMAL : android.graphics.Typeface.BOLD);
         long checked = 0;
         try { checked = Long.parseLong(Prefs.str("upd_checked", "0")); } catch (Exception ignored) { }
         if (System.currentTimeMillis() - checked > 6 * 3600_000L) { Prefs.put("upd_checked", String.valueOf(System.currentTimeMillis())); Updater.check((o, s2) -> updBanner()); }
@@ -445,7 +447,8 @@ public class HomeScreen extends Screen {
     }
 
     /** 🔔 "Oggi esce…": i titoli con la campanella che escono oggi (da Prossimamente). */
-    private String bellLine = "";
+    private String bellLine = "", annLine = "";
+    private int annColor = 0xFF3DDC84;
     private long lastBells;
 
     @Override
@@ -479,6 +482,11 @@ public class HomeScreen extends Screen {
             java.util.List<String[]> lm = new java.util.ArrayList<>();
             for (int i = 0; mm != null && i < mm.length(); i++) { org.json.JSONObject x = mm.optJSONObject(i); if (x != null) lm.add(new String[]{x.optString("md"), x.optString("name"), x.optString("born")}); }
             FestiveView.setMemorials(lm);
+            // 🎉 notizie belle del giorno (es. "Cri è fisso all'ospedale!"), in verde e in grassetto
+            org.json.JSONArray an = o.optJSONArray("announce");
+            org.json.JSONObject a0 = an != null && an.length() > 0 ? an.optJSONObject(0) : null;
+            annLine = a0 != null ? a0.optString("text") : "";
+            try { annColor = a0 != null ? android.graphics.Color.parseColor(a0.optString("color", "#3DDC84")) : 0xFF3DDC84; } catch (Exception e) { annColor = 0xFF3DDC84; }
             if (festive != null) festive.update();
         });
         long now = System.currentTimeMillis();

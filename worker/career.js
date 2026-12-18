@@ -125,7 +125,9 @@ export async function careerLine(env, who = "cri") {
   const aoui = (C.periods || []).find((p) => p.id === "aoui") || (J.start ? { from: J.start } : null);
   if (!aoui) return null;
   const today = romeISO(), n = days(today, aoui.from);
+  const P0 = J.probation, fixed0 = P0 && P0.to ? new Date(Date.parse(P0.to) + 864e5).toISOString().slice(0, 10) : null;
   if (who === "giulia") {
+    if (fixed0 === today) return "✅🟢 <b>DA OGGI CRI È FISSO ALL'OSPEDALE!</b> 🟢✅\nPeriodo di prova superato all'AOUI di Borgo Trento: a tempo indeterminato. 🎉🥳";
     if (n > 7 || n < 0) return null;
     return n === 0 ? "🏥 <b>Oggi Cri inizia all'AOUI di Borgo Trento</b>: un grande in bocca al lupo! 🍀" : n === 1 ? "🏥 <b>Domani Cri inizia all'AOUI</b> di Borgo Trento" : `🏥 Cri inizia all'AOUI tra <b>${n}</b> giorni`;
   }
@@ -133,7 +135,7 @@ export async function careerLine(env, who = "cri") {
   const P = J.probation;
   if (P && P.to) {
     const fixed = new Date(Date.parse(P.to) + 864e5).toISOString().slice(0, 10), m = days(today, fixed);
-    if (m === 0) return "🎉 <b>Da oggi sei fisso!</b> Periodo di prova superato: a tempo indeterminato, senza prova. Complimenti Cri! 🥳";
+    if (m === 0) return "✅🟢 <b>DA OGGI SEI FISSO ALL'OSPEDALE!</b> 🟢✅\n🎉 Periodo di prova superato: a tempo indeterminato all'AOUI, senza più prova. Complimenti Cri! 🥳";
     if (m > 0 && m <= 7 && today >= P.from) return `⏱ Periodo di prova: tra <b>${m}</b> ${m === 1 ? "giorno" : "giorni"} sei confermato a tempo indeterminato`;
   }
   if (n > 1) return `🏥 Nuovo lavoro all'<b>AOUI Borgo Trento</b> tra <b>${n}</b> giorni`;

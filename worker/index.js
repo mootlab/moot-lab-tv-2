@@ -479,22 +479,24 @@ const worker = {
       const cakes = (await env.KV.get("torte", "json")) || [];
       const rings = (await env.KV.get("fedi", "json")) || []; // anniversario di matrimonio: due fedi accanto all'orologio
       const votes = (await env.KV.get("voti", "json")) || []; // elezioni: conto alla rovescia sulla TV dalla settimana prima
+      const todayR = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date());
+      const announce = ((await env.KV.get("annunci", "json")) || []).filter((x) => x && x.date === todayR); // 🎉 notizie belle del giorno, in Home anche dai genitori
       const memorials = (await env.KV.get("ricordi", "json")) || []; // 🕯 in ricordo (es. un nonno): tortina con candelina, niente auguri né Telegram
       if (env.FAMILY) {
         // genitori: anche i turni di Cri (cartiera/ospedale) e la scuola di Edo con il menù
         const mineF = await myShifts(env, new Date(Date.now() + 3600e3).toISOString().slice(0, 10)).catch(() => null);
         const schoolF = schoolSummary(await getSchool(env).catch(() => null));
-        return json({ at: Date.now(), birthdays: cal.birthdays || [], events: (cal.events || []).filter((e) => e && e.family !== false), shifts: cal.shifts || {}, deadlines: [], cakes, rings, votes, memorials, mine: mineF, school: schoolF });
+        return json({ at: Date.now(), birthdays: cal.birthdays || [], events: (cal.events || []).filter((e) => e && e.family !== false), shifts: cal.shifts || {}, deadlines: [], cakes, rings, votes, memorials, announce, mine: mineF, school: schoolF });
       }
       const dl = (await env.KV.get("deadlines", "json")) || [];
       if ((await guestGet(env)).on) {
         // 👥 ospiti: calendario e turni restano (es. la mamma di Giulia vede i turni), ma niente visite mediche né scadenze
         const PRIVATE = /dentist|medic|visita|esam[ei]|analisi|prelievo|terapi|fisio|ginecolog|oculist|dermatolog|cardiolog|psicolog|odontoiatr|ortodont|vaccin|ecografi|radiograf|risonanz|tac\b|specialist|farmac|bite\b|avvocat|notaio|banca|mutuo/i;
-        return json({ at: Date.now(), guest: true, birthdays: cal.birthdays || [], events: (cal.events || []).filter((e) => e && !e.private && !PRIVATE.test((e.title || "") + " " + (e.note || "") + " " + (e.place || ""))), shifts: cal.shifts || {}, cakes, rings, votes, memorials, school: null, mine, deadlines: [] });
+        return json({ at: Date.now(), guest: true, birthdays: cal.birthdays || [], events: (cal.events || []).filter((e) => e && !e.private && !PRIVATE.test((e.title || "") + " " + (e.note || "") + " " + (e.place || ""))), shifts: cal.shifts || {}, cakes, rings, votes, memorials, announce, school: null, mine, deadlines: [] });
       }
       const school = schoolSummary(await getSchool(env).catch(() => null));
       const mine = await myShifts(env, new Date(Date.now() + 3600e3).toISOString().slice(0, 10)).catch(() => null);
-      return json({ at: Date.now(), ...cal, cakes, rings, votes, memorials, school, mine, deadlines: enrichDeadlines(dl).map((d) => ({ title: d.title, date: d.date, next: d.next || d.date, days: d.days, group: d.group || "" })) });
+      return json({ at: Date.now(), ...cal, cakes, rings, votes, memorials, announce, school, mine, deadlines: enrichDeadlines(dl).map((d) => ({ title: d.title, date: d.date, next: d.next || d.date, days: d.days, group: d.group || "" })) });
     }
 
     // ---- app iPhone (MOOT News): service worker, lettore, notifiche, bot Telegram
