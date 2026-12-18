@@ -27,6 +27,16 @@ public final class HellasData {
 
     public static Data cached() { return memo; }
 
+    /** Partita "calda": in corso, oppure da 15 minuti prima del calcio d'inizio a 3 ore dopo (ESPN a volte tarda a dire "in corso"). */
+    public static boolean hot() {
+        Data c = memo;
+        if (c == null) return false;
+        if (c.live != null) return true;
+        long now = System.currentTimeMillis();
+        for (Espn.Match m : c.next) if (m.time > 0 && now >= m.time - 15 * 60_000L && now <= m.time + 3 * 3600_000L) return true;
+        return false;
+    }
+
     public static void load(Cb cb) {
         Net.POOL.execute(() -> {
             Data d = compute();
@@ -90,7 +100,8 @@ public final class HellasData {
                 String day = Espn.ymd(c);
                 String body = Net.sync("sb-live-" + d.league.code + "-" + day, Espn.scoreboardUrl(d.league, day), null, 20_000);
                 for (Espn.Match x : Espn.parseScoreboard(body, d.league.name)) {
-                    if (x.id.equals(m.id)) {
+                    boolean same = x.id.equals(m.id) || (x.home.id.equals(m.home.id) && x.away.id.equals(m.away.id));
+                    if (same) {
                         d.next.remove(m);
                         if (x.done()) d.last.add(x); else { d.next.add(x); if (x.live()) d.live = x; }
                     }

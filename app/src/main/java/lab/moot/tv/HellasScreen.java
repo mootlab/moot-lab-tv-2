@@ -51,7 +51,7 @@ public class HellasScreen extends Screen {
     public void refresh() {
         HellasData.Data c = HellasData.cached();
         if (c != null && loadedAt == 0) render(c);
-        boolean live = c != null && c.live != null;
+        boolean live = HellasData.hot();
         if (System.currentTimeMillis() - loadedAt > (live ? 30_000 : 5 * 60_000)) {
             loadedAt = System.currentTimeMillis();
             HellasData.load(d -> { if (d != null) { render(d); setUpdated(d.at, true); } else setUpdated(0, false); });

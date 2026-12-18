@@ -492,7 +492,7 @@ public class HomeScreen extends Screen {
         long now = System.currentTimeMillis();
         if (now - lastWeather > 10 * 60_000) { lastWeather = now; loadWeather(); }
         if (now - lastCrypto > 5 * 60_000) { lastCrypto = now; loadCrypto(); }
-        boolean matchSoon = HellasData.cached() != null && HellasData.cached().live != null;
+        boolean matchSoon = HellasData.hot();
         if (now - lastHellas > (matchSoon ? 60_000 : 15 * 60_000)) { lastHellas = now; loadHellas(); }
         if (now - lastSite > 60_000) { lastSite = now; loadSite(); }
         if (now - lastNews > 5 * 60_000) { lastNews = now; loadHeadlines(); }
@@ -647,7 +647,8 @@ public class HomeScreen extends Screen {
                 Espn.Match m = d.next.get(0);
                 hellasTitle.setTextColor(Ui.TEXT);
                 hellasTitle.setText(m.home.shortName + " – " + m.away.shortName);
-                String when = Espn.when(m.time);
+                String when = m.stale() ? "● in corso · aggiorno il risultato…" : Espn.when(m.time);
+                if (m.stale()) hellasTitle.setTextColor(Ui.ORANGE);
                 sub = (when.isEmpty() ? "" : when) + (m.venue.isEmpty() ? "" : (when.isEmpty() ? "" : " · ") + m.venue) + (pos.isEmpty() ? "" : " · " + pos);
                 Img.load(hellasHome, m.home.logo, 64);
                 Img.load(hellasAway, m.away.logo, 64);

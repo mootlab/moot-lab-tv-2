@@ -125,7 +125,9 @@ public class MatchScreen extends Screen {
     @Override
     public void refresh() {
         long age = System.currentTimeMillis() - loadedAt;
-        if (loadedAt != 0 && age < (live ? 30_000 : 10 * 60_000)) return;
+        long nowT = System.currentTimeMillis();
+        boolean soon = base.time > 0 && nowT >= base.time - 15 * 60_000L && nowT <= base.time + 3 * 3600_000L && !done;
+        if (loadedAt != 0 && age < (live || soon ? 30_000 : 10 * 60_000)) return;
         loadedAt = System.currentTimeMillis();
         final String code = base.leagueCode;
         Net.POOL.execute(() -> {
@@ -259,6 +261,17 @@ public class MatchScreen extends Screen {
         if (rows.isEmpty()) {
             events.addView(empty(m.live() || m.done() ? "Nessun gol o cartellino per ora" : "La cronaca comparirà al calcio d'inizio"));
             return;
+        }
+        // per ogni gol: squadra e risultato dopo il gol (es. "CRE · 0-1"), così si capisce chi ha segnato
+        String hA = m.home.abbr.isEmpty() ? m.home.shortName : m.home.abbr, aA = m.away.abbr.isEmpty() ? m.away.shortName : m.away.abbr;
+        int gh = 0, ga = 0;
+        for (String[] r : rows) {
+            boolean away = r[3].equals("a");
+            String team = away ? aA : hA;
+            if (r[1].equals("⚽")) {
+                if (away) ga++; else gh++;
+                r[2] = r[2] + "  ·  " + team + "  " + gh + "-" + ga;
+            } else r[2] = r[2] + "  ·  " + team;
         }
         // più recenti in alto, al massimo 12
         int shown = 0;
