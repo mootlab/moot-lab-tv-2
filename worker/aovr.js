@@ -127,6 +127,18 @@ async function careerTick(env, send) {
   await careerSend(env, send, d);
 }
 
+/** Quale delle "Strade in ospedale" c'entra con l'atto (per capire subito di cosa si tratta). */
+function strada(t) {
+  const x = String(t || "").toLowerCase();
+  if (/assistent[ei] tecnic/.test(x)) return "🔧 Strada: <b>Assistente tecnico</b> (area degli assistenti, ✅ basta il diploma di perito).";
+  if (/assistent[ei] amministrativ/.test(x)) return "🧾 Strada: <b>Assistente amministrativo</b> (area degli assistenti, ✅ basta il diploma).";
+  if (/incaric\w* di funzion/.test(x)) return "📌 Strada: <b>Incarico di funzione</b> (indennità in più finché dura l'incarico).";
+  if (/differenzial/.test(x)) return "🪜 Strada: <b>Differenziale economico (DEP)</b>: aumento stabile restando nel tuo ruolo.";
+  if (/progression\w* (vertical|tra (le )?aree)|passaggio all.?area/.test(x)) return "⬆️ Strada: <b>Passaggio di area</b> (selezione interna riservata ai dipendenti).";
+  if (/collaborator/.test(x)) return "🎓 Strada: <b>Collaboratore / funzionario</b> (di solito serve la laurea: controlla i requisiti).";
+  return "";
+}
+
 async function careerSend(env, send, d) {
   const seen = new Set((await env.KV.get("aovr_career_seen", "json")) || []);
   const first = seen.size === 0 && !(await env.KV.get("aovr_career_init"));
@@ -145,7 +157,9 @@ async function careerSend(env, send, d) {
 
 📄 <a href="${h(x.pdf)}">Apri il bando / l'atto</a>` : ""}
 
-Sulla TV e sul PC lo trovi in alto in rosso in Lavoro AOUI.`);
+${strada(x.title)}
+Sulla TV e sul PC lo trovi in alto in rosso in Lavoro AOUI.
+💬 Scrivimi in chat (anche con il PDF) e lo valutiamo insieme: soldi in più, orario, requisiti, se conviene.`);
   }
 }
 
