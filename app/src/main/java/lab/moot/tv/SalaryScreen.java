@@ -86,9 +86,12 @@ public class SalaryScreen extends Screen {
     private void net() {
         JSONObject n = data.optJSONObject("now"), af = data.optJSONObject("after"), c = data.optJSONObject("contract");
         LinearLayout row = Ui.row(a);
-        row.addView(box("Netto al mese, oggi", "~" + e(n.optDouble("month")), "lordo " + e(n.optDouble("monthLordo")) + " al mese · 13 mensilità", Ui.GREEN), Ui.weightW(1));
+        boolean nw = data.optBoolean("newActive");
+        JSONObject od = data.optJSONObject("old");
+        row.addView(box(nw ? "Netto al mese (contratto 2025-27)" : "Netto al mese, oggi", "~" + e(n.optDouble("month")), "lordo " + e(n.optDouble("monthLordo")) + " al mese · 13 mensilità", Ui.GREEN), Ui.weightW(1));
         row.addView(Ui.space(a, 10, 1));
-        row.addView(box("Col nuovo contratto (2027)", "~" + e(af.optDouble("month")), "+" + c.optInt("plusMonthNet") + " € netti al mese", C), Ui.weightW(1));
+        if (nw && od != null) row.addView(box("Rispetto al contratto vecchio", "+" + c.optInt("plusMonthNet") + " €", "netti al mese (prima ~" + e(od.optDouble("month")) + ")", C), Ui.weightW(1));
+        else row.addView(box("Col nuovo contratto (2027)", "~" + e(af.optDouble("month")), "+" + c.optInt("plusMonthNet") + " € netti al mese", C), Ui.weightW(1));
         row.addView(Ui.space(a, 10, 1));
         row.addView(box("Netto in un anno", "~" + e(n.optDouble("net")), "lordo " + e(n.optDouble("gross")) + " con premio", 0xFFFFE08A), Ui.weightW(1));
         add(row);
@@ -125,7 +128,7 @@ public class SalaryScreen extends Screen {
         }
         add(s);
         LinearLayout m = block();
-        m.addView(Ui.bold(a, "💶 Per te, se e quando firmano", 19, Ui.TEXT));
+        m.addView(Ui.bold(a, st.optInt("step") >= 3 ? "💶 Per te: entri già con lo stipendio nuovo" : "💶 Per te, se e quando firmano", 19, Ui.TEXT));
         TextView big = Ui.bold(a, "+" + c.optInt("plusMonthNet") + " € netti al mese", 30, Ui.GREEN);
         m.addView(big);
         m.addView(Ui.text(a, "Dal " + c.optString("from") + " · +" + e(c.optDouble("plusYearGross")) + " lordi in un anno sul tabellare", 15, Ui.MUTED));
@@ -154,6 +157,13 @@ public class SalaryScreen extends Screen {
 
     private void growth() {
         JSONObject g = data.optJSONObject("growth");
+        LinearLayout gr = block();
+        gr.addView(Ui.bold(a, "📈 Quanto posso arrivare a prendere · OK per il grafico", 20, C));
+        JSONObject tp = g.optJSONObject("top");
+        if (tp != null) gr.addView(Ui.lines(Ui.text(a, "Fino a circa " + top(tp, "stay") + " restando nel tuo ruolo · " + top(tp, "ass") + " da assistente · " + top(tp, "inc") + " da assistente con un incarico (netti al mese, a soldi di oggi).", 16, Ui.TEXT), 3));
+        gr.setOnClickListener(v -> a.open(new GrowthScreen(a, data)));
+        if (first == null) first = gr;
+        add(gr);
         LinearLayout h = block();
         h.addView(Ui.bold(a, "📈 Restando OTS magazziniere", 19, Ui.TEXT));
         h.addView(Ui.lines(Ui.text(a, String.format(Locale.ITALY, "Ogni differenziale economico vale circa %s lordi l'anno (≈ +%d € netti al mese) e di solito arriva ogni %d anni, fino a %d. In più gli aumenti dei contratti futuri.", e(g.optDouble("depValue")), g.optInt("depMonthNet"), g.optInt("depEvery"), g.optInt("depMax")), 16, Ui.MUTED), 3));
@@ -164,6 +174,7 @@ public class SalaryScreen extends Screen {
         hd.addView(Ui.bold(a, "Anno", 15, Ui.MUTED), new LinearLayout.LayoutParams(dp(90), ViewGroup.LayoutParams.WRAP_CONTENT));
         hd.addView(Ui.bold(a, "Restando OTS (netto/mese)", 15, Ui.MUTED), Ui.weightW(1));
         hd.addView(Ui.bold(a, "Da assistente (netto/mese)", 15, Ui.MUTED), Ui.weightW(1));
+        hd.addView(Ui.bold(a, "Assistente + incarico", 15, Ui.MUTED), Ui.weightW(1));
         t.addView(hd);
         JSONArray ys = g.optJSONArray("years");
         for (int i = 0; ys != null && i < ys.length(); i++) {
@@ -173,9 +184,10 @@ public class SalaryScreen extends Screen {
             r.addView(Ui.bold(a, String.valueOf(y.optInt("y")), 17, Ui.TEXT), new LinearLayout.LayoutParams(dp(90), ViewGroup.LayoutParams.WRAP_CONTENT));
             r.addView(Ui.text(a, e(y.optDouble("stayMonth")) + (y.optInt("dep") > 0 ? "  (" + y.optInt("dep") + " diff.)" : ""), 17, Ui.TEXT), Ui.weightW(1));
             r.addView(Ui.text(a, y.isNull("assMonth") ? "–" : e(y.optDouble("assMonth")), 17, y.isNull("assMonth") ? Ui.FAINT : Ui.GREEN), Ui.weightW(1));
+            r.addView(Ui.text(a, y.isNull("incMonth") ? "–" : e(y.optDouble("incMonth")), 17, y.isNull("incMonth") ? Ui.FAINT : 0xFFFFE08A), Ui.weightW(1));
             t.addView(r);
         }
-        t.addView(Ui.text(a, "Cifre di oggi, senza gli aumenti dei contratti futuri, notti, festivi o straordinari.", 13, Ui.FAINT));
+        t.addView(Ui.lines(Ui.text(a, g.optString("note", "Cifre di oggi, senza notti, festivi o straordinari."), 13, Ui.FAINT), 4));
         add(t);
     }
 
@@ -228,6 +240,11 @@ public class SalaryScreen extends Screen {
             add(b);
         }
         body.addView(Ui.text(a, "Requisiti generali dal contratto nazionale: i dettagli li fissa ogni bando o regolamento aziendale (lo cerco e aggiorno).", 13, Ui.FAINT));
+    }
+
+    private String top(JSONObject tp, String k) {
+        JSONObject x = tp.optJSONObject(k);
+        return x == null ? "–" : e(x.optDouble("v")) + " (" + x.optInt("y") + ")";
     }
 
     private View line(String k, String v) {

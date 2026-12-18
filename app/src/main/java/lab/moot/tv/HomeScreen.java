@@ -393,7 +393,10 @@ public class HomeScreen extends Screen {
         if (Config.GENITORI || Privacy.guest()) return "";
         if (System.currentTimeMillis() - careerAt > 6 * 3600_000L) {
             careerAt = System.currentTimeMillis();
-            Backend.api("/api/career", 6 * 3600_000, (o, s2) -> { if (o != null && !o.optString("aouiFrom").isEmpty()) Prefs.put("aoui_from", o.optString("aouiFrom")); });
+            Backend.api("/api/career", 6 * 3600_000, (o, s2) -> {
+                if (o != null && !o.optString("aouiFrom").isEmpty()) Prefs.put("aoui_from", o.optString("aouiFrom"));
+                if (o != null) Prefs.put("prob_to", o.optString("probTo"));
+            });
         }
         String f = Prefs.str("aoui_from", "");
         if (f.length() < 10) return "";
@@ -402,7 +405,18 @@ public class HomeScreen extends Screen {
             t.set(Integer.parseInt(f.substring(0, 4)), Integer.parseInt(f.substring(5, 7)) - 1, Integer.parseInt(f.substring(8, 10)));
             Calendar n = Calendar.getInstance(); n.clear(); n.set(now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH));
             long d = Math.round((t.getTimeInMillis() - n.getTimeInMillis()) / 86_400_000.0);
-            if (d < 0 || d > 400) return "";
+            if (d < 0) {
+                // ⏱ in prova: conto alla rovescia fino al "fisso", e il giorno dopo la fine 🎉
+                String pt = Prefs.str("prob_to", "");
+                if (pt.length() < 10) return "";
+                Calendar e = Calendar.getInstance(); e.clear();
+                e.set(Integer.parseInt(pt.substring(0, 4)), Integer.parseInt(pt.substring(5, 7)) - 1, Integer.parseInt(pt.substring(8, 10)));
+                long left = Math.round((e.getTimeInMillis() - n.getTimeInMillis()) / 86_400_000.0) + 1;
+                if (left == 0) return "   ·   🎉  Da oggi sei fisso: prova superata!";
+                if (left < 0 || left > 90) return "";
+                return "   ·   ⏱  −" + left + " giorni al fisso (fine prova)";
+            }
+            if (d > 400) return "";
             return d == 0 ? "   ·   🏥  Oggi primo giorno all'AOUI!" : d == 1 ? "   ·   🏥  Domani si comincia all'AOUI" : "   ·   🏥  −" + d + " giorni all'AOUI";
         } catch (Exception e) { return ""; }
     }

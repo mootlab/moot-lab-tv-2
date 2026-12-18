@@ -1,5 +1,5 @@
 import { eveningEvents } from "./eve.js";
-import { careerApi, careerEvening } from "./career.js";
+import { careerApi, careerEvening , privateContractTick } from "./career.js";
 import { collectAll, autoListApi } from "./backup.js";
 import { actsApi } from "./acts.js";
 import { dispatchNow } from "./guard.js";
@@ -963,6 +963,7 @@ async function run(env, all) {
   await alboTick(env, tgSend).catch((e) => console.log("albo", e));
   if (!env.FAMILY) await contractTick(env, tgSend).catch((e) => console.log("contratto", e));
   if (!env.FAMILY) await bellsTick(env, tgSend).catch((e) => console.log("campanelle", e));
+  if (!env.FAMILY) await privateContractTick(env, tgSend, tgGiulia).catch((e) => console.log("contratto Giulia", e));
   await tgKeyboardRefresh(env).catch((e) => console.log("tastiera bot", e));
   await siteWeekly(env, tgSend).catch((e) => console.log("settimana sito", e));
   await pcWarm(env).catch((e) => console.log("pc", e));

@@ -96,6 +96,8 @@ public class AouiScreen extends Screen {
         tabs.addView(Ui.chip(a, "📑 Il mio contratto", v -> a.open(new SalaryScreen(a, "contratto"))));
         tabs.addView(Ui.space(a, 8, 1));
         tabs.addView(Ui.chip(a, "🧭 Carriera", v -> a.open(new SalaryScreen(a, "carriera"))));
+        tabs.addView(Ui.space(a, 8, 1));
+        tabs.addView(Ui.chip(a, "⏱ Periodo di prova", v -> probation()));
         android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(a);
         hs.setHorizontalScrollBarEnabled(false);
         hs.addView(tabs);
@@ -153,6 +155,8 @@ public class AouiScreen extends Screen {
         mid.addView(Ui.bold(a, in > 0 ? "⏳ Si comincia tra " + in + " giorni (1/2/2027)" : "✅ In servizio da " + (-in) + " giorni", 15, in > 0 && in <= 14 ? Ui.ORANGE : Ui.GREEN));
         mid.addView(Ui.text(a, "🕗 " + j.optString("hours"), 12, Ui.TEXT));
         mid.addView(Ui.lines(Ui.text(a, "📄 " + j.optString("act"), 11, Ui.MUTED), 3));
+        JSONObject pb = j.optJSONObject("probation");
+        if (pb != null) mid.addView(Ui.lines(Ui.bold(a, probLine(pb), 13, "done".equals(pb.optString("state")) ? Ui.GREEN : 0xFFFFE08A), 2));
         if (!j.optString("stayUntil").isEmpty()) mid.addView(Ui.lines(Ui.text(a, "🔒 Trasferimento ad altri enti pubblici: non prima del " + it(j.optString("stayUntil")) + ". Licenziarti puoi sempre, col preavviso.", 11, Ui.TEXT), 2));
         if (!j.optString("gradUntil").isEmpty()) mid.addView(Ui.lines(Ui.text(a, "📋 Graduatoria del concorso valida fino al " + it(j.optString("gradUntil")) + ": serve all'ospedale per chiamare altri idonei, per te non cambia nulla.", 11, Ui.TEXT), 2));
         mid.addView(Ui.space(a, 1, 6));
@@ -166,6 +170,32 @@ public class AouiScreen extends Screen {
         mid.setFocusable(true);
         final JSONObject jj = j;
         mid.setOnClickListener(v -> a.open(new ContractScreen(a, jj)));
+    }
+
+    private static String probLine(JSONObject pb) {
+        String st = pb.optString("state");
+        if ("done".equals(st)) return "✅ Periodo di prova superato: fisso dal " + it(pb.optString("fixed"));
+        if ("during".equals(st)) return "⏱ In prova: tra " + pb.optInt("left") + " giorni sei confermato a tempo indeterminato (" + it(pb.optString("fixed")) + ")";
+        return "⏱ Periodo di prova: " + pb.optInt("months", 2) + " mesi, dal " + it(pb.optString("from")) + " al " + it(pb.optString("to")) + " · fisso dal " + it(pb.optString("fixed"));
+    }
+
+    /** ⏱ Periodo di prova in grande: conto alla rovescia, barra e regole. */
+    private void probation() {
+        JSONObject j = last != null ? last.optJSONObject("job") : null;
+        JSONObject pb = j != null ? j.optJSONObject("probation") : null;
+        if (pb == null) { a.toast("Periodo di prova non ancora impostato"); return; }
+        String st = pb.optString("state");
+        int pct = pb.optInt("pct");
+        StringBuilder bar = new StringBuilder();
+        for (int i = 0; i < 20; i++) bar.append(i < pct / 5 ? "█" : "░");
+        String head = "before".equals(st) ? "Comincia il " + it(pb.optString("from")) + " (tra " + pb.optInt("toStart") + " giorni) e finisce il " + it(pb.optString("to")) + "."
+                : "during".equals(st) ? "Mancano " + pb.optInt("left") + " giorni su " + pb.optInt("total") + "\n" + bar + "  " + pct + "%"
+                : "Superato! Sei a tempo indeterminato dal " + it(pb.optString("fixed")) + ".";
+        java.util.List<String[]> bl = new java.util.ArrayList<>();
+        bl.add(new String[]{"⏳ Conto alla rovescia", head + "\n\n🎉 Fisso, senza prova, dal " + it(pb.optString("fixed")) + " (se non ci sono assenze che la allungano)."});
+        JSONArray d = pb.optJSONArray("detail");
+        for (int i = 0; d != null && i < d.length(); i++) bl.add(new String[]{d.optJSONArray(i).optString(0), d.optJSONArray(i).optString(1)});
+        a.open(new BigTextScreen(a, "⏱ Periodo di prova", probLine(pb), bl.toArray(new String[0][]), null));
     }
 
     private static String it(String d) { return d.length() >= 10 ? d.substring(8, 10) + "/" + d.substring(5, 7) + "/" + d.substring(0, 4) : d; }

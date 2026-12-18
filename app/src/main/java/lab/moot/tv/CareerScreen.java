@@ -55,6 +55,35 @@ public class CareerScreen extends Screen {
         return c;
     }
 
+    /** 👩 Il lavoro di Giulia (o di chi ha la scheda "job" in D1): dove, cosa fa, che contratto, notizie. OK per leggere in grande. */
+    private void jobBlock(JSONObject j) {
+        if (j == null) return;
+        LinearLayout b = Ui.panel(a);
+        Ui.focusable(b, 14, Ui.SURFACE);
+        b.addView(Ui.bold(a, "💼 " + j.optString("where"), 19, COL));
+        b.addView(Ui.lines(Ui.text(a, j.optString("role") + (j.optString("hours").isEmpty() ? "" : " · " + j.optString("hours")), 15, Ui.TEXT), 2));
+        b.addView(Ui.lines(Ui.text(a, "📑 " + j.optString("ccnl"), 14, Ui.MUTED), 2));
+        JSONArray f = j.optJSONArray("facts");
+        if (f != null && f.length() > 0) b.addView(Ui.lines(Ui.bold(a, "• " + f.optString(0), 14, 0xFFFFE08A), 2));
+        b.addView(Ui.text(a, "OK per leggere tutto in grande ›", 12, Ui.ACCENT));
+        java.util.List<String[]> bl = new java.util.ArrayList<>();
+        bl.add(new String[]{"Dove lavora", j.optString("where") + "\n" + j.optString("employer")});
+        bl.add(new String[]{"Che struttura è", j.optString("kind")});
+        bl.add(new String[]{"Cosa fa", j.optString("role") + (j.optString("hours").isEmpty() ? "" : "\n" + j.optString("hours"))});
+        bl.add(new String[]{"Il suo contratto", j.optString("ccnl")});
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; f != null && i < f.length(); i++) sb.append(i > 0 ? "\n\n" : "").append("• ").append(f.optString(i));
+        bl.add(new String[]{"Da sapere", sb.toString()});
+        JSONArray n = j.optJSONArray("news");
+        StringBuilder ns = new StringBuilder();
+        for (int i = 0; n != null && i < Math.min(6, n.length()); i++) ns.append(i > 0 ? "\n" : "").append(n.optJSONObject(i).optBoolean("signed") ? "✍️ " : "📰 ").append(n.optJSONObject(i).optString("title"));
+        if (ns.length() > 0) bl.add(new String[]{"Notizie sul contratto della sanità privata", ns.toString()});
+        final String t = "💼 " + j.optString("where");
+        b.setOnClickListener(v -> a.open(new BigTextScreen(a, t, j.optString("role"), bl.toArray(new String[0][]), null)));
+        body.addView(b);
+        body.addView(Ui.space(a, 1, 10));
+    }
+
     private void paint(JSONObject o) {
         body.removeAllViews();
         LinearLayout tabs = Ui.row(a);
@@ -67,6 +96,7 @@ public class CareerScreen extends Screen {
         body.addView(Ui.space(a, 1, 10));
         first = "cri".equals(who) ? tc : tg;
         if (o == null) { body.addView(empty("Dati non disponibili")); first.post(first::requestFocus); return; }
+        jobBlock(o.optJSONObject("job"));
         if (o.optBoolean("empty")) {
             body.addView(empty("Per " + o.optString("name") + " serve l'estratto conto contributivo INPS (dal sito INPS con SPID): si carica dal PC, in Lavoro › Storico lavoro e pensione."));
             first.post(first::requestFocus);

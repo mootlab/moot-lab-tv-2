@@ -84,6 +84,21 @@ export async function jobCard(env) {
   if (j.start) out.startIn = d(today, j.start);
   if (j.start && j.stayYears) { const e = new Date(j.start); e.setFullYear(e.getFullYear() + j.stayYears); out.stayUntil = e.toISOString().slice(0, 10); }
   if (j.gradUntil) out.gradIn = d(today, j.gradUntil);
+  // ⏱ periodo di prova (date in D1 "my_job".probation; la regola è quella del contratto nazionale)
+  const P = j.probation;
+  if (P && P.from && P.to) {
+    const fixed = new Date(Date.parse(P.to) + 864e5).toISOString().slice(0, 10);
+    const tot = d(P.from, P.to) + 1, left = d(today, P.to) + 1;
+    out.probation = { ...P, fixed, total: tot, toStart: d(today, P.from), left: Math.max(0, left), pct: Math.max(0, Math.min(100, Math.round(((tot - left) / tot) * 100))),
+      state: today < P.from ? "before" : today <= P.to ? "during" : "done",
+      detail: [
+        ["Quanto dura", `${P.months || 2} mesi per chi è nell'area degli operatori (${P.rule || "CCNL Comparto Sanità"}). Gli assistenti ne fanno 4, le qualifiche più alte 6.`],
+        ["Cosa conta", "Contano i giorni lavorati davvero: malattia, permessi lunghi e altre assenze spostano in avanti la fine. In caso di malattia grave la prova si può prolungare fino a 6 mesi."],
+        ["Come finisce", "Alla fine della prova sei confermato in automatico, senza firmare niente: sei a tempo indeterminato e l'anzianità conta dal primo giorno. Durante la prova, l'ospedale o tu potete chiudere il rapporto senza preavviso."],
+        ["Per il mutuo", "Il contratto è a tempo indeterminato già dal primo giorno; molte banche però chiedono che la prova sia superata. Dal giorno della conferma sei a posto; prima, chiedi in banca se basta il contratto firmato."],
+        ["Dopo", out.stayUntil ? `Resta solo il vincolo per la mobilità verso altri enti pubblici fino al ${out.stayUntil.slice(8, 10)}/${out.stayUntil.slice(5, 7)}/${out.stayUntil.slice(0, 4)}. Licenziarti o vincere un concorso altrove puoi sempre.` : "Licenziarti o vincere un concorso altrove puoi sempre."],
+      ] };
+  }
   return out;
 }
 

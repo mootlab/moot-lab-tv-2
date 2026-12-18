@@ -167,28 +167,43 @@ export async function salaryApi(env) {
   const [cfgDb, job, me, manual] = await Promise.all([env.KV.get("salary_cfg", "json"), env.KV.get("my_job", "json"), env.KV.get("me", "json"), env.KV.get("contract_state", "json")]);
   const c = { ...SAL_DEFAULT, ...(cfgDb || {}) };
   const gYear = (tab) => tab * 13 / 12 + c.extraYear; // 12 mensilità + tredicesima + voci fisse
-  const now = netFromGross(gYear(c.tab) + c.premio, c), nowNoPremio = netFromGross(gYear(c.tab), c);
-  const after = netFromGross(gYear(c.tabNew) + c.premio, c);
-  const contractPlus = r0((after.net - now.net) / 13);
-
-  // proiezione anno per anno restando nell'area degli operatori (DEP ogni ~3 anni) e con il passaggio ad assistente
-  const start = (job && job.start) || "2027-02-01";
-  const y0 = +start.slice(0, 4);
-  const tabAss = 24401.79, depAss = 1000;
-  const years = [];
-  for (let i = 0; i <= 15; i++) {
-    const nDep = Math.min(c.depMax, Math.floor(i / c.depEvery));
-    const stay = netFromGross(gYear(c.tabNew) + nDep * c.depValue + c.premio, c);
-    const assN = Math.min(c.depMax, Math.max(0, Math.floor((i - 5) / c.depEvery)));
-    const ass = i >= 5 ? netFromGross(gYear(tabAss) + assN * depAss + c.premio, c) : null; // ipotesi: passaggio dopo 5 anni
-    years.push({ y: y0 + i, dep: nDep, stayYear: stay.net, stayMonth: stay.month, assYear: ass ? ass.net : null, assMonth: ass ? ass.month : null });
-  }
   const news = await contractNews(env).catch(() => ({ items: [] }));
   const status = contractStatus(news, manual);
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date());
+  // dal via libera della Corte dei conti (o dal 2027) il netto "di oggi" è quello col contratto nuovo:
+  // chi entra dal 1/2/2027 parte già con il tabellare nuovo
+  const newActive = status.step >= 3 || today >= "2027-01-01";
+  const old = netFromGross(gYear(c.tab) + c.premio, c), oldNoPremio = netFromGross(gYear(c.tab), c);
+  const after = netFromGross(gYear(c.tabNew) + c.premio, c), afterNoPremio = netFromGross(gYear(c.tabNew), c);
+  const contractPlus = r0((after.net - old.net) / 13);
+  const tabNow = newActive ? c.tabNew : c.tab;
+  const now = newActive ? after : old, nowNoPremio = newActive ? afterNoPremio : oldNoPremio;
+
+  // 📈 proiezione anno per anno fino alla pensione: restando nell'area degli operatori (DEP ogni ~3 anni),
+  // passando ad assistente (ipotesi dopo 5 anni) e da assistente con un incarico di funzione (ipotesi dopo 8 anni).
+  // Contratto 2028-2030: risorse già stanziate, cifre non note → stima prudente (+1,7% 2028, +3,5% 2029, +5,3% dal 2030).
+  // I contratti dopo il 2030 non sono contati (le cifre sarebbero inventate).
+  const start = (job && job.start) || "2027-02-01";
+  const y0 = +start.slice(0, 4);
+  const tabAss = c.tabAss || 24401.79, depAss = c.depAss || 1000, incarico = c.incarico || 2000;
+  const est = (y) => (y >= 2030 ? 1.053 : y === 2029 ? 1.035 : y === 2028 ? 1.017 : 1);
+  const birthY0 = me && me.birth ? +me.birth.slice(0, 4) : null;
+  const lastY = Math.min(y0 + 32, birthY0 ? birthY0 + 67 : y0 + 30);
+  const years = [];
+  for (let y = y0; y <= lastY; y++) {
+    const i = y - y0, k = est(y);
+    const nDep = Math.min(c.depMax, Math.floor(i / c.depEvery));
+    const stay = netFromGross(gYear(c.tabNew * k) + nDep * c.depValue + c.premio, c);
+    const assN = Math.min(c.depMax, Math.max(0, Math.floor((i - 5) / c.depEvery)));
+    const ass = i >= 5 ? netFromGross(gYear(tabAss * k) + assN * depAss + c.premio, c) : null; // ipotesi: passaggio dopo 5 anni
+    const inc = i >= 8 ? netFromGross(gYear(tabAss * k) + assN * depAss + incarico + c.premio, c) : null; // ipotesi: incarico dopo 8 anni
+    years.push({ y, dep: nDep, assDep: i >= 5 ? assN : null, est: k > 1, stayYear: stay.net, stayMonth: stay.month, assYear: ass ? ass.net : null, assMonth: ass ? ass.month : null, incMonth: inc ? inc.month : null });
+  }
+  const top = (k) => years.reduce((m, x) => (x[k] != null && (!m || x[k] > m.v) ? { v: x[k], y: x.y } : m), null);
   const birthY = me && me.birth ? +me.birth.slice(0, 4) : null;
   return {
     at: Date.now(), cfg: c, fromPayslip: !!(cfgDb && cfgDb.fromPayslip), payslipAt: (cfgDb && cfgDb.payslipAt) || null,
-    now: { ...now, monthLordo: r0(c.tab / 12), year: r0(gYear(c.tab)) }, nowNoPremio, after: { ...after, monthLordo: r0(c.tabNew / 12) },
+    newActive, now: { ...now, monthLordo: r0(tabNow / 12), year: r0(gYear(tabNow)) }, nowNoPremio, after: { ...after, monthLordo: r0(c.tabNew / 12) }, old: { ...old, monthLordo: r0(c.tab / 12) },
     contract: {
       name: "CCNL Comparto Sanità 2025-2027", status, milestones: MILESTONES.map((m, i) => ({ ...m, done: i < status.step })),
       plusMonthNet: contractPlus, plusYearGross: r0((c.tabNew - c.tab) * 13 / 12),
@@ -201,7 +216,9 @@ export async function salaryApi(env) {
       ],
       news: news.items.slice(0, 12),
     },
-    growth: { years, depValue: c.depValue, depEvery: c.depEvery, depMax: c.depMax, depMonthNet: deltaMonth(gYear(c.tabNew) + c.premio, c.depValue, c), assMonthNet: deltaMonth(gYear(c.tabNew) + c.premio, tabAss * 13 / 12 - c.tabNew * 13 / 12, c) },
+    growth: { years, top: { stay: top("stayMonth"), ass: top("assMonth"), inc: top("incMonth") }, incarico, depAss,
+      note: "Stima a soldi di oggi: dentro ci sono i differenziali (DEP) e una stima prudente del contratto 2028-2030 (cifre non ancora uscite); non ci sono i contratti dopo il 2030, notti, festivi e straordinari. Nel pubblico non esistono scatti di anzianità automatici: si sale con i differenziali, i passaggi d'area e gli incarichi.",
+      depValue: c.depValue, depEvery: c.depEvery, depMax: c.depMax, depMonthNet: deltaMonth(gYear(c.tabNew) + c.premio, c.depValue, c), assMonthNet: deltaMonth(gYear(c.tabNew) + c.premio, tabAss * 13 / 12 - c.tabNew * 13 / 12, c) },
     paths: PATHS.map((x) => ({ ...x, need: fill(x.need, me), how: fill(x.how, me), detail: (x.detail || []).map(([t, v]) => [t, fill(v, me)]) })), age: birthY ? new Date().getFullYear() - birthY : null,
     profile: me ? { role: [job && job.role, job && job.area ? job.area.split("·")[0].trim() : ""].filter(Boolean).join(", "), education: me.education || "", titles: me.titles || [], experience: me.experience || "", skills: me.skills || [] } : null,
     notes: [

@@ -114,7 +114,7 @@ export async function careerApi(env, who = "cri") {
   return {
     who, name: J.name || (who === "giulia" ? "Giulia" : "Cri"), empty: !periods.length, birth: J.birth || null, table, pension, countdown,
     today, periods, regWeeks: weeks, estWeeks, totWeeks, totYearsTxt: ymdTxt({ y: Math.floor(totYears), m: Math.floor((totYears % 1) * 12), d: 0 }),
-    inpsAt: C.inpsAt || null, source: C.source || "", startIn, aouiFrom: aoui ? aoui.from : null, aouiSpan: aoui && aoui.started ? ymdTxt(ymd(aoui.from, today)) : null, miles: miles.slice(0, 5),
+    inpsAt: C.inpsAt || null, source: C.source || "", startIn, aouiFrom: aoui ? aoui.from : null, probTo: (J.probation && J.probation.to) || null, job: J.job ? { ...J.job, news: who === "giulia" ? ((await privateContractNews(env).catch(() => null)) || {}).items || [] : [] } : null, aouiSpan: aoui && aoui.started ? ymdTxt(ymd(aoui.from, today)) : null, miles: miles.slice(0, 5),
   };
 }
 
@@ -128,6 +128,13 @@ export async function careerLine(env, who = "cri") {
   if (who === "giulia") {
     if (n > 7 || n < 0) return null;
     return n === 0 ? "🏥 <b>Oggi Cri inizia all'AOUI di Borgo Trento</b>: un grande in bocca al lupo! 🍀" : n === 1 ? "🏥 <b>Domani Cri inizia all'AOUI</b> di Borgo Trento" : `🏥 Cri inizia all'AOUI tra <b>${n}</b> giorni`;
+  }
+  // ⏱ fine del periodo di prova
+  const P = J.probation;
+  if (P && P.to) {
+    const fixed = new Date(Date.parse(P.to) + 864e5).toISOString().slice(0, 10), m = days(today, fixed);
+    if (m === 0) return "🎉 <b>Da oggi sei fisso!</b> Periodo di prova superato: a tempo indeterminato, senza prova. Complimenti Cri! 🥳";
+    if (m > 0 && m <= 7 && today >= P.from) return `⏱ Periodo di prova: tra <b>${m}</b> ${m === 1 ? "giorno" : "giorni"} sei confermato a tempo indeterminato`;
   }
   if (n > 1) return `🏥 Nuovo lavoro all'<b>AOUI Borgo Trento</b> tra <b>${n}</b> giorni`;
   if (n === 1) return "🏥 <b>Domani si comincia all'AOUI!</b> 8:00–15:42 · stasera a letto presto";
@@ -179,4 +186,56 @@ export async function careerEdit(env, b) {
   if (b.op === "weeks" && /^\d{4}$/.test(String(b.year || ""))) { J.career.weeksByYear = J.career.weeksByYear || {}; if (b.weeks === "" || b.weeks == null) delete J.career.weeksByYear[b.year]; else J.career.weeksByYear[b.year] = Math.max(0, Math.min(53, +b.weeks)); }
   await env.KV.put(K, JSON.stringify(J));
   return { ok: true, msg: "Salvato" };
+}
+
+
+// 👩 Contratto di Giulia (sanità privata religiosa): il contratto pubblico non vale per lei. Seguo le notizie sul rinnovo
+// del CCNL della sanità privata (AIOP-ARIS, personale non medico) e scrivo su Telegram solo quando c'è una firma o un accordo.
+const PRIV_KEEP = /(aris|aiop|sanit[aà] privata|ospedalit[aà] privata|religios)/i;
+const PRIV_SIGN = /(firmat|siglat|sottoscritt|accordo raggiunto|ipotesi di accordo|intesa raggiunta|rinnovato)/i;
+const PRIV_DROP = /\brsa\b|residenz|dirigen|medic[io] |anaao|cimop|unimpresa|uninpresa|confail/i;
+
+export async function privateContractNews(env) {
+  const c = await env.KV.get("contract_g_news", "json");
+  if (c && Date.now() - c.at < 6 * 3600_000) return c;
+  const items = [], seen = new Set();
+  for (const q of ["contratto sanità privata Aris Aiop personale non medico", "ccnl sanità privata rinnovo Aris", "Aris contratto personale non medico ospedali religiosi"]) {
+    try {
+      const x = await (await fetch("https://news.google.com/rss/search?q=" + encodeURIComponent(q + " when:90d") + "&hl=it&gl=IT&ceid=IT:it", { cf: { cacheTtl: 3600 } })).text();
+      for (const m of x.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+        const g = (t) => ((m[1].match(new RegExp("<" + t + "[^>]*>([\\s\\S]*?)</" + t + ">")) || [])[1] || "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
+        let title = g("title"); const src = g("source");
+        if (src && title.endsWith(" - " + src)) title = title.slice(0, -(src.length + 3));
+        const k = title.toLowerCase().slice(0, 60);
+        if (seen.has(k) || !PRIV_KEEP.test(title) || PRIV_DROP.test(title)) continue;
+        seen.add(k);
+        items.push({ title, link: g("link"), source: src, at: Date.parse(g("pubDate")) || 0, signed: PRIV_SIGN.test(title) });
+      }
+    } catch (e) { /* prossima */ }
+  }
+  items.sort((a, b) => b.at - a.at);
+  const out = { at: Date.now(), items: items.slice(0, 12) };
+  await env.KV.put("contract_g_news", JSON.stringify(out), { expirationTtl: 3 * 86400 });
+  return out;
+}
+
+/** Ogni 6 ore (8-21): se esce una notizia di firma/accordo sul contratto della sanità privata, una riga a Giulia e a Cri. */
+export async function privateContractTick(env, sendCri, sendGiulia) {
+  const p = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Rome" }));
+  if (p.getMinutes() >= 10 || p.getHours() < 8 || p.getHours() > 21 || p.getHours() % 6 !== 2) return;
+  const J = await env.KV.get("my_job_g", "json");
+  if (!J || !J.job || !J.job.watchContract) return;
+  const N = await privateContractNews(env).catch(() => null);
+  if (!N) return;
+  const seen = new Set((await env.KV.get("contract_g_seen", "json")) || []);
+  const first = !(await env.KV.get("contract_g_init"));
+  const fresh = N.items.filter((x) => x.signed && !seen.has(x.title.slice(0, 80)) && Date.now() - x.at < 14 * 864e5);
+  for (const x of N.items) seen.add(x.title.slice(0, 80));
+  await env.KV.put("contract_g_seen", JSON.stringify([...seen].slice(-200)));
+  if (first) { await env.KV.put("contract_g_init", "1"); return; } // la prima volta solo memorizzo, niente messaggi vecchi
+  if (!fresh.length) return;
+  const h = (s) => String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  const msg = `👩‍⚕️ <b>Contratto della sanità privata (quello di Giulia)</b>\n${fresh.slice(0, 2).map((x) => "📰 " + h(x.title) + (x.source ? " · " + h(x.source) : "")).join("\n")}\n\nDettagli: TV o PC → Storico lavoro → Giulia.`;
+  await sendCri(env, msg);
+  if (sendGiulia) await sendGiulia(env, msg);
 }
