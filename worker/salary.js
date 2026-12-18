@@ -181,12 +181,12 @@ export async function salaryApi(env) {
 
   // 📈 proiezione anno per anno fino alla pensione: restando nell'area degli operatori (DEP ogni ~3 anni),
   // passando ad assistente (ipotesi dopo 5 anni) e da assistente con un incarico di funzione (ipotesi dopo 8 anni).
-  // Contratto 2028-2030: risorse già stanziate, cifre non note → stima prudente (+1,7% 2028, +3,5% 2029, +5,3% dal 2030).
+  // Contratto 2028-2030: risorse già stanziate, cifre non note → stima nella media (come il 2025-27, +5,4% a regime: +1,8% 2028, +3,6% 2029, +5,4% dal 2030).
   // I contratti dopo il 2030 non sono contati (le cifre sarebbero inventate).
   const start = (job && job.start) || "2027-02-01";
   const y0 = +start.slice(0, 4);
   const tabAss = c.tabAss || 24401.79, depAss = c.depAss || 1000, incarico = c.incarico || 2000;
-  const est = (y) => (y >= 2030 ? 1.053 : y === 2029 ? 1.035 : y === 2028 ? 1.017 : 1);
+  const est = (y) => (y >= 2030 ? 1.054 : y === 2029 ? 1.036 : y === 2028 ? 1.018 : 1);
   const birthY0 = me && me.birth ? +me.birth.slice(0, 4) : null;
   const lastY = Math.min(y0 + 32, birthY0 ? birthY0 + 67 : y0 + 30);
   const years = [];
@@ -199,11 +199,15 @@ export async function salaryApi(env) {
     const inc = i >= 8 ? netFromGross(gYear(tabAss * k) + assN * depAss + incarico + c.premio, c) : null; // ipotesi: incarico dopo 8 anni
     years.push({ y, dep: nDep, assDep: i >= 5 ? assN : null, est: k > 1, stayYear: stay.net, stayMonth: stay.month, assYear: ass ? ass.net : null, assMonth: ass ? ass.month : null, incMonth: inc ? inc.month : null });
   }
+  // 🔮 contratto 2028-2030 (stima nella media, a regime dal 2030), senza differenziali: quanto in più al mese
+  const nx = netFromGross(gYear(c.tabNew * 1.054) + c.premio, c);
+  const next = { name: "CCNL 2028-2030 (stima)", from: "a regime dal 2030", month: nx.month, plus: r0(nx.month - after.month), pct: 5.4,
+    note: "Stima nella media: come il contratto 2025-27 (+5,4% a regime). I soldi sono già stanziati dalla legge di bilancio 2026, le cifre vere non sono ancora uscite: le aggiorno appena escono." };
   const top = (k) => years.reduce((m, x) => (x[k] != null && (!m || x[k] > m.v) ? { v: x[k], y: x.y } : m), null);
   const birthY = me && me.birth ? +me.birth.slice(0, 4) : null;
   return {
     at: Date.now(), cfg: c, fromPayslip: !!(cfgDb && cfgDb.fromPayslip), payslipAt: (cfgDb && cfgDb.payslipAt) || null,
-    newActive, now: { ...now, monthLordo: r0(tabNow / 12), year: r0(gYear(tabNow)) }, nowNoPremio, after: { ...after, monthLordo: r0(c.tabNew / 12) }, old: { ...old, monthLordo: r0(c.tab / 12) },
+    newActive, next, now: { ...now, monthLordo: r0(tabNow / 12), year: r0(gYear(tabNow)) }, nowNoPremio, after: { ...after, monthLordo: r0(c.tabNew / 12) }, old: { ...old, monthLordo: r0(c.tab / 12) },
     contract: {
       name: "CCNL Comparto Sanità 2025-2027", status, milestones: MILESTONES.map((m, i) => ({ ...m, done: i < status.step })),
       plusMonthNet: contractPlus, plusYearGross: r0((c.tabNew - c.tab) * 13 / 12),
@@ -217,7 +221,7 @@ export async function salaryApi(env) {
       news: news.items.slice(0, 12),
     },
     growth: { years, top: { stay: top("stayMonth"), ass: top("assMonth"), inc: top("incMonth") }, incarico, depAss,
-      note: "Stima a soldi di oggi: dentro ci sono i differenziali (DEP) e una stima prudente del contratto 2028-2030 (cifre non ancora uscite); non ci sono i contratti dopo il 2030, notti, festivi e straordinari. Nel pubblico non esistono scatti di anzianità automatici: si sale con i differenziali, i passaggi d'area e gli incarichi.",
+      note: "Stima a soldi di oggi: dentro ci sono i differenziali (DEP) e una stima nella media del contratto 2028-2030 (+5,4% a regime dal 2030, cifre non ancora uscite); non ci sono i contratti dopo il 2030, notti, festivi e straordinari. Nel pubblico non esistono scatti di anzianità automatici: si sale con i differenziali, i passaggi d'area e gli incarichi.",
       depValue: c.depValue, depEvery: c.depEvery, depMax: c.depMax, depMonthNet: deltaMonth(gYear(c.tabNew) + c.premio, c.depValue, c), assMonthNet: deltaMonth(gYear(c.tabNew) + c.premio, tabAss * 13 / 12 - c.tabNew * 13 / 12, c) },
     paths: PATHS.map((x) => ({ ...x, need: fill(x.need, me), how: fill(x.how, me), detail: (x.detail || []).map(([t, v]) => [t, fill(v, me)]) })), age: birthY ? new Date().getFullYear() - birthY : null,
     profile: me ? { role: [job && job.role, job && job.area ? job.area.split("·")[0].trim() : ""].filter(Boolean).join(", "), education: me.education || "", titles: me.titles || [], experience: me.experience || "", skills: me.skills || [] } : null,

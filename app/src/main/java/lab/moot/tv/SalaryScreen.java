@@ -88,12 +88,18 @@ public class SalaryScreen extends Screen {
         LinearLayout row = Ui.row(a);
         boolean nw = data.optBoolean("newActive");
         JSONObject od = data.optJSONObject("old");
-        row.addView(box(nw ? "Netto al mese (contratto 2025-27)" : "Netto al mese, oggi", "~" + e(n.optDouble("month")), "lordo " + e(n.optDouble("monthLordo")) + " al mese · 13 mensilità", Ui.GREEN), Ui.weightW(1));
+        row.addView(box(nw ? "Netto al mese da febbraio 2027" : "Netto al mese, oggi", "~" + e(n.optDouble("month")), "lordo " + e(n.optDouble("monthLordo")) + " al mese · 13 mensilità", Ui.GREEN), Ui.weightW(1));
         row.addView(Ui.space(a, 10, 1));
         if (nw && od != null) row.addView(box("Rispetto al contratto vecchio", "+" + c.optInt("plusMonthNet") + " €", "netti al mese (prima ~" + e(od.optDouble("month")) + ")", C), Ui.weightW(1));
         else row.addView(box("Col nuovo contratto (2027)", "~" + e(af.optDouble("month")), "+" + c.optInt("plusMonthNet") + " € netti al mese", C), Ui.weightW(1));
         row.addView(Ui.space(a, 10, 1));
-        row.addView(box("Netto in un anno", "~" + e(n.optDouble("net")), "lordo " + e(n.optDouble("gross")) + " con premio", 0xFFFFE08A), Ui.weightW(1));
+        JSONObject nx = data.optJSONObject("next");
+        if (nx != null) {
+            View b3 = box("🔮 Col contratto 2028-30 (stima)", "~" + e(nx.optDouble("month")), "+" + nx.optInt("plus") + " € al mese · " + nx.optString("from"), 0xFFFFE08A);
+            final String nt = nx.optString("note");
+            b3.setOnClickListener(v -> a.open(new BigTextScreen(a, "🔮 Contratto 2028-2030", "Quanto potresti prendere in più (stima)", new String[][]{{"In breve", "Circa " + e(nx.optDouble("month")) + " netti al mese, cioè +" + nx.optInt("plus") + " € rispetto a febbraio 2027, senza contare i differenziali."}, {"Da dove viene", nt}}, null)));
+            row.addView(b3, Ui.weightW(1));
+        } else row.addView(box("Netto in un anno", "~" + e(n.optDouble("net")), "lordo " + e(n.optDouble("gross")) + " con premio", 0xFFFFE08A), Ui.weightW(1));
         add(row);
         LinearLayout t = block();
         t.addView(Ui.bold(a, "📋 Da lordo a netto, in un anno (stima)", 19, Ui.TEXT));
