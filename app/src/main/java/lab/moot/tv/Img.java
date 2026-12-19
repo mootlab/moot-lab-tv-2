@@ -21,7 +21,8 @@ public final class Img {
     public interface BitmapCb { void done(Bitmap b, long lastModified); }
 
     public static void load(ImageView iv, String url, int maxPx) {
-        if (url == null || url.isEmpty()) return;
+        if (url == null || url.isEmpty()) { iv.setTag(null); iv.setImageDrawable(null); return; } // niente immagine vecchia rimasta
+        if (!url.equals(iv.getTag())) iv.setImageDrawable(null); // immagine diversa: tolgo subito quella vecchia
         iv.setTag(url);
         Bitmap hit = MEM.get(url);
         if (hit != null) { iv.setImageBitmap(hit); return; }

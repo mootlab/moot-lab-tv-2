@@ -621,6 +621,13 @@ public class HomeScreen extends Screen {
         return sym + "  " + price + "   " + (ch >= 0 ? "▲" : "▼") + String.format(Locale.ITALY, "%.1f%%", Math.abs(ch));
     }
 
+    /** Stemma della squadra: quello di ESPN o, se il calendario non lo dà, dall'id della squadra (mai quello della partita prima). */
+    private static String crest(Espn.Team t) {
+        if (t == null) return "";
+        if (!t.logo.isEmpty()) return t.logo;
+        return t.id.isEmpty() ? "" : "https://a.espncdn.com/i/teamlogos/soccer/500/" + t.id + ".png";
+    }
+
     private void loadHellas() {
         HellasData.load(d -> {
             if (d == null) return;
@@ -633,15 +640,15 @@ public class HomeScreen extends Screen {
                 hellasTitle.setText(m.home.shortName + " " + m.home.score + "-" + m.away.score + " " + m.away.shortName);
                 hellasTitle.setTextColor(Ui.RED);
                 sub = "🔴 LIVE · " + m.detail + (m.venue.isEmpty() ? "" : " · " + m.venue);
-                Img.load(hellasHome, m.home.logo, 64);
-                Img.load(hellasAway, m.away.logo, 64);
+                Img.load(hellasHome, crest(m.home), 64);
+                Img.load(hellasAway, crest(m.away), 64);
             } else if (recent != null) {
                 // finita da poco: resta il risultato per qualche ora
                 hellasTitle.setTextColor(Ui.TEXT);
                 hellasTitle.setText(recent.home.shortName + " " + recent.home.score + "-" + recent.away.score + " " + recent.away.shortName);
                 sub = "Finita" + (recent.venue.isEmpty() ? "" : " · " + recent.venue) + (pos.isEmpty() ? "" : " · " + pos);
-                Img.load(hellasHome, recent.home.logo, 64);
-                Img.load(hellasAway, recent.away.logo, 64);
+                Img.load(hellasHome, crest(recent.home), 64);
+                Img.load(hellasAway, crest(recent.away), 64);
             } else if (!d.next.isEmpty()) {
                 // prossima: giorno e ora, stadio, posizione in classifica
                 Espn.Match m = d.next.get(0);
@@ -650,8 +657,8 @@ public class HomeScreen extends Screen {
                 String when = m.stale() ? "● in corso · aggiorno il risultato…" : Espn.when(m.time);
                 if (m.stale()) hellasTitle.setTextColor(Ui.ORANGE);
                 sub = (when.isEmpty() ? "" : when) + (m.venue.isEmpty() ? "" : (when.isEmpty() ? "" : " · ") + m.venue) + (pos.isEmpty() ? "" : " · " + pos);
-                Img.load(hellasHome, m.home.logo, 64);
-                Img.load(hellasAway, m.away.logo, 64);
+                Img.load(hellasHome, crest(m.home), 64);
+                Img.load(hellasAway, crest(m.away), 64);
             } else {
                 sub = d.me != null ? pos + " · " + d.me.points + " punti" : "";
             }
