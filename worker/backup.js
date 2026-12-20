@@ -14,7 +14,7 @@ export const SECTIONS = [
   ["scadenze", "⏰", "Scadenze", ["deadlines", "deadlines_fam"]],
   ["calendario", "📅", "Calendario, turni e tragitti", ["calendar", "turni_io", "commute", "torte", "ricordi", "annunci"]],
   ["casa", "🏡", "Casa, casa nuova e bollette", ["casa_nuova", "energy", "rifiuti"]],
-  ["lavoro", "🪪", "Lavoro, carriera e dati base", ["my_job", "me", "salary_cfg", "contract_state"]],
+  ["lavoro", "🪪", "Lavoro, carriera e dati base", ["my_job", "me", "salary_cfg", "contract_state", "work_study", "work_study_prog"]],
   ["sport", "🏃", "Sport, gare e allenamento", ["races", "sport_docs", "athlete", "train_cfg", "train_hist", "gear", "gear_installed"]],
   ["cibo", "🍽", "Cibo, ricette e cantina", ["pizze", "recipes", "cellar", "kitchen_prefs"]],
   ["famiglia", "👨‍👩‍👦", "Edo, scuola e giochi", ["scuola", "games", "kids_pokemon"]],

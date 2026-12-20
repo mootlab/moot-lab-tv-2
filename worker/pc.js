@@ -30,6 +30,7 @@ import { fuelApi, fuelEdit } from "./fuel.js";
 import { tvShowsApi, tvShowsEdit } from "./tvshows.js";
 import { upcomingApi, upcomingEdit } from "./upcoming.js";
 import { pokemonApi, pokemonEdit } from "./kids.js";
+import { workStudyApi, workStudyEdit } from "./workstudy.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { athleteApi, athleteEdit } from "./athlete.js";
 import { salaryApi, salaryEdit } from "./salary.js";
@@ -253,6 +254,11 @@ export async function pcHandle(req, env, ctx, inner, send) {
     return json(await upcomingEdit(env, await req.json().catch(() => ({}))));
   }
   if (p === "/pc/api/upcoming") return json(await upcomingApi(env));
+  // 📲 Studio palmare (lavoro): nascosto in modalità ospiti
+  if (p === "/pc/api/workstudy") {
+    if ((await guestGet(env)).on) return json({ guest: true });
+    return json(req.method === "POST" ? await workStudyEdit(env, await req.json().catch(() => ({}))) : await workStudyApi(env));
+  }
   // ⚡ Pokémon dei bimbi: preferiti modificabili (anche in modalità ospiti: è un gioco)
   if (p === "/pc/api/pokemon" && req.method === "POST") return json(await pokemonEdit(env, await req.json().catch(() => ({}))));
   if (p === "/pc/api/pokemon") return json(await pokemonApi(env));

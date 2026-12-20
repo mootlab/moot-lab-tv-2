@@ -22,7 +22,7 @@ public final class Privacy {
 
     /** In modalità ospiti spariscono anche queste (cose nostre, ma senza PIN nell'uso normale). */
     private static final Set<String> GUEST = new HashSet<>(Arrays.asList(
-            "DeadlinesScreen", "VehicleScreen", "EvScreen", "SchoolScreen", "StudyScreen",
+            "DeadlinesScreen", "WorkStudyScreen", "VehicleScreen", "EvScreen", "SchoolScreen", "StudyScreen",
             "TrainScreen", "RunScreen", "RunDetailScreen", "RunMapScreen", "ActsScreen", "BikeScreen", "GarageScreen", "RacesScreen", "UtmbMeScreen",
             "UtmbScreen", "GearScreen", "FamilySportScreen", "HouseScreen", "CamerasScreen", "CamEditScreen", "TripsScreen", "WineScreen", "WineDetailScreen",
             "VisitorsScreen", "SeoScreen", "SiteControlScreen", "SiteScreen", "WpScreen", "SettingsScreen", "SportMeteoScreen", "ChangesScreen", "DiagScreen", "PhotoScreen"));

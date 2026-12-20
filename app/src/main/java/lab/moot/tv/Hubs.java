@@ -62,6 +62,7 @@ public final class Hubs {
             l.add(new Hub("lavoro", "🏥", "Lavoro", "AOUI Borgo Trento e come arrivarci", 0xFF4FD1C5)
                 .t("🏥", "Lavoro AOUI", "Delibere, determine, notizie e contratto", AouiScreen::new)
                 .t("📜", "Storico lavoro e pensione", "Anni lavorati, contributi e pensione (stima) · Cri e Giulia", CareerScreen::new)
+                .mine("📲", "Studio palmare", "Il palmare del magazzino spiegato semplice: passi, parole, quiz", WorkStudyScreen::new)
                 .t("🚌", "Andare al lavoro", "Bus, bici, a piedi, scooter e auto", a -> new CityScreen(a, "work")));
             l.add(new Hub("allenamento", "🏃", "Allenamento e salute", "Salute, corsa, bici, gare", 0xFFFF5A5A)
                 .t("🎯", "Obiettivi e piano", "Allenamento di oggi, ritmi e gara di febbraio", TrainScreen::new)

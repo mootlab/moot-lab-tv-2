@@ -32,6 +32,7 @@ import { athleteApi } from "./athlete.js";
 import { tvShowsApi } from "./tvshows.js";
 import { upcomingApi, upcomingEdit, bellsTick } from "./upcoming.js";
 import { pokemonApi } from "./kids.js";
+import { workStudyApi, workStudyEdit } from "./workstudy.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia, tgUrgent, tgUrgentGiulia, nightDigest, quietNow, tgKeyboardRefresh } from "./mobile.js";
@@ -237,6 +238,14 @@ const worker = {
     if (url.pathname === "/api/tvshows") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       return json(await tvShowsApi(env));
+    }
+    // 📲 Studio per il lavoro (guide del palmare): solo nostro, non nell'app dei miei, niente in modalità ospiti
+    if (url.pathname === "/api/workstudy") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      if (env.FAMILY) return json({ error: "non disponibile" }, 404);
+      if ((await guestGet(env)).on) return json({ guest: true });
+      if (req.method === "POST") return json(await workStudyEdit(env, await req.json().catch(() => ({}))));
+      return json(await workStudyApi(env));
     }
     // ⚡ Pokémon per i bimbi (Giochi): elenco e preferiti (anche nell'app dei miei: nessun dato privato)
     if (url.pathname === "/api/pokemon") {

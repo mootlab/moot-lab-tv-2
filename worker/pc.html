@@ -91,6 +91,7 @@ svg.chart{width:100%;height:auto;display:block}
   .tiles{grid-template-columns:1fr 1fr;gap:8px}.tile{min-height:80px;padding:10px}.tile .v{font-size:17px}
   .cols2{grid-template-columns:1fr}
 }
+.scr{font:14px/1.35 ui-monospace,Menlo,Consolas,monospace;background:#151b26;color:#d7e3f4;border:1px solid #2c3a50;border-radius:10px;padding:10px 12px;white-space:pre;overflow:auto;margin:8px 0}.step{display:flex;gap:12px;padding:10px 0;border-top:1px solid #222a36}.step .n{flex:0 0 34px;height:34px;border-radius:50%;background:#4fd1c5;color:#000;font-weight:800;display:flex;align-items:center;justify-content:center}.qz button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px}.qz button.ok{background:#1f6f43!important}.qz button.no{background:#7a2a2a!important}@media print{.wsnoprint{display:none!important}}
 </style>
 </head>
 <body>
@@ -254,7 +255,7 @@ const PAGES = [
   ["📍 Verona"], ["verona", "🚦", "Verona Live"],
   ["👨‍👩‍👦 Famiglia"], ["casa", "📅", "Calendario e turni"], ["scuola", "🏫", "Scuola di Edo"], ["studio", "📚", "Impara con Edo"], ["giulia", "💜", "Salute di Giulia"],
   ["🏡 Casa"], ["casanuova", "🏡", "Casa nuova"], ["smart", "🏠", "Casa e dispositivi"], ["bollette", "💡", "Bollette"], ["benzina", "⛽", "Benzina e auto elettrica"], ["garage", "🔧", "Il mio garage"], ["scadenze", "⏰", "Scadenze"],
-  ["🏥 Lavoro"], ["lavoro", "🏥", "Lavoro AOUI"], ["carriera", "📜", "Storico lavoro e pensione"], ["busta", "💶", "Busta paga"],
+  ["🏥 Lavoro"], ["lavoro", "🏥", "Lavoro AOUI"], ["carriera", "📜", "Storico lavoro e pensione"], ["busta", "💶", "Busta paga"], ["palmare", "📲", "Studio palmare"],
   ["🏃 Allenamento e salute"], ["piano", "🎯", "Obiettivi e piano"], ["documenti", "📁", "Documenti"], ["allenameteo", "🌦", "Meteo per allenarsi"], ["gare", "🏁", "Prossime gare"], ["salute", "❤️", "La mia salute"], ["corsa", "🏃", "Corsa"], ["mappa", "🗺", "Mappa delle corse"], ["utmb", "🏔", "Gare e UTMB"], ["bici", "🚴", "Bici e garage bici"],
   ["⚽ Sport"], ["hellas", "💛", "Hellas Verona"], ["risultati", "🔴", "Live e risultati"],
   ["🌍 Mondo e viaggi"], ["notizie", "📰", "Notizie"], ["meteo", "🌤", "Meteo"], ["viaggi", "🚗", "Viaggi in auto"], ["voli", "✈️", "Voli"], ["treni", "🚆", "Treni"], ["webcam", "📷", "Webcam"], ["terremoti", "🌋", "Terremoti"],
@@ -1222,6 +1223,43 @@ function pokeCard(d) {
   return card("⚡ Pokémon" + who, `<div class="tabs" style="margin-bottom:10px"><button data-pkm="fav" class="${pkMode === "fav" ? "on" : ""}">⭐ Preferiti (${d.fav.length})</button><button data-pkm="all" class="${pkMode === "all" ? "on" : ""}">📚 Tutti (${d.all.length})</button></div><div id="pkstage">${pkStage()}</div><p class="small mut">◀ ▶ per cambiare (dice il nome da solo), 🔊 per riascoltarlo. Sulla TV: Giochi → ⚡ Pokémon (anche il gioco "Chi è?").</p><p><input id="pkName" placeholder="Aggiungi ai preferiti: nome o numero (anche Lucario, Greninja…)" style="min-width:320px"> <button data-pkaddn="1">⭐ Aggiungi</button> <input id="pkWho" placeholder="Di chi sono (es. il nome del bimbo)" value="${E(d.who || "")}" style="width:220px"> <button data-pkwho="1">Salva</button></p>`, { cls: "full" });
 }
 
+// ---------- 📲 Studio palmare (lavoro): guide spiegate semplici, dal database privato ----------
+let wsTab = "basi", wsQ = {}, wsQi = {};
+const wsMods = (W) => W.modules || [];
+function wsQuiz(id, qs, W) {
+  if (!qs || !qs.length) return "";
+  const st = wsQ[id] || (wsQ[id] = { i: 0, ok: 0, ans: null, done: false });
+  if (st.done) {
+    const best = W.prog && W.prog.quiz && W.prog.quiz[id];
+    return `<div class="qz"><p style="font-size:20px"><b>${st.ok === qs.length ? "🏆" : st.ok >= qs.length / 2 ? "👍" : "📚"} ${st.ok} giuste su ${qs.length}</b>${best ? ` <span class="small mut">record ${best.best}/${best.tot}</span>` : ""}</p><button data-wqr="${E(id)}">🔁 Rifai il quiz</button></div>`;
+  }
+  const q = qs[st.i];
+  return `<div class="qz"><p class="small mut">Domanda ${st.i + 1} di ${qs.length}</p><p style="font-size:18px"><b>${E(q[0])}</b></p>${q[1].map((o, k) => `<button data-wqa="${E(id)}:${k}" class="${st.ans == null ? "" : k === q[2] ? "ok" : k === st.ans ? "no" : ""}">${E(o)}</button>`).join("")}${st.ans != null ? `<p>${st.ans === q[2] ? "✅ Giusto!" : "❌ Non proprio."} ${E(q[3])}</p><button data-wqn="${E(id)}">${st.i + 1 < qs.length ? "Avanti ▶" : "Vedi il risultato"}</button>` : ""}</div>`;
+}
+function wsModule(m, W) {
+  const seen = W.prog && W.prog.seen && W.prog.seen[m.id];
+  return card(`${E(m.icon)} ${E(m.title)}`, `<p><span class="pill" style="background:#4fd1c5;color:#000;padding:4px 10px;border-radius:99px;font-weight:700">📍 ${E(m.path)}</span></p><p style="font-size:17px">🎯 ${E(m.goal)}</p>${m.missing ? `<p class="warn">⚠️ ${E(m.missing)}</p>` : ""}${m.steps.map((st, i) => `<div class="step"><div class="n">${i + 1}</div><div style="flex:1"><b style="font-size:17px">${E(st[0])}</b><div>${E(st[1])}</div>${st[2] ? `<div class="scr">${E(st[2])}</div>` : ""}</div></div>`).join("")}${(m.special || []).length ? `<h3>⚙️ Casi speciali</h3>${m.special.map((x) => `<p><b>${E(x[0])}</b> · ${E(x[1])}</p>`).join("")}` : ""}${(m.tips || []).length ? `<h3>💡 Consigli</h3><ul>${m.tips.map((x) => `<li>${E(x)}</li>`).join("")}</ul>` : ""}<h3 class="wsnoprint">❓ Mettiti alla prova</h3><div class="wsnoprint">${wsQuiz(m.id, m.quiz, W)}</div><p class="wsnoprint">${seen ? `<span class="ok">✅ Studiato il ${E(new Date(seen).toLocaleDateString("it-IT"))}</span>` : `<button data-wsseen="${E(m.id)}">✅ Segna come studiato</button>`}</p>`, { cls: "full" });
+}
+R.palmare = async () => {
+  const W = await get("workstudy", 300);
+  if (!W || W.guest) return card("📲 Studio palmare", empty("Non disponibile in modalità ospiti"));
+  if (W.empty || !Array.isArray(W.modules)) return card("📲 Studio palmare", empty("Nessuna guida ancora: mandala in chat a Claude"));
+  const M = wsMods(W), seenN = M.filter((m) => W.prog && W.prog.seen && W.prog.seen[m.id]).length;
+  const tabs = [["basi", "🧭 Le basi"], ["parole", "📖 Parole e tasti"], ...M.map((m) => [m.id, m.icon + " " + m.title.split(" (")[0].replace("Utilità · ", "")]), ["piano", "🗓 Piano"], ["finale", "❓ Quiz finale"], ["bigino", "📋 Bigino"], ["chiedi", "🙋 Da chiedere"], ["ordine", "🗂 Ordine pagine"]];
+  const days = Math.ceil((Date.parse("2027-02-01T08:00:00+01:00") - Date.now()) / 864e5);
+  let o = card("📲 " + E(W.title), `<p style="font-size:17px">${E(W.intro)}</p><div class="kpis">${kpi("Guide studiate", seenN + " / " + M.length, "segna ✅ alla fine di ogni guida", seenN === M.length ? "ok" : "")}${kpi("Quiz finale", W.prog && W.prog.quiz && W.prog.quiz.finale ? W.prog.quiz.finale.best + " / " + W.prog.quiz.finale.tot : "–", "il tuo record")}${days > 0 ? kpi("Al primo giorno", days + " giorni", "1° febbraio 2027") : ""}</div><div class="tabs wsnoprint" style="flex-wrap:wrap">${tabs.map(([k, l]) => `<button data-wst="${E(k)}" class="${wsTab === k ? "on" : ""}">${E(l)}${W.prog && W.prog.seen && W.prog.seen[k] ? " ✅" : ""}</button>`).join("")}</div>`, { cls: "full", right: `<button class="wsnoprint" data-wsprint="1">🖨 Stampa</button>` });
+  const m = M.find((x) => x.id === wsTab);
+  if (m) o += wsModule(m, W);
+  else if (wsTab === "basi") o += card("🧭 Le basi", W.basics.map((b) => `<div class="step"><div style="flex:1"><b style="font-size:17px">${E(b[0])}</b><div>${E(b[1])}</div></div></div>`).join("") + `<h3>Il menu principale</h3><div class="scr">${E(W.menu)}</div>`, { cls: "full" }) + (W.screens ? card("🖥 " + E(W.screens.title), `<div class="scr">${E(W.screens.screen)}</div><ol>${W.screens.read.map((x) => `<li>${E(x)}</li>`).join("")}</ol>`, { cls: "full" }) : "");
+  else if (wsTab === "parole") o += card("⌨️ I tasti (si scrivono nel campo e poi Enter)", `<div class="scroll">${tbl(["Tasto", "Nome", "A cosa serve"], W.keys.map((k) => `<tr><td><b>${E(k[0])}</b></td><td>${E(k[1])}</td><td class="w">${E(k[2])}</td></tr>`))}</div>`) + card("📖 Le parole del palmare", `<div class="scroll">${tbl(["Parola", "Cosa vuol dire"], W.glossary.map((g) => `<tr><td><b>${E(g[0])}</b></td><td class="w">${E(g[1])}</td></tr>`))}</div>`, { cls: "wide" });
+  else if (wsTab === "piano") o += card("🗓 Piano di studio fino al 1° febbraio", `<div class="list">${W.plan.map((p) => li(`<b>${E(p[0])}</b><span class="t">${E(p[1])}</span>`)).join("")}</div>`, { cls: "full" });
+  else if (wsTab === "finale") o += card("❓ Quiz finale su tutto", wsQuiz("finale", W.final, W), { cls: "full" });
+  else if (wsTab === "bigino") o += card("📋 Bigino da tenere in tasca", `<div class="scroll">${tbl(["Cosa devo fare", "Dove"], W.cheat.map((c) => `<tr><td class="w"><b>${E(c[0])}</b></td><td style="font:15px ui-monospace,monospace">${E(c[1])}</td></tr>`))}</div><p class="small mut">Stampalo con il bottone 🖨 in alto (esce anche la pagina aperta).</p>`, { cls: "full" });
+  else if (wsTab === "chiedi") o += card("🙋 Cose da chiedere alla collega o al responsabile", `<ul>${W.ask.map((x) => `<li style="margin:6px 0">${E(x)}</li>`).join("")}</ul>`, { cls: "full" });
+  else if (wsTab === "ordine") o += card("🗂 Controllo dell'ordine delle pagine scansionate", `<p class="${W.order.ok ? "ok" : "warn"}">${E(W.order.text)}</p><ul>${W.order.items.map((x) => `<li style="margin:6px 0">${E(x)}</li>`).join("")}</ul>`, { cls: "full" });
+  return o;
+};
+
 // ---------- 🕹 Giochi nel browser ----------
 let game = "snake";
 R.giochi = async () => pokeCard(await get("pokemon", 3600).catch(() => null)) + card("🕹 Giochi", `<div class="tabs" style="margin-bottom:10px"><button data-gm="snake" class="${game === "snake" ? "on" : ""}">🐍 Serpente</button><button data-gm="astro" class="${game === "astro" ? "on" : ""}">🚀 Astro</button><button data-gm="breakout" class="${game === "breakout" ? "on" : ""}">🧱 Mattoncini</button><span class="sp"></span><b id="gscore">0</b>&nbsp;<span class="small mut">record <span id="gbest">0</span></span></div><canvas id="gc" class="game" width="800" height="500"></canvas><div class="pad"><button data-k="ArrowLeft">◀</button><button data-k="ArrowUp">▲</button><button data-k="ArrowDown">▼</button><button data-k="ArrowRight">▶</button><button data-k=" ">⏺</button></div><p class="small mut">Frecce per muoverti, spazio per sparare o ripartire. Su iPhone usa i tasti qui sotto.</p>`, { cls: "full" });
@@ -1463,6 +1501,12 @@ document.addEventListener("click", async (e) => {
     if (d.atsave) { const b = {}; document.querySelectorAll('[id^="at_"]').forEach((el) => (b[el.id.slice(3)] = el.value)); const r = await api("/pc/api/atleta", b); toast((r.ok ? "✅ " : "⚠️ ") + r.msg); bust("atleta"); render(true); return; }
     if (d.copy) { const el = $(d.copy); if (el) { await navigator.clipboard.writeText(el.value).catch(() => {}); toast("📋 Copiato: " + el.value); } return; }
     if (d.atcopyall) { const txt = [...document.querySelectorAll('[id^="at_"]')].filter((el) => el.value).map((el) => el.closest("tr").firstElementChild.textContent + ": " + el.value).join("\n"); await navigator.clipboard.writeText(txt).catch(() => {}); toast("📋 Copiati tutti i dati"); return; }
+    if (d.wst) { wsTab = d.wst; render(true); scrollTo(0, 0); return; }
+    if (d.wsprint) { print(); return; }
+    if (d.wsseen) { await api("/pc/api/workstudy", { op: "seen", id: d.wsseen }); bust("workstudy"); toast("✅ Segnato come studiato"); render(true); return; }
+    if (d.wqa) { const [id, k] = d.wqa.split(":"); const st = wsQ[id]; if (st && st.ans == null) { st.ans = +k; const W = CACHE["/pc/api/workstudy"] && CACHE["/pc/api/workstudy"].d; const qs = id === "finale" ? W.final : (W.modules.find((m) => m.id === id) || {}).quiz; if (qs && qs[st.i][2] === st.ans) st.ok++; } render(true); return; }
+    if (d.wqn) { const id = d.wqn, st = wsQ[id], W = CACHE["/pc/api/workstudy"] && CACHE["/pc/api/workstudy"].d; const qs = id === "finale" ? W.final : (W.modules.find((m) => m.id === id) || {}).quiz; st.i++; st.ans = null; if (st.i >= qs.length) { st.done = true; await api("/pc/api/workstudy", { op: "quiz", id, ok: st.ok, tot: qs.length }); bust("workstudy"); } render(true); return; }
+    if (d.wqr) { delete wsQ[d.wqr]; render(true); return; }
     if (d.pkm) { pkMode = d.pkm; pkI = 0; render(true); return; }
     if (d.pki) { pkI += +d.pki; $("pkstage").innerHTML = pkStage(); const L = pkList(); if (L[pkI]) pkSay(L[pkI].name); return; }
     if (d.pksay) { const L = pkList(); if (L[pkI]) pkSay(L[pkI].name); return; }
@@ -1596,7 +1640,7 @@ function navHtml() {
 }
 // 🔒 PIN per le pagine private (10 minuti) e 👥 modalità ospiti (le pagine personali spariscono)
 const PRIV = new Set(["carriera", "lavoro", "busta", "casanuova", "bollette", "salute", "giulia", "documenti", "backup"]);
-const GUESTHIDE = new Set([...PRIV, "scadenze", "garage", "casa", "scuola", "studio", "piano", "gare", "corsa", "mappa", "utmb", "bici", "allenameteo", "cantina", "viaggi", "sito", "social", "cyber", "stato", "smart"]);
+const GUESTHIDE = new Set([...PRIV, "palmare", "scadenze", "garage", "casa", "scuola", "studio", "piano", "gare", "corsa", "mappa", "utmb", "bici", "allenameteo", "cantina", "viaggi", "sito", "social", "cyber", "stato", "smart"]);
 let pinUntil = 0, GUEST = { on: false }, forcePin = false;
 async function guestRefresh() { try { const g = await api("/pc/api/guest"); if (!!g.on !== !!GUEST.on) { GUEST = g; navHtml(); render(); } else GUEST = g; } catch (e) { /* offline */ } }
 if (typeof window !== "undefined") { setInterval(guestRefresh, 60000); setTimeout(guestRefresh, 500); }
