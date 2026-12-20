@@ -68,6 +68,8 @@ public class PricesScreen extends Screen {
             if (o == null || !o.has("at")) return;
             setUpdated(o.optLong("at", saved), true);
             renderFuel(o.optJSONObject("fuel"));
+            if (o.optBoolean("fuelStale") && o.optLong("fuelAt") > 0)
+                fuel.addView(Ui.text(a, "⚠️ Prezzi di oggi non arrivati dal Ministero: questi sono gli ultimi buoni (" + new java.text.SimpleDateFormat("dd/MM", java.util.Locale.ITALY).format(new java.util.Date(o.optLong("fuelAt"))) + ").", 11, Ui.ORANGE));
             renderCosts(o.optJSONArray("costs"));
         });
     }

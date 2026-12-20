@@ -502,7 +502,14 @@ public class HomeScreen extends Screen {
                 JSONObject f = o != null ? o.optJSONObject("fuel") : null;
                 if (f == null || fuelLine == null) return;
                 JSONObject b = f.optJSONObject("benzina"), d = f.optJSONObject("diesel");
-                fuelLine.setText(String.format(Locale.ITALY, "⛽ Benzina %.3f · Diesel %.3f", b != null ? b.optDouble("self") : 0, d != null ? d.optDouble("self") : 0));
+                double bv = b != null ? b.optDouble("self", 0) : 0, dv = d != null ? d.optDouble("self", 0) : 0;
+                if (Double.isNaN(bv)) bv = 0;
+                if (Double.isNaN(dv)) dv = 0;
+                if (bv <= 0 && dv <= 0) { fuelLine.setText("⛽ prezzi carburanti non disponibili"); return; }
+                String fs = "⛽ " + (bv > 0 ? String.format(Locale.ITALY, "Benzina %.3f", bv) : "") + (bv > 0 && dv > 0 ? " · " : "") + (dv > 0 ? String.format(Locale.ITALY, "Diesel %.3f", dv) : "");
+                long fa = o.optLong("fuelAt", 0);
+                if (o.optBoolean("fuelStale") && fa > 0) fs += new java.text.SimpleDateFormat(" (al dd/MM)", Locale.ITALY).format(new java.util.Date(fa));
+                fuelLine.setText(fs);
             });
         }
         if (now - lastAir > 20 * 60_000) { lastAir = now; loadAir(); }
@@ -553,7 +560,9 @@ public class HomeScreen extends Screen {
                 boolean red = "red".equals(hl.optString("level"));
                 alertBar.setText(hl.optString("title") + " · " + hl.optString("when") + "  →  copri le auto col telo, pluriball sui vetri");
                 alertBar.setTextColor(red ? Color.WHITE : Color.BLACK);
-                alertBar.setBackground(Ui.round(red ? Ui.RED : Ui.ORANGE, dp(8)));
+                alertBar.setBackground(Ui.round(((red ? Ui.RED : Ui.ORANGE) & 0x00FFFFFF) | 0xB3000000, dp(8))); // ~70%: si vede lo sfondo
+                alertBar.setTextColor(Color.WHITE);
+                alertBar.setShadowLayer(dp(2), 0, dp(1), 0xCC000000);
                 alertBar.setVisibility(View.VISIBLE);
             } else if (o != null) alertBar.setVisibility(View.GONE);
             JSONObject al = o != null ? o.optJSONObject("alerts") : null;

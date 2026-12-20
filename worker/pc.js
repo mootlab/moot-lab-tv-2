@@ -29,6 +29,7 @@ import { alboApi } from "./aovr.js";
 import { fuelApi, fuelEdit } from "./fuel.js";
 import { tvShowsApi, tvShowsEdit } from "./tvshows.js";
 import { upcomingApi, upcomingEdit } from "./upcoming.js";
+import { pokemonApi, pokemonEdit } from "./kids.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { athleteApi, athleteEdit } from "./athlete.js";
 import { salaryApi, salaryEdit } from "./salary.js";
@@ -252,6 +253,9 @@ export async function pcHandle(req, env, ctx, inner, send) {
     return json(await upcomingEdit(env, await req.json().catch(() => ({}))));
   }
   if (p === "/pc/api/upcoming") return json(await upcomingApi(env));
+  // ⚡ Pokémon dei bimbi: preferiti modificabili (anche in modalità ospiti: è un gioco)
+  if (p === "/pc/api/pokemon" && req.method === "POST") return json(await pokemonEdit(env, await req.json().catch(() => ({}))));
+  if (p === "/pc/api/pokemon") return json(await pokemonApi(env));
   if (p === "/pc/api/sportmeteo") return json(await sportMeteoApi(env));
   // 🚏 orari della palina (Porta Vescovo 91/32/31 e il 12 da Madonna di Campagna), scritti a mano dal PC
   if (p === "/pc/api/bustimes") {

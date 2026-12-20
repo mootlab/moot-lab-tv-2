@@ -31,6 +31,7 @@ import { salaryApi, contractTick } from "./salary.js";
 import { athleteApi } from "./athlete.js";
 import { tvShowsApi } from "./tvshows.js";
 import { upcomingApi, upcomingEdit, bellsTick } from "./upcoming.js";
+import { pokemonApi } from "./kids.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia, tgUrgent, tgUrgentGiulia, nightDigest, quietNow, tgKeyboardRefresh } from "./mobile.js";
@@ -237,6 +238,11 @@ const worker = {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       return json(await tvShowsApi(env));
     }
+    // ⚡ Pokémon per i bimbi (Giochi): elenco e preferiti (anche nell'app dei miei: nessun dato privato)
+    if (url.pathname === "/api/pokemon") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      return json(await pokemonApi(env));
+    }
     // 🍿 prossimamente in uscita (per piattaforma) e 🔔 campanelle (in modalità ospiti le campanelle non si toccano)
     if (url.pathname === "/api/upcoming") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
@@ -309,8 +315,23 @@ const worker = {
         } else s.checkedAt = nu.at;
         save = JSON.stringify(nu);
       }
+      if (name === "prices_ext") {
+        // carburanti non arrivati (fonte MIMIT giù o cambiata): tengo gli ultimi prezzi buoni, segnati con la loro data
+        const nu = JSON.parse(save);
+        if (!nu.fuel || !Object.keys(nu.fuel).length) {
+          const old = (await env.KV.get("prices_ext", "json")) || {};
+          if (old.fuel && Object.keys(old.fuel).length) { nu.fuel = old.fuel; nu.fuelAt = old.fuelAt || old.at; }
+          else {
+            const H = (await env.KV.get("fuel_hist", "json")) || {}, last = (H.days || []).slice(-1)[0];
+            if (last) { nu.fuel = {}; for (const k of ["benzina", "diesel", "gpl", "metano"]) if (last[k] != null) nu.fuel[k] = { self: last[k], min: last[k + "Near"] || last[k] }; nu.fuelAt = Date.parse(last.d + "T08:00:00+01:00"); }
+          }
+          nu.fuelStale = true;
+          save = JSON.stringify(nu);
+        } else nu.fuelAt = nu.at;
+        if (!nu.fuelStale) save = JSON.stringify(nu);
+      }
       await env.KV.put(name, save);
-      if (name === "prices_ext") await fuelHistAppend(env, JSON.parse(save)).catch(() => {});
+      if (name === "prices_ext" && !JSON.parse(save).fuelStale) await fuelHistAppend(env, JSON.parse(save)).catch(() => {});
       const meta = (await env.KV.get("extmeta", "json")) || {};
       meta[name] = Date.now();
       await env.KV.put("extmeta", JSON.stringify(meta));
@@ -982,23 +1003,39 @@ async function run(env, all) {
 // ------------------------------------------------------------------ sito
 
 async function siteCheck(env, prev) {
+  // Due prove: 1) la pagina come la vede un visitatore (con la cache del sito: è il tempo che conta, mostrato in Home);
+  // 2) la pagina "fresca" senza cache (forza WordPress a rigenerarla: serve a capire se il server è davvero su).
+  // Prima si usava solo la 2, che è sempre lenta (1,5-2 s) anche quando il sito per i visitatori vola.
   const t0 = Date.now();
-  let up = false, code = 0, reason = "";
+  let up = false, code = 0, reason = "", ms = 0, originMs = null;
+  const probe = async (u) => {
+    const s0 = Date.now(), ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 15000);
+    try {
+      const r = await fetch(u, { signal: ctrl.signal, headers: { "user-agent": "Mozilla/5.0 (MOOT LAB uptime)", accept: "text/html" }, cf: { cacheTtl: 0 } });
+      const head = Date.now() - s0; // tempo fino alla prima risposta (TTFB), come lo misurano i siti di velocità
+      await r.text();
+      return { r, head, full: Date.now() - s0 };
+    } finally { clearTimeout(timer); }
+  };
   try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 15000);
-    const r = await fetch(SITE + "?uptime=" + Math.floor(t0 / 60000), { signal: ctrl.signal, headers: { "user-agent": "MOOT LAB uptime" }, cf: { cacheTtl: 0 } });
-    clearTimeout(timer);
-    code = r.status;
-    const body = await r.text();
-    up = r.status > 0 && r.status < 500 && r.status !== 404;
-    if (!up) reason = r.status >= 500 ? "Errore server " + r.status : "HTTP " + r.status;
-    else if (r.status >= 400) reason = "Protezione attiva (HTTP " + r.status + ")";
-    void body;
+    const v = await probe(SITE);
+    code = v.r.status;
+    ms = v.head;
+    up = code > 0 && code < 500 && code !== 404;
+    if (!up) reason = code >= 500 ? "Errore server " + code : "HTTP " + code;
+    else if (code >= 400) reason = "Protezione attiva (HTTP " + code + ")";
   } catch (e) {
     reason = e.name === "AbortError" ? "Nessuna risposta (15 s)" : "Irraggiungibile";
+    ms = Date.now() - t0;
   }
-  const ms = Date.now() - t0;
+  // server vero (senza cache): ogni 30 minuti, o subito se la prova normale non va
+  if (!up || !prev.originAt || t0 - prev.originAt > 30 * 60000) {
+    try {
+      const o = await probe(SITE + "?uptime=" + Math.floor(t0 / 60000));
+      originMs = o.head;
+      if (!up && o.r.status > 0 && o.r.status < 500 && o.r.status !== 404) { up = true; reason = ""; code = o.r.status; ms = o.head; }
+    } catch (e) { /* resta il risultato della prova normale */ }
+  }
   const checks = (prev.checks || []).concat([{ t: t0, up, ms }]).slice(-288);
   const days = prev.days || {};
   const d = new Date(t0).toISOString().slice(0, 10);
@@ -1013,6 +1050,7 @@ async function siteCheck(env, prev) {
   const tot = Object.values(days).reduce((a, x) => ({ ok: a.ok + x.ok, total: a.total + x.total }), { ok: 0, total: 0 });
   return {
     up, code, ms, reason, checkedAt: t0, checks, days,
+    originMs: originMs != null ? originMs : prev.originMs, originAt: originMs != null ? t0 : prev.originAt,
     incidents: incidents.slice(0, 10),
     uptime24h: pct(checks),
     uptime7d: tot.total ? (Math.round(tot.ok / tot.total * 1000) / 10).toFixed(1) : "–",

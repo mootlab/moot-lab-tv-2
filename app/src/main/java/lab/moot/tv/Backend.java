@@ -106,7 +106,7 @@ public final class Backend {
     /** Controllo immediato dalla TV (in più rispetto al Worker): risposta HTTP e tempo. */
     public static void checkSite(CheckCb cb) {
         Net.POOL.execute(() -> {
-            Net.Result r = Net.get(Config.SITE_URL + "?mootlab=" + (System.currentTimeMillis() / 60000), null, 12000);
+            Net.Result r = Net.get(Config.SITE_URL, null, 12000);
             Check c = new Check();
             c.code = r.code;
             c.ms = r.ms;

@@ -5,36 +5,71 @@ import csv, datetime, io, json, statistics, sys, urllib.request
 UA = {"user-agent": "Mozilla/5.0 MootLab"}
 def get(url, t=120): return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=t).read()
 
-def fuel():
-    anag = get("https://www.mimit.gov.it/images/exportCSV/anagrafica_impianti_attivi.csv").decode("utf-8", "replace").splitlines()
-    sep = "|" if "|" in anag[2] else ";"
-    head = anag[1].split(sep)
+def table(url):
+    """CSV MIMIT: trova da solo la riga d'intestazione (idImpianto) e il separatore, anche se cambiano formato."""
+    raw = get(url)
+    txt = raw.decode("utf-8-sig", "replace")
+    lines = [l for l in txt.splitlines() if l.strip()]
+    hi = next((i for i, l in enumerate(lines[:10]) if "idimpianto" in l.lower()), None)
+    if hi is None:
+        raise RuntimeError(f"{url.rsplit('/', 1)[-1]}: intestazione non trovata ({len(raw)} byte, inizio: {txt[:120]!r})")
+    h = lines[hi]
+    sep = max("|;,\t", key=h.count)
+    head = [x.strip() for x in h.split(sep)]
+    norm = {k.lower(): k for k in head}
+    rows = []
+    for l in lines[hi + 1:]:
+        r = l.split(sep)
+        if len(r) >= len(head) - 1: rows.append({k.lower(): (v or "").strip() for k, v in zip(head, r)})
+    return rows
+
+def fuel_csv():
     st = {}
-    for line in anag[2:]:
-        r = line.split(sep)
-        if len(r) < 9: continue
-        d = dict(zip(head, r))
-        if (d.get("Provincia") or "").strip().upper() != "VR": continue
-        st[d.get("idImpianto")] = {"name": (d.get("Bandiera") or "").strip() + " " + (d.get("Nome Impianto") or "").strip()[:40], "addr": (d.get("Indirizzo") or "").strip().title(), "city": (d.get("Comune") or "").strip().title(),
-                                   "lat": float((d.get("Latitudine") or "0").replace(",", ".") or 0), "lon": float((d.get("Longitudine") or "0").replace(",", ".") or 0)}
-    pr = get("https://www.mimit.gov.it/images/exportCSV/prezzo_alle_8.csv").decode("utf-8", "replace").splitlines()
-    sep2 = "|" if "|" in pr[2] else ";"
-    head2 = pr[1].split(sep2)
+    for d in table("https://www.mimit.gov.it/images/exportCSV/anagrafica_impianti_attivi.csv"):
+        if d.get("provincia", "").upper() != "VR": continue
+        st[d.get("idimpianto")] = {"name": (d.get("bandiera", "") + " " + d.get("nome impianto", "")[:40]).strip(), "addr": d.get("indirizzo", "").title(), "city": d.get("comune", "").title(),
+                                   "lat": float((d.get("latitudine") or "0").replace(",", ".") or 0), "lon": float((d.get("longitudine") or "0").replace(",", ".") or 0)}
     by = {}
-    for line in pr[2:]:
-        d = dict(zip(head2, line.split(sep2)))
-        sid = d.get("idImpianto")
+    for d in table("https://www.mimit.gov.it/images/exportCSV/prezzo_alle_8.csv"):
+        sid = d.get("idimpianto")
         if sid not in st: continue
-        fuel = (d.get("descCarburante") or "").strip().lower()
-        kind = {"benzina": "benzina", "gasolio": "diesel", "gpl": "gpl", "metano": "metano"}.get(fuel, "")
+        kind = KIND.get(d.get("desccarburante", "").lower(), "")
         if not kind: continue
         try: p = float((d.get("prezzo") or "0").replace(",", "."))
         except ValueError: continue
         if p <= 0.3 or p > 4: continue
-        self_ = (d.get("isSelf") or "0").strip() == "1"
-        by.setdefault((kind, self_), []).append((p, sid))
+        by.setdefault((kind, d.get("isself", "0") in ("1", "true", "True")), []).append((p, sid))
+    return st, by
+
+def fuel_api():
+    """Riserva: la ricerca per zona dell'Osservaprezzi carburanti (stessi dati MIMIT), 15 km intorno a casa."""
+    body = json.dumps({"points": [{"lat": HOME[0], "lng": HOME[1]}], "radius": 15}).encode()
+    req = urllib.request.Request("https://carburanti.mise.gov.it/ospzApi/search/zone", data=body, headers={**UA, "content-type": "application/json", "accept": "application/json"})
+    j = json.loads(urllib.request.urlopen(req, timeout=60).read())
+    st, by = {}, {}
+    for r in j.get("results") or []:
+        sid = str(r.get("id"))
+        loc = r.get("location") or {}
+        st[sid] = {"name": ((r.get("brand") or "") + " " + (r.get("name") or "")[:40]).strip(), "addr": (r.get("address") or "").title(), "city": "", "lat": loc.get("lat") or 0, "lon": loc.get("lng") or 0}
+        for f in r.get("fuels") or []:
+            kind = KIND.get((f.get("name") or "").strip().lower(), "")
+            p = f.get("price") or 0
+            if kind and 0.3 < p < 4: by.setdefault((kind, bool(f.get("isSelf"))), []).append((p, sid))
+    if not by: raise RuntimeError(f"ricerca per zona vuota: {str(j)[:150]}")
+    return st, by
+
+KIND = {"benzina": "benzina", "gasolio": "diesel", "gpl": "gpl", "metano": "metano", "blue diesel": "", "hiqperform+": ""}
+HOME = (45.429, 11.043)  # centro del CAP 37132 (Verona est)
+
+def fuel():
+    try: st, by = fuel_csv()
+    except Exception as e:
+        print("::warning title=Carburanti CSV MIMIT::", str(e)[:300])
+        st, by = fuel_api()
+    if not by:
+        print("::warning title=Carburanti CSV MIMIT::nessun prezzo per Verona, provo la ricerca per zona")
+        st, by = fuel_api()
     import math
-    HOME = (45.429, 11.043)  # centro del CAP 37132 (Verona est)
     def km(sid):
         a, b = st[sid]["lat"], st[sid]["lon"]
         if not a or not b: return 999

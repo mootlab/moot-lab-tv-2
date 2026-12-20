@@ -107,7 +107,7 @@ function logStats(log, car) {
 
 export async function fuelApi(env, family) {
   const [p, H, log, cfg, energy] = await Promise.all([env.KV.get("prices_ext", "json"), env.KV.get("fuel_hist", "json"), family ? null : env.KV.get("fuel_log", "json"), family ? null : env.KV.get("ev_cfg", "json"), family ? null : env.KV.get("energy", "json")]);
-  const out = { at: (p && p.at) || Date.now(), fuel: (p && p.fuel) || {}, oil: (p && p.oil) || null, hist: ((H && H.days) || []).slice(-365) };
+  const out = { at: (p && p.at) || Date.now(), fuel: (p && p.fuel) || {}, oil: (p && p.oil) || null, fuelStale: !!(p && p.fuelStale), fuelAt: (p && p.fuelAt) || null, hist: ((H && H.days) || []).slice(-365) };
   if (family) return out;
   const L = (log && log.list) || [];
   const c = { ...EV_DEFAULT, ...(cfg || {}) };

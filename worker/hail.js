@@ -1,6 +1,8 @@
 // 🧊 Grandine sopra casa (zona 37132): niente garage, le auto stanno fuori.
 // Modelli ad alta risoluzione (ICON-D2 2 km, DWD) + modello standard, sulla casa e 4 punti intorno (~8 km): temporali e grandine
 // arrivano spesso dai lati. Livelli: 🔴 prevista · 🟠 possibile · 🟡 temporali forti.
+// La grandine vera nasce solo dai temporali con tanta energia (CAPE) e aria calda: qui quasi sempre da maggio a
+// settembre. Il codice "grandine" del modello da solo non basta (d'inverno lo dà anche con CAPE 0 = falso allarme).
 
 const HOME = { lat: 45.428, lon: 11.053 };
 const RING = [[0, 0], [0.072, 0], [-0.072, 0], [0, 0.1], [0, -0.1]]; // ~8 km a nord, sud, est, ovest
@@ -17,20 +19,24 @@ export async function hailForecast() {
   const hours = {};
   for (const model of ["icon_d2", "best_match"]) {
     try {
-      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=weather_code,cape,lifted_index,precipitation,wind_gusts_10m&models=${model}&forecast_hours=48&timezone=Europe%2FRome`, { cf: { cacheTtl: 900 } });
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=weather_code,cape,lifted_index,precipitation,wind_gusts_10m,temperature_2m&models=${model}&forecast_hours=48&timezone=Europe%2FRome`, { cf: { cacheTtl: 900 } });
       if (!r.ok) continue;
       let j = await r.json();
       if (!Array.isArray(j)) j = [j];
       j.forEach((pt, pi) => {
         const H = pt.hourly || {};
         (H.time || []).forEach((t, i) => {
-          const code = H.weather_code[i], cape = (H.cape || [])[i] || 0, li = (H.lifted_index || [])[i], mm = (H.precipitation || [])[i] || 0, gust = (H.wind_gusts_10m || [])[i] || 0;
+          const code = H.weather_code[i], cape = (H.cape || [])[i] || 0, li = (H.lifted_index || [])[i], mm = (H.precipitation || [])[i] || 0, gust = (H.wind_gusts_10m || [])[i] || 0, temp = (H.temperature_2m || [])[i];
+          const m = +t.slice(5, 7), warm = m >= 5 && m <= 9, mid = m === 4 || m === 10;
+          // soglie per stagione: d'estate basta meno energia, d'inverno ne serve tantissima (in pratica mai)
+          const capeHail = warm ? 400 : mid ? 800 : 1500, capeBig = warm ? 2000 : 2500, tMin = warm ? 14 : 16;
+          const hot = temp == null || temp >= tMin;
           let lv = "none";
-          if (code === 96 || code === 99) lv = pi === 0 ? "red" : "orange"; // grandine prevista: sulla casa rossa, intorno arancione
-          else if (code === 95 && (cape >= 2000 || (cape >= 1200 && li != null && li <= -4))) lv = "orange";
-          else if (code === 95 && (cape >= 800 || mm >= 5 || gust >= 60)) lv = "yellow";
+          if (hot && (code === 96 || code === 99) && cape >= capeHail) lv = pi === 0 ? "red" : "orange"; // grandine prevista con energia vera
+          else if (hot && code >= 95 && (cape >= capeBig || (warm && cape >= 1200 && li != null && li <= -4))) lv = "orange";
+          else if (hot && code >= 95 && cape >= 500 && (cape >= 800 || mm >= 5 || gust >= 60)) lv = "yellow";
           const cur = hours[t];
-          if (!cur || LV[lv] > LV[cur.lv]) hours[t] = { t, lv, cape: Math.round(cape), mm: +mm.toFixed(1), gust: Math.round(gust), model, near: pi === 0 ? "casa" : "zona" };
+          if (!cur || LV[lv] > LV[cur.lv]) hours[t] = { t, lv, cape: Math.round(cape), temp: temp == null ? null : Math.round(temp), mm: +mm.toFixed(1), gust: Math.round(gust), model, near: pi === 0 ? "casa" : "zona" };
         });
       });
     } catch (e) { /* modello non disponibile */ }

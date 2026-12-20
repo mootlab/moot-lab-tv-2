@@ -121,6 +121,17 @@ public class GamesScreen extends Screen {
             p.setMargins(0, 0, 0, dp(10));
             games.addView(card, p);
         }
+        // ⚡ Pokémon per i bimbi: a tutto schermo, nomi detti ad alta voce, "Chi è?"
+        LinearLayout pk = Ui.col(a);
+        pk.setPadding(dp(16), dp(12), dp(16), dp(12));
+        Ui.focusable(pk, 14, Ui.SURFACE);
+        pk.addView(Ui.bold(a, "⚡ Pokémon", 20, 0xFFF5C542));
+        pk.addView(Ui.text(a, "grandi a tutto schermo col nome detto ad alta voce · preferiti · tutti i 151 · gioco \"Chi è?\"", 11, Ui.MUTED));
+        pk.setOnClickListener(v -> a.open(new PokemonScreen(a)));
+        LinearLayout.LayoutParams pkp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pkp.setMargins(0, 0, 0, dp(10));
+        games.addView(pk, 0, pkp); // in cima: lo apre anche un bimbo
+        first = pk;
         // gioco per il gatto: a tutto schermo, senza punteggio
         LinearLayout cat = Ui.col(a);
         cat.setPadding(dp(16), dp(12), dp(16), dp(12));

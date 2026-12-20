@@ -17,7 +17,7 @@ export const SECTIONS = [
   ["lavoro", "🪪", "Lavoro, carriera e dati base", ["my_job", "me", "salary_cfg", "contract_state"]],
   ["sport", "🏃", "Sport, gare e allenamento", ["races", "sport_docs", "athlete", "train_cfg", "train_hist", "gear", "gear_installed"]],
   ["cibo", "🍽", "Cibo, ricette e cantina", ["pizze", "recipes", "cellar", "kitchen_prefs"]],
-  ["famiglia", "👨‍👩‍👦", "Edo, scuola e giochi", ["scuola", "games"]],
+  ["famiglia", "👨‍👩‍👦", "Edo, scuola e giochi", ["scuola", "games", "kids_pokemon"]],
   ["svago", "📺", "TV, social e foto", ["tv_watch", "tv_shows", "tv_upcoming", "tv_bells", "bus_times", "ig_watch", "social", "album_index", "albumg_index", "visits_log", "manual"]],
   ["impostazioni", "⚙️", "Impostazioni e collegamenti", ["tg_chat", "tg_chat_g", "sleep_habits"]],
   ["salute", "❤️", "Salute (Cri, Giulia)", ["garmin_ext", "garmin2_ext", "garmin_hist", "garmin_acts_ext", "garmin2_acts_ext", "salute_prefs", "salute_prefs_g", "recupero", "diary_g", "health_notes"]],
