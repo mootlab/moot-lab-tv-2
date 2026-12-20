@@ -32,7 +32,10 @@ export async function trailsApi(env, today = romeISO()) {
     .map((r) => {
       const t = tagRace(r);
       const to = ISO.test(r.to || "") ? r.to : r.from;
-      return { ...t, to, live: r.from <= today && today <= to, days: daysTo(r.from, today) };
+      // forme corte salvate nel database: g:slug = gotrail.run, u = elenco UTMB; diretta predefinita per UTMB e Majors
+      const url = /^g:/.test(r.url || "") ? "https://gotrail.run/it/evento/" + r.url.slice(2) : r.url === "u" ? "https://utmb.world/it/open-registrations" : r.url || "";
+      const liveUrl = r.liveUrl || (r.utmb ? "https://live.utmb.world" : r.type === "marathon" ? "https://www.worldmarathonmajors.com" : "");
+      return { ...t, url, liveUrl, country: r.country || "Italia", type: r.type || "trail", to, live: r.from <= today && today <= to, days: daysTo(r.from, today) };
     })
     .sort((a, b) => a.from.localeCompare(b.from) || (b.utmb ? 1 : 0) - (a.utmb ? 1 : 0) || a.name.localeCompare(b.name));
   return { at: d.at || null, src: d.src || [], today, items, live: items.filter((x) => x.live) };
