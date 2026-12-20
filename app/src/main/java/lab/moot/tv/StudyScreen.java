@@ -15,7 +15,7 @@ import org.json.JSONObject;
 
 /** 📚 Studio di Edo: una scheda grande alla volta (bandiere, capitali, pianeti, lettere, numeri, tabelline, regioni). */
 public class StudyScreen extends Screen {
-    private static final String[][] TABS = {{"bandiere", "🏳️ Bandiere"}, {"mondo", "🗺 Capitali"}, {"pianeti", "🪐 Pianeti"}, {"lettere", "🔤 Lettere"}, {"numeri", "🔢 Numeri"}, {"tabelline", "✖️ Tabelline"}, {"regioni", "🇮🇹 Regioni"}, {"conta", "🧮 Conta"}, {"somme", "➕ Somme"}, {"iniziale", "🔠 Con che lettera?"}, {"maggiore", "⚖️ Chi è più grande?"}};
+    private static final String[][] TABS = {{"bandiere", "🏳️ Bandiere"}, {"mondo", "🗺 Capitali"}, {"pianeti", "🪐 Pianeti"}, {"lettere", "🔤 Lettere"}, {"numeri", "🔢 Numeri"}, {"tabelline", "✖️ Tabelline"}, {"regioni", "🇮🇹 Regioni"}, {"conta", "🧮 Conta"}, {"somme", "➕ Somme"}, {"iniziale", "🔠 Con che lettera?"}, {"maggiore", "⚖️ Chi è più grande?"}, {"montagne", "🏔 Montagne del mondo"}};
     private int stars;
     private static final String[][] WORDS = {{"🐶", "CANE"}, {"🐱", "GATTO"}, {"🍎", "MELA"}, {"⚽", "PALLA"}, {"🚂", "TRENO"}, {"☀️", "SOLE"}, {"🐟", "PESCE"}, {"🏠", "CASA"}, {"🌙", "LUNA"}, {"🦁", "LEONE"}, {"🚀", "RAZZO"}, {"🍇", "UVA"}, {"🐘", "ELEFANTE"}, {"🦊", "VOLPE"}, {"🐝", "APE"}, {"🚗", "AUTO"}, {"🍓", "FRAGOLA"}, {"🐻", "ORSO"}, {"🌳", "ALBERO"}, {"🦓", "ZEBRA"}};
     private static final String[] THINGS = {"🍎", "⭐", "🐟", "🚗", "🎈", "🐞", "⚽", "🍓"};
@@ -37,7 +37,7 @@ public class StudyScreen extends Screen {
         main.addView(header("📚 Studio di Edo", "Prima indovina ad alta voce, poi premi OK per scoprire · ◀ ▶ per cambiare", 0xFFFFD23F));
         LinearLayout bar = Ui.row(a);
         for (String[] t : TABS) {
-            TextView c = Ui.chip(a, t[1], v -> { tab = t[0]; i = 0; show = false; paint(); });
+            TextView c = Ui.chip(a, t[1], v -> { if (t[0].equals("montagne")) { a.open(new CardsScreen(a, "montagne")); return; } tab = t[0]; i = 0; show = false; paint(); });
             if (first == null) first = c;
             bar.addView(c);
             bar.addView(Ui.space(a, 8, 1));

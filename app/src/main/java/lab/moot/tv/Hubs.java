@@ -110,6 +110,7 @@ public final class Hubs {
                 .t("🎮", "Gaming", "Counter-Strike, GTA, Battlefield, Steam", GamingScreen::new)
                 .t("🤓", "Nerd", "Tecnologia, speed test, Wi-Fi", NerdScreen::new)
                 .t("🌲", "The Singletracks", "Il sito: visite, classifica, articoli", SiteScreen::new)
+                .t("🏃", "Calendario gare", "Tutte le gare di trail · UTMB · Veneto · 📺 in diretta · Majors", TrailsScreen::new)
                 .t("🔐", "Sicurezza online", "Attacchi, fughe di dati, consigli", CyberScreen::new)
                 .t("🛡", "Truffe", "Le truffe del momento", ScamScreen::new)
                 .t("📈", "Borsa e crypto", "Mercati, valute, crypto", MarketsScreen::new)

@@ -31,6 +31,8 @@ import { tvShowsApi, tvShowsEdit } from "./tvshows.js";
 import { upcomingApi, upcomingEdit } from "./upcoming.js";
 import { pokemonApi, pokemonEdit } from "./kids.js";
 import { workStudyApi, workStudyEdit } from "./workstudy.js";
+import { trailsApi, trailsEdit } from "./trails.js";
+import { cardsApi } from "./cards.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { athleteApi, athleteEdit } from "./athlete.js";
 import { salaryApi, salaryEdit } from "./salary.js";
@@ -254,6 +256,10 @@ export async function pcHandle(req, env, ctx, inner, send) {
     return json(await upcomingEdit(env, await req.json().catch(() => ({}))));
   }
   if (p === "/pc/api/upcoming") return json(await upcomingApi(env));
+  if (p === "/pc/api/cards") return json(await cardsApi(env, url.searchParams.get("set") || ""));
+  // 🏃 calendario gare
+  if (p === "/pc/api/trails" && req.method === "POST") return json(await trailsEdit(env, await req.json().catch(() => ({}))));
+  if (p === "/pc/api/trails") return json(await trailsApi(env));
   // 📲 Studio palmare (lavoro): nascosto in modalità ospiti
   if (p === "/pc/api/workstudy") {
     if ((await guestGet(env)).on) return json({ guest: true });

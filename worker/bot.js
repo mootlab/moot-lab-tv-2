@@ -1,6 +1,7 @@
 import { fillFromTelegram } from "./fuel.js";
 import { guestGet, guestSet, pinUnlock } from "./privacy.js";
 import { careerLine } from "./career.js";
+import { trailsLines } from "./trails.js";
 // Bot Telegram "di casa": turni di Giulia ed eventi scritti direttamente nel calendario delle TV,
 // e un colpo d'occhio su treni, smog, bus, rifiuti, farmacie. Più il buongiorno delle 6:30.
 // Nessun dato personale qui: tutto sta nel KV (calendar, commute, rifiuti, veicoli).
@@ -214,6 +215,8 @@ export async function briefing(env, auto = false) {
   const hDay = nx ? new Date(nx.date).toLocaleDateString("sv", { timeZone: "Europe/Rome" }) : "";
   if (nx && hDay === today) oggi.push(`💛💙 <b>Hellas</b> ${h(nx.home.name)} – ${h(nx.away.name)} ore <b>${new Date(nx.date).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}</b>`);
   for (const x of tv || []) oggi.push(`📺 Stasera <b>${h(x.label)}</b> alle ${x.time} su ${h(x.ch)}`);
+  // 🏃 gare: solo Lessinia / Verona città e le maratone Majors del giorno
+  for (const l of await trailsLines(env, today).catch(() => [])) oggi.push(l);
   const cm = commuteLines(city.commute, today);
   if (cm.work) oggi.push("🚌 Lavoro (inizio " + h(city.commute.start) + ")", ...cm.lines);
   const CL = await careerLine(env, "cri").catch(() => null);

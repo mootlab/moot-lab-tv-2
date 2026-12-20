@@ -33,6 +33,8 @@ import { tvShowsApi } from "./tvshows.js";
 import { upcomingApi, upcomingEdit, bellsTick } from "./upcoming.js";
 import { pokemonApi } from "./kids.js";
 import { workStudyApi, workStudyEdit } from "./workstudy.js";
+import { trailsApi } from "./trails.js";
+import { cardsApi } from "./cards.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia, tgUrgent, tgUrgentGiulia, nightDigest, quietNow, tgKeyboardRefresh } from "./mobile.js";
@@ -246,6 +248,16 @@ const worker = {
       if ((await guestGet(env)).on) return json({ guest: true });
       if (req.method === "POST") return json(await workStudyEdit(env, await req.json().catch(() => ({}))));
       return json(await workStudyApi(env));
+    }
+    // 🏃 calendario gare di trail e maratone Majors (dati pubblici)
+    if (url.pathname === "/api/trails") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      return json(await trailsApi(env));
+    }
+    // 🃏 schede per i bimbi: montagne del mondo, One Piece
+    if (url.pathname === "/api/cards") {
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      return json(await cardsApi(env, url.searchParams.get("set") || ""));
     }
     // ⚡ Pokémon per i bimbi (Giochi): elenco e preferiti (anche nell'app dei miei: nessun dato privato)
     if (url.pathname === "/api/pokemon") {

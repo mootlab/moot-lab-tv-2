@@ -260,7 +260,7 @@ const PAGES = [
   ["⚽ Sport"], ["hellas", "💛", "Hellas Verona"], ["risultati", "🔴", "Live e risultati"],
   ["🌍 Mondo e viaggi"], ["notizie", "📰", "Notizie"], ["meteo", "🌤", "Meteo"], ["viaggi", "🚗", "Viaggi in auto"], ["voli", "✈️", "Voli"], ["treni", "🚆", "Treni"], ["webcam", "📷", "Webcam"], ["terremoti", "🌋", "Terremoti"],
   ["🎉 Tempo libero"], ["cucina", "🍝", "Cucina"], ["cantina", "🍷", "Cantina"], ["tv", "📺", "Stasera in TV"], ["film", "🎬", "Film e musica"], ["foto", "📸", "Fotografia"], ["giochi", "🧩", "Giochi"],
-  ["🤓 Nerd"], ["gaming", "🎮", "Gaming"], ["nerd", "🤓", "Nerd"], ["sito", "🌲", "The Singletracks"], ["social", "📱", "Social"], ["cyber", "🔐", "Sicurezza online"], ["borsa", "📈", "Borsa e crypto"], ["down", "🚦", "Servizi down"], ["stato", "🩺", "Stato del sistema"],
+  ["🤓 Nerd"], ["gaming", "🎮", "Gaming"], ["nerd", "🤓", "Nerd"], ["sito", "🌲", "The Singletracks"], ["garetrail", "🏃", "Calendario gare"], ["social", "📱", "Social"], ["cyber", "🔐", "Sicurezza online"], ["borsa", "📈", "Borsa e crypto"], ["down", "🚦", "Servizi down"], ["stato", "🩺", "Stato del sistema"],
   ["⚙️ Impostazioni"], ["backup", "💾", "Backup e ripristino"],
 ].map((x) => (x.length === 1 ? { head: x[0] } : { id: x[0], ic: x[1], nm: x[2] }));
 const R = {};
@@ -1214,14 +1214,37 @@ function pkStage() {
   const L = pkList(); if (!L.length) return "";
   pkI = (pkI + L.length) % L.length;
   const p = L[pkI], col = (t) => (pkData.colors[t] || "#888");
-  return `<div style="display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap"><button data-pki="-1" style="font-size:28px">◀</button><img src="${U(pkArt(p.id))}" alt="" style="width:min(340px,70vw);height:min(340px,70vw);object-fit:contain;filter:drop-shadow(0 8px 18px #0008)"><div style="min-width:220px"><div class="mut">#${String(p.id).padStart(3, "0")} · ${pkI + 1} di ${L.length}</div><div style="font-size:clamp(36px,6vw,64px);font-weight:800;line-height:1.05">${E(p.name)}</div><div style="margin:8px 0">${p.types.map((t) => `<span style="background:${col(t)};color:#111;font-weight:700;padding:4px 12px;border-radius:99px;margin-right:6px">${E(t)}</span>`).join("")}</div><button data-pksay="1">🔊 Ascolta</button> ${pkMode === "all" ? `<button data-pkadd="${p.id}">⭐ Aggiungi ai preferiti</button>` : `<button data-pkdel="${p.id}">✖ Togli dai preferiti</button>`}</div><button data-pki="1" style="font-size:28px">▶</button></div>`;
+  return `<div style="display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap"><button data-pki="-1" style="font-size:28px">◀</button><img src="${U(pkArt(p.id))}" alt="" style="width:min(340px,70vw);height:min(340px,70vw);object-fit:contain;filter:drop-shadow(0 8px 18px #0008)"><div style="min-width:220px"><div class="mut">#${String(p.id).padStart(3, "0")} · ${pkI + 1} di ${L.length}</div><div style="font-size:clamp(36px,6vw,64px);font-weight:800;line-height:1.05">${E(p.name)}</div><div style="margin:8px 0">${p.types.map((t) => `<span style="background:${col(t)};color:#111;font-weight:700;padding:4px 12px;border-radius:99px;margin-right:6px">${E(t)}</span>`).join("")}</div>${(p.evo || []).length > 1 ? `<div class="small mut" style="margin:6px 0">🔁 Evoluzioni</div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${p.evo.map((st) => st.map((id) => { const q = pkData.all.find((x) => x.id === id) || {}; return `<span style="text-align:center;${id === p.id ? "outline:2px solid #f5c542;border-radius:10px;" : ""}"><img src="${U(pkArt(id))}" alt="" style="width:70px;height:70px;object-fit:contain"><br><span class="small">${E(q.name || "")}</span></span>`; }).join("")).join('<b style="font-size:26px;color:#f5c542">➜</b>')}</div>` : ""}<button data-pksay="1">🔊 Ascolta</button> ${pkMode === "all" ? `<button data-pkadd="${p.id}">⭐ Aggiungi ai preferiti</button>` : `<button data-pkdel="${p.id}">✖ Togli dai preferiti</button>`}</div><button data-pki="1" style="font-size:28px">▶</button></div>`;
 }
 function pokeCard(d) {
   if (!d || !d.all) return "";
   pkData = d;
   const who = d.who ? " di " + E(d.who) : "";
-  return card("⚡ Pokémon" + who, `<div class="tabs" style="margin-bottom:10px"><button data-pkm="fav" class="${pkMode === "fav" ? "on" : ""}">⭐ Preferiti (${d.fav.length})</button><button data-pkm="all" class="${pkMode === "all" ? "on" : ""}">📚 Tutti (${d.all.length})</button></div><div id="pkstage">${pkStage()}</div><p class="small mut">◀ ▶ per cambiare (dice il nome da solo), 🔊 per riascoltarlo. Sulla TV: Giochi → ⚡ Pokémon (anche il gioco "Chi è?").</p><p><input id="pkName" placeholder="Aggiungi ai preferiti: nome o numero (anche Lucario, Greninja…)" style="min-width:320px"> <button data-pkaddn="1">⭐ Aggiungi</button> <input id="pkWho" placeholder="Di chi sono (es. il nome del bimbo)" value="${E(d.who || "")}" style="width:220px"> <button data-pkwho="1">Salva</button></p>`, { cls: "full" });
+  return card("⚡ Pokémon" + who, `<div class="tabs" style="margin-bottom:10px"><button data-pkm="fav" class="${pkMode === "fav" ? "on" : ""}">⭐ Preferiti (${d.fav.length})</button><button data-pkm="all" class="${pkMode === "all" ? "on" : ""}">📚 Tutti (${d.all.length})</button><button data-pkfs="1">🖼 A tutto schermo</button></div><div id="pkstage">${pkStage()}</div><p class="small mut">◀ ▶ per cambiare (dice il nome da solo), 🔊 per riascoltarlo. Sulla TV: Giochi → ⚡ Pokémon (anche il gioco "Chi è?").</p><p><input id="pkName" placeholder="Aggiungi ai preferiti: nome o numero (anche Lucario, Greninja…)" style="min-width:320px"> <button data-pkaddn="1">⭐ Aggiungi</button> <input id="pkWho" placeholder="Di chi sono (es. il nome del bimbo)" value="${E(d.who || "")}" style="width:220px"> <button data-pkwho="1">Salva</button></p>`, { cls: "full" });
 }
+
+// ---------- 🏃 Calendario gare (The Singletracks): UTMB in azzurro, Veneto in grassetto, 📺 in diretta, Majors ----------
+let trF = "all";
+function trRow(r) {
+  const col = r.live ? "#ff4d4d" : r.utmb ? "#3ba3ff" : r.type === "marathon" ? "#f5c542" : r.veneto ? "#2ecc71" : "#3a414c";
+  const nm = (r.live ? "📺 LIVE · " : "") + (r.utmb ? (r.major ? "⭐ UTMB Major · " : "⭐ UTMB · ") : "") + (r.type === "marathon" ? "🏅 Major · " : "") + r.name;
+  const where = (r.town || "") + (r.country && r.country !== "Italia" ? " · " + r.country : r.region ? " (" + r.region + ")" : "");
+  return `<div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid #222a36"><span style="width:6px;align-self:stretch;border-radius:3px;background:${col}"></span><div style="flex:1"><div style="${r.veneto ? "font-weight:800;" : ""}${r.utmb ? "color:#3ba3ff;" : r.type === "marathon" ? "color:#f5c542;" : ""}font-size:16px">${E(nm)}</div><div class="small mut">${E(where)}${r.km ? " · " + E(r.km) : ""}${r.to && r.to !== r.from ? " · fino al " + E(shortD(r.to)) : ""}${r.lessinia || r.verona ? " · 🔔 Telegram" : ""}</div></div>${r.url ? ext(r.url, "sito") : ""}${r.liveUrl ? " " + ext(r.liveUrl, "📺 live") : ""}${r.manual ? ` <button class="s" data-trdel="${E(r.id)}">✖</button>` : ""}</div>`;
+}
+R.garetrail = async () => {
+  const T = await get("trails", 600);
+  if (!T || !T.items) return card("🏃 Calendario gare", empty("Calendario non disponibile"));
+  const keep = (r) => trF === "all" || (trF === "live" ? r.live : trF === "utmb" ? r.utmb : trF === "veneto" ? r.veneto : trF === "italia" ? (r.country || "Italia") === "Italia" && r.type !== "marathon" : trF === "majors" ? r.type === "marathon" : true);
+  const L = T.items.filter(keep);
+  const tabs = [["all", "Tutte"], ["live", "📺 In diretta (" + (T.live || []).length + ")"], ["utmb", "⭐ UTMB"], ["veneto", "🟢 Veneto"], ["italia", "🇮🇹 Italia"], ["majors", "🏅 Majors"]];
+  let o = card("🏃 Calendario gare", `<p class="small mut">Azzurro = UTMB World Series · <b>grassetto</b> = Veneto · oro = maratone Majors · 🔔 = avviso su Telegram (solo Lessinia e Verona città; le Majors nel buongiorno del giorno della gara). Aggiornato ${T.at ? E(new Date(T.at).toLocaleDateString("it-IT")) : "–"} · fonti: ${E((T.src || []).join(", ") || "UTMB, gotrail.run, siti delle gare")}.</p><div class="tabs">${tabs.map(([k, l]) => `<button data-trf="${k}" class="${trF === k ? "on" : ""}">${E(l)}</button>`).join("")}</div>`, { cls: "full" });
+  if (trF !== "live" && trF !== "majors" && (T.live || []).length) o += card("📺 In diretta adesso", T.live.map(trRow).join(""), { cls: "full" });
+  const byDay = {};
+  for (const r of L.slice(0, 400)) (byDay[r.from] = byDay[r.from] || []).push(r);
+  o += Object.entries(byDay).map(([d, rs]) => card(`${E(new Date(d + "T12:00:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}${rs[0].days === 0 ? " · oggi" : rs[0].days === 1 ? " · domani" : rs[0].days > 1 && rs[0].days < 8 ? " · tra " + rs[0].days + " giorni" : ""}`, rs.map(trRow).join(""), { cls: "wide" })).join("") || card("🏃", empty("Nessuna gara con questo filtro"));
+  o += card("➕ Aggiungi una gara", `<p><input id="trN" placeholder="Nome gara"> <input id="trD" type="date"> <input id="trD2" type="date" title="fino a (facoltativo)"> <input id="trT" placeholder="Paese/città"> <input id="trR" placeholder="Regione (es. Veneto)"> <input id="trK" placeholder="Distanze (es. 21 km, 45 km)"> <input id="trU" placeholder="Sito https://…"> <label><input type="checkbox" id="trUt"> UTMB</label> <button data-tradd="1">Aggiungi</button></p>`, { cls: "full" });
+  return o;
+};
 
 // ---------- 📲 Studio palmare (lavoro): guide spiegate semplici, dal database privato ----------
 let wsTab = "basi", wsQ = {}, wsQi = {};
@@ -1260,9 +1283,31 @@ R.palmare = async () => {
   return o;
 };
 
+// 🖼 a tutto schermo: immagine e nome, avanti da solo ogni 5 secondi, senza voce; clic o Esc per uscire
+function pkFull() {
+  const L = pkData ? pkData.all : []; if (!L.length) return;
+  let i = 0;
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;inset:0;background:#0b0e14;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer";
+  const draw = () => { const p = L[i % L.length]; box.innerHTML = `<img src="${U(pkArt(p.id))}" alt="" style="max-height:72vh;max-width:90vw;object-fit:contain;filter:drop-shadow(0 10px 24px #000a)"><div style="font:800 clamp(48px,9vw,120px) system-ui;color:#fff;text-shadow:0 4px 10px #000">${E(p.name)}</div>`; };
+  draw();
+  const t = setInterval(() => { i++; draw(); }, 5000);
+  const close = () => { clearInterval(t); box.remove(); removeEventListener("keydown", key); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
+  const key = (e) => { if (e.key === "Escape") close(); else if (e.key === "ArrowRight") { i++; draw(); } else if (e.key === "ArrowLeft") { i = (i - 1 + L.length) % L.length; draw(); } };
+  box.onclick = close; addEventListener("keydown", key);
+  document.body.appendChild(box);
+  if (box.requestFullscreen) box.requestFullscreen().catch(() => {});
+}
+
+// 🃏 schede da imparare (montagne, One Piece): griglia grande, clic = la legge ad alta voce
+function cardsCard(D) {
+  if (!D || !D.items) return "";
+  return card(E(D.title), `<p class="small mut">Clicca una scheda per sentirla. ${E(D.credit || "")}</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px">${D.items.map((x, i) => `<div data-cdsay="${i}" data-cdset="${E(D.title)}" style="cursor:pointer;background:#181d27;border-radius:14px;overflow:hidden;border-top:4px solid ${E(x.color || D.color || "#4fc3f7")}">${x.img ? `<img src="${U(x.img)}" alt="" loading="lazy" style="width:100%;height:150px;object-fit:cover">` : `<div style="height:110px;display:flex;align-items:center;justify-content:center;font-size:64px">${E(x.big)}</div>`}<div style="padding:10px"><b style="font-size:18px">${E(x.name)}</b>${x.img ? `<div style="font-size:22px;font-weight:800;color:${E(D.color)}">${E(x.big)}</div>` : ""}<div class="small mut">${(x.lines || []).map(E).join("<br>")}</div><div class="small" style="margin-top:6px">${E(x.text)}</div></div></div>`).join("")}</div>`, { cls: "full" });
+}
+
 // ---------- 🕹 Giochi nel browser ----------
 let game = "snake";
-R.giochi = async () => pokeCard(await get("pokemon", 3600).catch(() => null)) + card("🕹 Giochi", `<div class="tabs" style="margin-bottom:10px"><button data-gm="snake" class="${game === "snake" ? "on" : ""}">🐍 Serpente</button><button data-gm="astro" class="${game === "astro" ? "on" : ""}">🚀 Astro</button><button data-gm="breakout" class="${game === "breakout" ? "on" : ""}">🧱 Mattoncini</button><span class="sp"></span><b id="gscore">0</b>&nbsp;<span class="small mut">record <span id="gbest">0</span></span></div><canvas id="gc" class="game" width="800" height="500"></canvas><div class="pad"><button data-k="ArrowLeft">◀</button><button data-k="ArrowUp">▲</button><button data-k="ArrowDown">▼</button><button data-k="ArrowRight">▶</button><button data-k=" ">⏺</button></div><p class="small mut">Frecce per muoverti, spazio per sparare o ripartire. Su iPhone usa i tasti qui sotto.</p>`, { cls: "full" });
+R.giochi = async () => pokeCard(await get("pokemon", 3600).catch(() => null)) + cardsCard(await get("cards?set=onepiece", 86400).catch(() => null)) + card("🕹 Giochi", `<div class="tabs" style="margin-bottom:10px"><button data-gm="snake" class="${game === "snake" ? "on" : ""}">🐍 Serpente</button><button data-gm="astro" class="${game === "astro" ? "on" : ""}">🚀 Astro</button><button data-gm="breakout" class="${game === "breakout" ? "on" : ""}">🧱 Mattoncini</button><span class="sp"></span><b id="gscore">0</b>&nbsp;<span class="small mut">record <span id="gbest">0</span></span></div><canvas id="gc" class="game" width="800" height="500"></canvas><div class="pad"><button data-k="ArrowLeft">◀</button><button data-k="ArrowUp">▲</button><button data-k="ArrowDown">▼</button><button data-k="ArrowRight">▶</button><button data-k=" ">⏺</button></div><p class="small mut">Frecce per muoverti, spazio per sparare o ripartire. Su iPhone usa i tasti qui sotto.</p>`, { cls: "full" });
 const G = { raf: 0, keys: {}, k: null };
 function startGame() {
   const cv = $("gc"); if (!cv) return;
@@ -1501,12 +1546,17 @@ document.addEventListener("click", async (e) => {
     if (d.atsave) { const b = {}; document.querySelectorAll('[id^="at_"]').forEach((el) => (b[el.id.slice(3)] = el.value)); const r = await api("/pc/api/atleta", b); toast((r.ok ? "✅ " : "⚠️ ") + r.msg); bust("atleta"); render(true); return; }
     if (d.copy) { const el = $(d.copy); if (el) { await navigator.clipboard.writeText(el.value).catch(() => {}); toast("📋 Copiato: " + el.value); } return; }
     if (d.atcopyall) { const txt = [...document.querySelectorAll('[id^="at_"]')].filter((el) => el.value).map((el) => el.closest("tr").firstElementChild.textContent + ": " + el.value).join("\n"); await navigator.clipboard.writeText(txt).catch(() => {}); toast("📋 Copiati tutti i dati"); return; }
+    if (d.trf) { trF = d.trf; render(true); return; }
+    if (d.tradd) { const v = (k) => ($(k) || {}).value || ""; const r = await api("/pc/api/trails", { op: "add", name: v("trN"), from: v("trD"), to: v("trD2"), town: v("trT"), region: v("trR"), km: v("trK"), url: v("trU"), utmb: ($("trUt") || {}).checked }); toast((r.ok ? "✅ " : "⚠️ ") + r.msg); bust("trails"); render(true); return; }
+    if (d.trdel) { if (!confirm("Togliere la gara?")) return; await api("/pc/api/trails", { op: "del", id: d.trdel }); bust("trails"); render(true); return; }
     if (d.wst) { wsTab = d.wst; render(true); scrollTo(0, 0); return; }
     if (d.wsprint) { print(); return; }
     if (d.wsseen) { await api("/pc/api/workstudy", { op: "seen", id: d.wsseen }); bust("workstudy"); toast("✅ Segnato come studiato"); render(true); return; }
     if (d.wqa) { const [id, k] = d.wqa.split(":"); const st = wsQ[id]; if (st && st.ans == null) { st.ans = +k; const W = CACHE["/pc/api/workstudy"] && CACHE["/pc/api/workstudy"].d; const qs = id === "finale" ? W.final : (W.modules.find((m) => m.id === id) || {}).quiz; if (qs && qs[st.i][2] === st.ans) st.ok++; } render(true); return; }
     if (d.wqn) { const id = d.wqn, st = wsQ[id], W = CACHE["/pc/api/workstudy"] && CACHE["/pc/api/workstudy"].d; const qs = id === "finale" ? W.final : (W.modules.find((m) => m.id === id) || {}).quiz; st.i++; st.ans = null; if (st.i >= qs.length) { st.done = true; await api("/pc/api/workstudy", { op: "quiz", id, ok: st.ok, tot: qs.length }); bust("workstudy"); } render(true); return; }
     if (d.wqr) { delete wsQ[d.wqr]; render(true); return; }
+    { const cs = t.closest && t.closest("[data-cdsay]"); if (cs) { const D = Object.values(CACHE).map((c) => c.d).find((x) => x && x.title === cs.dataset.cdset); const x = D && D.items[+cs.dataset.cdsay]; if (x) pkSay(x.name + (x.m ? ", alta " + x.m + " metri. " : ". ") + x.text); return; } }
+    if (d.pkfs) { pkFull(); return; }
     if (d.pkm) { pkMode = d.pkm; pkI = 0; render(true); return; }
     if (d.pki) { pkI += +d.pki; $("pkstage").innerHTML = pkStage(); const L = pkList(); if (L[pkI]) pkSay(L[pkI].name); return; }
     if (d.pksay) { const L = pkList(); if (L[pkI]) pkSay(L[pkI].name); return; }
@@ -1797,7 +1847,8 @@ function stQuiz() {
 
 // ---------- 📚 Studio di Edo ----------
 let stTab = "bandiere", stI = 0, stShow = false;
-R.studio = async () => {
+R.studio = async () => (await studio0()) + cardsCard(await get("cards?set=montagne", 3600).catch(() => null));
+const studio0 = async () => {
   const d = await get("studio", 86400);
   if (!d || !d.flags) return card("📚 Studio", empty("Non riesco a leggere le schede"), { cls: "full" });
   const tabs = `<div class="tabs">${[["bandiere", "🏳️ Bandiere"], ["mondo", "🗺 Capitali"], ["pianeti", "🪐 Pianeti"], ["lettere", "🔤 Lettere"], ["numeri", "🔢 Numeri"], ["tabelline", "✖️ Tabelline"], ["regioni", "🇮🇹 Regioni"], ["conta", "🧮 Conta"], ["somme", "➕ Somme"], ["iniziale", "🔠 Con che lettera?"], ["maggiore", "⚖️ Chi è più grande?"]].map(([k, n]) => `<button data-stt="${k}" class="${stTab === k ? "on" : ""}">${n}</button>`).join("")}</div>`;

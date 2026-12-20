@@ -132,6 +132,16 @@ public class GamesScreen extends Screen {
         pkp.setMargins(0, 0, 0, dp(10));
         games.addView(pk, 0, pkp); // in cima: lo apre anche un bimbo
         first = pk;
+        // 🏴‍☠️ One Piece: schede dei pirati e "Chi è?"
+        LinearLayout op = Ui.col(a);
+        op.setPadding(dp(16), dp(12), dp(16), dp(12));
+        Ui.focusable(op, 14, Ui.SURFACE);
+        op.addView(Ui.bold(a, "🏴‍☠️ One Piece", 20, 0xFFE53935));
+        op.addView(Ui.text(a, "i pirati di Cappello di Paglia e gli altri: ruolo, frutto del diavolo, taglia · gioco \"Chi è?\"", 11, Ui.MUTED));
+        op.setOnClickListener(v -> a.open(new CardsScreen(a, "onepiece")));
+        LinearLayout.LayoutParams opp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        opp.setMargins(0, 0, 0, dp(10));
+        games.addView(op, 1, opp);
         // gioco per il gatto: a tutto schermo, senza punteggio
         LinearLayout cat = Ui.col(a);
         cat.setPadding(dp(16), dp(12), dp(16), dp(12));

@@ -53,7 +53,9 @@ public class PokemonScreen extends Screen implements TextToSpeech.OnInitListener
     private boolean ttsOk = false;
     private final Random rnd = new Random();
 
-    private LinearLayout chips, answers;
+    private LinearLayout chips, answers, top, inner, evoRow;
+    private final List<JSONArray> chains = new ArrayList<>();
+    private int chainIdx = 0;
     private FrameLayout stage;
     private ImageView img;
     private TextView name, num, types, hint, title;
@@ -69,7 +71,7 @@ public class PokemonScreen extends Screen implements TextToSpeech.OnInitListener
         LinearLayout main = Ui.col(a);
         root.addView(main);
         title = Ui.bold(a, "⚡ Pokémon", 22, ACC);
-        LinearLayout top = Ui.row(a);
+        top = Ui.row(a);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.addView(title);
         top.addView(Ui.space(a, 16, 1));
@@ -81,16 +83,23 @@ public class PokemonScreen extends Screen implements TextToSpeech.OnInitListener
         stage.setFocusable(true);
         stage.setFocusableInTouchMode(true);
         stage.setBackground(Ui.round(0xFF181D27, dp(20)));
-        stage.setOnFocusChangeListener((v, has) -> stage.setBackground(Ui.round(has ? 0xFF1F2636 : 0xFF181D27, dp(20))));
+        stage.setOnFocusChangeListener((v, has) -> { if (!mode.equals("show")) stage.setBackground(Ui.round(has ? 0xFF1F2636 : 0xFF181D27, dp(20))); });
         stage.setOnKeyListener((v, code, e) -> {
             if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
             if (mode.equals("quiz")) return false;
+            if (mode.equals("show") && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) { mode = fav.isEmpty() ? "all" : "fav"; auto = false; renderChips(); show(); return true; }
+            if (mode.equals("evo")) {
+                if (code == KeyEvent.KEYCODE_DPAD_RIGHT) { chainIdx++; show(); sayChain(); return true; }
+                if (code == KeyEvent.KEYCODE_DPAD_LEFT) { chainIdx--; show(); sayChain(); return true; }
+                if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) { sayChain(); return true; }
+                return false;
+            }
             if (code == KeyEvent.KEYCODE_DPAD_RIGHT) { step(1); return true; }
             if (code == KeyEvent.KEYCODE_DPAD_LEFT) { step(-1); return true; }
             if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) { sayCurrent(); return true; }
             return false;
         });
-        LinearLayout inner = Ui.row(a);
+        inner = Ui.row(a);
         inner.setGravity(Gravity.CENTER_VERTICAL);
         inner.setPadding(dp(24), dp(12), dp(24), dp(12));
         img = new ImageView(a);
@@ -113,6 +122,11 @@ public class PokemonScreen extends Screen implements TextToSpeech.OnInitListener
         side.addView(hint);
         inner.addView(side, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         stage.addView(inner, new FrameLayout.LayoutParams(-1, -1));
+        evoRow = Ui.row(a);
+        evoRow.setGravity(Gravity.CENTER);
+        evoRow.setPadding(dp(16), dp(12), dp(16), dp(12));
+        evoRow.setVisibility(View.GONE);
+        stage.addView(evoRow, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, 0, 1f);
         sp.setMargins(0, dp(10), 0, 0);
         main.addView(stage, sp);
@@ -135,6 +149,7 @@ public class PokemonScreen extends Screen implements TextToSpeech.OnInitListener
             for (int i = 0; f != null && i < f.length(); i++) fav.add(f.optJSONObject(i));
             for (int i = 0; l != null && i < l.length(); i++) all.add(l.optJSONObject(i));
             title.setText("⚡ Pokémon" + (who.isEmpty() ? "" : " di " + who));
+            buildChains();
             if (fav.isEmpty()) mode = "all";
             renderChips();
             show();
@@ -145,7 +160,8 @@ public class PokemonScreen extends Screen implements TextToSpeech.OnInitListener
     private final Runnable autoLoop = new Runnable() {
         @Override public void run() {
             if (stage == null || !stage.isAttachedToWindow()) return;
-            if (auto && !mode.equals("quiz") && System.currentTimeMillis() - autoAt > 8000) step(1);
+            if (mode.equals("show") && System.currentTimeMillis() - autoAt > 5000) { idx++; show(); }
+            else if (auto && !mode.equals("quiz") && !mode.equals("evo") && !mode.equals("show") && System.currentTimeMillis() - autoAt > 8000) step(1);
             stage.postDelayed(this, 1000);
         }
     };
@@ -180,17 +196,79 @@ public class PokemonScreen extends Screen implements TextToSpeech.OnInitListener
 
     private List<JSONObject> list() { return mode.equals("fav") && !fav.isEmpty() ? fav : all; }
 
+    private JSONObject byId(int id) { for (JSONObject p : all) if (p.optInt("id") == id) return p; for (JSONObject p : fav) if (p.optInt("id") == id) return p; return null; }
+
+    private void buildChains() {
+        chains.clear();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        List<JSONObject> order = new ArrayList<>(fav);
+        order.addAll(all);
+        for (JSONObject p : order) {
+            JSONArray ev = p.optJSONArray("evo");
+            if (ev == null || ev.length() < 2) continue;
+            String k = ev.toString();
+            if (seen.add(k)) chains.add(ev);
+        }
+    }
+
+    private void sayChain() {
+        if (chains.isEmpty()) return;
+        JSONArray ch = chains.get(((chainIdx % chains.size()) + chains.size()) % chains.size());
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < ch.length(); i++) {
+            JSONArray st = ch.optJSONArray(i);
+            for (int k = 0; st != null && k < st.length(); k++) {
+                JSONObject p = byId(st.optInt(k));
+                if (p == null) continue;
+                if (sb.length() > 0) sb.append(i > 0 && k == 0 ? ", si evolve in " : ", oppure ");
+                sb.append(spoken(p.optString("name")));
+            }
+        }
+        say(sb.toString());
+    }
+
+    private void showEvo() {
+        evoRow.removeAllViews();
+        if (chains.isEmpty()) return;
+        chainIdx = ((chainIdx % chains.size()) + chains.size()) % chains.size();
+        JSONArray ch = chains.get(chainIdx);
+        int big = ch.length() <= 2 ? 300 : 230;
+        for (int i = 0; i < ch.length(); i++) {
+            if (i > 0) evoRow.addView(Ui.bold(a, "➜", 54, ACC));
+            JSONArray st = ch.optJSONArray(i);
+            LinearLayout stage2 = Ui.col(a);
+            stage2.setGravity(Gravity.CENTER);
+            int n = st != null ? st.length() : 0;
+            for (int k = 0; k < n; k++) {
+                JSONObject p = byId(st.optInt(k));
+                if (p == null) continue;
+                LinearLayout cell = Ui.col(a);
+                cell.setGravity(Gravity.CENTER_HORIZONTAL);
+                ImageView iv = new ImageView(a);
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                Img.load(iv, art(p.optInt("id")), 420);
+                int sz = n > 1 ? 120 : big;
+                cell.addView(iv, new LinearLayout.LayoutParams(dp(sz), dp(sz)));
+                TextView t = Ui.bold(a, p.optString("name"), n > 1 ? 20 : 30, Color.WHITE);
+                t.setGravity(Gravity.CENTER);
+                cell.addView(t);
+                stage2.addView(cell);
+            }
+            evoRow.addView(stage2, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+    }
+
     private void renderChips() {
         chips.removeAllViews();
-        String[][] M = {{"fav", "⭐ Preferiti" + (fav.isEmpty() ? "" : " (" + fav.size() + ")")}, {"all", "📚 Tutti (" + (all.isEmpty() ? 151 : all.size()) + ")"}, {"quiz", "❓ Chi è?" + (stars > 0 ? "  ⭐" + stars : "")}};
+        String[][] M = {{"fav", "⭐ Preferiti" + (fav.isEmpty() ? "" : " (" + fav.size() + ")")}, {"all", "📚 Tutti (" + (all.isEmpty() ? 151 : all.size()) + ")"}, {"evo", "🔁 Evoluzioni"}, {"quiz", "❓ Chi è?" + (stars > 0 ? "  ⭐" + stars : "")}, {"show", "🖼 A tutto schermo"}};
         for (String[] m : M) {
-            TextView c = Ui.chip(a, (m[0].equals(mode) ? "✓ " : "") + m[1], v -> { mode = m[0]; idx = 0; auto = false; renderChips(); show(); stage.requestFocus(); });
+            TextView c = Ui.chip(a, (m[0].equals(mode) ? "✓ " : "") + m[1], v -> { mode = m[0]; if (!m[0].equals("show")) idx = 0; auto = false; renderChips(); show(); stage.requestFocus(); if (m[0].equals("evo")) sayChain(); });
             if (m[0].equals(mode)) { c.setTextColor(0xFF000000); Ui.focusable(c, 18, ACC); }
             chips.addView(c);
             chips.addView(Ui.space(a, 8, 1));
             if (first == null) first = c;
         }
-        if (!mode.equals("quiz")) {
+        if (!mode.equals("quiz") && !mode.equals("evo") && !mode.equals("show")) {
             TextView ap = Ui.chip(a, auto ? "⏸ Ferma" : "▶ Avanti da solo", v -> { auto = !auto; autoAt = System.currentTimeMillis(); renderChips(); if (auto) stage.requestFocus(); });
             chips.addView(ap);
         }
@@ -201,7 +279,7 @@ public class PokemonScreen extends Screen implements TextToSpeech.OnInitListener
         if (L.isEmpty()) return;
         idx = (idx + d + L.size()) % L.size();
         show();
-        sayCurrent();
+        if (!mode.equals("show")) sayCurrent();
     }
 
     private void sayCurrent() {
@@ -241,7 +319,29 @@ public class PokemonScreen extends Screen implements TextToSpeech.OnInitListener
 
     private void show() {
         answers.removeAllViews();
+        boolean sh = mode.equals("show"), ev = mode.equals("evo");
+        // 🖼 a tutto schermo: niente pulsanti, niente scritte piccole, solo immagine e nome; avanti da solo ogni 5 secondi, senza voce
+        top.setVisibility(sh ? View.GONE : View.VISIBLE);
+        num.setVisibility(sh ? View.GONE : View.VISIBLE);
+        types.setVisibility(sh ? View.GONE : View.VISIBLE);
+        hint.setVisibility(sh ? View.GONE : View.VISIBLE);
+        stage.setBackground(sh ? null : Ui.round(stage.hasFocus() ? 0xFF1F2636 : 0xFF181D27, dp(20)));
+        inner.setVisibility(ev ? View.GONE : View.VISIBLE);
+        evoRow.setVisibility(ev ? View.VISIBLE : View.GONE);
+        if (ev) { showEvo(); autoAt = System.currentTimeMillis(); return; }
         if (mode.equals("quiz")) { quiz(); return; }
+        if (sh) {
+            List<JSONObject> L = all.isEmpty() ? fav : all;
+            if (L.isEmpty()) return;
+            idx = ((idx % L.size()) + L.size()) % L.size();
+            JSONObject p = L.get(idx);
+            img.clearColorFilter();
+            Img.load(img, art(p.optInt("id")), 720);
+            name.setText(p.optString("name"));
+            name.setTextSize(p.optString("name").length() > 10 ? 70 : 96);
+            autoAt = System.currentTimeMillis();
+            return;
+        }
         List<JSONObject> L = list();
         if (L.isEmpty()) return;
         idx = Math.max(0, Math.min(idx, L.size() - 1));
