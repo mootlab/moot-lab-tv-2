@@ -1011,7 +1011,7 @@ async function run(env, all) {
   await tgKeyboardRefresh(env).catch((e) => console.log("tastiera bot", e));
   await siteWeekly(env, tgSend).catch((e) => console.log("settimana sito", e));
   await pcWarm(env).catch((e) => console.log("pc", e));
-  await wasteReminder(env, tgSend).catch((e) => console.log("rifiuti", e));
+  await wasteReminder(env, tgSend, env.FAMILY ? null : tgGiulia).catch((e) => console.log("rifiuti", e));
   await careerEvening(env, tgSend).catch((e) => console.log("carriera", e));
   await eveningEvents(env, tgSend).catch((e) => console.log("sera", e));
   await morningBriefing(env, tgSend).catch((e) => console.log("buongiorno", e));

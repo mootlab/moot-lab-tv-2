@@ -364,7 +364,7 @@ export async function giuliaBriefing(env, deps = {}) {
   if (sgn.length) sec(`🏥 <b>Santa Giuliana</b>: <a href="${h(sgn[0].link)}">${h(sgn[0].title)}</a>`);
   // rifiuti stasera
   const casa = ((city.waste || {}).places || []).find((x) => x.who === "casa");
-  if (casa && casa.tomorrow) sec(`♻️ <b>Stasera fuori il bidone</b>: domani passa la <b>${h(casa.tomorrow.toLowerCase())}</b>`);
+  if (casa && casa.tomorrow) sec(casa.sameDay ? `♻️ <b>Oggi pomeriggio fuori la ${h(casa.tomorrow.toLowerCase())}</b>: passano stasera tardi (alle 18 ti arriva il promemoria)` : `♻️ <b>Stasera fuori il bidone</b>: domani passa la <b>${h(casa.tomorrow.toLowerCase())}</b>`);
   // Hellas in casa
   const nx = hel && (hel.next || [])[0];
   if (nx && /verona/i.test(nx.home.name) && new Date(nx.date).toLocaleDateString("sv", { timeZone: "Europe/Rome" }) === today) {
@@ -569,7 +569,7 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
   }
   if (cmd === "rifiuti") {
     const w = (await cityApi(env, false)).waste || {};
-    const lines = (w.places || []).map((x) => x.set ? `<b>${h(x.label)}</b>: ${x.week.map((d) => d.day + " " + h(d.what)).join(" · ")}${x.tomorrow ? `\n👉 Stasera fuori: <b>${h(x.tomorrow)}</b>` : ""}` : `<b>${h(x.label)}</b>: giorni non impostati`);
+    const lines = (w.places || []).map((x) => x.set ? `<b>${h(x.label)}</b>: ${x.week.map((d) => d.day + " " + h(d.what)).join(" · ")}${x.tomorrow ? `\n👉 Stasera fuori: <b>${h(x.tomorrow)}</b> (${h(x.when || "")})` : ""}` : `<b>${h(x.label)}</b>: giorni non impostati`);
     await send(env, "♻️ <b>Rifiuti</b>\n" + lines.join("\n\n") + "\n\n<i>Ti ricordo il bidone alle 19 della sera prima.</i>");
     return true;
   }

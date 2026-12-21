@@ -156,15 +156,22 @@ async function waste(env, family) {
   const all = (await env.KV.get("rifiuti", "json")) || {};
   const p = romeParts();
   const tomorrow = (p.wd % 7) + 1;
+  // all.sera[who] = true: il camion passa la SERA TARDI del giorno indicato (bidone fuori dal pomeriggio di quel giorno).
+  // Altrimenti il giorno indicato è quello del ritiro al mattino e il bidone va fuori la sera prima.
+  // "tomorrow" resta il nome del campo per "cosa va fuori stasera" (lo usano TV, PC e bot).
+  const sera = all.sera || {};
   const mk = (who, label) => {
-    const m = all[who] || {};
+    const m = {};
+    for (const k of Object.keys(all[who] || {})) if (/^[1-7]$/.test(k)) m[k] = all[who][k];
     const week = Object.keys(m).sort((a, b) => ((+a + 6) % 7) - ((+b + 6) % 7)).map((d) => ({ wd: +d, day: WD[+d], what: m[d] }));
-    return { who, label, week, today: m[p.wd] || "", tomorrow: m[tomorrow] || "", set: week.length > 0 };
+    const same = !!sera[who];
+    return { who, label, week, sameDay: same, today: same ? "" : m[p.wd] || "", tomorrow: (same ? m[p.wd] : m[tomorrow]) || "", when: same ? "passano stasera tardi" : "domani passa il ritiro", set: week.length > 0 };
   };
   const out = family ? [mk("genitori", "A casa vostra")] : [mk("casa", "A casa nostra"), mk("genitori", "Dai miei")];
   // AMIA: i bidoni si espongono la sera prima
   const evening = p.hh >= 17;
-  return { places: out, evening, hint: "Bidoni fuori la sera prima del ritiro." };
+  const casaSame = !family && sera.casa;
+  return { places: out, evening, hint: casaSame ? "A casa nostra il camion passa la sera tardi del giorno di ritiro: il bidone si mette fuori dal pomeriggio di quel giorno." : "Bidoni fuori la sera prima del ritiro." };
 }
 
 // Photored (passaggio col rosso) attivi a Verona: 4 da luglio 2025, il 5° da maggio 2026
@@ -283,18 +290,21 @@ export async function cityApi(env, family) {
   return out;
 }
 
-/** Promemoria Telegram la sera prima del ritiro (19:00-19:59, una volta). */
-export async function wasteReminder(env, tgSend) {
+/** Promemoria Telegram alle 18 (una volta) a Cri e Giulia: cosa mettere fuori stasera. */
+export async function wasteReminder(env, tgSend, tgGiulia) {
   const p = romeParts();
-  if (p.hh !== 19) return;
+  if (p.hh !== 18) return;
   const flag = "waste_sent_" + p.iso;
   if (await env.KV.get(flag)) return;
   const all = (await env.KV.get("rifiuti", "json")) || {};
+  const same = !!(all.sera || {}).casa;
   const tomorrow = (p.wd % 7) + 1;
-  const what = (all.casa || {})[tomorrow];
+  const what = (all.casa || {})[same ? p.wd : tomorrow];
   if (!what) return;
   await env.KV.put(flag, "1", { expirationTtl: 86400 });
-  await tgSend(env, "♻️ Stasera fuori il bidone: domani " + WD[tomorrow] + " passa " + what);
+  const msg = same ? `♻️ <b>Stasera fuori la ${String(what).toLowerCase()}</b>: passano stasera tardi a ritirarla.` : `♻️ <b>Stasera fuori la ${String(what).toLowerCase()}</b>: domani ${WD[tomorrow]} passa il ritiro.`;
+  await tgSend(env, msg);
+  if (tgGiulia) await tgGiulia(env, msg).catch(() => {});
 }
 
 // ---------- treni: tabellone ufficiale RFI (tutti i treni, Italo compreso) ----------

@@ -636,7 +636,7 @@ public class CityScreen extends Screen {
                 k.addView(Ui.text(a, "Giorni non ancora inseriti: dimmeli e li aggiungo.", 13, Ui.MUTED));
             } else {
                 String tm = p.optString("tomorrow"), td = p.optString("today");
-                if (!tm.isEmpty()) k.addView(Ui.bold(a, (evening ? "🌙 Stasera fuori il bidone: domani " : "Domani passa: ") + tm, 17, Ui.ACCENT));
+                if (!tm.isEmpty()) k.addView(Ui.bold(a, p.optBoolean("sameDay") ? "🌙 Oggi dal pomeriggio fuori: " + tm + " (passano stasera tardi)" : (evening ? "🌙 Stasera fuori il bidone: domani " : "Domani passa: ") + tm, 17, Ui.ACCENT));
                 if (!td.isEmpty()) k.addView(Ui.bold(a, "Oggi è passato/passa: " + td, 13, Ui.GREEN));
                 if (tm.isEmpty() && td.isEmpty()) k.addView(Ui.text(a, "Né oggi né domani ci sono ritiri.", 13, Ui.MUTED));
                 JSONArray wk = p.optJSONArray("week");
@@ -646,7 +646,7 @@ public class CityScreen extends Screen {
             }
             add(k);
         }
-        if (w != null) content.addView(Ui.text(a, w.optString("hint") + (Config.GENITORI ? "" : " La sera prima, verso le 19, ti arriva anche un promemoria su Telegram."), 11, Ui.FAINT));
+        if (w != null) content.addView(Ui.text(a, w.optString("hint") + (Config.GENITORI ? "" : " Alle 18 arriva anche il promemoria su Telegram a Cri e Giulia."), 11, Ui.FAINT));
     }
 
     // ---------- autovelox ----------
