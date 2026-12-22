@@ -84,6 +84,80 @@ public class CareerScreen extends Screen {
         body.addView(Ui.space(a, 1, 10));
     }
 
+    private static long dayNo(String iso) {
+        try { java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US); f.setTimeZone(java.util.TimeZone.getTimeZone("UTC")); return f.parse(iso).getTime() / 86400000L; } catch (Exception e) { return 0; }
+    }
+
+    private static String eur(double v) { return "€ " + String.format(java.util.Locale.ITALY, "%,d", Math.round(v)); }
+
+    /** 👫 Cri e Giulia vicini: tra quanto va in pensione ciascuno (anticipata e vecchiaia) e chi va prima. */
+    private void bothBlock(LinearLayout holder, JSONObject c, JSONObject g) {
+        holder.removeAllViews();
+        JSONArray cc = c.optJSONArray("countdown"), gc = g.optJSONArray("countdown");
+        if (cc == null || gc == null || cc.length() == 0 || gc.length() == 0) return;
+        LinearLayout box = Ui.panel(a);
+        Ui.focusable(box, 14, 0xFF1A2230);
+        JSONObject ca = cc.optJSONObject(0), ga = gc.optJSONObject(0);
+        boolean criFirst = ca.optString("date").compareTo(ga.optString("date")) <= 0;
+        double gap = Math.abs(dayNo(ca.optString("date")) - dayNo(ga.optString("date"))) / 365.25;
+        box.addView(Ui.bold(a, "👫 Chi va prima in pensione: " + (criFirst ? c.optString("name") : g.optString("name")) + (gap >= 0.1 ? String.format(java.util.Locale.ITALY, ", circa %.1f anni prima", gap) : ""), 18, 0xFFF5C542));
+        LinearLayout row = Ui.row(a);
+        StringBuilder big = new StringBuilder();
+        for (JSONObject P : new JSONObject[]{c, g}) {
+            LinearLayout col = Ui.col(a);
+            col.setPadding(0, dp(6), dp(16), 0);
+            String nm = ("giulia".equals(P.optString("who")) ? "👩 " : "👨 ") + P.optString("name");
+            col.addView(Ui.bold(a, nm, 17, Ui.TEXT));
+            JSONArray L = P.optJSONArray("countdown");
+            big.append(nm).append("\n");
+            for (int i = 0; L != null && i < L.length(); i++) {
+                JSONObject x = L.optJSONObject(i);
+                col.addView(Ui.text(a, x.optString("label"), 13, Ui.MUTED));
+                col.addView(Ui.bold(a, "tra " + x.optString("leftTxt"), 19, i == 0 ? Ui.GREEN : 0xFFF5C542));
+                col.addView(Ui.text(a, "il " + it(x.optString("date")) + " a " + x.optInt("age") + " anni · " + x.optInt("pct") + "% fatto", 12, Ui.FAINT));
+                big.append(x.optString("label")).append(": tra ").append(x.optString("leftTxt")).append(", il ").append(it(x.optString("date"))).append(" a ").append(x.optInt("age")).append(" anni\n");
+            }
+            big.append("\n");
+            row.addView(col, Ui.weightW(1));
+        }
+        box.addView(row);
+        final String txt = big.toString().trim();
+        box.setOnClickListener(v -> a.open(new BigTextScreen(a, "👫 Cri e Giulia: la pensione", "Stime con le regole di oggi e gli aumenti previsti", new String[][]{{"Conti alla rovescia", txt}, {"Attenzione", "Supponiamo di lavorare senza pause da oggi in poi. Le date vere le dà il simulatore INPS \"La mia pensione futura\"."}}, null)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, 0, 0, dp(10));
+        holder.addView(box, lp);
+    }
+
+    /** 💰 Montante INPS (il salvadanaio della pensione) e importo indicativo. OK per leggere in grande. */
+    private void montBlock(JSONObject I, String name) {
+        if (I == null) return;
+        LinearLayout b = Ui.panel(a);
+        Ui.focusable(b, 14, Ui.SURFACE);
+        b.addView(Ui.bold(a, "💰 Il salvadanaio della pensione · " + name, 17, COL));
+        b.addView(Ui.bold(a, eur(I.optDouble("montante")), 30, Ui.GREEN));
+        b.addView(Ui.text(a, "montante INPS al " + it(I.optString("to")) + " · " + I.optInt("weeksRight") + " settimane per il diritto, " + I.optInt("weeksCalc") + " per l'importo", 13, Ui.MUTED));
+        JSONArray est = I.optJSONArray("est");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; est != null && i < est.length(); i++) {
+            JSONObject x = est.optJSONObject(i);
+            String l = x.optString("label") + " (" + x.optInt("age") + " anni): circa " + eur(x.optDouble("monthGross")) + " lordi al mese";
+            b.addView(Ui.text(a, l, 15, Ui.TEXT));
+            sb.append(l).append(" · montante stimato ").append(eur(x.optDouble("montante"))).append(", coefficiente ").append(String.valueOf(x.optDouble("coef")).replace('.', ',')).append("%\n");
+        }
+        b.addView(Ui.text(a, "OK per la spiegazione in grande ›", 12, Ui.ACCENT));
+        JSONArray F = I.optJSONArray("funds");
+        StringBuilder fs = new StringBuilder();
+        for (int i = 0; F != null && i < F.length(); i++) fs.append(F.optJSONObject(i).optString("name")).append(": ").append(F.optJSONObject(i).optInt("weeks")).append(" settimane\n");
+        final String[][] bl = {
+                {"Cos'è il montante", "È il salvadanaio della pensione: tutti i contributi versati, rivalutati ogni anno. Nel sistema contributivo la pensione = montante × un coefficiente che cresce con l'età in cui si va."},
+                {"Oggi", eur(I.optDouble("montante")) + " al " + it(I.optString("to")) + "\n" + fs.toString().trim() + (I.optDouble("yearContrib", 0) > 0 ? "\nOgni anno si aggiungono circa " + eur(I.optDouble("yearContrib")) + " (33% dello stipendio lordo)." : "")},
+                {"Quanto potrebbe prendere", sb.toString().trim()},
+                {"Attenzione", I.optString("note")}};
+        b.setOnClickListener(v -> a.open(new BigTextScreen(a, "💰 Pensione di " + name, "Montante e stima dell'importo", bl, null)));
+        body.addView(b);
+        body.addView(Ui.space(a, 1, 10));
+    }
+
     private void paint(JSONObject o) {
         body.removeAllViews();
         LinearLayout tabs = Ui.row(a);
@@ -96,6 +170,12 @@ public class CareerScreen extends Screen {
         body.addView(Ui.space(a, 1, 10));
         first = "cri".equals(who) ? tc : tg;
         if (o == null) { body.addView(empty("Dati non disponibili")); first.post(first::requestFocus); return; }
+        // 👫 chi va prima: i due conti alla rovescia uno accanto all'altro
+        final LinearLayout both = Ui.row(a);
+        body.addView(both);
+        final JSONObject me = o;
+        final String other = "cri".equals(who) ? "giulia" : "cri";
+        Backend.api("/api/career?who=" + other, 30 * 60_000, (o2, s2) -> { if (o2 != null) bothBlock(both, "cri".equals(who) ? me : o2, "cri".equals(who) ? o2 : me); });
         jobBlock(o.optJSONObject("job"));
         if (o.optBoolean("empty")) {
             body.addView(empty("Per " + o.optString("name") + " serve l'estratto conto contributivo INPS (dal sito INPS con SPID): si carica dal PC, in Lavoro › Storico lavoro e pensione."));
@@ -155,6 +235,7 @@ public class CareerScreen extends Screen {
             body.addView(cr);
             body.addView(Ui.space(a, 1, 10));
         }
+        montBlock(o.optJSONObject("inps"), o.optString("name"));
 
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
@@ -210,7 +291,7 @@ public class CareerScreen extends Screen {
             rr.addView(Ui.oneLine(Ui.text(a, r.optString("who"), 12, Ui.FAINT)));
             yt.addView(rr);
         }
-        yt.addView(Ui.text(a, "* stima, non ancora nell'estratto INPS", 11, Ui.FAINT));
+        yt.addView(Ui.lines(Ui.text(a, "* stima, non ancora nell'estratto INPS. " + o.optString("weeksNote"), 11, Ui.FAINT), 4));
         R.addView(yt);
         LinearLayout.LayoutParams pl = Ui.weightW(3);
         pl.setMargins(0, 0, dp(10), 0);

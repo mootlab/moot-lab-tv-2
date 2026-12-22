@@ -68,6 +68,14 @@ export async function careerApi(env, who = "cri") {
     weeks += reg; estWeeks += est;
     return { ...p, current: started && (!p.to || p.to >= today), started, span: span ? ymdTxt(span) : null, days: started ? days(p.from, end) + 1 : 0, regWeeks: reg, estWeeks: est };
   });
+  // 🏛 dati ufficiali INPS ("La mia pensione futura"): settimane per il diritto e montante. Se ci sono, il totale ufficiale
+  // vale più della somma dei periodi (l'INPS toglie le sovrapposizioni); dopo la data dell'estratto si stima.
+  const I = C.inps || null;
+  if (I && I.weeksRight) {
+    const cur = periods.some((p) => p.current);
+    weeks = I.weeksRight;
+    estWeeks = cur && I.to && I.to < today ? Math.max(0, Math.round(days(I.to, today) / 7)) : 0;
+  }
   const totWeeks = weeks + estWeeks;
   const totYears = totWeeks / 52.18;
   const aoui = periods.find((p) => p.id === "aoui");
@@ -111,8 +119,23 @@ export async function careerApi(env, who = "cri") {
     const monthsLeft = left.y * 12 + left.m;
     countdown.push({ k, label, what, date: x.date, age: x.age, contribY: x.contribY, left, leftTxt: ymdTxt(left), days: dl, pct: Math.round((cm / Math.max(1, cm + monthsLeft)) * 100), todayRules: n ? { date: n.date, age: n.age } : null, withIncreases: !!f });
   }
+  // 💰 montante e stima indicativa dell'importo (sistema contributivo): montante di oggi + contributi di un anno come l'ultimo,
+  // fino alla data della pensione, × coefficiente di trasformazione per l'età (circa quelli 2025-26). Euro di oggi, lordi.
+  let inps = null;
+  if (I && I.montante) {
+    const COEF = { 57: 4.204, 58: 4.304, 59: 4.414, 60: 4.532, 61: 4.657, 62: 4.79, 63: 4.932, 64: 5.084, 65: 5.247, 66: 5.422, 67: 5.608, 68: 5.808, 69: 6.024, 70: 6.257, 71: 6.509 };
+    const est = countdown.map((c) => {
+      const yrs = Math.max(0, days(I.to || today, c.date) / 365.25);
+      const mont = I.montante + (I.yearContrib || 0) * yrs;
+      const coef = COEF[Math.max(57, Math.min(71, c.age))] || 5.6;
+      const year = mont * coef / 100;
+      return { k: c.k, label: c.label, date: c.date, age: c.age, montante: Math.round(mont), coef, yearGross: Math.round(year), monthGross: Math.round(year / 13) };
+    });
+    inps = { at: I.at || null, to: I.to || null, weeksRight: I.weeksRight || null, weeksCalc: I.weeksCalc || null, montante: I.montante, montantePrev: I.montantePrev || null, montanteYear: I.montanteYear || null, funds: I.funds || [], yearContrib: I.yearContrib || null, est,
+      note: "Stima a spanne in euro di oggi: stipendio come adesso, senza aumenti né rivalutazione del montante, coefficienti di trasformazione circa quelli 2025-26. Il calcolo vero lo fa il simulatore INPS \"La mia pensione futura\"." };
+  }
   return {
-    who, name: J.name || (who === "giulia" ? "Giulia" : "Cri"), empty: !periods.length, birth: J.birth || null, table, pension, countdown,
+    who, name: J.name || (who === "giulia" ? "Giulia" : "Cri"), empty: !periods.length, inps, weeksNote: I && I.weeksRight ? "Totale ufficiale INPS: " + I.weeksRight + " settimane per il diritto al " + it(I.to) + " (la tabella anno per anno viene dall'estratto e può contare due volte i periodi sovrapposti)." : "", birth: J.birth || null, table, pension, countdown,
     today, periods, regWeeks: weeks, estWeeks, totWeeks, totYearsTxt: ymdTxt({ y: Math.floor(totYears), m: Math.floor((totYears % 1) * 12), d: 0 }),
     inpsAt: C.inpsAt || null, source: C.source || "", startIn, aouiFrom: aoui ? aoui.from : null, probTo: (J.probation && J.probation.to) || null, job: J.job ? { ...J.job, news: who === "giulia" ? ((await privateContractNews(env).catch(() => null)) || {}).items || [] : [] } : null, aouiSpan: aoui && aoui.started ? ymdTxt(ymd(aoui.from, today)) : null, miles: miles.slice(0, 5),
   };
