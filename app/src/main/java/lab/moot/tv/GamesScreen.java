@@ -24,6 +24,34 @@ public class GamesScreen extends Screen {
     private String focusGame = Arcade.GAMES[0][0];
     private View first;
     private long loadedAt;
+    private android.widget.ImageView bg;
+    private static android.graphics.Bitmap bgPhoto;
+    private static long bgAt = -1;
+
+    /** Foto di sfondo della sezione Giochi: la scarica solo quando cambia (manual.gamesBgAt). */
+    private void loadBg() {
+        Backend.state((o, saved) -> {
+            JSONObject man = o != null ? o.optJSONObject("manual") : null;
+            final long at = man != null ? man.optLong("gamesBgAt", 0) : 0;
+            if (at <= 0) { bgPhoto = null; bgAt = 0; if (bg != null) bg.setImageDrawable(null); return; }
+            if (at == bgAt && bgPhoto != null) { bg.setImageBitmap(bgPhoto); return; }
+            final String url = Config.WORKER_URL.replaceAll("/+$", "") + "/sfondo?k=giochi&key=" + Net.enc(Config.WORKER_KEY) + "&t=" + at;
+            Net.POOL.execute(() -> {
+                try {
+                    java.net.HttpURLConnection con = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                    con.setConnectTimeout(10000);
+                    con.setReadTimeout(20000);
+                    if (con.getResponseCode() != 200) return;
+                    android.graphics.BitmapFactory.Options op = new android.graphics.BitmapFactory.Options();
+                    op.inPreferredConfig = android.graphics.Bitmap.Config.RGB_565;
+                    android.graphics.Bitmap b;
+                    try (java.io.InputStream in = con.getInputStream()) { b = android.graphics.BitmapFactory.decodeStream(in, null, op); }
+                    if (b == null) return;
+                    Net.MAIN.post(() -> { bgPhoto = b; bgAt = at; if (bg != null) bg.setImageBitmap(b); });
+                } catch (Exception ignored) { }
+            });
+        });
+    }
 
     public GamesScreen(MainActivity a) { super(a); }
 
@@ -41,6 +69,11 @@ public class GamesScreen extends Screen {
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
         root.setBackgroundColor(Ui.BG);
+        // 🎮 sfondo con la nostra foto (mandata su Telegram con scritto "sfondo"), velato per leggere bene
+        bg = new android.widget.ImageView(a);
+        bg.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        bg.setAlpha(0.45f);
+        root.addView(bg, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🎮 Giochi", "Scegli chi gioca, poi il gioco · le classifiche restano salvate", GAME));
@@ -73,6 +106,7 @@ public class GamesScreen extends Screen {
 
     @Override
     public void refresh() {
+        loadBg();
         if (System.currentTimeMillis() - loadedAt < 20_000) return;
         loadedAt = System.currentTimeMillis();
         Backend.api("/api/games", 0, (o, s) -> {

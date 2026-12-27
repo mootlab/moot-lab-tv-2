@@ -711,7 +711,7 @@ const worker = {
       if (!env.APP_KEY || key !== env.APP_KEY) return new Response("Non autorizzato", { status: 401 });
       const manual = (await env.KV.get("manual", "json")) || { vo2max: 51, vo2maxDate: "2026-12-06" };
       if (url.pathname === "/sfondo") {
-        const { value, metadata } = await env.KV.getWithMetadata("wallpaper_img", "arrayBuffer");
+        const { value, metadata } = await env.KV.getWithMetadata(url.searchParams.get("k") === "giochi" ? "games_bg_img" : "wallpaper_img", "arrayBuffer");
         if (!value) return new Response("nessuna foto", { status: 404 });
         return new Response(value, { headers: { "content-type": metadata?.type || "image/jpeg", "cache-control": "private, max-age=86400" } });
       }

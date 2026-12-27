@@ -425,6 +425,13 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
   const arg = raw.replace(/^\/?\S+\s*/, "").trim();
 
   if (cmd === "pieno" || cmd === "rifornimento" || cmd === "⛽") return send(env, await fillFromTelegram(env, raw)), true;
+  // 🎮 togliere lo sfondo della sezione Giochi
+  if (cmd === "sfondogiochi_via") {
+    const manual = (await env.KV.get("manual", "json")) || {};
+    manual.gamesBgAt = 0;
+    await env.KV.put("manual", JSON.stringify(manual));
+    return send(env, "🎮 Sfondo dei Giochi tolto: torna quello normale."), true;
+  }
   // 👥 modalità ospiti: dal tasto della tastiera la TV passa subito in modalità ospiti; il bottone sotto la toglie
   if (cmd === "ospiti") {
     const off = /fine|togli|off|stop/i.test(arg);
@@ -715,7 +722,7 @@ export async function botCallback(env, cq, send, deps = {}) {
     }
     if (where === "w") {
       const big = await env.KV.get("tgphb_" + key);
-      await tgApi(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "Metto lo sfondo…" });
+      await tgApi(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "Metto lo sfondo dei Giochi…" });
       if (!big) return edit("Foto scaduta, rimandala");
       return edit(await wallpaperFrom(env, big).catch((e) => "⚠️ Non riesco: " + h(e.message)));
     }
@@ -783,16 +790,16 @@ async function albumAdd(env, pre, fid) {
   return `🖼 Aggiunta al salvaschermo della ${label} (${idx.length} foto)`;
 }
 
-/** 🖼 foto → sfondo della TV nostra (Home). La TV passa da sola allo sfondo "Foto mia". */
+/** 🎮 foto → sfondo della sezione Giochi della TV nostra (la Home non cambia). */
 async function wallpaperFrom(env, fid) {
   const { buf, path } = await tgFile(env, fid);
   if (buf.byteLength < 1000 || buf.byteLength > 8 * 1024 * 1024) return "⚠️ Foto troppo grande (max 8 MB): mandala come foto e non come file";
-  await env.KV.put("wallpaper_img", buf, { metadata: { type: /\.png$/i.test(path || "") ? "image/png" : "image/jpeg" } });
+  await env.KV.put("games_bg_img", buf, { metadata: { type: /\.png$/i.test(path || "") ? "image/png" : "image/jpeg" } });
   const manual = (await env.KV.get("manual", "json")) || {};
-  manual.wallpaperAt = Date.now();
-  manual.wallpaperPhoto = true;
+  manual.gamesBgAt = Date.now();
+  delete manual.wallpaperPhoto;
   await env.KV.put("manual", JSON.stringify(manual));
-  return "🖼 <b>Fatto!</b> È lo sfondo della TV nostra: compare in Home entro qualche minuto (o subito riaprendo la Home).";
+  return "🎮 <b>Fatto!</b> È lo sfondo della sezione Giochi sulla TV (la Home resta com'è). Per toglierlo scrivi /sfondogiochi_via";
 }
 
 export async function botMedia(env, m, send, deps = {}) {
@@ -804,11 +811,11 @@ export async function botMedia(env, m, send, deps = {}) {
     const key = String(m.message_id);
     await env.KV.put("tgph_" + key, fid, { expirationTtl: 86400 });
     await env.KV.put("tgphb_" + key, m._big || fid, { expirationTtl: 86400 });
-    if (/sfondo/i.test(m.caption || "") && !env.FAMILY) return send(env, await wallpaperFrom(env, m._big || fid).catch((e) => "⚠️ Non riesco: " + h(e.message)));
+    if (/sfondo|giochi/i.test(m.caption || "") && !env.FAMILY) return send(env, await wallpaperFrom(env, m._big || fid).catch((e) => "⚠️ Non riesco: " + h(e.message)));
     if (/men[uù]|mensa/i.test(m.caption || "")) return schoolPhoto(env, m._big || fid, "menu", send, null);
     if (/scuol|calendario/i.test(m.caption || "")) return schoolPhoto(env, m._big || fid, "cal", send, null);
     if (/turn/i.test(m.caption || "")) return readShifts(env, m._big || fid, key, String(m.caption || ""), send, null);
-    return send(env, "📷 Cos'è?", { inline_keyboard: [[{ text: "👩‍⚕️ Foglio turni di Giulia", callback_data: "ph:t:" + key }], [{ text: "🍝 Menù scuola", callback_data: "ph:m:" + key }, { text: "🏫 Calendario scuola", callback_data: "ph:s:" + key }], [{ text: "📺 Salvaschermo TV nostra", callback_data: "ph:o:" + key }, { text: "👴 TV dei tuoi", callback_data: "ph:g:" + key }], [{ text: "📺👴 Salvaschermo su tutte e due", callback_data: "ph:e:" + key }]].concat(env.FAMILY ? [] : [[{ text: "🖼 Sfondo della Home (TV nostra)", callback_data: "ph:w:" + key }]]) });
+    return send(env, "📷 Cos'è?", { inline_keyboard: [[{ text: "👩‍⚕️ Foglio turni di Giulia", callback_data: "ph:t:" + key }], [{ text: "🍝 Menù scuola", callback_data: "ph:m:" + key }, { text: "🏫 Calendario scuola", callback_data: "ph:s:" + key }], [{ text: "📺 Salvaschermo TV nostra", callback_data: "ph:o:" + key }, { text: "👴 TV dei tuoi", callback_data: "ph:g:" + key }], [{ text: "📺👴 Salvaschermo su tutte e due", callback_data: "ph:e:" + key }]].concat(env.FAMILY ? [] : [[{ text: "🎮 Sfondo dei Giochi (TV nostra)", callback_data: "ph:w:" + key }]]) });
   }
   if (m.location) {
     if (!deps.pharmacies) return;

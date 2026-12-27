@@ -541,8 +541,6 @@ public class HomeScreen extends Screen {
             JSONObject man = o != null ? o.optJSONObject("manual") : null;
             if (man != null && man.optLong("wallpaperAt") > 0 && !String.valueOf(man.optLong("wallpaperAt")).equals(Prefs.str("wallpaperAt", "0"))) {
                 Prefs.put("wallpaperAt", String.valueOf(man.optLong("wallpaperAt")));
-                // foto nuova mandata come "sfondo" da Telegram: la TV nostra passa da sola allo sfondo "Foto mia"
-                if (man.optBoolean("wallpaperPhoto") && !Config.GENITORI) Prefs.put("wallpaper", String.valueOf(Wallpaper.PHOTO));
                 if (wallpaper != null) wallpaper.reload();
             }
             org.json.JSONArray dl = o != null ? o.optJSONArray("deadlines") : null;
