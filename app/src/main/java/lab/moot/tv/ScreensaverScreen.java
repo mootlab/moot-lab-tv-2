@@ -49,18 +49,62 @@ public class ScreensaverScreen extends Screen {
         String url = Config.WORKER_URL.replaceAll("/+$", "") + "/album/" + id + "?key=" + Net.enc(Config.WORKER_KEY);
         Img.get(url, 1280, (bmp, lm) -> {
             if (bmp != null) {
-                android.widget.ImageView back = slides[1 - front], fr = slides[front];
-                // foto verticali sempre intere (niente teste tagliate); le orizzontali come da impostazione
-                back.setScaleType(bmp.getHeight() > bmp.getWidth() * 0.9f || "fit".equals(Prefs.str("saverFit", "fill")) ? android.widget.ImageView.ScaleType.FIT_CENTER : android.widget.ImageView.ScaleType.CENTER_CROP);
-                back.setImageBitmap(bmp);
-                back.animate().alpha(1f).setDuration(1500).start();
-                fr.animate().alpha(0f).setDuration(1500).withEndAction(() -> fr.setImageDrawable(null)).start();
-                front = 1 - front;
-                if (albumLabel != null) { String lb = labels.get(id); albumLabel.setText(lb == null ? "" : lb); albumLabel.setVisibility(lb == null ? View.GONE : View.VISIBLE); }
+                final int W = root.getWidth() > 0 ? root.getWidth() : 1920, H = root.getHeight() > 0 ? root.getHeight() : 1080;
+                final boolean fitOnly = "fit".equals(Prefs.str("saverFit", "fill"));
+                Net.POOL.execute(() -> {
+                    android.graphics.Bitmap comp = compose(bmp, W, H, fitOnly);
+                    Net.MAIN.post(() -> {
+                        if (root == null) return;
+                        android.widget.ImageView back = slides[1 - front], fr = slides[front];
+                        back.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
+                        back.setImageBitmap(comp != null ? comp : bmp);
+                        back.animate().alpha(1f).setDuration(1500).start();
+                        fr.animate().alpha(0f).setDuration(1500).withEndAction(() -> fr.setImageDrawable(null)).start();
+                        front = 1 - front;
+                        if (albumLabel != null) { String lb = labels.get(id); albumLabel.setText(lb == null ? "" : lb); albumLabel.setVisibility(lb == null ? View.GONE : View.VISIBLE); }
+                    });
+                });
             }
             root.removeCallbacks(slideTimer);
             root.postDelayed(slideTimer, slideSeconds() * 1000L);
         });
+    }
+
+    /**
+     * Prepara la foto per lo schermo: le orizzontali quasi 16:9 a tutto schermo (taglio minimo); tutte le altre intere,
+     * con dietro la stessa foto molto sfocata e scurita al posto delle bande nere. Mai ingrandite più di 2 volte.
+     */
+    static android.graphics.Bitmap compose(android.graphics.Bitmap src, int W, int H, boolean fitOnly) {
+        try {
+            int sw = src.getWidth(), sh = src.getHeight();
+            float rs = sw / (float) sh, rd = W / (float) H;
+            android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(W, H, android.graphics.Bitmap.Config.RGB_565);
+            android.graphics.Canvas c = new android.graphics.Canvas(out);
+            android.graphics.Paint pf = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+            if (!fitOnly && Math.abs(rs - rd) / rd < 0.12f) { // quasi la forma dello schermo: riempio
+                float sc = Math.max(W / (float) sw, H / (float) sh);
+                float dw = sw * sc, dh = sh * sc;
+                c.drawBitmap(src, null, new android.graphics.RectF((W - dw) / 2, (H - dh) / 2, (W + dw) / 2, (H + dh) / 2), pf);
+                return out;
+            }
+            // sfondo: la stessa foto rimpicciolita molto e riallargata (sfocata), poi scurita
+            float sb = Math.max(W / (float) sw, H / (float) sh);
+            android.graphics.Bitmap tiny = android.graphics.Bitmap.createScaledBitmap(src, Math.max(4, sw / 24), Math.max(4, sh / 24), true);
+            android.graphics.Bitmap tiny2 = android.graphics.Bitmap.createScaledBitmap(tiny, Math.max(2, tiny.getWidth() / 2), Math.max(2, tiny.getHeight() / 2), true);
+            float bw = sw * sb * 1.1f, bh = sh * sb * 1.1f;
+            c.drawBitmap(tiny2, null, new android.graphics.RectF((W - bw) / 2, (H - bh) / 2, (W + bw) / 2, (H + bh) / 2), pf);
+            c.drawColor(0x8C000000);
+            if (tiny2 != tiny) tiny2.recycle();
+            tiny.recycle();
+            // la foto intera al centro
+            float sc = Math.min(Math.min(W / (float) sw, H / (float) sh), 2f);
+            float dw = sw * sc, dh = sh * sc;
+            android.graphics.Paint sh0 = new android.graphics.Paint();
+            sh0.setColor(0x66000000);
+            c.drawRect((W - dw) / 2 + 10, (H - dh) / 2 + 10, (W + dw) / 2 + 10, (H + dh) / 2 + 10, sh0);
+            c.drawBitmap(src, null, new android.graphics.RectF((W - dw) / 2, (H - dh) / 2, (W + dw) / 2, (H + dh) / 2), pf);
+            return out;
+        } catch (Throwable e) { return null; }
     }
 
     public ScreensaverScreen(MainActivity a) { super(a); }
@@ -114,7 +158,7 @@ public class ScreensaverScreen extends Screen {
         }
         box = Ui.col(a);
         box.setPadding(dp(28), dp(20), dp(28), dp(20));
-        box.setBackground(Ui.round(0x66000000, dp(22)));
+        box.setBackground(Ui.round(0x38000000, dp(22))); // più trasparente: la foto si vede attraverso
         clock = Ui.light(a, "", 96, 0xFFFFFFFF);
         date = Ui.text(a, "", 22, 0xFFE0E4EA);
         weather = Ui.bold(a, "", 20, 0xFFFFFFFF);
@@ -133,6 +177,9 @@ public class ScreensaverScreen extends Screen {
         box.addView(alert);
         box.addView(agenda);
         root.addView(box, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
+        // ombra morbida sulle scritte (leggibili anche su foto chiare) e, dopo 10 secondi, una leggera sfumata
+        for (TextView tv : new TextView[]{clock, date, weather, air, alert, agenda}) tv.setShadowLayer(dp(5), 0, dp(1), 0xE6000000);
+        box.postDelayed(() -> { if (box != null) box.animate().alpha(0.82f).setDuration(4000).start(); }, 10_000);
         dim = new View(a);
         dim.setBackgroundColor(0xFF000000);
         dim.setAlpha(0f);
