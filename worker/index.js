@@ -35,6 +35,7 @@ import { pokemonApi } from "./kids.js";
 import { workStudyApi, workStudyEdit } from "./workstudy.js";
 import { trailsApi } from "./trails.js";
 import { cardsApi } from "./cards.js";
+import { legoIndex, legoImage } from "./lego.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia, tgUrgent, tgUrgentGiulia, nightDigest, quietNow, tgKeyboardRefresh } from "./mobile.js";
@@ -253,6 +254,14 @@ const worker = {
     if (url.pathname === "/api/trails") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       return json(await trailsApi(env));
+    }
+    // 🧱 Costruzioni LEGO: elenco e foto (solo TV nostra)
+    if (url.pathname === "/api/lego" || url.pathname.startsWith("/lego/")) {
+      const k = req.headers.get("X-App-Key") || url.searchParams.get("key");
+      if (!env.APP_KEY || k !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
+      if (env.FAMILY) return json({ error: "non disponibile" }, 404);
+      if (url.pathname.startsWith("/lego/")) return legoImage(env, url.pathname.slice(6));
+      return json(await legoIndex(env));
     }
     // 🃏 schede per i bimbi: montagne del mondo, One Piece
     if (url.pathname === "/api/cards") {

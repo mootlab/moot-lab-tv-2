@@ -33,6 +33,7 @@ import { pokemonApi, pokemonEdit } from "./kids.js";
 import { workStudyApi, workStudyEdit } from "./workstudy.js";
 import { trailsApi, trailsEdit } from "./trails.js";
 import { cardsApi } from "./cards.js";
+import { legoIndex, legoAdd, legoEdit, legoImage } from "./lego.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { athleteApi, athleteEdit } from "./athlete.js";
 import { salaryApi, salaryEdit } from "./salary.js";
@@ -217,6 +218,8 @@ export async function pcHandle(req, env, ctx, inner, send) {
   const s = await session(req, env);
   if (p === "/pc/me") return json({ ok: !!s, where: s && s.where });
   if (!s) return json({ error: "non autorizzato" }, 401);
+  // 🧱 foto LEGO dentro <img> (il browser non manda l'header x-pc): basta la sessione
+  if (p.startsWith("/pc/api/legoimg/") && req.method === "GET") return legoImage(env, p.slice(16));
   if (req.method === "GET" && req.headers.get("x-pc") !== "1") return json({ error: "richiesta non valida" }, 403);
 
   // ---- lettura: stesse API della TV
@@ -257,6 +260,14 @@ export async function pcHandle(req, env, ctx, inner, send) {
   }
   if (p === "/pc/api/upcoming") return json(await upcomingApi(env));
   if (p === "/pc/api/cards") return json(await cardsApi(env, url.searchParams.get("set") || ""));
+  // 🧱 Costruzioni LEGO
+  if (p.startsWith("/pc/api/legoimg/")) return legoImage(env, p.slice(16));
+  if (p === "/pc/api/lego" && req.method === "POST") {
+    const ct = req.headers.get("content-type") || "";
+    if (ct.startsWith("image/")) return json(await legoAdd(env, await req.arrayBuffer(), ct, url.searchParams.get("cap") || "", url.searchParams.get("cover") === "1"));
+    return json(await legoEdit(env, await req.json().catch(() => ({}))));
+  }
+  if (p === "/pc/api/lego") return json(await legoIndex(env));
   // 🏃 calendario gare
   if (p === "/pc/api/trails" && req.method === "POST") return json(await trailsEdit(env, await req.json().catch(() => ({}))));
   if (p === "/pc/api/trails") return json(await trailsApi(env));

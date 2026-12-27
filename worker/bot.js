@@ -2,6 +2,7 @@ import { fillFromTelegram } from "./fuel.js";
 import { guestGet, guestSet, pinUnlock } from "./privacy.js";
 import { careerLine } from "./career.js";
 import { trailsLines } from "./trails.js";
+import { legoAdd } from "./lego.js";
 // Bot Telegram "di casa": turni di Giulia ed eventi scritti direttamente nel calendario delle TV,
 // e un colpo d'occhio su treni, smog, bus, rifiuti, farmacie. Più il buongiorno delle 6:30.
 // Nessun dato personale qui: tutto sta nel KV (calendar, commute, rifiuti, veicoli).
@@ -720,6 +721,12 @@ export async function botCallback(env, cq, send, deps = {}) {
       await edit("👀 Leggo il foglio turni, ci metto qualche secondo…");
       return readShifts(env, big, key, "", send, edit);
     }
+    if (where === "l") {
+      const big = await env.KV.get("tgphb_" + key);
+      await tgApi(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "La metto nelle Costruzioni LEGO…" });
+      if (!big) return edit("Foto scaduta, rimandala");
+      return edit(await legoFrom(env, big, "").catch((e) => "⚠️ Non riesco: " + h(e.message)));
+    }
     if (where === "w") {
       const big = await env.KV.get("tgphb_" + key);
       await tgApi(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "Metto lo sfondo dei Giochi…" });
@@ -790,6 +797,16 @@ async function albumAdd(env, pre, fid) {
   return `🖼 Aggiunta al salvaschermo della ${label} (${idx.length} foto)`;
 }
 
+/** 🧱 foto → Costruzioni LEGO ("lego copertina" = sfondo a tutto schermo; il resto della didascalia è il testo). */
+async function legoFrom(env, fid, caption) {
+  const { buf, path } = await tgFile(env, fid);
+  const c = String(caption || "").replace(/^\s*lego\s*/i, "");
+  const cover = /copertina|sfondo/i.test(c);
+  const r = await legoAdd(env, buf, /\.png$/i.test(path || "") ? "image/png" : "image/jpeg", c.replace(/copertina|sfondo/ig, "").trim(), cover);
+  if (!r.ok) return "⚠️ " + h(r.msg);
+  return `🧱 <b>Aggiunta alle Costruzioni LEGO</b>${r.cover ? " come <b>sfondo a tutto schermo</b>" : ""} (${r.count} foto). Sulla TV: Giochi → 🧱 Costruzioni LEGO.`;
+}
+
 /** 🎮 foto → sfondo della sezione Giochi della TV nostra (la Home non cambia). */
 async function wallpaperFrom(env, fid) {
   const { buf, path } = await tgFile(env, fid);
@@ -811,11 +828,12 @@ export async function botMedia(env, m, send, deps = {}) {
     const key = String(m.message_id);
     await env.KV.put("tgph_" + key, fid, { expirationTtl: 86400 });
     await env.KV.put("tgphb_" + key, m._big || fid, { expirationTtl: 86400 });
+    if (/^\s*lego/i.test(m.caption || "") && !env.FAMILY) return send(env, await legoFrom(env, m._big || fid, m.caption).catch((e) => "⚠️ Non riesco: " + h(e.message)));
     if (/sfondo|giochi/i.test(m.caption || "") && !env.FAMILY) return send(env, await wallpaperFrom(env, m._big || fid).catch((e) => "⚠️ Non riesco: " + h(e.message)));
     if (/men[uù]|mensa/i.test(m.caption || "")) return schoolPhoto(env, m._big || fid, "menu", send, null);
     if (/scuol|calendario/i.test(m.caption || "")) return schoolPhoto(env, m._big || fid, "cal", send, null);
     if (/turn/i.test(m.caption || "")) return readShifts(env, m._big || fid, key, String(m.caption || ""), send, null);
-    return send(env, "📷 Cos'è?", { inline_keyboard: [[{ text: "👩‍⚕️ Foglio turni di Giulia", callback_data: "ph:t:" + key }], [{ text: "🍝 Menù scuola", callback_data: "ph:m:" + key }, { text: "🏫 Calendario scuola", callback_data: "ph:s:" + key }], [{ text: "📺 Salvaschermo TV nostra", callback_data: "ph:o:" + key }, { text: "👴 TV dei tuoi", callback_data: "ph:g:" + key }], [{ text: "📺👴 Salvaschermo su tutte e due", callback_data: "ph:e:" + key }]].concat(env.FAMILY ? [] : [[{ text: "🎮 Sfondo dei Giochi (TV nostra)", callback_data: "ph:w:" + key }]]) });
+    return send(env, "📷 Cos'è?", { inline_keyboard: [[{ text: "👩‍⚕️ Foglio turni di Giulia", callback_data: "ph:t:" + key }], [{ text: "🍝 Menù scuola", callback_data: "ph:m:" + key }, { text: "🏫 Calendario scuola", callback_data: "ph:s:" + key }], [{ text: "📺 Salvaschermo TV nostra", callback_data: "ph:o:" + key }, { text: "👴 TV dei tuoi", callback_data: "ph:g:" + key }], [{ text: "📺👴 Salvaschermo su tutte e due", callback_data: "ph:e:" + key }]].concat(env.FAMILY ? [] : [[{ text: "🎮 Sfondo dei Giochi", callback_data: "ph:w:" + key }, { text: "🧱 Costruzioni LEGO", callback_data: "ph:l:" + key }]]) });
   }
   if (m.location) {
     if (!deps.pharmacies) return;

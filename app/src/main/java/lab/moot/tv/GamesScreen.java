@@ -166,6 +166,16 @@ public class GamesScreen extends Screen {
         pkp.setMargins(0, 0, 0, dp(10));
         games.addView(pk, 0, pkp); // in cima: lo apre anche un bimbo
         first = pk;
+        // 🧱 Costruzioni LEGO: la nostra sezione scenografica, proprio in cima
+        LinearLayout lg = Ui.col(a);
+        lg.setPadding(dp(16), dp(12), dp(16), dp(12));
+        Ui.focusable(lg, 14, 0xFF2A2410);
+        lg.addView(Ui.bold(a, "🧱 Costruzioni LEGO", 20, 0xFFFFD43B));
+        lg.addView(Ui.text(a, "quello che stiamo costruendo insieme, a tutto schermo con le nostre foto", 11, Ui.MUTED));
+        lg.setOnClickListener(v -> a.open(new LegoScreen(a)));
+        LinearLayout.LayoutParams lgp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lgp.setMargins(0, 0, 0, dp(10));
+        if (!Config.GENITORI) { games.addView(lg, 0, lgp); first = lg; }
         // 🏴‍☠️ One Piece: schede dei pirati e "Chi è?"
         LinearLayout op = Ui.col(a);
         op.setPadding(dp(16), dp(12), dp(16), dp(12));

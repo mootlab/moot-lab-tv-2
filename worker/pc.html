@@ -1323,9 +1323,19 @@ function cardsCard(D) {
   return card(E(D.title), `<p class="small mut">Clicca una scheda per sentirla. ${E(D.credit || "")}</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px">${D.items.map((x, i) => `<div data-cdsay="${i}" data-cdset="${E(D.title)}" style="cursor:pointer;background:#181d27;border-radius:14px;overflow:hidden;border-top:4px solid ${E(x.color || D.color || "#4fc3f7")}">${x.img ? `<img src="${U(x.img)}" alt="" loading="lazy" style="width:100%;height:150px;object-fit:cover">` : `<div style="height:110px;display:flex;align-items:center;justify-content:center;font-size:64px">${E(x.big)}</div>`}<div style="padding:10px"><b style="font-size:18px">${E(x.name)}</b>${x.img ? `<div style="font-size:22px;font-weight:800;color:${E(D.color)}">${E(x.big)}</div>` : ""}<div class="small mut">${(x.lines || []).map(E).join("<br>")}</div><div class="small" style="margin-top:6px">${E(x.text)}</div></div></div>`).join("")}</div>`, { cls: "full" });
 }
 
+// 🧱 Costruzioni LEGO: foto (copertina = sfondo a tutto schermo sulla TV), testi, caricamento dal PC
+function legoCard(L) {
+  if (!L || !L.photos) return "";
+  const img = (id) => "/pc/api/legoimg/" + encodeURIComponent(id);
+  return card("🧱 " + E(L.title || "Costruzioni LEGO"), `<p class="small mut">Sulla TV: Giochi → 🧱 Costruzioni LEGO. Da Telegram: manda una foto con scritto <b>lego</b> (o <b>lego copertina</b> per lo sfondo a tutto schermo; il resto della didascalia diventa la scritta sotto la foto).</p>
+<p><input id="lgT" value="${E(L.title || "Costruzioni LEGO")}" placeholder="Titolo" style="width:220px"> <input id="lgS" value="${E(L.sub || "")}" placeholder="Sottotitolo (es. la macchina che stiamo montando)" style="min-width:360px"> <button data-lgtext="1">Salva testi</button></p>
+<p><input type="file" id="lgF" accept="image/*" multiple> <input id="lgC" placeholder="Scritta sotto la foto" style="width:240px"> <label><input type="checkbox" id="lgCov"> come sfondo</label> <button data-lgup="1">⬆️ Carica</button></p>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">${L.photos.map((p) => `<div style="background:#181d27;border-radius:12px;overflow:hidden;${p.id === L.cover ? "outline:3px solid #ffd43b;" : ""}"><img src="${img(p.id)}" alt="" loading="lazy" style="width:100%;height:130px;object-fit:cover"><div style="padding:8px"><div class="small">${p.id === L.cover ? "⭐ <b>Sfondo</b> · " : ""}${E(p.cap || "")}</div><div style="margin-top:6px">${p.id === L.cover ? "" : `<button class="s" data-lgcov="${E(p.id)}">⭐ Sfondo</button> `}<button class="s" data-lgcap="${E(p.id)}">✏️</button> <button class="s" data-lgdel="${E(p.id)}">✖</button></div></div></div>`).join("") || empty("Ancora nessuna foto")}</div>`, { cls: "full" });
+}
+
 // ---------- 🕹 Giochi nel browser ----------
 let game = "snake";
-R.giochi = async () => pokeCard(await get("pokemon", 3600).catch(() => null)) + cardsCard(await get("cards?set=onepiece", 86400).catch(() => null)) + card("🕹 Giochi", `<div class="tabs" style="margin-bottom:10px"><button data-gm="snake" class="${game === "snake" ? "on" : ""}">🐍 Serpente</button><button data-gm="astro" class="${game === "astro" ? "on" : ""}">🚀 Astro</button><button data-gm="breakout" class="${game === "breakout" ? "on" : ""}">🧱 Mattoncini</button><span class="sp"></span><b id="gscore">0</b>&nbsp;<span class="small mut">record <span id="gbest">0</span></span></div><canvas id="gc" class="game" width="800" height="500"></canvas><div class="pad"><button data-k="ArrowLeft">◀</button><button data-k="ArrowUp">▲</button><button data-k="ArrowDown">▼</button><button data-k="ArrowRight">▶</button><button data-k=" ">⏺</button></div><p class="small mut">Frecce per muoverti, spazio per sparare o ripartire. Su iPhone usa i tasti qui sotto.</p>`, { cls: "full" });
+R.giochi = async () => legoCard(await get("lego", 60).catch(() => null)) + pokeCard(await get("pokemon", 3600).catch(() => null)) + cardsCard(await get("cards?set=onepiece", 86400).catch(() => null)) + card("🕹 Giochi", `<div class="tabs" style="margin-bottom:10px"><button data-gm="snake" class="${game === "snake" ? "on" : ""}">🐍 Serpente</button><button data-gm="astro" class="${game === "astro" ? "on" : ""}">🚀 Astro</button><button data-gm="breakout" class="${game === "breakout" ? "on" : ""}">🧱 Mattoncini</button><span class="sp"></span><b id="gscore">0</b>&nbsp;<span class="small mut">record <span id="gbest">0</span></span></div><canvas id="gc" class="game" width="800" height="500"></canvas><div class="pad"><button data-k="ArrowLeft">◀</button><button data-k="ArrowUp">▲</button><button data-k="ArrowDown">▼</button><button data-k="ArrowRight">▶</button><button data-k=" ">⏺</button></div><p class="small mut">Frecce per muoverti, spazio per sparare o ripartire. Su iPhone usa i tasti qui sotto.</p>`, { cls: "full" });
 const G = { raf: 0, keys: {}, k: null };
 function startGame() {
   const cv = $("gc"); if (!cv) return;
@@ -1574,6 +1584,20 @@ document.addEventListener("click", async (e) => {
     if (d.wqn) { const id = d.wqn, st = wsQ[id], W = CACHE["/pc/api/workstudy"] && CACHE["/pc/api/workstudy"].d; const qs = id === "finale" ? W.final : (W.modules.find((m) => m.id === id) || {}).quiz; st.i++; st.ans = null; if (st.i >= qs.length) { st.done = true; await api("/pc/api/workstudy", { op: "quiz", id, ok: st.ok, tot: qs.length }); bust("workstudy"); } render(true); return; }
     if (d.wqr) { delete wsQ[d.wqr]; render(true); return; }
     { const cs = t.closest && t.closest("[data-cdsay]"); if (cs) { const D = Object.values(CACHE).map((c) => c.d).find((x) => x && x.title === cs.dataset.cdset); const x = D && D.items[+cs.dataset.cdsay]; if (x) pkSay(x.name + (x.m ? ", alta " + x.m + " metri. " : ". ") + x.text); return; } }
+    if (d.lgtext) { await api("/pc/api/lego", { op: "text", title: ($("lgT") || {}).value, sub: ($("lgS") || {}).value }); bust("lego"); toast("✅ Salvato"); render(true); return; }
+    if (d.lgcov) { await api("/pc/api/lego", { op: "cover", id: d.lgcov }); bust("lego"); render(true); return; }
+    if (d.lgdel) { if (!confirm("Togliere la foto?")) return; await api("/pc/api/lego", { op: "del", id: d.lgdel }); bust("lego"); render(true); return; }
+    if (d.lgcap) { const c = prompt("Scritta sotto la foto:"); if (c == null) return; await api("/pc/api/lego", { op: "cap", id: d.lgcap, cap: c }); bust("lego"); render(true); return; }
+    if (d.lgup) {
+      const fs = [...((($("lgF") || {}).files) || [])]; if (!fs.length) return toast("Scegli una foto");
+      for (const [i, f] of fs.entries()) {
+        const bmp = await createImageBitmap(f); const sc = Math.min(1, 1920 / Math.max(bmp.width, bmp.height)); const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc); cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+        const blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.88));
+        const r = await fetch("/pc/api/lego?cap=" + encodeURIComponent(($("lgC") || {}).value || "") + "&cover=" + (($("lgCov") || {}).checked && i === 0 ? "1" : "0"), { method: "POST", headers: { "content-type": "image/jpeg", "x-pc": "1" }, body: blob, credentials: "same-origin" });
+        const j = await r.json().catch(() => ({})); if (!j.ok) { toast("⚠️ " + (j.msg || "errore")); break; }
+      }
+      bust("lego"); toast("🧱 Caricate"); render(true); return;
+    }
     if (d.pkfs) { pkFull(); return; }
     if (d.pkm) { pkMode = d.pkm; pkI = 0; render(true); return; }
     if (d.pki) { pkI += +d.pki; $("pkstage").innerHTML = pkStage(); const L = pkList(); if (L[pkI]) pkSay(L[pkI].name); return; }
