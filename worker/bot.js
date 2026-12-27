@@ -825,7 +825,7 @@ async function saverSummary(env, caption) {
   const id = String(c.album).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "").slice(0, 40);
   const a = L.albums.find((x) => x.id === id) || { name: c.album, n: 0, date: "" };
   const d = a.date ? " (" + new Date(a.date + "T12:00:00Z").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) + ")" : "";
-  return `🖼 Album <b>${h(a.name)}</b>${d}: <b>${a.n} foto</b> pronte. Scade tra 3 mesi (ti avviso 7 giorni prima).` + saverHint(a.name, L.active === id);
+  return `🖼 Album <b>${h(a.name)}</b>${d}: <b>${a.n} foto</b> pronte. Resta 30 giorni, poi si toglie da sola (ti avviso 3 giorni prima; 📌 per tenerla).` + saverHint(a.name, L.active === id);
 }
 
 /** 🎮 foto → sfondo della sezione Giochi della TV nostra (la Home non cambia). */

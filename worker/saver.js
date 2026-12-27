@@ -1,11 +1,13 @@
 // 🖼 Salvaschermo ad album (TV nostra; quella dei genitori resta un album unico).
 // Foto da Telegram con didascalia "salva <album> [data] [- scritta]" (anche più foto mandate insieme), o dal PC.
 // L'album attivo lo sceglie Cri (TV o PC): un album nuovo NON si attiva da solo.
-// Pulizia: un album scade 3 mesi dopo la sua data; 7 giorni prima arriva un avviso su Telegram con "📌 Tienilo".
+// Pulizia: le foto sono momentanee. Un album scade 30 giorni dopo la sua data (prima se lo spazio si riempie oltre il 60%);
+// 3 giorni prima arriva un avviso su Telegram con "📌 Tienilo". Resta solo ciò che Cri protegge.
 // Immagini in KV ("<pre>:<id>"), elenco in "<pre>_index", album in "<pre>_albums". Niente dati personali nel codice.
 
 const DAY = 86400000;
-export const KEEP_DAYS = 90;
+export const KEEP_DAYS = 30;
+const WARN_DAYS = 3;
 const MAX = 400;
 const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "").slice(0, 40);
 const romeDay = (t = Date.now()) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
@@ -17,7 +19,7 @@ async function db(env, sql, ...args) { return env.DB.prepare(sql).bind(...args).
 export async function saverAlbums(env, pre = "album") {
   const d = (await env.KV.get(pre + "_albums", "json")) || {};
   d.albums = d.albums && typeof d.albums === "object" ? d.albums : {};
-  if (!d.albums.casa) d.albums.casa = { name: "Foto di casa", date: "", keep: true };
+  if (!d.albums.casa) d.albums.casa = { name: "Foto di casa", date: "", keep: false };
   d.active = d.active || "all";
   return d;
 }
@@ -148,7 +150,7 @@ async function dropAlbum(env, pre, alb) {
 
 const fmt = (d) => (d ? new Date(d + "T12:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "");
 
-/** Una volta al giorno (mattina): avvisi di scadenza, pulizia dopo 3 mesi, controllo spazio. */
+/** Una volta al giorno (mattina): avvisi di scadenza, pulizia dopo 30 giorni (prima se serve spazio), controllo spazio. */
 export async function saverTick(env, send) {
   const h = +new Date().toLocaleString("en-GB", { timeZone: "Europe/Rome", hour: "2-digit", hour12: false });
   const today = romeDay();
@@ -164,22 +166,32 @@ export async function saverTick(env, send) {
     if (!n) continue;
     if (Date.now() >= exp) {
       const gone = await dropAlbum(env, pre, id);
-      await send(env, `🧹 <b>Salvaschermo</b>: tolte le ${gone} foto dell'album <b>${a.name}</b> (${fmt(a.date)}), avevano più di 3 mesi. Spazio liberato.`).catch(() => {});
+      await send(env, `🧹 <b>Salvaschermo</b>: tolte le ${gone} foto dell'album <b>${a.name}</b> (${fmt(a.date)}), erano lì da più di ${KEEP_DAYS} giorni. Spazio liberato.`).catch(() => {});
       continue;
     }
-    if (!a.warned && Date.now() >= exp - 7 * DAY) {
+    if (!a.warned && Date.now() >= exp - WARN_DAYS * DAY) {
       a.warned = true; changed = true;
-      await send(env, `🧹 <b>Salvaschermo</b>: tra 7 giorni (il ${new Date(exp).toLocaleDateString("it-IT", { day: "numeric", month: "long", timeZone: "Europe/Rome" })}) tolgo le ${n} foto di <b>${a.name}</b>. Vuoi tenerle?`, { inline_keyboard: [[{ text: "📌 Tienilo", callback_data: "sk:" + id }, { text: "🗑 Togli ora", callback_data: "sd:" + id }]] }).catch(() => {});
+      await send(env, `🧹 <b>Salvaschermo</b>: tra ${WARN_DAYS} giorni (il ${new Date(exp).toLocaleDateString("it-IT", { day: "numeric", month: "long", timeZone: "Europe/Rome" })}) tolgo le ${n} foto di <b>${a.name}</b>. Vuoi tenerle?`, { inline_keyboard: [[{ text: "📌 Tienilo", callback_data: "sk:" + id }, { text: "🗑 Togli ora", callback_data: "sd:" + id }]] }).catch(() => {});
     }
   }
-  // 📦 troppo pieno (oltre l'80%): l'album più vecchio non protetto scade prima, con 7 giorni di preavviso
+  // 🏠 "Foto di casa" (foto senza album): ognuna resta 30 giorni dal caricamento, se l'album non è protetto
+  if (!A.albums.casa.keep) {
+    const all = await saverIndex(env, pre);
+    const gone = all.filter((p) => albOf(p) === "casa" && p.at && p.at < Date.now() - KEEP_DAYS * DAY);
+    if (gone.length) {
+      for (const p of gone) await env.KV.delete(pre + ":" + p.id).catch(() => {});
+      await env.KV.put(pre + "_index", JSON.stringify(all.filter((p) => !gone.includes(p))));
+      await send(env, `🧹 <b>Salvaschermo</b>: tolte ${gone.length} foto di casa più vecchie di ${KEEP_DAYS} giorni.`).catch(() => {});
+    }
+  }
+  // 📦 oltre il 60% dello spazio: l'album più vecchio non protetto scade prima, con 3 giorni di preavviso
   const live = await saverIndex(env, pre);
-  if (live.length >= MAX * 0.8) {
+  if (live.length >= MAX * 0.6) {
     const old = Object.entries(A.albums).filter(([id, a]) => id !== "casa" && !a.keep && !a.expAt && live.some((p) => albOf(p) === id)).sort((x, y) => expiryOf(x[1]) - expiryOf(y[1]))[0];
-    if (old && expiryOf(old[1]) > Date.now() + 7 * DAY) {
-      old[1].expAt = Date.now() + 7 * DAY; old[1].warned = true; changed = true;
+    if (old && expiryOf(old[1]) > Date.now() + WARN_DAYS * DAY) {
+      old[1].expAt = Date.now() + WARN_DAYS * DAY; old[1].warned = true; changed = true;
       const n = live.filter((p) => albOf(p) === old[0]).length;
-      await send(env, `📦 <b>Salvaschermo quasi pieno</b> (${live.length}/${MAX} foto): per non appesantire tolgo tra 7 giorni l'album più vecchio, <b>${old[1].name}</b> (${n} foto). Vuoi tenerlo?`, { inline_keyboard: [[{ text: "📌 Tienilo", callback_data: "sk:" + old[0] }, { text: "🗑 Togli ora", callback_data: "sd:" + old[0] }]] }).catch(() => {});
+      await send(env, `📦 <b>Salvaschermo: spazio oltre il 60%</b> (${live.length}/${MAX} foto): per tenere tutto veloce tolgo tra ${WARN_DAYS} giorni l'album più vecchio, <b>${old[1].name}</b> (${n} foto). Vuoi tenerlo?`, { inline_keyboard: [[{ text: "📌 Tienilo", callback_data: "sk:" + old[0] }, { text: "🗑 Togli ora", callback_data: "sd:" + old[0] }]] }).catch(() => {});
     }
   }
   if (changed) { const B = await saverAlbums(env, pre); for (const [id, a] of Object.entries(A.albums)) if (B.albums[id]) { if (a.warned) B.albums[id].warned = true; if (a.expAt) B.albums[id].expAt = a.expAt; } await env.KV.put(pre + "_albums", JSON.stringify(B)); }

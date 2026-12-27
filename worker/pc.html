@@ -1192,7 +1192,7 @@ function saverCard(S) {
   const pct = Math.round((S.total / S.max) * 100);
   const chip = (v, label) => `<button class="${S.active === v ? "on" : ""}" data-svact="${E(v)}">${S.active === v ? "✓ " : ""}${label}</button>`;
   const head = card("🖼 Salvaschermo · album", `<p><b>📦 Spazio usato:</b> salvaschermo ${S.total}/${S.max} foto (~${mb} MB, ${pct}%) · LEGO ${S.lego ? S.lego.n : 0}/150 foto${pct >= 85 ? ' · <b style="color:#ffd43b">quasi pieno: liberiamo qualcosa</b>' : ""}</p>
-<p class="small mut">Da Telegram: <b>salva Gardaland 26/12/2026</b> (anche più foto insieme: basta la scritta sulla prima). Un album nuovo non si attiva da solo: lo scegli qui o sulla TV (Impostazioni → Salvaschermo). Gli album scadono 3 mesi dopo la loro data, con avviso 7 giorni prima (📌 per tenerli).</p>
+<p class="small mut">Da Telegram: <b>salva Gardaland 26/12/2026</b> (anche più foto insieme: basta la scritta sulla prima). Un album nuovo non si attiva da solo: lo scegli qui o sulla TV (Impostazioni → Salvaschermo). Le foto sono momentanee: un album resta 30 giorni (prima se lo spazio supera il 60%), con avviso 3 giorni prima (📌 per tenerlo).</p>
 <div class="tabs" style="flex-wrap:wrap;margin:8px 0">${chip("all", "Tutte")}${chip("recent", "Ultimi 30 giorni")}${S.albums.map((a) => chip(a.id, E(a.name) + " (" + a.n + ")")).join("")}</div>
 <p><input type="file" id="svF" accept="image/*" multiple> album <input id="svA" placeholder="es. Gardaland" style="width:160px" list="svL"><datalist id="svL">${S.albums.map((a) => `<option value="${E(a.name)}">`).join("")}</datalist> data <input type="date" id="svD"> <button data-svup="1">⬆️ Carica</button></p>`, { cls: "full" });
   return head + S.albums.map((a) => {

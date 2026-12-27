@@ -199,7 +199,7 @@ public class SettingsScreen extends Screen {
         content.addView(Ui.bold(a, "📷 Le nostre foto", 13, Ui.TEXT));
         if (!Config.GENITORI) {
             content.addView(Ui.bold(a, "Quale album far girare", 13, Ui.TEXT));
-            content.addView(Ui.text(a, "Scegli qui sotto. Foto nuove da Telegram: \"salva Nome 26/12/2026\".\nGli album scadono dopo 3 mesi (avviso 7 giorni prima).", 12, Ui.MUTED));
+            content.addView(Ui.text(a, "Scegli qui sotto. Foto nuove da Telegram: \"salva Nome 26/12/2026\".\nGli album restano 30 giorni, poi si tolgono da soli (avviso 3 giorni prima).", 12, Ui.MUTED));
         }
         LinearLayout albRow = Config.GENITORI ? null : chipRow();
         LinearLayout row = Ui.row(a);
