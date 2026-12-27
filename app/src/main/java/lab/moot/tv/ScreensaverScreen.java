@@ -35,6 +35,8 @@ public class ScreensaverScreen extends Screen {
     private int pos;
     private final android.widget.ImageView[] slides = new android.widget.ImageView[2];
     private final List<String> photos = new ArrayList<>();
+    private final java.util.Map<String, String> labels = new java.util.HashMap<>();
+    private TextView albumLabel;
     private int slideIdx, front;
     private final Runnable slideTimer = this::nextSlide;
 
@@ -48,10 +50,13 @@ public class ScreensaverScreen extends Screen {
         Img.get(url, 1280, (bmp, lm) -> {
             if (bmp != null) {
                 android.widget.ImageView back = slides[1 - front], fr = slides[front];
+                // foto verticali sempre intere (niente teste tagliate); le orizzontali come da impostazione
+                back.setScaleType(bmp.getHeight() > bmp.getWidth() * 0.9f || "fit".equals(Prefs.str("saverFit", "fill")) ? android.widget.ImageView.ScaleType.FIT_CENTER : android.widget.ImageView.ScaleType.CENTER_CROP);
                 back.setImageBitmap(bmp);
                 back.animate().alpha(1f).setDuration(1500).start();
                 fr.animate().alpha(0f).setDuration(1500).withEndAction(() -> fr.setImageDrawable(null)).start();
                 front = 1 - front;
+                if (albumLabel != null) { String lb = labels.get(id); albumLabel.setText(lb == null ? "" : lb); albumLabel.setVisibility(lb == null ? View.GONE : View.VISIBLE); }
             }
             root.removeCallbacks(slideTimer);
             root.postDelayed(slideTimer, slideSeconds() * 1000L);
@@ -80,10 +85,23 @@ public class ScreensaverScreen extends Screen {
             View shade = new View(a);
             shade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x00000000, 0x00000000, 0x88000000}));
             root.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+            albumLabel = Ui.bold(a, "", 18, 0xEEFFFFFF);
+            albumLabel.setShadowLayer(dp(6), 0, dp(2), 0xCC000000);
+            albumLabel.setVisibility(View.GONE);
+            FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
+            alp.setMargins(0, dp(22), 0, 0);
+            root.addView(albumLabel, alp);
             Backend.api("/api/album", 10 * 60_000, (o, s2) -> {
                 org.json.JSONArray ps = o != null ? o.optJSONArray("photos") : null;
                 photos.clear();
-                for (int i = 0; ps != null && i < ps.length(); i++) photos.add(ps.optJSONObject(i).optString("id"));
+                labels.clear();
+                for (int i = 0; ps != null && i < ps.length(); i++) {
+                    org.json.JSONObject p = ps.optJSONObject(i);
+                    photos.add(p.optString("id"));
+                    String al = p.optString("album", ""), cp = p.optString("cap", "");
+                    if (!al.isEmpty() && !"casa".equals(p.optString("alb"))) labels.put(p.optString("id"), "📷 " + al + (cp.isEmpty() ? "" : " · " + cp));
+                    else if (!cp.isEmpty()) labels.put(p.optString("id"), cp);
+                }
                 java.util.Collections.shuffle(photos);
                 nextSlide();
             });

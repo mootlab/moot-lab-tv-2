@@ -34,6 +34,7 @@ import { workStudyApi, workStudyEdit } from "./workstudy.js";
 import { trailsApi, trailsEdit } from "./trails.js";
 import { cardsApi } from "./cards.js";
 import { legoIndex, legoAdd, legoEdit, legoImage } from "./lego.js";
+import { saverList, saverAdd, saverEdit, saverImage, saverIndex } from "./saver.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { athleteApi, athleteEdit } from "./athlete.js";
 import { salaryApi, salaryEdit } from "./salary.js";
@@ -220,6 +221,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (!s) return json({ error: "non autorizzato" }, 401);
   // 🧱 foto LEGO dentro <img> (il browser non manda l'header x-pc): basta la sessione
   if (p.startsWith("/pc/api/legoimg/") && req.method === "GET") return legoImage(env, p.slice(16));
+  if (p.startsWith("/pc/api/saverimg/") && req.method === "GET") return saverImage(env, p.slice(17));
   if (req.method === "GET" && req.headers.get("x-pc") !== "1") return json({ error: "richiesta non valida" }, 403);
 
   // ---- lettura: stesse API della TV
@@ -268,6 +270,19 @@ export async function pcHandle(req, env, ctx, inner, send) {
     return json(await legoEdit(env, await req.json().catch(() => ({}))));
   }
   if (p === "/pc/api/lego") return json(await legoIndex(env));
+  if (p === "/pc/api/saver" && req.method === "POST") {
+    const ct = req.headers.get("content-type") || "";
+    if (ct.startsWith("image/")) return json(await saverAdd(env, await req.arrayBuffer(), ct, url.searchParams.get("album") || "", url.searchParams.get("date") || "", url.searchParams.get("cap") || ""));
+    return json(await saverEdit(env, await req.json().catch(() => ({}))));
+  }
+  if (p === "/pc/api/saver") {
+    const L = await saverList(env);
+    const lego = await legoIndex(env);
+    L.lego = { n: lego.builds.reduce((s, b) => s + b.photos.length, 0), max: 150 };
+    const A = await saverIndex(env);
+    L.all = A.map((x) => ({ id: x.id, alb: x.alb || "casa", cap: x.cap || "", at: x.at }));
+    return json(L);
+  }
   // 🏃 calendario gare
   if (p === "/pc/api/trails" && req.method === "POST") return json(await trailsEdit(env, await req.json().catch(() => ({}))));
   if (p === "/pc/api/trails") return json(await trailsApi(env));

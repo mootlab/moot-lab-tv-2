@@ -3,6 +3,7 @@ import { guestGet, guestSet, pinUnlock } from "./privacy.js";
 import { careerLine } from "./career.js";
 import { trailsLines } from "./trails.js";
 import { legoAdd, legoCaption } from "./lego.js";
+import { saverAdd, saverCaption, saverList, saverButton } from "./saver.js";
 // Bot Telegram "di casa": turni di Giulia ed eventi scritti direttamente nel calendario delle TV,
 // e un colpo d'occhio su treni, smog, bus, rifiuti, farmacie. Più il buongiorno delle 6:30.
 // Nessun dato personale qui: tutto sta nel KV (calendar, commute, rifiuti, veicoli).
@@ -767,6 +768,8 @@ export async function botCallback(env, cq, send, deps = {}) {
     if (k === "all") list.length = 0; else { const i = list.findIndex((x) => x.id === k); if (i >= 0) { toast = "✅ " + list[i].t; list.splice(i, 1); } }
     await env.KV.put("spesa", JSON.stringify(list));
     await edit(shopText(list), shopKeyboard(list));
+  } else if (data.startsWith("sk:") || data.startsWith("sd:")) {
+    await edit(await saverButton(env, data));
   } else if (data.startsWith("rm:")) {
     const list = (await env.KV.get("reminders", "json")) || [];
     const left = list.filter((x) => x.id !== data.slice(3));
@@ -806,6 +809,25 @@ async function legoFrom(env, fid, caption) {
   return `🧱 ${r.created ? "Nuova costruzione <b>" + h(r.build) + "</b> creata! " : ""}Foto aggiunta a <b>${h(r.build)}</b>${r.cover ? " (è la prima che compare)" : ""} · ${r.count} foto. Sulla TV: Giochi → 🧱 Costruzioni LEGO.`;
 }
 
+/** 🖼 foto → album del salvaschermo: "salva Gardaland 26/12/2026 - scritta". L'album si attiva solo quando lo sceglie Cri. */
+async function saverFrom(env, fid, caption) {
+  const c = saverCaption(caption);
+  if (!c.album) return "⚠️ Scrivi anche il nome dell'album, es. <b>salva Gardaland 26/12/2026</b>";
+  const { buf, path } = await tgFile(env, fid);
+  const r = await saverAdd(env, buf, /\.png$/i.test(path || "") ? "image/png" : "image/jpeg", c.album, c.date, c.cap);
+  if (!r.ok) return "⚠️ " + h(r.msg);
+  return `🖼 Foto aggiunta all'album <b>${h(r.name)}</b> · ${r.count} foto.` + saverHint(r.name, r.active);
+}
+const saverHint = (name, active) => active ? " È già l'album attivo sul salvaschermo." : `\nPer farlo girare: TV → ⚙️ Impostazioni → 🌙 Salvaschermo → <b>${h(name)}</b> (oppure dal PC, pagina Foto).`;
+async function saverSummary(env, caption) {
+  const c = saverCaption(caption);
+  const L = await saverList(env);
+  const id = String(c.album).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "").slice(0, 40);
+  const a = L.albums.find((x) => x.id === id) || { name: c.album, n: 0, date: "" };
+  const d = a.date ? " (" + new Date(a.date + "T12:00:00Z").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) + ")" : "";
+  return `🖼 Album <b>${h(a.name)}</b>${d}: <b>${a.n} foto</b> pronte. Scade tra 3 mesi (ti avviso 7 giorni prima).` + saverHint(a.name, L.active === id);
+}
+
 /** 🎮 foto → sfondo della sezione Giochi della TV nostra (la Home non cambia). */
 async function wallpaperFrom(env, fid) {
   const { buf, path } = await tgFile(env, fid);
@@ -827,7 +849,27 @@ export async function botMedia(env, m, send, deps = {}) {
     const key = String(m.message_id);
     await env.KV.put("tgph_" + key, fid, { expirationTtl: 86400 });
     await env.KV.put("tgphb_" + key, m._big || fid, { expirationTtl: 86400 });
-    if (/^\s*lego/i.test(m.caption || "") && !env.FAMILY) return send(env, await legoFrom(env, m._big || fid, m.caption).catch((e) => "⚠️ Non riesco: " + h(e.message)));
+    // più foto mandate insieme: la scritta sta solo sulla prima, la uso per tutte ("salva …", "lego …")
+    if (m.media_group_id && !env.FAMILY) {
+      const gk = "tgmg_" + m.media_group_id;
+      if (m.caption) await env.KV.put(gk, m.caption, { expirationTtl: 600 });
+      else {
+        let gc = null;
+        for (let i = 0; i < 12 && !gc; i++) { gc = await env.KV.get(gk); if (!gc) await new Promise((r) => setTimeout(r, 800)); }
+        if (gc && /^\s*(salva|album|lego)\b/i.test(gc)) { m.caption = gc.replace(/\b(copertina|sfondo)\b/ig, " "); m._inherit = true; }
+      }
+    }
+    if (/^\s*(salva|album)\b/i.test(m.caption || "") && !env.FAMILY) {
+      const r = await saverFrom(env, fid, m.caption).catch((e) => "⚠️ Non riesco: " + h(e.message));
+      if (r.startsWith("⚠️")) return send(env, r);
+      if (m._inherit) return; // risponde la prima foto del gruppo, con il totale
+      if (m.media_group_id) { await new Promise((ok) => setTimeout(ok, 9000)); return send(env, await saverSummary(env, m.caption)); }
+      return send(env, r);
+    }
+    if (/^\s*lego/i.test(m.caption || "") && !env.FAMILY) {
+      const r = await legoFrom(env, m._big || fid, m.caption).catch((e) => "⚠️ Non riesco: " + h(e.message));
+      return m._inherit && !r.startsWith("⚠️") ? null : send(env, r);
+    }
     if (/sfondo|giochi/i.test(m.caption || "") && !env.FAMILY) return send(env, await wallpaperFrom(env, m._big || fid).catch((e) => "⚠️ Non riesco: " + h(e.message)));
     if (/men[uù]|mensa/i.test(m.caption || "")) return schoolPhoto(env, m._big || fid, "menu", send, null);
     if (/scuol|calendario/i.test(m.caption || "")) return schoolPhoto(env, m._big || fid, "cal", send, null);

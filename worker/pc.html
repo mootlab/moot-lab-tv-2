@@ -1177,9 +1177,50 @@ R.foto = async () => {
   const all = []; const seen = new Set();
   for (const n of ns) for (const x of (n && n.items) || []) if (!seen.has(x.link)) { seen.add(x.link); all.push(x); }
   const list = (gear && gear.list) || [];
-  return (await gearCard()) + card("🎒 La mia attrezzatura: novità", `<div class="cols2">${list.map((g) => { const re = new RegExp(g.q, "i"); const hit = all.filter((x) => re.test(x.title + " " + (x.summary || ""))).sort((a, b) => b.time - a.time); return `<div><h3>${E(g.kind)} · ${E(g.name)}</h3>${hit.length ? newsList(hit, 4) : '<p class="small mut">Nessuna novità recente: aggiornamenti firmware, offerte e rumors compaiono qui.</p>'}</div>`; }).join("")}</div>`, { cls: "full" }) +
+  return saverCard(await get("saver", 60).catch(() => null)) + (await gearCard()) + card("🎒 La mia attrezzatura: novità", `<div class="cols2">${list.map((g) => { const re = new RegExp(g.q, "i"); const hit = all.filter((x) => re.test(x.title + " " + (x.summary || ""))).sort((a, b) => b.time - a.time); return `<div><h3>${E(g.kind)} · ${E(g.name)}</h3>${hit.length ? newsList(hit, 4) : '<p class="small mut">Nessuna novità recente: aggiornamenti firmware, offerte e rumors compaiono qui.</p>'}</div>`; }).join("")}</div>`, { cls: "full" }) +
     topics.map((t, i) => card("📰 " + E(t.replace("Foto: ", "")), `<div class="scroll">${newsList(ns[i] && ns[i].items, 8)}</div>`)).join("");
 };
+
+// ---------- 🖼 Salvaschermo ad album (TV nostra) ----------
+let saverData = null;
+const itDate = (d, o = { day: "numeric", month: "long", year: "numeric" }) => (d ? new Date(d + (String(d).length === 10 ? "T12:00:00Z" : "")).toLocaleDateString("it-IT", { ...o, timeZone: String(d).length === 10 ? "UTC" : "Europe/Rome" }) : "");
+function saverCard(S) {
+  if (!S || !S.albums) return "";
+  saverData = S;
+  const img = (id) => "/pc/api/saverimg/" + encodeURIComponent(id);
+  const mb = (S.bytes / 1048576).toFixed(0);
+  const pct = Math.round((S.total / S.max) * 100);
+  const chip = (v, label) => `<button class="${S.active === v ? "on" : ""}" data-svact="${E(v)}">${S.active === v ? "✓ " : ""}${label}</button>`;
+  const head = card("🖼 Salvaschermo · album", `<p><b>📦 Spazio usato:</b> salvaschermo ${S.total}/${S.max} foto (~${mb} MB, ${pct}%) · LEGO ${S.lego ? S.lego.n : 0}/150 foto${pct >= 85 ? ' · <b style="color:#ffd43b">quasi pieno: liberiamo qualcosa</b>' : ""}</p>
+<p class="small mut">Da Telegram: <b>salva Gardaland 26/12/2026</b> (anche più foto insieme: basta la scritta sulla prima). Un album nuovo non si attiva da solo: lo scegli qui o sulla TV (Impostazioni → Salvaschermo). Gli album scadono 3 mesi dopo la loro data, con avviso 7 giorni prima (📌 per tenerli).</p>
+<div class="tabs" style="flex-wrap:wrap;margin:8px 0">${chip("all", "Tutte")}${chip("recent", "Ultimi 30 giorni")}${S.albums.map((a) => chip(a.id, E(a.name) + " (" + a.n + ")")).join("")}</div>
+<p><input type="file" id="svF" accept="image/*" multiple> album <input id="svA" placeholder="es. Gardaland" style="width:160px" list="svL"><datalist id="svL">${S.albums.map((a) => `<option value="${E(a.name)}">`).join("")}</datalist> data <input type="date" id="svD"> <button data-svup="1">⬆️ Carica</button></p>`, { cls: "full" });
+  return head + S.albums.map((a) => {
+    const ph = (S.all || []).filter((p) => p.alb === a.id);
+    const others = S.albums.filter((x) => x.id !== a.id);
+    return card((S.active === a.id ? "▶️ " : "📁 ") + E(a.name), `<p class="small">${a.date ? "📅 " + itDate(a.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + " · " : ""}${a.n} foto · ${a.keep ? "📌 da tenere" : "scade il " + itDate(a.exp)}</p>
+<p>${S.active === a.id ? "<b>È l'album attivo</b> " : `<button data-svact="${E(a.id)}">▶️ Attiva sul salvaschermo</button> `}<button data-svkeep="${E(a.id)}" data-v="${a.keep ? "0" : "1"}">${a.keep ? "⏳ Fai scadere" : "📌 Tienilo"}</button> <button data-svren="${E(a.id)}">✏️ Nome e data</button> <button data-svshow="${E(a.id)}">🖥 A tutto schermo</button> <button data-svdela="${E(a.id)}">🗑 Elimina album</button></p>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">${ph.slice(0, 60).map((p) => `<div style="background:#181d27;border-radius:10px;overflow:hidden"><img src="${img(p.id)}" alt="" loading="lazy" style="width:100%;height:110px;object-fit:contain;background:#0b0f14"><div style="padding:6px" class="small">${E(p.cap || "")} <button class="s" data-svdel="${E(p.id)}">✖</button>${others.length ? ` <select class="s" data-svmove="${E(p.id)}"><option value="">sposta…</option>${others.map((x) => `<option value="${E(x.id)}">${E(x.name)}</option>`).join("")}</select>` : ""}</div></div>`).join("")}</div>${ph.length > 60 ? `<p class="small mut">…e altre ${ph.length - 60}</p>` : ""}`, { cls: "full" });
+  }).join("");
+}
+function saverShow(alb) {
+  const ph = ((saverData && saverData.all) || []).filter((p) => p.alb === alb); if (!ph.length) return toast("Nessuna foto");
+  const a = saverData.albums.find((x) => x.id === alb) || {};
+  const ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:#000;cursor:none";
+  ov.innerHTML = `<img style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity 1.2s" alt=""><div style="position:absolute;left:3vw;bottom:3vh;color:#fff;text-shadow:0 2px 8px #000;font-size:2.4vh"><b>📷 ${E(a.name || "")}</b> ${a.date ? "· " + itDate(a.date) : ""}<div class="cap" style="opacity:.85"></div></div>`;
+  document.body.appendChild(ov);
+  const im = ov.querySelector("img"), cp = ov.querySelector(".cap");
+  let i = 0;
+  const show = () => { im.style.opacity = 0; setTimeout(() => { im.onload = () => { im.style.opacity = 1; }; im.src = "/pc/api/saverimg/" + encodeURIComponent(ph[i].id); cp.textContent = ph[i].cap || ""; }, 600); };
+  show();
+  const t = setInterval(() => { i = (i + 1) % ph.length; show(); }, 8000);
+  const close = () => { clearInterval(t); document.removeEventListener("keydown", key); ov.remove(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
+  const key = (e) => { if (e.key === "Escape") close(); else if (e.key === "ArrowRight") { i = (i + 1) % ph.length; show(); } else if (e.key === "ArrowLeft") { i = (i - 1 + ph.length) % ph.length; show(); } };
+  document.addEventListener("keydown", key);
+  ov.addEventListener("click", close);
+  if (ov.requestFullscreen) ov.requestFullscreen().catch(() => {});
+}
 
 // ---------- 🎬 Film e musica ----------
 R.film = async () => {
@@ -1625,6 +1666,25 @@ document.addEventListener("click", async (e) => {
     if (d.wqn) { const id = d.wqn, st = wsQ[id], W = CACHE["/pc/api/workstudy"] && CACHE["/pc/api/workstudy"].d; const qs = id === "finale" ? W.final : (W.modules.find((m) => m.id === id) || {}).quiz; st.i++; st.ans = null; if (st.i >= qs.length) { st.done = true; await api("/pc/api/workstudy", { op: "quiz", id, ok: st.ok, tot: qs.length }); bust("workstudy"); } render(true); return; }
     if (d.wqr) { delete wsQ[d.wqr]; render(true); return; }
     { const cs = t.closest && t.closest("[data-cdsay]"); if (cs) { const D = Object.values(CACHE).map((c) => c.d).find((x) => x && x.title === cs.dataset.cdset); const x = D && D.items[+cs.dataset.cdsay]; if (x) pkSay(x.name + (x.m ? ", alta " + x.m + " metri. " : ". ") + x.text); return; } }
+    if (d.svshow) { saverShow(d.svshow); return; }
+    if (d.svact) { await api("/pc/api/saver", { op: "active", active: d.svact }); bust("saver"); toast("▶️ Salvaschermo aggiornato (la TV lo prende entro 10 minuti)"); render(true); return; }
+    if (d.svkeep) { await api("/pc/api/saver", { op: "keep", alb: d.svkeep, keep: d.v === "1" }); bust("saver"); render(true); return; }
+    if (d.svren) { const a = saverData.albums.find((x) => x.id === d.svren) || {}; const n = prompt("Nome dell'album:", a.name || ""); if (n == null) return; const dt = prompt("Data (AAAA-MM-GG):", a.date || ""); await api("/pc/api/saver", { op: "rename", alb: d.svren, name: n, date: dt || "" }); bust("saver"); render(true); return; }
+    if (d.svdela) { if (!confirm("Eliminare l'album con tutte le sue foto?")) return; const r = await api("/pc/api/saver", { op: "delalbum", alb: d.svdela }); bust("saver"); toast("🗑 " + (r.msg || "Fatto")); render(true); return; }
+    if (d.svdel) { if (!confirm("Togliere la foto?")) return; await api("/pc/api/saver", { op: "del", id: d.svdel }); bust("saver"); render(true); return; }
+    if (d.svup) {
+      const fs = [...((($("svF") || {}).files) || [])]; if (!fs.length) return toast("Scegli le foto");
+      const al = (($("svA") || {}).value || "").trim(); if (!al) return toast("Scrivi il nome dell'album");
+      const dt = ($("svD") || {}).value || "";
+      let n = 0;
+      for (const f of fs) {
+        const bmp = await createImageBitmap(f); const sc = Math.min(1, 1920 / Math.max(bmp.width, bmp.height)); const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc); cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+        const blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.88));
+        const r = await fetch("/pc/api/saver?album=" + encodeURIComponent(al) + "&date=" + encodeURIComponent(dt), { method: "POST", headers: { "content-type": "image/jpeg", "x-pc": "1" }, body: blob, credentials: "same-origin" });
+        const j = await r.json().catch(() => ({})); if (!j.ok) { toast("⚠️ " + (j.msg || "errore")); break; } n++;
+      }
+      bust("saver"); toast("🖼 Caricate " + n + " foto"); render(true); return;
+    }
     if (d.lgshow) { legoShow(d.lgshow); return; }
     if (d.lgtext) { await api("/pc/api/lego", { op: "text", build: d.lgtext, name: ($("lgT_" + d.lgtext) || {}).value, sub: ($("lgS_" + d.lgtext) || {}).value }); bust("lego"); toast("✅ Salvato"); render(true); return; }
     if (d.lgbg) { await api("/pc/api/lego", { op: "bg", build: d.lgbg, bg: d.v }); bust("lego"); render(true); return; }
@@ -1968,6 +2028,7 @@ const studio0 = async () => {
 };
 
 document.addEventListener("change", (e) => { if (e.target.id === "tripDay") { tripDay = e.target.value; render(true); } });
+document.addEventListener("change", async (e) => { const v = e.target.dataset && e.target.dataset.svmove; if (v && e.target.value) { await api("/pc/api/saver", { op: "move", id: v, alb: e.target.value }); bust("saver"); toast("🖼 Spostata"); render(true); } });
 document.addEventListener("change", async (e) => { const m = e.target.dataset && e.target.dataset.lgmove; if (m && e.target.value) { await api("/pc/api/lego", { op: "move", id: m, build: e.target.value }); bust("lego"); toast("🧱 Spostata"); render(true); } });
 
 // ---------- 🪪 tessere e certificati ----------

@@ -36,6 +36,7 @@ import { workStudyApi, workStudyEdit } from "./workstudy.js";
 import { trailsApi } from "./trails.js";
 import { cardsApi } from "./cards.js";
 import { legoIndex, legoImage } from "./lego.js";
+import { saverList, saverEdit, saverTick } from "./saver.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
 import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia, tgUrgent, tgUrgentGiulia, nightDigest, quietNow, tgKeyboardRefresh } from "./mobile.js";
@@ -646,13 +647,14 @@ const worker = {
       if (!env.APP_KEY || key !== env.APP_KEY) return new Response("Non autorizzato", { status: 401 });
       const pre = env.FAMILY ? "albumg" : "album";
       const idx = (await env.KV.get(pre + "_index", "json")) || [];
-      if (url.pathname.startsWith("/album/")) {
+      if (url.pathname.startsWith("/album/") && url.pathname !== "/album/active") {
         const id = url.pathname.slice(7).replace(/[^a-z0-9]/g, "");
         const { value, metadata } = await env.KV.getWithMetadata(pre + ":" + id, "arrayBuffer");
         if (!value) return new Response("non trovata", { status: 404 });
         return new Response(value, { headers: { "content-type": metadata?.type || "image/jpeg", "cache-control": "private, max-age=2592000, immutable" } });
       }
-      if (url.pathname === "/api/album") return json({ at: Date.now(), photos: idx });
+      if (url.pathname === "/api/album") return json(env.FAMILY ? { at: Date.now(), photos: idx } : await saverList(env));
+      if (url.pathname === "/album/active" && req.method === "POST" && !env.FAMILY) return json(await saverEdit(env, { op: "active", active: String(((await req.json().catch(() => ({}))) || {}).active || "") }));
       if (url.pathname === "/impostazioni/album/api" && req.method === "POST") {
         const ct = req.headers.get("content-type") || "";
         if (ct.startsWith("image/")) {
@@ -1021,6 +1023,7 @@ async function run(env, all) {
   await siteWeekly(env, tgSend).catch((e) => console.log("settimana sito", e));
   await pcWarm(env).catch((e) => console.log("pc", e));
   await wasteReminder(env, tgSend, env.FAMILY ? null : tgGiulia).catch((e) => console.log("rifiuti", e));
+  if (!env.FAMILY) await saverTick(env, tgSend).catch((e) => console.log("salvaschermo", e));
   await careerEvening(env, tgSend).catch((e) => console.log("carriera", e));
   await eveningEvents(env, tgSend).catch((e) => console.log("sera", e));
   await morningBriefing(env, tgSend).catch((e) => console.log("buongiorno", e));

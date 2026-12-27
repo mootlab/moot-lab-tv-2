@@ -206,9 +206,35 @@ public class SettingsScreen extends Screen {
         tx.addView(Ui.text(a, "Inquadra il QR col telefono, oppure apri lo stesso indirizzo dal PC:\n" + Config.WORKER_URL.replaceAll("/+$", "").replace("https://", "") + "/impostazioni/album\n(dal PC scegli una cartella e le carica tutte; le rimpicciolisco per la TV).", 12, Ui.TEXT));
         row.addView(tx, Ui.weightW(1));
         content.addView(row);
+        // 🖼 quale album far girare (solo TV nostra): lo scegli tu, un album nuovo non si attiva da solo
+        if (!Config.GENITORI) {
+            content.addView(Ui.bold(a, "Quale album far girare", 13, Ui.TEXT));
+            content.addView(Ui.text(a, "Da Telegram: \"salva Gardaland 26/12/2026\" (anche più foto insieme). Un album nuovo non parte da solo: lo scegli qui. Gli album scadono dopo 3 mesi, con avviso su Telegram 7 giorni prima.", 12, Ui.MUTED));
+        }
+        LinearLayout albRow = Config.GENITORI ? null : chipRow();
         Backend.api("/api/album", 0, (o, s2) -> {
             int n = o != null && o.optJSONArray("photos") != null ? o.optJSONArray("photos").length() : 0;
-            count.setText(n == 0 ? "L'album è vuoto: carica le prime foto" : n + (n == 1 ? " foto nell'album" : " foto nell'album · in ordine casuale"));
+            int tot = o != null ? o.optInt("total", n) : n;
+            count.setText(tot == 0 ? "L'album è vuoto: carica le prime foto" : n + " foto in giro" + (tot != n ? " (su " + tot + ")" : "") + " · in ordine casuale");
+            if (albRow == null || o == null || o.optJSONArray("albums") == null) return;
+            albRow.removeAllViews();
+            String act = o.optString("active", "all");
+            java.util.List<String[]> ch = new java.util.ArrayList<>();
+            ch.add(new String[]{"all", "Tutte"});
+            ch.add(new String[]{"recent", "Ultimi 30 giorni"});
+            org.json.JSONArray al = o.optJSONArray("albums");
+            for (int i = 0; i < al.length(); i++) { org.json.JSONObject x = al.optJSONObject(i); ch.add(new String[]{x.optString("id"), x.optString("name") + " (" + x.optInt("n") + ")"}); }
+            for (String[] g : ch) {
+                boolean on = act.equals(g[0]);
+                TextView t = Ui.chip(a, (on ? "✓ " : "") + g[1], x -> {
+                    try {
+                        Backend.post("/album/active", new org.json.JSONObject().put("active", g[0]), (r, s3) -> Backend.api("/api/album", 0, (o2, s4) -> { show(); refocusChip(g[1]); }));
+                    } catch (Exception ignored) { }
+                });
+                if (on) { t.setTextColor(0xFF000000); Ui.focusable(t, 18, Ui.ACCENT); }
+                albRow.addView(t);
+                albRow.addView(Ui.space(a, 6, 1));
+            }
         });
         content.addView(Ui.bold(a, "Cambia foto ogni", 13, Ui.TEXT));
         LinearLayout sec = chipRow();
