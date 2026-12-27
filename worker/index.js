@@ -2015,7 +2015,8 @@ async function siteHealth(env) {
     const e = await env.KV.get("speed_ext", "json");
     const m = e && e.mobile;
     if (!m || m.score == null) return null;
-    return { score: m.score, lcp: m.lcp ? m.lcp.toLocaleString("it-IT") + " s" : "", cls: m.cls != null ? String(m.cls) : "", desktop: e.desktop && e.desktop.score, at: e.at };
+    return { score: m.score, lcp: m.lcp ? m.lcp.toLocaleString("it-IT") + " s" : "", cls: m.cls != null ? String(m.cls) : "", desktop: e.desktop && e.desktop.score, at: e.at,
+      fcp: m.fcp, tbt: m.tbt, si: m.si, ttfb: m.ttfb, weightKb: m.weightKb, requests: m.requests, opps: m.opps || [], dOpps: (e.desktop && e.desktop.opps) || [] };
   });
   return out;
 }

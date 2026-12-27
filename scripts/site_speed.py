@@ -4,12 +4,32 @@ import json, os, subprocess, sys, time, urllib.request
 
 URL = "https://thesingletracks.com/"
 
+# cosa rallenta il sito: le voci di Lighthouse con il risparmio più grande (spiegate in italiano nel pannello)
+OPPS = ["render-blocking-resources", "unused-javascript", "unused-css-rules", "uses-optimized-images", "modern-image-formats", "uses-responsive-images",
+        "offscreen-images", "server-response-time", "uses-text-compression", "unminified-javascript", "unminified-css", "efficient-animated-content",
+        "uses-long-cache-ttl", "total-byte-weight", "dom-size", "bootup-time", "mainthread-work-breakdown", "third-party-summary", "font-display",
+        "largest-contentful-paint-element", "lcp-lazy-loaded", "prioritize-lcp-image", "legacy-javascript", "duplicated-javascript", "redirects"]
+
 def from_lh(lh):
     a = lh["audits"]
     num = lambda k: round(a.get(k, {}).get("numericValue", 0) / 1000, 2)
+    opps = []
+    for k in OPPS:
+        x = a.get(k) or {}
+        sc = x.get("score")
+        if sc is None or sc >= 0.9:
+            continue
+        d = x.get("details") or {}
+        ms = round(d.get("overallSavingsMs") or 0)
+        kb = round((d.get("overallSavingsBytes") or 0) / 1024)
+        opps.append({"id": k, "ms": ms, "kb": kb, "val": x.get("displayValue") or "", "n": len(d.get("items") or [])})
+    opps.sort(key=lambda o: (-o["ms"], -o["kb"]))
     return {"score": round((lh["categories"]["performance"]["score"] or 0) * 100), "lcp": num("largest-contentful-paint"),
             "fcp": num("first-contentful-paint"), "tbt": round(a.get("total-blocking-time", {}).get("numericValue", 0)),
-            "cls": round(a.get("cumulative-layout-shift", {}).get("numericValue", 0), 3)}
+            "cls": round(a.get("cumulative-layout-shift", {}).get("numericValue", 0), 3), "si": num("speed-index"),
+            "ttfb": round(a.get("server-response-time", {}).get("numericValue", 0)),
+            "weightKb": round(a.get("total-byte-weight", {}).get("numericValue", 0) / 1024), "requests": len(((a.get("network-requests") or {}).get("details") or {}).get("items") or []),
+            "opps": opps[:8]}
 
 def run(strategy):
     key = os.environ.get("PAGESPEED_KEY", "").strip()
