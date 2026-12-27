@@ -1,47 +1,93 @@
-// 🧱 Costruzioni LEGO (TV e PC): una sezione scenografica per le costruzioni fatte insieme.
-// Foto da Telegram (didascalia che inizia con "lego"; "lego copertina …" = sfondo a tutto schermo) o dal PC.
+// 🧱 Costruzioni LEGO (TV e PC): una sezione per ogni costruzione fatta insieme, con le sue foto e il suo sfondo animato.
+// Foto da Telegram con didascalia "lego <costruzione>" (es. "lego Star Wars", "lego Star Wars - finita!") o dal PC.
 // Immagini in KV ("lego:<id>"), elenco e testi nel database ("lego_index"). Tutto privato: niente nel codice.
 
-const MAX = 120;
+const MAX = 150;
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "");
+const bgFor = (name) => (/star|space|spazi|nav|razzo|astro|galass/i.test(name) ? "space" : "future");
 
 export async function legoIndex(env) {
   const d = (await env.KV.get("lego_index", "json")) || {};
-  d.photos = Array.isArray(d.photos) ? d.photos : [];
+  if (!Array.isArray(d.builds)) {
+    // vecchio formato (un solo album): diventa la prima costruzione
+    d.builds = Array.isArray(d.photos) && d.photos.length ? [{ id: "b1", name: "Ritorno al futuro", sub: d.sub || "", bg: "future", cover: d.cover || null, photos: d.photos }] : [];
+    delete d.photos; delete d.cover; delete d.sub;
+  }
   if (!d.title) d.title = "Costruzioni LEGO";
-  if (d.cover && !d.photos.some((p) => p.id === d.cover)) d.cover = null;
-  if (!d.cover && d.photos.length) d.cover = d.photos[0].id;
+  for (const b of d.builds) {
+    b.photos = Array.isArray(b.photos) ? b.photos : [];
+    if (b.cover && !b.photos.some((p) => p.id === b.cover)) b.cover = null;
+    if (!b.cover && b.photos.length) b.cover = b.photos[0].id;
+    if (!b.bg) b.bg = bgFor(b.name);
+  }
+  if (!d.builds.some((b) => b.id === d.cur)) d.cur = d.builds.length ? d.builds[d.builds.length - 1].id : null;
   return d;
 }
 
-/** Aggiunge una foto (ArrayBuffer). cap = testo libero; cover = diventa lo sfondo. */
-export async function legoAdd(env, buf, type, cap, cover) {
+const save = (env, d) => { d.at = Date.now(); return env.KV.put("lego_index", JSON.stringify(d)); };
+const count = (d) => d.builds.reduce((n, b) => n + b.photos.length, 0);
+
+function findBuild(d, name) {
+  const n = norm(name);
+  if (!n) return null;
+  return d.builds.find((b) => norm(b.name) === n) || d.builds.find((b) => n.length >= 4 && (norm(b.name).includes(n) || n.includes(norm(b.name)))) || null;
+}
+
+/** Aggiunge una foto (ArrayBuffer) alla costruzione "build" (creata se non c'è; vuota = l'ultima usata). */
+export async function legoAdd(env, buf, type, build, cap, cover) {
   if (!buf || buf.byteLength < 1000) return { ok: false, msg: "Foto non valida" };
   if (buf.byteLength > 8 * 1024 * 1024) return { ok: false, msg: "Foto troppo grande (max 8 MB)" };
   const d = await legoIndex(env);
-  if (d.photos.length >= MAX) return { ok: false, msg: "Album pieno (" + MAX + " foto): togline qualcuna dal PC" };
+  if (count(d) >= MAX) return { ok: false, msg: "Album pieno (" + MAX + " foto): togline qualcuna dal PC" };
+  let b = findBuild(d, build) || (!String(build || "").trim() ? d.builds.find((x) => x.id === d.cur) : null);
+  let created = false;
+  if (!b) {
+    const name = String(build || "").trim().slice(0, 40) || "Nuova costruzione";
+    b = { id: newId(), name, sub: "", bg: bgFor(name), cover: null, photos: [] };
+    d.builds.push(b);
+    created = true;
+  }
   const id = newId();
   await env.KV.put("lego:" + id, buf, { metadata: { type: type || "image/jpeg" } });
-  d.photos.push({ id, at: Date.now(), cap: String(cap || "").slice(0, 120) });
-  if (cover || !d.cover) d.cover = id;
-  d.at = Date.now();
-  await env.KV.put("lego_index", JSON.stringify(d));
-  return { ok: true, id, cover: d.cover === id, count: d.photos.length };
+  b.photos.push({ id, at: Date.now(), cap: String(cap || "").slice(0, 120) });
+  if (cover || !b.cover) b.cover = id;
+  d.cur = b.id;
+  await save(env, d);
+  return { ok: true, id, build: b.name, created, cover: b.cover === id, count: b.photos.length };
 }
 
-/** Dal PC: { op: "del", id } · { op: "cover", id } · { op: "cap", id, cap } · { op: "text", title, sub } · { op: "up", id } */
-export async function legoEdit(env, b) {
+/**
+ * Dal PC: { op: "del"|"cover"|"cap"|"up", id, cap } sulle foto ·
+ * { op: "text", build, name, sub } · { op: "delbuild", build } · { op: "move", id, build } · { op: "bg", build, bg }
+ */
+export async function legoEdit(env, x) {
   const d = await legoIndex(env);
-  const i = d.photos.findIndex((p) => p.id === b.id);
-  if (b.op === "del" && i >= 0) { d.photos.splice(i, 1); await env.KV.delete("lego:" + b.id).catch(() => {}); if (d.cover === b.id) d.cover = d.photos[0] ? d.photos[0].id : null; }
-  else if (b.op === "cover" && i >= 0) d.cover = b.id;
-  else if (b.op === "cap" && i >= 0) d.photos[i].cap = String(b.cap || "").slice(0, 120);
-  else if (b.op === "up" && i > 0) d.photos.splice(i - 1, 0, d.photos.splice(i, 1)[0]);
-  else if (b.op === "text") { d.title = String(b.title || "Costruzioni LEGO").slice(0, 40); d.sub = String(b.sub || "").slice(0, 120); }
-  else return { ok: false, msg: "Operazione non valida" };
-  d.at = Date.now();
-  await env.KV.put("lego_index", JSON.stringify(d));
+  const owner = d.builds.find((b) => b.photos.some((p) => p.id === x.id));
+  const b = d.builds.find((y) => y.id === x.build);
+  const i = owner ? owner.photos.findIndex((p) => p.id === x.id) : -1;
+  if (x.op === "del" && owner) { owner.photos.splice(i, 1); await env.KV.delete("lego:" + x.id).catch(() => {}); if (owner.cover === x.id) owner.cover = null; }
+  else if (x.op === "cover" && owner) owner.cover = x.id;
+  else if (x.op === "cap" && owner) owner.photos[i].cap = String(x.cap || "").slice(0, 120);
+  else if (x.op === "up" && owner && i > 0) owner.photos.splice(i - 1, 0, owner.photos.splice(i, 1)[0]);
+  else if (x.op === "move" && owner && b && b !== owner) { const [p] = owner.photos.splice(i, 1); b.photos.push(p); if (owner.cover === x.id) owner.cover = null; }
+  else if (x.op === "text" && b) { b.name = String(x.name || b.name).slice(0, 40); b.sub = String(x.sub || "").slice(0, 120); }
+  else if (x.op === "bg" && b && /^(future|space)$/.test(x.bg)) b.bg = x.bg;
+  else if (x.op === "delbuild" && b) {
+    for (const p of b.photos) await env.KV.delete("lego:" + p.id).catch(() => {});
+    d.builds = d.builds.filter((y) => y !== b);
+  } else return { ok: false, msg: "Operazione non valida" };
+  await save(env, d);
   return { ok: true, msg: "Fatto" };
+}
+
+/** Didascalia Telegram → { build, cap, cover }. "lego Star Wars - la navicella finita" · "lego copertina Star Wars". */
+export function legoCaption(caption) {
+  let c = String(caption || "").replace(/^\s*lego\s*/i, "");
+  const cover = /\b(copertina|sfondo)\b/i.test(c);
+  c = c.replace(/\b(copertina|sfondo)\b/ig, " ").replace(/\s+/g, " ").trim();
+  const m = c.match(/^(.*?)\s*[-–:|]\s+(.*)$/) || c.match(/^(.*?)\s*[:|]\s*(.*)$/);
+  return m ? { build: m[1].trim(), cap: m[2].trim(), cover } : { build: c, cap: "", cover };
 }
 
 export async function legoImage(env, id) {

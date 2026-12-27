@@ -1323,14 +1323,55 @@ function cardsCard(D) {
   return card(E(D.title), `<p class="small mut">Clicca una scheda per sentirla. ${E(D.credit || "")}</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px">${D.items.map((x, i) => `<div data-cdsay="${i}" data-cdset="${E(D.title)}" style="cursor:pointer;background:#181d27;border-radius:14px;overflow:hidden;border-top:4px solid ${E(x.color || D.color || "#4fc3f7")}">${x.img ? `<img src="${U(x.img)}" alt="" loading="lazy" style="width:100%;height:150px;object-fit:cover">` : `<div style="height:110px;display:flex;align-items:center;justify-content:center;font-size:64px">${E(x.big)}</div>`}<div style="padding:10px"><b style="font-size:18px">${E(x.name)}</b>${x.img ? `<div style="font-size:22px;font-weight:800;color:${E(D.color)}">${E(x.big)}</div>` : ""}<div class="small mut">${(x.lines || []).map(E).join("<br>")}</div><div class="small" style="margin-top:6px">${E(x.text)}</div></div></div>`).join("")}</div>`, { cls: "full" });
 }
 
-// 🧱 Costruzioni LEGO: foto (copertina = sfondo a tutto schermo sulla TV), testi, caricamento dal PC
+// 🧱 Costruzioni LEGO: una scheda per costruzione (foto intere, mai tagliate) + spettacolo a tutto schermo come sulla TV
+let legoData = null;
 function legoCard(L) {
-  if (!L || !L.photos) return "";
+  if (!L || !L.builds) return "";
+  legoData = L;
   const img = (id) => "/pc/api/legoimg/" + encodeURIComponent(id);
-  return card("🧱 " + E(L.title || "Costruzioni LEGO"), `<p class="small mut">Sulla TV: Giochi → 🧱 Costruzioni LEGO. Da Telegram: manda una foto con scritto <b>lego</b> (il resto della didascalia diventa la scritta sotto la foto; sulla TV girano tutte, la ⭐ è la prima che compare).</p>
-<p><input id="lgT" value="${E(L.title || "Costruzioni LEGO")}" placeholder="Titolo" style="width:220px"> <input id="lgS" value="${E(L.sub || "")}" placeholder="Sottotitolo (es. la macchina che stiamo montando)" style="min-width:360px"> <button data-lgtext="1">Salva testi</button></p>
-<p><input type="file" id="lgF" accept="image/*" multiple> <input id="lgC" placeholder="Scritta sotto la foto" style="width:240px"> <label><input type="checkbox" id="lgCov"> come sfondo</label> <button data-lgup="1">⬆️ Carica</button></p>
-<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">${L.photos.map((p) => `<div style="background:#181d27;border-radius:12px;overflow:hidden;${p.id === L.cover ? "outline:3px solid #ffd43b;" : ""}"><img src="${img(p.id)}" alt="" loading="lazy" style="width:100%;height:130px;object-fit:cover"><div style="padding:8px"><div class="small">${p.id === L.cover ? "⭐ <b>Sfondo</b> · " : ""}${E(p.cap || "")}</div><div style="margin-top:6px">${p.id === L.cover ? "" : `<button class="s" data-lgcov="${E(p.id)}">⭐ Sfondo</button> `}<button class="s" data-lgcap="${E(p.id)}">✏️</button> <button class="s" data-lgdel="${E(p.id)}">✖</button></div></div></div>`).join("") || empty("Ancora nessuna foto")}</div>`, { cls: "full" });
+  const opts = (sel) => L.builds.map((b) => `<option value="${E(b.id)}" ${b.id === sel ? "selected" : ""}>${E(b.name)}</option>`).join("");
+  const head = card("🧱 " + E(L.title || "Costruzioni LEGO"), `<p class="small mut">Da Telegram: foto con scritto <b>lego Star Wars</b> (il nome della costruzione; se non c'è la crea) oppure <b>lego Star Wars - la scritta sotto la foto</b>. Sulla TV: Giochi → 🧱 Costruzioni LEGO, ▲▼ per cambiare costruzione.</p>
+<p><input type="file" id="lgF" accept="image/*" multiple> in <select id="lgB">${opts(L.cur)}<option value="">➕ nuova…</option></select> <input id="lgN" placeholder="nome nuova costruzione" style="width:200px"> <input id="lgC" placeholder="Scritta sotto la foto" style="width:220px"> <button data-lgup="1">⬆️ Carica</button></p>`, { cls: "full" });
+  return head + L.builds.map((b) => card((b.bg === "space" ? "🌌 " : "🌆 ") + E(b.name), `<p><input id="lgT_${E(b.id)}" value="${E(b.name)}" style="width:200px"> <input id="lgS_${E(b.id)}" value="${E(b.sub || "")}" placeholder="Sottotitolo (set, pezzi…)" style="min-width:320px"> <button data-lgtext="${E(b.id)}">Salva</button> <button data-lgbg="${E(b.id)}" data-v="${b.bg === "space" ? "future" : "space"}">Sfondo: ${b.bg === "space" ? "spazio" : "futuro"} ↺</button> <button data-lgshow="${E(b.id)}">🖥 A tutto schermo</button> <button data-lgdelb="${E(b.id)}">🗑 Elimina costruzione</button></p>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">${b.photos.map((p) => `<div style="background:#181d27;border-radius:12px;overflow:hidden;${p.id === b.cover ? "outline:3px solid #ffd43b;" : ""}"><img src="${img(p.id)}" alt="" loading="lazy" style="width:100%;height:150px;object-fit:contain;background:#0b0f14"><div style="padding:8px"><div class="small">${p.id === b.cover ? "⭐ <b>Prima</b> · " : ""}${E(p.cap || "")}</div><div style="margin-top:6px">${p.id === b.cover ? "" : `<button class="s" data-lgcov="${E(p.id)}" title="Mostrala per prima">⭐</button> `}<button class="s" data-lgcap="${E(p.id)}">✏️</button> ${L.builds.length > 1 ? `<select class="s" data-lgmove="${E(p.id)}"><option value="">sposta…</option>${L.builds.filter((x) => x !== b).map((x) => `<option value="${E(x.id)}">${E(x.name)}</option>`).join("")}</select> ` : ""}<button class="s" data-lgdel="${E(p.id)}">✖</button></div></div></div>`).join("") || empty("Ancora nessuna foto")}</div>`, { cls: "full" })).join("");
+}
+
+function legoShow(bid) {
+  const b = legoData && legoData.builds.find((x) => x.id === bid); if (!b || !b.photos.length) return toast("Nessuna foto");
+  const space = b.bg === "space";
+  const ov = document.createElement("div");
+  ov.id = "lgShow";
+  ov.innerHTML = `<style>#lgShow{position:fixed;inset:0;z-index:9999;overflow:hidden;cursor:none;font-family:inherit;background:${space ? "radial-gradient(ellipse at 22% 30%,#3a2cff55,transparent 55%),radial-gradient(ellipse at 80% 75%,#00c8ff44,transparent 50%),#02030c" : "linear-gradient(#07051a,#2a0b4a 28%,#8a1f6b 50%,#ff6a3d 62%,#1a0630 62%,#05020d)"}}
+#lgShow .sun{position:absolute;left:50%;top:62%;width:52vh;height:52vh;transform:translate(-50%,-68%);border-radius:50%;background:linear-gradient(#ffe45c,#ff2e88);-webkit-mask:repeating-linear-gradient(#000 0 7%,#000 7%,transparent 7% 8.5%) 0 60%/100% 100%;clip-path:inset(0 0 32% 0);box-shadow:0 0 120px #ff4fa3}
+#lgShow .grid{position:absolute;left:-50%;right:-50%;top:62%;bottom:0;background-image:linear-gradient(#ff3fd0 2px,transparent 2px),linear-gradient(90deg,#ff3fd0 2px,transparent 2px);background-size:80px 80px;transform:perspective(300px) rotateX(60deg);transform-origin:top;animation:lgg 1.6s linear infinite;opacity:.8}
+@keyframes lgg{to{background-position:0 80px,0 0}}
+#lgShow .stars{position:absolute;inset:0;background-image:radial-gradient(2px 2px at 10% 20%,#fff,transparent),radial-gradient(1.5px 1.5px at 30% 70%,#fff,transparent),radial-gradient(2px 2px at 60% 15%,#fff,transparent),radial-gradient(1.5px 1.5px at 80% 40%,#fff,transparent),radial-gradient(2.5px 2.5px at 45% 50%,#fff,transparent),radial-gradient(1.5px 1.5px at 90% 85%,#fff,transparent),radial-gradient(2px 2px at 15% 90%,#fff,transparent);background-size:400px 300px;animation:lgs ${space ? "6s" : "40s"} linear infinite;opacity:.9${space ? "" : ";bottom:40%"}}
+#lgShow .stars.b{background-size:260px 220px;animation-duration:${space ? "3.5s" : "25s"};opacity:.6}
+@keyframes lgs{from{transform:scale(1)}to{transform:scale(${space ? "1.6" : "1.05"})}}
+#lgShow .planet{position:absolute;left:8vw;bottom:6vh;width:30vh;height:30vh;border-radius:50%;background:linear-gradient(135deg,#ffb45c,#5a1f0a);box-shadow:0 0 90px #ff9a3c66}
+#lgShow .planet:after{content:"";position:absolute;left:-40%;right:-40%;top:40%;height:20%;border:4px solid #ffd9a0aa;border-radius:50%;transform:rotate(-14deg)}
+#lgShow .tx{position:absolute;left:5vw;top:6vh;max-width:36vw;color:#fff;text-shadow:0 0 18px #ff3fd0,0 2px 6px #000}
+#lgShow .tx small{color:#ffd43b;font-weight:800;letter-spacing:.05em;font-size:2.2vh}
+#lgShow .tx h1{font-size:7vh;margin:.4vh 0;line-height:1.05}
+#lgShow .tx p{font-size:2.8vh;margin:0}
+#lgShow .pol{position:absolute;right:5vw;top:50%;transform:translateY(-50%) rotate(-2.5deg);background:#f8f5ec;padding:1.4vh 1.4vh .8vh;border-radius:6px;box-shadow:0 20px 60px #000c;transition:transform .6s,opacity .4s}
+#lgShow .pol img{display:block;max-width:52vw;max-height:72vh;object-fit:contain}
+#lgShow .pol div{color:#333;font-weight:800;text-align:center;font-size:2.4vh;padding-top:.8vh}
+#lgShow .x{position:absolute;right:2vw;top:2vh;color:#fff9;font-size:1.6vh;cursor:pointer}</style>
+${space ? `<div class="stars"></div><div class="stars b"></div><div class="planet"></div>` : `<div class="stars"></div><div class="sun"></div><div class="grid"></div>`}
+<div class="tx"><small>🧱 COSTRUZIONI LEGO</small><h1>${E(b.name.toUpperCase())}</h1><p>${E(b.sub || "Quello che costruiamo insieme")}</p></div>
+<div class="pol"><img alt=""><div></div></div><span class="x">Esc o clic per uscire · ◀ ▶ foto</span>`;
+  document.body.appendChild(ov);
+  const pol = ov.querySelector(".pol"), im = pol.querySelector("img"), cp = pol.querySelector("div");
+  let i = Math.max(0, b.photos.findIndex((p) => p.id === b.cover));
+  const show = () => { pol.style.opacity = 0; setTimeout(() => { const p = b.photos[i]; im.onload = () => { pol.style.opacity = 1; }; im.src = "/pc/api/legoimg/" + encodeURIComponent(p.id); cp.textContent = p.cap || "🧱"; pol.style.transform = `translateY(-50%) rotate(${i % 2 ? 2 : -2.5}deg)`; }, 350); };
+  show();
+  const t = setInterval(() => { i = (i + 1) % b.photos.length; show(); }, 7000);
+  const close = () => { clearInterval(t); document.removeEventListener("keydown", key); ov.remove(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
+  const key = (e) => { if (e.key === "Escape") close(); else if (e.key === "ArrowRight") { i = (i + 1) % b.photos.length; show(); } else if (e.key === "ArrowLeft") { i = (i - 1 + b.photos.length) % b.photos.length; show(); } };
+  document.addEventListener("keydown", key);
+  ov.addEventListener("click", close);
+  if (ov.requestFullscreen) ov.requestFullscreen().catch(() => {});
 }
 
 // ---------- 🕹 Giochi nel browser ----------
@@ -1584,16 +1625,21 @@ document.addEventListener("click", async (e) => {
     if (d.wqn) { const id = d.wqn, st = wsQ[id], W = CACHE["/pc/api/workstudy"] && CACHE["/pc/api/workstudy"].d; const qs = id === "finale" ? W.final : (W.modules.find((m) => m.id === id) || {}).quiz; st.i++; st.ans = null; if (st.i >= qs.length) { st.done = true; await api("/pc/api/workstudy", { op: "quiz", id, ok: st.ok, tot: qs.length }); bust("workstudy"); } render(true); return; }
     if (d.wqr) { delete wsQ[d.wqr]; render(true); return; }
     { const cs = t.closest && t.closest("[data-cdsay]"); if (cs) { const D = Object.values(CACHE).map((c) => c.d).find((x) => x && x.title === cs.dataset.cdset); const x = D && D.items[+cs.dataset.cdsay]; if (x) pkSay(x.name + (x.m ? ", alta " + x.m + " metri. " : ". ") + x.text); return; } }
-    if (d.lgtext) { await api("/pc/api/lego", { op: "text", title: ($("lgT") || {}).value, sub: ($("lgS") || {}).value }); bust("lego"); toast("✅ Salvato"); render(true); return; }
+    if (d.lgshow) { legoShow(d.lgshow); return; }
+    if (d.lgtext) { await api("/pc/api/lego", { op: "text", build: d.lgtext, name: ($("lgT_" + d.lgtext) || {}).value, sub: ($("lgS_" + d.lgtext) || {}).value }); bust("lego"); toast("✅ Salvato"); render(true); return; }
+    if (d.lgbg) { await api("/pc/api/lego", { op: "bg", build: d.lgbg, bg: d.v }); bust("lego"); render(true); return; }
+    if (d.lgdelb) { if (!confirm("Eliminare tutta la costruzione con le sue foto?")) return; await api("/pc/api/lego", { op: "delbuild", build: d.lgdelb }); bust("lego"); toast("🗑 Eliminata"); render(true); return; }
     if (d.lgcov) { await api("/pc/api/lego", { op: "cover", id: d.lgcov }); bust("lego"); render(true); return; }
     if (d.lgdel) { if (!confirm("Togliere la foto?")) return; await api("/pc/api/lego", { op: "del", id: d.lgdel }); bust("lego"); render(true); return; }
     if (d.lgcap) { const c = prompt("Scritta sotto la foto:"); if (c == null) return; await api("/pc/api/lego", { op: "cap", id: d.lgcap, cap: c }); bust("lego"); render(true); return; }
     if (d.lgup) {
       const fs = [...((($("lgF") || {}).files) || [])]; if (!fs.length) return toast("Scegli una foto");
-      for (const [i, f] of fs.entries()) {
-        const bmp = await createImageBitmap(f); const sc = Math.min(1, 1920 / Math.max(bmp.width, bmp.height)); const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc); cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
-        const blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.88));
-        const r = await fetch("/pc/api/lego?cap=" + encodeURIComponent(($("lgC") || {}).value || "") + "&cover=" + (($("lgCov") || {}).checked && i === 0 ? "1" : "0"), { method: "POST", headers: { "content-type": "image/jpeg", "x-pc": "1" }, body: blob, credentials: "same-origin" });
+      const sel = ($("lgB") || {}).value, bName = sel ? ((legoData && legoData.builds.find((x) => x.id === sel)) || {}).name || "" : (($("lgN") || {}).value || "").trim();
+      if (!bName) return toast("Scrivi il nome della nuova costruzione");
+      for (const f of fs) {
+        const bmp = await createImageBitmap(f); const sc = Math.min(1, 2048 / Math.max(bmp.width, bmp.height)); const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc); cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+        const blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.9));
+        const r = await fetch("/pc/api/lego?build=" + encodeURIComponent(bName) + "&cap=" + encodeURIComponent(($("lgC") || {}).value || ""), { method: "POST", headers: { "content-type": "image/jpeg", "x-pc": "1" }, body: blob, credentials: "same-origin" });
         const j = await r.json().catch(() => ({})); if (!j.ok) { toast("⚠️ " + (j.msg || "errore")); break; }
       }
       bust("lego"); toast("🧱 Caricate"); render(true); return;
@@ -1922,6 +1968,7 @@ const studio0 = async () => {
 };
 
 document.addEventListener("change", (e) => { if (e.target.id === "tripDay") { tripDay = e.target.value; render(true); } });
+document.addEventListener("change", async (e) => { const m = e.target.dataset && e.target.dataset.lgmove; if (m && e.target.value) { await api("/pc/api/lego", { op: "move", id: m, build: e.target.value }); bust("lego"); toast("🧱 Spostata"); render(true); } });
 
 // ---------- 🪪 tessere e certificati ----------
 function docsCard(docs) {

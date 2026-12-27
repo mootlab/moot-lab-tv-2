@@ -11,7 +11,7 @@ import android.view.View;
 
 import java.util.Random;
 
-/** Scena "del futuro" disegnata da noi: cielo al tramonto con stelle, sole a strisce, montagne e griglia al neon che scorre. */
+/** Sfondi animati disegnati da noi. FUTURE: tramonto, sole a strisce, montagne, griglia al neon. SPACE: viaggio tra le stelle, nebulosa e pianeta con anello. */
 public class FutureBgView extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint grid = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -19,6 +19,8 @@ public class FutureBgView extends View {
     private final Path mount = new Path(), mount2 = new Path();
     private int w, h;
     private boolean running;
+    private boolean space;
+    private final float[] zx = new float[160], zy = new float[160], zz = new float[160];
     private final long t0 = System.currentTimeMillis();
 
     public FutureBgView(Context c) {
@@ -26,6 +28,43 @@ public class FutureBgView extends View {
         Random r = new Random(77256);
         for (int i = 0; i < sx.length; i++) { sx[i] = r.nextFloat(); sy[i] = r.nextFloat() * 0.55f; sp[i] = r.nextFloat() * 6.28f; }
         grid.setStyle(Paint.Style.STROKE);
+        for (int i = 0; i < zx.length; i++) { zx[i] = r.nextFloat() * 2 - 1; zy[i] = r.nextFloat() * 2 - 1; zz[i] = r.nextFloat(); }
+    }
+
+    public void setTheme(String t) { space = "space".equals(t); invalidate(); }
+
+    private void drawSpace(Canvas c, float t) {
+        p.setShader(new LinearGradient(0, 0, 0, h, new int[]{0xFF02030C, 0xFF07102A, 0xFF02030C}, null, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, w, h, p);
+        // nebulose che respirano
+        float br = 0.85f + 0.15f * (float) Math.sin(t * 0.4f);
+        p.setShader(new RadialGradient(w * 0.22f, h * 0.3f, h * 0.7f * br, 0x553A2CFF, 0x003A2CFF, Shader.TileMode.CLAMP));
+        c.drawCircle(w * 0.22f, h * 0.3f, h * 0.7f * br, p);
+        p.setShader(new RadialGradient(w * 0.8f, h * 0.75f, h * 0.6f, 0x4400C8FF, 0x0000C8FF, Shader.TileMode.CLAMP));
+        c.drawCircle(w * 0.8f, h * 0.75f, h * 0.6f, p);
+        p.setShader(null);
+        // stelle che vengono verso di noi
+        float cx = w * 0.5f, cy = h * 0.5f, f = w * 0.5f;
+        for (int i = 0; i < zx.length; i++) {
+            zz[i] -= 0.0035f;
+            if (zz[i] <= 0.02f) zz[i] = 1f;
+            float px = cx + zx[i] / zz[i] * f * 0.5f, py = cy + zy[i] / zz[i] * f * 0.5f;
+            if (px < 0 || px > w || py < 0 || py > h) { zz[i] = 1f; continue; }
+            float k = 1f - zz[i];
+            p.setColor(((int) (60 + 195 * k) << 24) | 0xFFFFFF);
+            c.drawCircle(px, py, 0.8f + 3.2f * k * k, p);
+        }
+        // pianeta con anello in basso a sinistra
+        float pr = h * 0.2f, px = w * 0.16f, py = h * 0.8f;
+        p.setShader(new RadialGradient(px, py, pr * 1.7f, 0x55FF9A3C, 0x00FF9A3C, Shader.TileMode.CLAMP));
+        c.drawCircle(px, py, pr * 1.7f, p);
+        p.setShader(new LinearGradient(px - pr, py - pr, px + pr, py + pr, 0xFFFFB45C, 0xFF5A1F0A, Shader.TileMode.CLAMP));
+        c.drawCircle(px, py, pr, p);
+        p.setShader(null);
+        grid.setColor(0xAAFFD9A0); grid.setStrokeWidth(4f);
+        c.save(); c.rotate(-14, px, py);
+        c.drawOval(px - pr * 1.9f, py - pr * 0.35f, px + pr * 1.9f, py + pr * 0.35f, grid);
+        c.restore();
     }
 
     @Override protected void onSizeChanged(int nw, int nh, int ow, int oh) {
@@ -47,6 +86,7 @@ public class FutureBgView extends View {
     @Override protected void onDraw(Canvas c) {
         if (w == 0) return;
         float t = (System.currentTimeMillis() - t0) / 1000f;
+        if (space) { drawSpace(c, t); if (running) postInvalidateDelayed(33); return; }
         float hz = h * 0.62f;
         // cielo
         p.setShader(new LinearGradient(0, 0, 0, hz, new int[]{0xFF07051A, 0xFF2A0B4A, 0xFF8A1F6B, 0xFFFF6A3D}, new float[]{0f, 0.45f, 0.8f, 1f}, Shader.TileMode.CLAMP));

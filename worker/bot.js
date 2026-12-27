@@ -2,7 +2,7 @@ import { fillFromTelegram } from "./fuel.js";
 import { guestGet, guestSet, pinUnlock } from "./privacy.js";
 import { careerLine } from "./career.js";
 import { trailsLines } from "./trails.js";
-import { legoAdd } from "./lego.js";
+import { legoAdd, legoCaption } from "./lego.js";
 // Bot Telegram "di casa": turni di Giulia ed eventi scritti direttamente nel calendario delle TV,
 // e un colpo d'occhio su treni, smog, bus, rifiuti, farmacie. Più il buongiorno delle 6:30.
 // Nessun dato personale qui: tutto sta nel KV (calendar, commute, rifiuti, veicoli).
@@ -797,14 +797,13 @@ async function albumAdd(env, pre, fid) {
   return `🖼 Aggiunta al salvaschermo della ${label} (${idx.length} foto)`;
 }
 
-/** 🧱 foto → Costruzioni LEGO ("lego copertina" = sfondo a tutto schermo; il resto della didascalia è il testo). */
+/** 🧱 foto → Costruzioni LEGO: "lego <costruzione>" oppure "lego <costruzione> - <scritta>"; senza nome va nell'ultima usata. */
 async function legoFrom(env, fid, caption) {
   const { buf, path } = await tgFile(env, fid);
-  const c = String(caption || "").replace(/^\s*lego\s*/i, "");
-  const cover = /copertina|sfondo/i.test(c);
-  const r = await legoAdd(env, buf, /\.png$/i.test(path || "") ? "image/png" : "image/jpeg", c.replace(/copertina|sfondo/ig, "").trim(), cover);
+  const c = legoCaption(caption);
+  const r = await legoAdd(env, buf, /\.png$/i.test(path || "") ? "image/png" : "image/jpeg", c.build, c.cap, c.cover);
   if (!r.ok) return "⚠️ " + h(r.msg);
-  return `🧱 <b>Aggiunta alle Costruzioni LEGO</b>${r.cover ? " come <b>sfondo a tutto schermo</b>" : ""} (${r.count} foto). Sulla TV: Giochi → 🧱 Costruzioni LEGO.`;
+  return `🧱 ${r.created ? "Nuova costruzione <b>" + h(r.build) + "</b> creata! " : ""}Foto aggiunta a <b>${h(r.build)}</b>${r.cover ? " (è la prima che compare)" : ""} · ${r.count} foto. Sulla TV: Giochi → 🧱 Costruzioni LEGO.`;
 }
 
 /** 🎮 foto → sfondo della sezione Giochi della TV nostra (la Home non cambia). */

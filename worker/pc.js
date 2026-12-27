@@ -264,7 +264,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p.startsWith("/pc/api/legoimg/")) return legoImage(env, p.slice(16));
   if (p === "/pc/api/lego" && req.method === "POST") {
     const ct = req.headers.get("content-type") || "";
-    if (ct.startsWith("image/")) return json(await legoAdd(env, await req.arrayBuffer(), ct, url.searchParams.get("cap") || "", url.searchParams.get("cover") === "1"));
+    if (ct.startsWith("image/")) return json(await legoAdd(env, await req.arrayBuffer(), ct, url.searchParams.get("build") || "", url.searchParams.get("cap") || "", url.searchParams.get("cover") === "1"));
     return json(await legoEdit(env, await req.json().catch(() => ({}))));
   }
   if (p === "/pc/api/lego") return json(await legoIndex(env));
