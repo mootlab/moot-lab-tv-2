@@ -244,11 +244,11 @@ async function queueNight(env, chat, text) {
 }
 /** Tastiera fissa del bot nuova (es. il tasto 👥 Ospiti): la rimando una volta a Cri quando cambia. */
 export async function tgKeyboardRefresh(env) {
-  const V = "2";
+  const V = "3";
   if ((await env.KV.get("tg_kb_ver")) === V) return;
   if (quietNow()) return;
   await env.KV.put("tg_kb_ver", V);
-  await tg(env, "👥 <b>Nuovo tasto: Ospiti</b>\nQuando arriva qualcuno a casa toccalo: la TV nasconde le vostre cose personali. Per tornare normale usa il bottone che ti mando.", false, undefined, KEYBOARD);
+  await tg(env, "🌾 <b>Nuovo tasto: Pollini</b>\nGraminacee e olivo a casa (zona 37132): livello di oggi, ore peggiori e prossimi 4 giorni. Lo trovi qui sotto, accanto a 👥 Ospiti.", false, undefined, KEYBOARD);
 }
 export async function tgSend(env, text) { if (quietNow()) return queueNight(env, await tgChat(env), text); return tg(env, text); }
 /** Messaggio a Giulia (se ha collegato il bot), con la stessa fascia oraria. */

@@ -31,6 +31,7 @@ export const BOT_COMMANDS = [
   { command: "treni", description: "Partenze da Porta Nuova (/treni pv)" },
   { command: "bus", description: "Quando uscire per il lavoro" },
   { command: "smog", description: "Semaforo antismog e i nostri mezzi" },
+  { command: "pollini", description: "Graminacee e olivo a casa (37132), oggi e prossimi giorni" },
   { command: "rifiuti", description: "Quale bidone stasera" },
   { command: "farmacie", description: "Farmacie di turno" },
   { command: "meteo", description: "Meteo Verona oggi e domani" },
@@ -57,19 +58,19 @@ export const BOT_COMMANDS = [
   { command: "codice", description: "Sigla del foglio turni: /codice M 7-14" },
   { command: "buongiorno", description: "Messaggio delle 6:30 on/off" },
 ];
-export const BOT_COMMANDS_VER = "12";
+export const BOT_COMMANDS_VER = "13";
 // nel menu "/" di Telegram solo questi: gli altri comandi funzionano lo stesso, ma non servono a memoria
 export const BOT_MENU = ["menu", "oggi", "salute", "scuola", "turno", "spesa", "ricordami", "aiuto"].map((c) => BOT_COMMANDS.find((x) => x.command === c) || { command: "aiuto", description: "Come si usa il bot (spiegato semplice)" });
 // tastiera fissa in basso: si tocca invece di scrivere
-export const KEYS = { "☀️ Oggi": "oggi", "❤️ Salute": "salute", "🏫 Scuola": "scuola", "👩‍⚕️ Turni": "turni", "🛒 Spesa": "spesa", "📋 Tutto": "menu", "👥 Ospiti": "ospiti" };
-export const KEYBOARD = { keyboard: [[{ text: "☀️ Oggi" }, { text: "❤️ Salute" }, { text: "🏫 Scuola" }], [{ text: "👩‍⚕️ Turni" }, { text: "🛒 Spesa" }, { text: "📋 Tutto" }], [{ text: "👥 Ospiti" }]], resize_keyboard: true, is_persistent: true };
+export const KEYS = { "☀️ Oggi": "oggi", "❤️ Salute": "salute", "🏫 Scuola": "scuola", "👩‍⚕️ Turni": "turni", "🛒 Spesa": "spesa", "📋 Tutto": "menu", "👥 Ospiti": "ospiti", "🌾 Pollini": "pollini" };
+export const KEYBOARD = { keyboard: [[{ text: "☀️ Oggi" }, { text: "❤️ Salute" }, { text: "🏫 Scuola" }], [{ text: "👩‍⚕️ Turni" }, { text: "🛒 Spesa" }, { text: "📋 Tutto" }], [{ text: "🌾 Pollini" }, { text: "👥 Ospiti" }]], resize_keyboard: true, is_persistent: true };
 export const BOT_HOOK_VER = "3";
 
 const MENU = { inline_keyboard: [
   [{ text: "☀️ Oggi", callback_data: "c:oggi" }, { text: "❤️ Salute", callback_data: "c:salute" }, { text: "🏫 Scuola", callback_data: "c:scuola" }],
   [{ text: "👩‍⚕️ Turni", callback_data: "c:turni" }, { text: "➕ Turno", callback_data: "c:turno" }],
   [{ text: "🚆 Porta Nuova", callback_data: "c:treni" }, { text: "🚆 P. Vescovo", callback_data: "c:treni pv" }, { text: "🚌 Bus", callback_data: "c:bus" }],
-  [{ text: "🚦 Smog", callback_data: "c:smog" }, { text: "♻️ Rifiuti", callback_data: "c:rifiuti" }, { text: "💊 Farmacie", callback_data: "c:farmacie" }],
+  [{ text: "🌾 Pollini", callback_data: "c:pollini" }, { text: "🚦 Smog", callback_data: "c:smog" }, { text: "♻️ Rifiuti", callback_data: "c:rifiuti" }, { text: "💊 Farmacie", callback_data: "c:farmacie" }],
   [{ text: "🛒 Spesa", callback_data: "c:spesa" }, { text: "⏰ Promemoria", callback_data: "c:promemoria" }, { text: "🗓 Calendario", callback_data: "c:calendario" }],
   [{ text: "❓ Come si usa", callback_data: "c:aiuto" }],
 ] };
@@ -171,6 +172,37 @@ async function onThisDay(md) {
 const WCODE = (c) => c == null ? "" : c === 0 ? "☀️ sereno" : c <= 2 ? "🌤 poco nuvoloso" : c === 3 ? "☁️ nuvoloso" : c <= 48 ? "🌫 nebbia" : c <= 57 ? "🌦 pioviggine" : c <= 67 ? "🌧 pioggia" : c <= 77 ? "❄️ neve" : c <= 82 ? "🌧 rovesci" : c <= 86 ? "🌨 rovesci di neve" : "⛈ temporali";
 const AQI = (a) => a <= 20 ? ["🟢", "buona"] : a <= 40 ? ["🟢", "discreta"] : a <= 60 ? ["🟡", "moderata"] : a <= 80 ? ["🟠", "scadente"] : a <= 100 ? ["🔴", "molto scadente"] : ["🟣", "pessima"];
 const FIXED = [["12-25", "🎄 Natale"], ["01-01", "🥂 Capodanno"], ["01-06", "🧹 Befana"], ["02-14", "💘 San Valentino"], ["05-21", "⛪ San Zeno"], ["08-15", "🏖 Ferragosto"], ["12-13", "🕯 Santa Lucia"]];
+
+// ---------- 🌾 pollini di graminacee e olivo a casa (zona 37132) ----------
+async function pollenText() {
+  try {
+    const j = await (await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=45.428&longitude=11.053&hourly=grass_pollen,olive_pollen&timezone=Europe%2FRome&forecast_days=5", { cf: { cacheTtl: 1800 } })).json();
+    const H = j.hourly || {}, T = H.time || [];
+    const lv = (x) => (x >= 150 ? ["🟣", "molto alta"] : x >= 50 ? ["🔴", "alta"] : x >= 10 ? ["🟠", "media"] : x >= 1 ? ["🟡", "bassa"] : ["🟢", "assente"]);
+    const days = [...new Set(T.map((t) => t.slice(0, 10)))];
+    const today = days[0];
+    const row = (k, d) => { const v = T.map((t, i) => (t.startsWith(d) ? H[k][i] : null)).filter((x) => x != null); return v.length ? Math.max(...v) : null; };
+    const fmt = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("it-IT", { weekday: "short", day: "numeric", timeZone: "UTC" });
+    const m = +today.slice(5, 7);
+    const season = { grass: m >= 4 && m <= 7, olive: m >= 5 && m <= 6 };
+    const out = ["🌾 <b>Pollini a casa</b> · zona 37132 Verona"];
+    for (const [k, name, icon] of [["grass_pollen", "Graminacee", "🌾"], ["olive_pollen", "Olivo", "🫒"]]) {
+      const now = row(k, today), L = lv(now || 0);
+      out.push("", `${icon} <b>${name}: ${L[0]} ${L[1]}</b>${now ? ` (${Math.round(now)} granuli/m³)` : ""}`);
+      // ore peggiori di oggi
+      const hours = T.map((t, i) => [t, H[k][i]]).filter(([t, v]) => t.startsWith(today) && v >= 10);
+      if (hours.length) out.push(`⏰ Oggi più alto tra le ${hours[0][0].slice(11, 13)} e le ${hours[hours.length - 1][0].slice(11, 13)}`);
+      out.push(days.slice(1).map((d) => { const v = row(k, d); return `${fmt(d)} ${lv(v || 0)[0]}`; }).join(" · "));
+      if (k === "olive_pollen" && !season.olive && !now) out.push("<i>L'olivo fiorisce di solito tra metà maggio e metà giugno.</i>");
+      if (k === "grass_pollen" && !season.grass && !now) out.push("<i>Le graminacee sono di stagione da aprile a luglio.</i>");
+    }
+    const worst = Math.max(row("grass_pollen", today) || 0, row("olive_pollen", today) || 0);
+    if (worst >= 50) out.push("", "👉 Finestre chiuse nelle ore centrali, corsa al mattino presto o dopo la pioggia, doccia e cambio dei vestiti al rientro.");
+    else if (worst >= 10) out.push("", "👉 Livelli medi: meglio uscire al mattino presto o la sera.");
+    out.push("", "<i>Previsioni Copernicus (CAMS) via Open-Meteo · 🟢 assente 🟡 bassa 🟠 media 🔴 alta 🟣 molto alta</i>");
+    return out.join("\n");
+  } catch (e) { return "⚠️ Pollini non disponibili in questo momento, riprova tra poco."; }
+}
 
 // ---------- il punto della giornata ----------
 export async function briefing(env, auto = false) {
@@ -569,6 +601,7 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
       (city.strike ? `\n⚠️ ${h(city.strike.title)}` : "") + `\n🏠 Ritorno: fine alle ${h(c.end)}\n<i>Stime: per gli orari veri usa il QR sulla TV (Google Maps).</i>`);
     return true;
   }
+  if (cmd === "pollini") { await send(env, await pollenText()); return; }
   if (cmd === "smog") {
     const s = (await cityApi(env, false)).smog || {};
     const col = { verde: "🟢", arancio: "🟠", rosso: "🔴" }[s.level] || "⚪";
