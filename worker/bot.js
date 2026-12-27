@@ -33,6 +33,8 @@ export const BOT_COMMANDS = [
   { command: "bus", description: "Quando uscire per il lavoro" },
   { command: "smog", description: "Semaforo antismog e i nostri mezzi" },
   { command: "pollini", description: "Graminacee e olivo a casa (37132), oggi e prossimi giorni" },
+  { command: "trail", description: "Notizie di trail running" },
+  { command: "gravel", description: "Notizie di gravel e rulli" },
   { command: "rifiuti", description: "Quale bidone stasera" },
   { command: "farmacie", description: "Farmacie di turno" },
   { command: "meteo", description: "Meteo Verona oggi e domani" },
@@ -59,18 +61,19 @@ export const BOT_COMMANDS = [
   { command: "codice", description: "Sigla del foglio turni: /codice M 7-14" },
   { command: "buongiorno", description: "Messaggio delle 6:30 on/off" },
 ];
-export const BOT_COMMANDS_VER = "13";
+export const BOT_COMMANDS_VER = "14";
 // nel menu "/" di Telegram solo questi: gli altri comandi funzionano lo stesso, ma non servono a memoria
 export const BOT_MENU = ["menu", "oggi", "salute", "scuola", "turno", "spesa", "ricordami", "aiuto"].map((c) => BOT_COMMANDS.find((x) => x.command === c) || { command: "aiuto", description: "Come si usa il bot (spiegato semplice)" });
 // tastiera fissa in basso: si tocca invece di scrivere
-export const KEYS = { "☀️ Oggi": "oggi", "❤️ Salute": "salute", "🏫 Scuola": "scuola", "👩‍⚕️ Turni": "turni", "🛒 Spesa": "spesa", "📋 Tutto": "menu", "👥 Ospiti": "ospiti", "🌾 Pollini": "pollini" };
-export const KEYBOARD = { keyboard: [[{ text: "☀️ Oggi" }, { text: "❤️ Salute" }, { text: "🏫 Scuola" }], [{ text: "👩‍⚕️ Turni" }, { text: "🛒 Spesa" }, { text: "📋 Tutto" }], [{ text: "🌾 Pollini" }, { text: "👥 Ospiti" }]], resize_keyboard: true, is_persistent: true };
+export const KEYS = { "☀️ Oggi": "oggi", "❤️ Salute": "salute", "🏫 Scuola": "scuola", "👩‍⚕️ Turni": "turni", "🛒 Spesa": "spesa", "📋 Tutto": "menu", "👥 Ospiti": "ospiti", "🌾 Pollini": "pollini", "🏃 Trail": "trail", "🚴 Gravel": "gravel" };
+export const KEYBOARD = { keyboard: [[{ text: "☀️ Oggi" }, { text: "❤️ Salute" }, { text: "🏫 Scuola" }], [{ text: "👩‍⚕️ Turni" }, { text: "🛒 Spesa" }, { text: "📋 Tutto" }], [{ text: "🏃 Trail" }, { text: "🚴 Gravel" }, { text: "🌾 Pollini" }, { text: "👥 Ospiti" }]], resize_keyboard: true, is_persistent: true };
 export const BOT_HOOK_VER = "3";
 
 const MENU = { inline_keyboard: [
   [{ text: "☀️ Oggi", callback_data: "c:oggi" }, { text: "❤️ Salute", callback_data: "c:salute" }, { text: "🏫 Scuola", callback_data: "c:scuola" }],
   [{ text: "👩‍⚕️ Turni", callback_data: "c:turni" }, { text: "➕ Turno", callback_data: "c:turno" }],
   [{ text: "🚆 Porta Nuova", callback_data: "c:treni" }, { text: "🚆 P. Vescovo", callback_data: "c:treni pv" }, { text: "🚌 Bus", callback_data: "c:bus" }],
+  [{ text: "🏃 Trail", callback_data: "c:trail" }, { text: "🚴 Gravel", callback_data: "c:gravel" }],
   [{ text: "🌾 Pollini", callback_data: "c:pollini" }, { text: "🚦 Smog", callback_data: "c:smog" }, { text: "♻️ Rifiuti", callback_data: "c:rifiuti" }, { text: "💊 Farmacie", callback_data: "c:farmacie" }],
   [{ text: "🛒 Spesa", callback_data: "c:spesa" }, { text: "⏰ Promemoria", callback_data: "c:promemoria" }, { text: "🗓 Calendario", callback_data: "c:calendario" }],
   [{ text: "❓ Come si usa", callback_data: "c:aiuto" }],
@@ -605,6 +608,14 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
     return true;
   }
   if (cmd === "pollini") { await send(env, await pollenText()); return; }
+  if (cmd === "trail" || cmd === "gravel") {
+    const topic = cmd === "trail" ? "Trail & run" : "Gravel & bici";
+    const r = await newsApi(env, topic).catch(() => null);
+    const its = ((r && r.items) || []).filter((i) => i.title).slice(0, 8);
+    const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + " min fa" : m < 1440 ? Math.round(m / 60) + " h fa" : Math.round(m / 1440) + " g fa"; };
+    await send(env, `${cmd === "trail" ? "🏃 <b>Trail running</b>" : "🚴 <b>Gravel e rulli</b>"} · le ultime\n\n` + (its.length ? its.map((i) => `• <b>${h(i.title)}</b>\n<i>${h(i.source || "")}${i.time ? " · " + ago(i.time) : ""}</i> · <a href="${h(i.link)}">leggi</a>`).join("\n\n") : "Nessuna notizia in questo momento, riprova più tardi."));
+    return;
+  }
   if (cmd === "smog") {
     const s = (await cityApi(env, false)).smog || {};
     const col = { verde: "🟢", arancio: "🟠", rosso: "🔴" }[s.level] || "⚪";
