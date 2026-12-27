@@ -19,7 +19,8 @@ public class FutureBgView extends View {
     private final Path mount = new Path(), mount2 = new Path();
     private int w, h;
     private boolean running;
-    private boolean space;
+    private boolean space, tech;
+    private final java.util.List<float[]> traces = new java.util.ArrayList<>();
     private final float[] zx = new float[160], zy = new float[160], zz = new float[160];
     private final long t0 = System.currentTimeMillis();
 
@@ -31,7 +32,76 @@ public class FutureBgView extends View {
         for (int i = 0; i < zx.length; i++) { zx[i] = r.nextFloat() * 2 - 1; zy[i] = r.nextFloat() * 2 - 1; zz[i] = r.nextFloat(); }
     }
 
-    public void setTheme(String t) { space = "space".equals(t); invalidate(); }
+    public void setTheme(String t) { space = "space".equals(t); tech = "tech".equals(t); invalidate(); }
+
+    /** Piste di un circuito: spezzate orizzontali/verticali con curve a 45°, calcolate una volta. */
+    private void buildTraces() {
+        traces.clear();
+        Random r = new Random(2027);
+        float st = Math.max(w, h) / 32f;
+        for (int k = 0; k < 26; k++) {
+            int n = 4 + r.nextInt(4);
+            float[] pts = new float[n * 2];
+            float x = r.nextFloat() * w, y = r.nextFloat() * h;
+            int dir = r.nextInt(4);
+            for (int i = 0; i < n; i++) {
+                pts[i * 2] = x; pts[i * 2 + 1] = y;
+                float len = st * (1 + r.nextInt(5));
+                boolean diag = r.nextInt(3) == 0;
+                float dx = dir == 0 ? 1 : dir == 2 ? -1 : 0, dy = dir == 1 ? 1 : dir == 3 ? -1 : 0;
+                if (diag) { if (dx == 0) dx = r.nextBoolean() ? 1 : -1; else dy = r.nextBoolean() ? 1 : -1; }
+                x += dx * len; y += dy * len;
+                if (r.nextInt(2) == 0) dir = (dir + (r.nextBoolean() ? 1 : 3)) % 4;
+            }
+            traces.add(pts);
+        }
+    }
+
+    private void drawTech(Canvas c, float t) {
+        if (traces.isEmpty()) buildTraces();
+        p.setShader(new LinearGradient(0, 0, w, h, new int[]{0xFF040A18, 0xFF0A1A35, 0xFF07122A}, null, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, w, h, p);
+        p.setShader(null);
+        // griglia sottile
+        grid.setStrokeWidth(1f);
+        grid.setColor(0x1A39C6FF);
+        float g = Math.max(w, h) / 32f;
+        for (float x = 0; x < w; x += g) c.drawLine(x, 0, x, h, grid);
+        for (float y = 0; y < h; y += g) c.drawLine(0, y, w, y, grid);
+        // aloni colorati che respirano
+        float br = 0.8f + 0.2f * (float) Math.sin(t * 0.5f);
+        p.setShader(new RadialGradient(w * 0.85f, h * 0.15f, h * 0.7f * br, 0x3300E5FF, 0x0000E5FF, Shader.TileMode.CLAMP));
+        c.drawCircle(w * 0.85f, h * 0.15f, h * 0.7f * br, p);
+        p.setShader(new RadialGradient(w * 0.1f, h * 0.9f, h * 0.6f, 0x33B44BFF, 0x00B44BFF, Shader.TileMode.CLAMP));
+        c.drawCircle(w * 0.1f, h * 0.9f, h * 0.6f, p);
+        p.setShader(null);
+        // piste del circuito con impulsi di luce che corrono
+        grid.setStrokeWidth(2.5f);
+        for (int k = 0; k < traces.size(); k++) {
+            float[] q = traces.get(k);
+            grid.setColor(k % 3 == 0 ? 0x66B44BFF : 0x5539C6FF);
+            float tot = 0;
+            for (int i = 0; i + 3 < q.length; i += 2) { c.drawLine(q[i], q[i + 1], q[i + 2], q[i + 3], grid); tot += (float) Math.hypot(q[i + 2] - q[i], q[i + 3] - q[i + 1]); }
+            p.setColor(k % 3 == 0 ? 0xFFB44BFF : 0xFF39C6FF);
+            c.drawCircle(q[0], q[1], 5f, p);
+            c.drawCircle(q[q.length - 2], q[q.length - 1], 5f, p);
+            // impulso
+            float pos = ((t * 0.18f + k * 0.137f) % 1f) * tot, acc = 0;
+            for (int i = 0; i + 3 < q.length; i += 2) {
+                float sl = (float) Math.hypot(q[i + 2] - q[i], q[i + 3] - q[i + 1]);
+                if (acc + sl >= pos && sl > 0) {
+                    float f = (pos - acc) / sl, px = q[i] + (q[i + 2] - q[i]) * f, py = q[i + 1] + (q[i + 3] - q[i + 1]) * f;
+                    p.setShader(new RadialGradient(px, py, 22f, k % 3 == 0 ? 0xCCE08BFF : 0xCC8BEFFF, 0x00000000, Shader.TileMode.CLAMP));
+                    c.drawCircle(px, py, 22f, p);
+                    p.setShader(null);
+                    p.setColor(0xFFFFFFFF);
+                    c.drawCircle(px, py, 3.5f, p);
+                    break;
+                }
+                acc += sl;
+            }
+        }
+    }
 
     private void drawSpace(Canvas c, float t) {
         p.setShader(new LinearGradient(0, 0, 0, h, new int[]{0xFF02030C, 0xFF07102A, 0xFF02030C}, null, Shader.TileMode.CLAMP));
@@ -69,6 +139,7 @@ public class FutureBgView extends View {
 
     @Override protected void onSizeChanged(int nw, int nh, int ow, int oh) {
         w = nw; h = nh;
+        traces.clear();
         float hz = h * 0.62f;
         mount.reset(); mount.moveTo(0, hz);
         float[] a = {0.06f, 0.10f, 0.03f, 0.13f, 0.07f, 0.16f, 0.05f, 0.11f, 0.02f, 0.09f, 0.04f};
@@ -87,6 +158,7 @@ public class FutureBgView extends View {
         if (w == 0) return;
         float t = (System.currentTimeMillis() - t0) / 1000f;
         if (space) { drawSpace(c, t); if (running) postInvalidateDelayed(33); return; }
+        if (tech) { drawTech(c, t); if (running) postInvalidateDelayed(50); return; }
         float hz = h * 0.62f;
         // cielo
         p.setShader(new LinearGradient(0, 0, 0, hz, new int[]{0xFF07051A, 0xFF2A0B4A, 0xFF8A1F6B, 0xFFFF6A3D}, new float[]{0f, 0.45f, 0.8f, 1f}, Shader.TileMode.CLAMP));

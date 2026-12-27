@@ -25,6 +25,7 @@ public class GamesScreen extends Screen {
     private View first;
     private long loadedAt;
     private android.widget.ImageView bg;
+    private FutureBgView tech;
     private static android.graphics.Bitmap bgPhoto;
     private static long bgAt = -1;
 
@@ -55,6 +56,9 @@ public class GamesScreen extends Screen {
 
     public GamesScreen(MainActivity a) { super(a); }
 
+    @Override public void onShow() { super.onShow(); if (tech != null) tech.start(); }
+    @Override public void onHide() { super.onHide(); if (tech != null) tech.stop(); }
+
     static String player(JSONObject data) {
         String p = Prefs.str("gamePlayer", "");
         JSONArray ps = data != null ? data.optJSONArray("players") : null;
@@ -69,7 +73,11 @@ public class GamesScreen extends Screen {
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
         root.setBackgroundColor(Ui.BG);
-        // 🎮 sfondo con la nostra foto (mandata su Telegram con scritto "sfondo"), velato per leggere bene
+        // 🎮 sfondo tecnologico nostro (circuito animato); una foto mandata su Telegram con "sfondo giochi" va sopra
+        tech = new FutureBgView(a);
+        tech.setTheme("tech");
+        tech.setAlpha(0.6f);
+        root.addView(tech, new FrameLayout.LayoutParams(-1, -1));
         bg = new android.widget.ImageView(a);
         bg.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
         bg.setAlpha(0.45f);
