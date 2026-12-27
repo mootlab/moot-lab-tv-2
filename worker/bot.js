@@ -3,6 +3,7 @@ import { guestGet, guestSet, pinUnlock } from "./privacy.js";
 import { careerLine } from "./career.js";
 import { trailsLines } from "./trails.js";
 import { legoAdd, legoCaption, legoIndex } from "./lego.js";
+import { watchLines } from "./watch.js";
 import { saverAdd, saverCaption, saverList, saverButton } from "./saver.js";
 // Bot Telegram "di casa": turni di Giulia ed eventi scritti direttamente nel calendario delle TV,
 // e un colpo d'occhio su treni, smog, bus, rifiuti, farmacie. Più il buongiorno delle 6:30.
@@ -301,6 +302,8 @@ export async function briefing(env, auto = false) {
   for (const [fmd, name] of FIXED) { let iso = p.y + "-" + fmd; if (iso < today) iso = (p.y + 1) + "-" + fmd; const d = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5); if (d <= 14) ev.push(`${name} ${d ? "tra <b>" + d + "</b> giorni" : "<b>oggi!</b>"}`); }
   if (T && T.race) ev.push(T.race);
   if (CL && !/Oggi|Domani|Ultimo giorno/.test(CL)) ev.unshift(CL);
+  // 📌 da seguire: solo i fatti grossi sugli argomenti scelti (elenco nel database), una volta sola
+  if (auto) { const WL = await watchLines(env).catch(() => []); if (WL.length) sec("<b>📌 Da seguire</b>\n" + WL.join("\n")); }
   if (ev.length) sec("<b>⏳ In arrivo</b>\n" + ev.join("\n"));
   void auto; void otd;
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
