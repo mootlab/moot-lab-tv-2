@@ -141,7 +141,7 @@ export async function coachApi(env, who = "cri") {
   const zones = { lthr, maxHr, run: zoneSet(lthr), bike: zoneSet(lthr, 7), note: lthr ? "Zone dalla tua frequenza di soglia misurata da Garmin (metodo Friel). In bici la soglia è di solito ~7 battiti più bassa." : "Serve la soglia: fai il test della soglia del lattato sul Garmin (Prestazioni → Soglia del lattato)." };
   const V = currentVdot(G);
   const pc = V ? paces(V.vdot) : null;
-  const pacesOut = pc ? { vdot: r1(V.vdot), src: V.src, easy: `${fmtPace(pc.easy[0])}–${fmtPace(pc.easy[1])}`, long: fmtPace(pc.long), marathon: fmtPace(pc.marathon), threshold: fmtPace(pc.threshold), interval: fmtPace(pc.interval), rep: fmtPace(pc.rep), lt: P.ltSpeed ? fmtPace(1000 / P.ltSpeed) : null } : null;
+  const pacesOut = pc ? { vdot: r1(V.vdot), src: V.src, easy: `${fmtPace(pc.easy[0])}–${fmtPace(pc.easy[1])}`, long: fmtPace(pc.long), marathon: fmtPace(pc.marathon), threshold: fmtPace(pc.threshold), interval: fmtPace(pc.interval), rep: fmtPace(pc.rep), lt: P.ltSpeed ? fmtPace(1000 / (P.ltSpeed < 1.5 ? P.ltSpeed * 10 : P.ltSpeed)) : null } : null;
 
   // ---------- 🦶 tecnica di corsa (ultime 8 settimane) ----------
   const runs = A.filter(isRun);
@@ -169,8 +169,9 @@ export async function coachApi(env, who = "cri") {
   // ---------- 🏋️ palestra ----------
   const gym = since(28).filter(isGym);
   const groups = {};
-  for (const a of gym) for (const s of a.sets || []) if (s.sets) groups[s.cat || s.ex] = (groups[s.cat || s.ex] || 0) + s.sets;
-  const strength = { n4w: gym.length, perWeek: r1(gym.length / 4), min4w: Math.round(gym.reduce((s, a) => s + (a.min || 0), 0)), groups: Object.entries(groups).sort((a, b) => b[1] - a[1]).slice(0, 10), last: gym.length ? { date: day(gym[gym.length - 1]), sets: (gym[gym.length - 1].sets || []).filter((s) => s.sets) } : null, logged: gym.some((a) => (a.sets || []).some((s) => s.sets)) };
+  const realSet = (s) => s.sets && s.ex && !/^(unknown|nessun)/i.test(s.ex);
+  for (const a of gym) for (const s of a.sets || []) if (realSet(s)) groups[s.cat || s.ex] = (groups[s.cat || s.ex] || 0) + s.sets;
+  const strength = { n4w: gym.length, perWeek: r1(gym.length / 4), min4w: Math.round(gym.reduce((s, a) => s + (a.min || 0), 0)), groups: Object.entries(groups).sort((a, b) => b[1] - a[1]).slice(0, 10), last: gym.length ? { date: day(gym[gym.length - 1]), sets: (gym[gym.length - 1].sets || []).filter(realSet) } : null, logged: gym.some((a) => (a.sets || []).some(realSet)) };
   const legs = Object.keys(groups).some((k) => /squat|lunge|deadlift|leg|calf|polpacc|gamb|hip|glute|stacco|affondi/i.test(k));
   const core = Object.keys(groups).some((k) => /core|plank|crunch|abs|addom/i.test(k));
 
