@@ -5,6 +5,8 @@
 // 3 giorni prima arriva un avviso su Telegram con "📌 Tienilo". Resta solo ciò che Cri protegge.
 // Immagini in KV ("<pre>:<id>"), elenco in "<pre>_index", album in "<pre>_albums". Niente dati personali nel codice.
 
+import { photoSweep } from "./lego.js";
+
 const DAY = 86400000;
 export const KEEP_DAYS = 30;
 const WARN_DAYS = 3;
@@ -195,6 +197,7 @@ export async function saverTick(env, send) {
     }
   }
   if (changed) { const B = await saverAlbums(env, pre); for (const [id, a] of Object.entries(A.albums)) if (B.albums[id]) { if (a.warned) B.albums[id].warned = true; if (a.expAt) B.albums[id].expAt = a.expAt; } await env.KV.put(pre + "_albums", JSON.stringify(B)); }
+  await photoSweep(env).catch(() => 0); // immagini rimaste fuori dagli elenchi: via
   // 📦 spazio: avviso al massimo una volta a settimana
   const lego = (await env.KV.get("lego_index", "json")) || {};
   const nl = (lego.builds || []).reduce((s, b) => s + ((b.photos || []).length), 0);

@@ -2,7 +2,7 @@ import { fillFromTelegram } from "./fuel.js";
 import { guestGet, guestSet, pinUnlock } from "./privacy.js";
 import { careerLine } from "./career.js";
 import { trailsLines } from "./trails.js";
-import { legoAdd, legoCaption } from "./lego.js";
+import { legoAdd, legoCaption, legoIndex } from "./lego.js";
 import { saverAdd, saverCaption, saverList, saverButton } from "./saver.js";
 // Bot Telegram "di casa": turni di Giulia ed eventi scritti direttamente nel calendario delle TV,
 // e un colpo d'occhio su treni, smog, bus, rifiuti, farmacie. Più il buongiorno delle 6:30.
@@ -869,7 +869,15 @@ export async function botMedia(env, m, send, deps = {}) {
     }
     if (/^\s*lego/i.test(m.caption || "") && !env.FAMILY) {
       const r = await legoFrom(env, m._big || fid, m.caption).catch((e) => "⚠️ Non riesco: " + h(e.message));
-      return m._inherit && !r.startsWith("⚠️") ? null : send(env, r);
+      if (r.startsWith("⚠️")) return send(env, r);
+      if (m._inherit) return; // risponde la prima foto del gruppo, con il totale
+      if (m.media_group_id) {
+        await new Promise((ok) => setTimeout(ok, 9000));
+        const L = await legoIndex(env), c = legoCaption(m.caption);
+        const b = L.builds.find((x) => x.id === L.cur) || {};
+        return send(env, `🧱 Foto aggiunte a <b>${h(b.name || c.build)}</b>: ora ci sono <b>${(b.photos || []).length} foto</b>. Sulla TV: Giochi → 🧱 Costruzioni LEGO.`);
+      }
+      return send(env, r);
     }
     if (/sfondo|giochi/i.test(m.caption || "") && !env.FAMILY) return send(env, await wallpaperFrom(env, m._big || fid).catch((e) => "⚠️ Non riesco: " + h(e.message)));
     if (/men[uù]|mensa/i.test(m.caption || "")) return schoolPhoto(env, m._big || fid, "menu", send, null);
