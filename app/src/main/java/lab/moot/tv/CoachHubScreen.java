@@ -68,6 +68,15 @@ public class CoachHubScreen extends Screen {
     private static String work(JSONObject p) {
         return p.optString("icon") + " " + p.optString("name") + (p.isNull("km") ? "" : " " + num(p.optDouble("km")) + " km") + (p.isNull("min") ? "" : " " + p.optInt("min") + "'") + (p.optBoolean("done") ? " ✅" : "");
     }
+    private static int famColor(String f) {
+        switch (f) {
+            case "hard": return 0xFFFF7FAE;
+            case "gym": return 0xFFFFA95C;
+            case "bike": return 0xFF4FD6A8;
+            case "mob": case "rest": return 0xFFB79CFF;
+            default: return 0xFF7CB8FF;
+        }
+    }
     private void add(View v) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, 0, 0, dp(12));
@@ -90,13 +99,23 @@ public class CoachHubScreen extends Screen {
         first = null;
         if (H == null || H.isNull("say") || !H.has("say")) { body.addView(empty("Dati non disponibili ora: riprova tra poco.")); return; }
 
-        LinearLayout hero = Ui.col(a);
-        hero.setPadding(dp(20), dp(14), dp(20), dp(14));
-        hero.setBackground(Ui.round(0xFF173277, dp(18)));
+        LinearLayout hero = Ui.row(a);
+        hero.setGravity(Gravity.CENTER_VERTICAL);
+        hero.setPadding(dp(22), dp(14), dp(22), dp(14));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{0xFF2447B8, 0xFF16306F, 0xFF0E1A35});
+        bg.setCornerRadius(dp(20));
+        hero.setBackground(bg);
         JSONObject rec = H.optJSONObject("recovery"), rd = H.optJSONObject("ready");
-        hero.addView(Ui.bold(a, H.optString("say") + (rec != null ? "  " + rec.optInt("day") + "/" + rec.optInt("total") + " giorni" : rd != null && !rd.isNull("score") ? "  " + rd.optInt("score") + "/100" : ""), 28, 0xFFFFFFFF));
-        hero.addView(Ui.lines(Ui.text(a, H.optString("sub"), 16, 0xFFC8D6F3), 3));
-        hero.addView(Ui.lines(Ui.text(a, H.optString("how"), 13, 0xFF9FB9EA), 2));
+        LinearLayout ht = Ui.col(a);
+        ht.addView(Ui.bold(a, H.optString("say"), 32, 0xFFFFFFFF));
+        ht.addView(Ui.lines(Ui.text(a, H.optString("sub"), 16, 0xFFC8D6F3), 3));
+        ht.addView(Ui.lines(Ui.text(a, H.optString("how"), 13, 0xFF9FB9EA), 2));
+        if (!H.optString("spirit").isEmpty()) { TextView q = Ui.bold(a, "“" + H.optString("spirit") + "”", 17, 0xFFFFFFFF); q.setPadding(0, dp(8), 0, 0); ht.addView(Ui.lines(q, 2)); }
+        hero.addView(ht, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        RingView ring = null;
+        if (rec != null) ring = new RingView(a).set(100f * rec.optInt("day") / Math.max(1, rec.optInt("total")), 0xFF7CC0FF, rec.optInt("day") + "/" + rec.optInt("total"), "giorni");
+        else if (rd != null && !rd.isNull("score")) { String lv = rd.optString("level"); ring = new RingView(a).set(rd.optInt("score"), "green".equals(lv) ? 0xFF3DDC97 : "yellow".equals(lv) ? 0xFFFFD43B : 0xFFFF5D6C, String.valueOf(rd.optInt("score")), "prontezza"); }
+        if (ring != null) { LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(128), dp(128)); rp.setMargins(dp(20), 0, 0, 0); hero.addView(ring, rp); }
         add(hero);
 
         // prossimi 7 giorni
@@ -113,7 +132,7 @@ public class CoachHubScreen extends Screen {
             p.addView(Ui.bold(a, i == 0 ? "Oggi" : day(d.optString("d"), true), 15, i == 0 ? 0xFF7CC0FF : Ui.TEXT));
             if (!d.isNull("shift")) p.addView(Ui.oneLine(Ui.text(a, d.optString("shift"), 11, Ui.MUTED)));
             for (int k = 0; races != null && k < races.length(); k++) p.addView(Ui.lines(Ui.bold(a, "🏁 " + races.optString(k), 12, 0xFFFFD43B), 2));
-            for (int k = 0; plan != null && k < plan.length(); k++) p.addView(Ui.lines(Ui.text(a, work(plan.optJSONObject(k)), 12, Ui.TEXT), 2));
+            for (int k = 0; plan != null && k < plan.length(); k++) { JSONObject wk = plan.optJSONObject(k); p.addView(Ui.lines(Ui.bold(a, work(wk), 12, famColor(wk.optString("fam"))), 2)); }
             if ((races == null || races.length() == 0) && (plan == null || plan.length() == 0)) p.addView(Ui.text(a, "libero", 12, Ui.MUTED));
             p.setOnClickListener(v -> showDay(d));
             if (first == null) first = p;
@@ -146,27 +165,54 @@ public class CoachHubScreen extends Screen {
         for (int i = 0; i < tr.getChildCount(); i++) tr.getChildAt(i).setOnClickListener(x -> big("📈 Questa settimana e il mese prima", tl));
         add(tr);
 
-        // obiettivi, punto della settimana, studi
-        LinearLayout two = Ui.row(a);
-        two.setGravity(Gravity.TOP);
+        // ⛰ la scalata: una montagna per obiettivo
         JSONArray G = H.optJSONArray("goals");
         if (G != null && G.length() > 0) {
-            LinearLayout p = tile(two, Ui.SURFACE);
-            p.addView(Ui.bold(a, "🎯 La strada verso gli obiettivi", 16, Ui.ACCENT));
+            LinearLayout cl = Ui.row(a);
+            cl.setGravity(Gravity.TOP);
             List<String[]> gl = new ArrayList<>();
-            for (int i = 0; i < G.length(); i++) {
+            for (int i = 0; i < G.length() && i < 2; i++) {
                 JSONObject g = G.optJSONObject(i);
                 JSONArray s = g.optJSONArray("steps");
                 StringBuilder r = new StringBuilder();
-                boolean cur = false;
-                for (int k = 0; s != null && k < s.length(); k++) { JSONObject x = s.optJSONObject(k); boolean dn = x.optBoolean("done"); r.append(k > 0 ? "  →  " : "").append(dn ? "✅ " : !cur ? "🔵 " : "").append(x.optString("t")); if (!dn) cur = true; }
+                for (int k = 0; s != null && k < s.length(); k++) { JSONObject x = s.optJSONObject(k); r.append(k > 0 ? "  →  " : "").append(x.optBoolean("done") ? "✅ " : "").append(x.optString("t")); }
                 String t = g.optString("name") + " in " + g.optString("target"), now = g.isNull("now") ? "–" : g.optString("now");
-                p.addView(Ui.text(a, t + " · oggi ~" + now, 14, Ui.TEXT));
-                p.addView(Ui.lines(Ui.text(a, r.toString(), 12, Ui.MUTED), 2));
+                LinearLayout p = tile(cl, Ui.SURFACE);
+                p.addView(Ui.oneLine(Ui.bold(a, "⛰ " + t, 18, Ui.TEXT)));
+                TextView nw = Ui.text(a, "oggi ~" + now + " · passo " + g.optString("pace") + "/km", 13, Ui.MUTED);
+                nw.setPadding(0, 0, 0, dp(8));
+                p.addView(nw);
+                p.addView(new ClimbView(a).set(H.optJSONObject("climb"), g, i % 2 == 1), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 gl.add(new String[]{t, "Oggi: ~" + now + " (previsione Garmin, da riconfermare correndo dopo uno stop)\n\nTappe: " + r});
             }
-            p.setOnClickListener(x -> big("🎯 La strada verso gli obiettivi", gl));
+            for (int i = 0; i < cl.getChildCount(); i++) cl.getChildAt(i).setOnClickListener(x -> big("⛰ La tua scalata", gl));
+            add(cl);
         }
+        // 🏆 traguardi
+        JSONArray Q = H.optJSONArray("badges");
+        if (Q != null && Q.length() > 0) {
+            LinearLayout bd = Ui.row(a);
+            List<String[]> ql = new ArrayList<>();
+            for (int i = 0; i < Q.length(); i++) {
+                JSONObject x = Q.optJSONObject(i);
+                boolean dn = x.optBoolean("done");
+                String val = dn ? "✅ conquistato" : num(x.optDouble("now")) + " di " + num(x.optDouble("goal")) + " " + x.optString("unit");
+                LinearLayout p = tile(bd, dn ? 0xFF3A2F10 : Ui.SURFACE);
+                p.setGravity(Gravity.CENTER_HORIZONTAL);
+                p.addView(new RingView(a).set(x.optInt("pct"), dn ? 0xFFFFD43B : 0xFF7CC0FF, x.optString("icon"), ""), new LinearLayout.LayoutParams(dp(64), dp(64)));
+                TextView nm = Ui.bold(a, x.optString("name"), 12, Ui.TEXT), vl = Ui.text(a, val, 11, dn ? 0xFFFFD43B : Ui.MUTED);
+                nm.setGravity(Gravity.CENTER); vl.setGravity(Gravity.CENTER);
+                p.addView(Ui.lines(nm, 2));
+                p.addView(Ui.lines(vl, 2));
+                ql.add(new String[]{x.optString("icon") + " " + x.optString("name"), x.optString("how") + "\nAdesso: " + val});
+            }
+            for (int i = 0; i < bd.getChildCount(); i++) bd.getChildAt(i).setOnClickListener(x -> big("🏆 Traguardi", ql));
+            add(bd);
+        }
+
+        // punto della settimana e studi
+        LinearLayout two = Ui.row(a);
+        two.setGravity(Gravity.TOP);
         JSONObject R = H.optJSONObject("review");
         if (R != null) {
             LinearLayout p = tile(two, Ui.SURFACE);

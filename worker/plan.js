@@ -23,11 +23,46 @@ export const KINDS = {
 const getPlan = async (env) => { const p = await env.KV.get("plan", "json"); return Array.isArray(p) ? p : []; };
 const putPlan = (env, p) => env.KV.put("plan", JSON.stringify(p.sort((a, b) => a.d.localeCompare(b.d)).filter((x) => x.d > add(romeDay(), -400)).slice(-1200)));
 
+/** Che tipo di allenamento è, da sport e titolo (Garmin, Runna e altre app, in inglese o italiano). */
+export function kindOf(sport, title) {
+  const s = String(sport || "").toLowerCase(), t = String(title || "").toLowerCase();
+  if (/strength|cardio|hiit|fitness/.test(s) || /strength|forza|palestra|core|gym/.test(t)) return "gym";
+  if (/yoga|pilates|mobility|stretch/.test(s + " " + t) || /mobilit/.test(t)) return "mobility";
+  if (/cycl|bik/.test(s)) return /indoor|virtual|rull/.test(s + " " + t) ? "rollers" : "bike";
+  if (/walk|hik/.test(s)) return "walk";
+  if (/rest|riposo/.test(t)) return "rest";
+  if (/hill|salit/.test(t)) return "hills";
+  if (/trail/.test(s + " " + t)) return "trail";
+  if (/long|lungo/.test(t)) return "long";
+  if (/tempo|threshold|soglia|interval|ripet|repeat|\breps?\b|speed|veloc|fartlek|progress|pyramid|over.?under|time trial|race pace|\d\s?x\s?\d|\b\d{3,4}\s?m?s\b/.test(t)) return "quality";
+  return "easy";
+}
+/** Allinea il programma al calendario Garmin. Quello che Cri sposta da noi resta dove l'ha messo; se cambia data su Garmin, seguo Garmin. */
+export function syncGarmin(raw, cal, today) {
+  if (!cal || !Array.isArray(cal.items)) return false;
+  let ch = false; const ids = new Set(cal.items.map((x) => x.id));
+  for (const c of cal.items) {
+    if (!c.id || !ISO.test(c.d || "")) continue;
+    let x = raw.find((p) => p.gid === c.id);
+    // Runna può riscrivere lo stesso allenamento con un numero nuovo: lo riconosco da titolo e data e tengo lo spostamento
+    if (!x) { x = raw.find((p) => p.gid && !ids.has(p.gid) && p.gd === c.d && p.title === c.t); if (x) { x.gid = c.id; ch = true; } }
+    if (!x) { raw.push({ id: "g" + c.id, gid: c.id, gd: c.d, src: "garmin", d: c.d, title: c.t, kind: kindOf(c.s, c.t), km: c.km || null, min: c.min || null, dplus: null, note: c.n || "" }); ch = true; continue; }
+    if (x.gd !== c.d) { x.gd = c.d; x.d = c.d; ch = true; }
+    if (!x.mine && (x.title !== c.t || (c.km || null) !== x.km || (c.min || null) !== x.min)) { Object.assign(x, { title: c.t, kind: kindOf(c.s, c.t), km: c.km || null, min: c.min || null, note: c.n || "" }); ch = true; }
+  }
+  // tolto da Garmin (piano cambiato): lo tolgo anche qui, ma solo da oggi in poi e nel periodo letto
+  for (let i = raw.length - 1; i >= 0; i--) { const p = raw[i]; if (p.gid && !ids.has(p.gid) && !p.done && p.gd >= today && p.gd >= cal.from && p.gd <= cal.to) { raw.splice(i, 1); ch = true; } }
+  return ch;
+}
+const full = (C) => [...C.plan, ...C.hidden];
+
 async function context(env) {
-  const [G, plan, races, rec, log] = await Promise.all([env.KV.get("garmin_ext", "json"), getPlan(env), env.KV.get("races", "json"), env.KV.get("recupero", "json"), env.KV.get("gym_log", "json")]);
+  const [G, all, races, rec, log] = await Promise.all([env.KV.get("garmin_ext", "json"), getPlan(env), env.KV.get("races", "json"), env.KV.get("recupero", "json"), env.KV.get("gym_log", "json")]);
   const today = romeDay();
+  if (syncGarmin(all, G && G.calendar, today)) await putPlan(env, all);
+  const plan = all.filter((p) => !p.off), hidden = all.filter((p) => p.off);
   const recEnd = rec && rec.date && !rec.cleared && add(rec.date, rec.fullDays || 42) > today ? add(rec.date, rec.fullDays || 42) : null;
-  return { today, plan, acts: ((G && G.activities) || []).filter((a) => a.start), races: (Array.isArray(races) ? races : []).filter((r) => ISO.test(r.date || "")), recEnd, log: Array.isArray(log) ? log : [] };
+  return { today, plan, hidden, acts: ((G && G.activities) || []).filter((a) => a.start), races: (Array.isArray(races) ? races : []).filter((r) => ISO.test(r.date || "")), recEnd, log: Array.isArray(log) ? log : [] };
 }
 const shiftsOf = async (env, from, n) => { const s = await myShifts(env, from, n).catch(() => null); return (s && s.days) || {}; };
 const hoursOf = (s) => { const m = s && s.v ? String(s.v).match(/(\d{1,2})(?::\d\d)?\s*[-–]\s*(\d{1,2})/) : null; return m ? [+m[1], +m[2]] : null; };
@@ -75,13 +110,14 @@ export async function planEdit(env, b) {
     if (!KINDS[b.kind] || !ISO.test(b.d || "")) return { ok: false, msg: "Scegli tipo e giorno" };
     const e = { ...(x || { id: newId(), src: "io" }), d: b.d, kind: b.kind, min: num(b.min, 1500), km: num(b.km, 400), dplus: num(b.dplus, 20000), note: String(b.note || "").slice(0, 200) };
     if (x) Object.assign(x, e); else C.plan.push(e);
-    await putPlan(env, C.plan);
+    if (e.gid) (x || e).mine = true;
+    await putPlan(env, full(C));
     return verdict(env, C, e);
   }
   if (!x && ["move", "del", "done"].includes(b.op)) return { ok: false, msg: "Allenamento non trovato" };
-  if (b.op === "move") { const d = ISO.test(b.d || "") ? b.d : add(x.d, Math.max(-60, Math.min(60, +b.n || 0))); x.d = d; await putPlan(env, C.plan); const v = await verdict(env, C, x); return { ...v, msg: `${KINDS[x.kind][1]} spostato a ${it(d)}${v.warn.length ? "" : ": va bene così"}` }; }
-  if (b.op === "del") { await putPlan(env, C.plan.filter((p) => p !== x)); return { ok: true, warn: [], msg: "Tolto dal calendario" }; }
-  if (b.op === "done") { x.done = !x.done; await putPlan(env, C.plan); return { ok: true, warn: [], msg: x.done ? "✅ Fatto!" : "Rimesso da fare" }; }
+  if (b.op === "move") { const d = ISO.test(b.d || "") ? b.d : add(x.d, Math.max(-60, Math.min(60, +b.n || 0))); x.d = d; await putPlan(env, full(C)); const v = await verdict(env, C, x); return { ...v, msg: `${x.title || KINDS[x.kind][1]} spostato a ${it(d)}${v.warn.length ? "" : ": va bene così"}${x.gid ? ". Sull'orologio resta il giorno di Garmin" : ""}` }; }
+  if (b.op === "del") { if (x.gid) { x.off = true; await putPlan(env, full(C)); } else await putPlan(env, full(C).filter((p) => p !== x)); return { ok: true, warn: [], msg: "Tolto dal calendario" }; }
+  if (b.op === "done") { x.done = !x.done; await putPlan(env, full(C)); return { ok: true, warn: [], msg: x.done ? "✅ Fatto!" : "Rimesso da fare" }; }
   if (b.op === "week") return proposeWeek(env, C, ISO.test(b.d || "") ? b.d : C.today);
   return { ok: false, msg: "Operazione non valida" };
 }
@@ -105,6 +141,8 @@ async function proposeWeek(env, C, day) {
     if (taper) { S = [["easy", null, e, "Tranquillo, con 4 allunghi da 20\"."], ["easy", null, r1(e * 0.8), "Tranquillo."], ["mobility", 15, null, "Sciolto."]]; why = `Scarico: tra ${toRace} giorni c'è ${race.name}.`; }
     else { S = [["long", null, L, "Facile: devi riuscire a parlare."], hill || gap("2027-01-04", mon) % 14 < 7 ? ["hills", 45, null, "15' facili, 6 × 1' in salita col ritorno di passo, 10' facili."] : ["quality", 45, null, "15' facili, 3 × 8' al ritmo soglia con 2' piano, 10' facili."], ["easy", null, e, "Sotto la zona 2."], ["gym", 40, null, "Gambe e core: squat, stacchi rumeni, affondi, polpacci, plank. Carichi impegnativi ma puliti."], ["rollers", 40, null, "Rulli o gravel facile: fondo senza impatto."]]; why = `Lungo fino a ${L} km (al massimo il 10% in più della tua uscita più lunga), un solo altro lavoro duro e almeno un giorno libero.`; }
   }
+  const ext = C.plan.filter((p) => p.gid && p.d >= mon && p.d <= add(mon, 6) && (KINDS[p.kind] || [])[2] === "run").length;
+  if (ext >= 2) { S = S.filter((x) => KINDS[x[0]][2] !== "run"); why = "Le corse di questa settimana arrivano già dal tuo piano su Garmin: aggiungo solo forza, mobilità e rulli."; }
   const put = [], C2 = { ...C, plan: [...C.plan] };
   for (const [kind, min, km, note] of S) {
     const left = free.filter((d) => !put.some((p) => p.d === d));
@@ -115,7 +153,7 @@ async function proposeWeek(env, C, day) {
     const e = { id: newId(), src: "coach", d, kind, min, km, dplus: null, note }; put.push(e); C2.plan.push(e);
   }
   if (!put.length) return { ok: false, msg: "Non trovo giorni adatti in questa settimana" };
-  await putPlan(env, C2.plan);
+  await putPlan(env, [...C2.plan, ...C.hidden]);
   return { ok: true, warn: [], msg: `Ho messo ${put.length} allenamenti. ${why} Spostali come vuoi.` };
 }
 
@@ -129,7 +167,7 @@ export async function planApi(env, from, n = 100) {
   const fam = {};
   for (const a of C.acts) { const d = a.start.slice(0, 10), f = isRun(a) ? "run" : /cycl|bik|ride|gravel/i.test(a.type || "") ? "bike" : /strength|fitness|hiit/i.test(a.type || "") ? "gym" : /walk|hik/i.test(a.type || "") ? "walk" : "mob"; (fam[d] = fam[d] || new Set()).add(f); if (d >= from && d < to) D(d).done.push({ f, t: `${{ run: "🏃", bike: "🚴", gym: "🏋️", walk: "🚶", mob: "🧘" }[f]} ${a.km ? r1(a.km) + " km" : Math.round(a.min || 0) + "'"}`, min: a.min || 0, km: a.km || 0 }); }
   for (const g of C.log) { const f = (fam[g.d] = fam[g.d] || new Set()); if (g.ex.length) f.add("gym"); for (const c of g.cardio) f.add({ run: "run", bike: "bike", walk: "walk" }[c.k] || "mob"); if (g.d >= from && g.d < to) D(g.d).done.push({ f: "log", t: "📝 " + [...g.ex.map(exLine), ...g.cardio.map(cardioLine)].join(", "), min: 0, km: 0 }); }
-  for (const p of C.plan) if (p.d >= from && p.d < to) { const K = KINDS[p.kind] || KINDS.easy; D(p.d).plan.push({ ...p, icon: K[0], name: K[1], done: !!p.done || !!(fam[p.d] && fam[p.d].has(K[2])), warn: p.d >= C.today && !p.done ? check(C, p, sh) : [] }); }
+  for (const p of C.plan) if (p.d >= from && p.d < to) { const K = KINDS[p.kind] || KINDS.easy; D(p.d).plan.push({ ...p, icon: K[0], fam: K[3] ? "hard" : K[2], name: p.title || K[1], type: K[1], done: !!p.done || !!(fam[p.d] && fam[p.d].has(K[2])), warn: p.d >= C.today && !p.done ? check(C, p, sh) : [] }); }
   for (const [d, s] of Object.entries(sh)) if (s && (s.v || s.off) && d >= from && d < to) D(d).shift = String(s.v || s.off).slice(0, 14);
   // come sta andando: programma degli ultimi 28 giorni
   const past = C.plan.filter((p) => p.d < C.today && p.d >= add(C.today, -28) && p.kind !== "rest"), ok = past.filter((p) => p.done || (fam[p.d] && fam[p.d].has((KINDS[p.kind] || [])[2]))).length;
@@ -137,6 +175,6 @@ export async function planApi(env, from, n = 100) {
 }
 /** Riga di oggi per il buongiorno (null se in programma non c'è niente). */
 export async function planToday(env) {
-  const d = romeDay(), p = (await getPlan(env)).filter((x) => x.d === d && !x.done);
-  return p.length ? p.map((x) => { const K = KINDS[x.kind] || KINDS.easy; return `${K[0]} ${K[1]}${x.km ? " " + x.km + " km" : ""}${x.min ? " " + x.min + "'" : ""}${x.note ? " · " + x.note : ""}`; }) : null;
+  const d = romeDay(), p = (await context(env)).plan.filter((x) => x.d === d && !x.done);
+  return p.length ? p.map((x) => { const K = KINDS[x.kind] || KINDS.easy; return `${K[0]} ${x.title || K[1]}${x.km ? " " + x.km + " km" : ""}${x.min ? " " + x.min + "'" : ""}${x.note ? " · " + x.note : ""}`; }) : null;
 }

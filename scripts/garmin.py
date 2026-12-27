@@ -161,6 +161,39 @@ def activity_full(api, a):
     return {k: v for k, v in out.items() if v not in (None, [], {})}
 
 
+def plan_calendar(api, old, today):
+    """🗓 Allenamenti in programma sul calendario Garmin (anche quelli scritti da Runna o altre app): questo mese e il prossimo."""
+    first = today.replace(day=1)
+    nxt = (first + datetime.timedelta(days=32)).replace(day=1)
+    end = (nxt + datetime.timedelta(days=32)).replace(day=1) - datetime.timedelta(days=1)
+    fn = getattr(api, "get_scheduled_workouts", None)
+    raw = []
+    for m in (first, nxt):
+        r = safe(fn, m.year, m.month) if fn else None
+        if not isinstance(r, dict) or not isinstance(r.get("calendarItems"), list):
+            return old  # lettura non riuscita: tengo quello di prima, così non sparisce niente
+        raw += r["calendarItems"]
+    seen = {x.get("w"): x for x in ((old or {}).get("items") or []) if x.get("w")}
+    items = {}
+    for c in raw:
+        if c.get("itemType") not in ("workout", "fbtAdaptiveWorkout") or not c.get("id") or not c.get("date"):
+            continue
+        w = c.get("workoutId")
+        x = {"id": str(c["id"]), "w": w, "d": c["date"][:10], "t": (c.get("title") or "Allenamento")[:80], "s": c.get("sportTypeKey") or ""}
+        prev = seen.get(w)
+        if prev and prev.get("t") == x["t"]:
+            x.update({k: prev[k] for k in ("km", "min", "n", "s") if prev.get(k)})
+        elif w:
+            det = safe(api.get_workout_by_id, w) or {}
+            x["km"] = round((det.get("estimatedDistanceInMeters") or 0) / 1000, 1) or None
+            x["min"] = round((det.get("estimatedDurationInSecs") or 0) / 60) or None
+            x["n"] = " ".join((det.get("description") or "").split())[:200] or None
+            x["s"] = g(det, "sportType", "sportTypeKey") or x["s"]
+            time.sleep(0.4)
+        items[x["id"]] = {k: v for k, v in x.items() if v not in (None, "")}
+    return {"from": first.isoformat(), "to": end.isoformat(), "items": sorted(items.values(), key=lambda x: x["d"])[:200]}
+
+
 def main():
     email, pw = os.environ.get("GARMIN_EMAIL", "").strip(), os.environ.get("GARMIN_PASSWORD", "").strip()
     if not email or not pw:
@@ -307,12 +340,13 @@ def main():
             note("Garmin", f"dettaglio attività aggiornato ({len(lst)})")
 
     cut = (today - datetime.timedelta(days=KEEP)).isoformat()
-    out = {"at": int(time.time() * 1000), "profile": profile,
+    cal = plan_calendar(api, old.get("calendar"), today)
+    out = {"at": int(time.time() * 1000), "profile": profile, "calendar": cal,
            "days": sorted([x for x in days.values() if x["date"] >= cut], key=lambda x: x["date"]),
            "weights": sorted([w for w in weights.values() if w["date"] >= cut], key=lambda x: x["date"]),
            "activities": sorted([a for a in acts.values() if (a.get("start") or "") >= cut], key=lambda x: x.get("start") or "")[-300:]}
     json.dump(out, open(OUT, "w"))
-    note("Garmin", f"giorni aggiornati {n}, storico {len(out['days'])} giorni, pesate {len(out['weights'])}, attività {len(out['activities'])}")
+    note("Garmin", f"giorni aggiornati {n}, storico {len(out['days'])} giorni, pesate {len(out['weights'])}, attività {len(out['activities'])}, in programma {len((cal or {}).get('items') or [])}")
     return 0
 
 

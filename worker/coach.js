@@ -22,7 +22,7 @@ const r1 = (x) => (x == null ? null : Math.round(x * 10) / 10);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const hm = (h) => (h == null ? "–" : `${Math.floor(h)}h${String(Math.round((h % 1) * 60)).padStart(2, "0")}`);
 const minOf = (s) => { if (!s) return null; const m = String(s).match(/(\d{1,2}):(\d{2})/); if (!m) return null; let v = +m[1] * 60 + +m[2]; if (v < 720) v += 1440; return v; }; // orari della sera dopo mezzanotte = +24h
-const clock = (m) => (m == null ? "–" : `${String(Math.floor((m % 1440) / 60)).padStart(2, "0")}:${String(Math.round(m % 60)).padStart(2, "0")}`);
+const clock = (m) => ((m = m == null ? null : Math.round(m)) == null ? "–" : `${String(Math.floor((m % 1440) / 60)).padStart(2, "0")}:${String(Math.round(m % 60)).padStart(2, "0")}`);
 const isBike = (a) => /cycl|bik|ride|gravel/i.test(a.type || "");
 const isGym = (a) => /strength|fitness_equipment|hiit/i.test(a.type || "");
 const PR_NAMES = { 1: "1 km", 2: "1 miglio", 3: "5 km", 4: "10 km", 5: "Mezza maratona", 6: "Maratona", 7: "Corsa più lunga", 8: "Uscita in bici più lunga" };

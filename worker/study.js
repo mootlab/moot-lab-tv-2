@@ -61,6 +61,42 @@ export async function studyTick(env, f = fetch) {
   return S;
 }
 
+// ⛰ La scalata: disegno originale condiviso da PC e TV (spazio 560×300). way = partenza + 5 tappe, l'ultima è la cima.
+export const CLIMB = {
+  W: 560, H: 300, way: [[36, 262], [128, 222], [222, 192], [306, 156], [388, 112], [470, 54]],
+  ridge: [[0, 276], [36, 262], [84, 236], [128, 222], [172, 218], [222, 192], [262, 180], [306, 156], [346, 146], [388, 112], [428, 92], [470, 54], [498, 96], [524, 112], [560, 158]],
+  mid: [[0, 214], [70, 168], [120, 190], [200, 124], [262, 164], [330, 104], [400, 150], [560, 92]], far: [[0, 168], [90, 112], [150, 142], [250, 84], [330, 128], [430, 62], [560, 128]],
+  snow: [[470, 54], [454, 66], [462, 74], [472, 70], [480, 80], [490, 84]], stars: [[40, 40], [92, 74], [150, 30], [206, 58], [268, 26], [330, 52], [372, 20], [520, 34], [536, 70], [118, 104]],
+};
+const SPIRIT = ["La cima si guadagna un giorno normale alla volta.", "Piano oggi, forte domani.", "Chi sa aspettare arriva più in alto.", "La costanza batte il talento quando il talento dorme.", "Non devi essere veloce. Devi esserci.", "Ogni salita è cominciata da un passo corto.", "Allenarsi bene vuol dire anche saper dire basta.", "Il traguardo non sa quanto era brutto il tempo.", "Le gambe seguono la testa, la testa segue il sonno.", "Oggi metti un mattone. La casa viene da sé."];
+const secs = (t) => String(t).split(":").map(Number).reduce((s, x) => s * 60 + x, 0);
+/** Dove sei sulla montagna: 0 = partenza, 5 = cima. */
+function climbPos(g) {
+  if (!g.now || !g.best) return 0;
+  const n = secs(g.now), v = [g.best, ...g.steps.map((s) => s.t)].map(secs);
+  for (let i = 1; i < v.length; i++) if (n > v[i]) return r1(Math.max(0, i - 1 + (v[i - 1] - n) / (v[i - 1] - v[i])));
+  return v.length - 1;
+}
+/** 🏆 Traguardi: calcolati solo da dati veri (Garmin e sedute segnate). */
+function badges(G, LOG, B, today) {
+  const A = ((G && G.activities) || []).filter((a) => a.start), run = A.filter((a) => /run/i.test(a.type || "")), from = (n) => add(today, -n), dd = (a) => a.start.slice(0, 10);
+  const best = (v) => Math.max(0, ...v.map((x) => x || 0)), sum = (v) => v.reduce((s, x) => s + (x || 0), 0);
+  const mon = add(today, -((new Date(today + "T12:00:00Z").getUTCDay() + 6) % 7)), days = new Set([...A.map(dd), ...LOG.map((e) => e.d)]);
+  let streak = 0; for (let w = 0; w < 60; w++) { const a = add(mon, -7 * w); let n = 0; for (let i = 0; i < 7; i++) if (days.has(add(a, i))) n++; if (n >= 3) streak++; else if (w > 0) break; }
+  const gym = new Set([...A.filter((a) => /strength|fitness/i.test(a.type || "")).map(dd), ...LOG.filter((e) => e.ex.length).map((e) => e.d)].filter((d) => d > from(90))).size;
+  const nights = B.trends.sleep.slice(-7).filter((x) => x[1] && B.sleepNeed && x[1] >= B.sleepNeed - 0.5).length;
+  const M = (icon, name, now, goal, unit, how) => ({ icon, name, now: r1(now), goal, unit, how, pct: Math.round(Math.min(100, (now / goal) * 100)), done: now >= goal });
+  return [
+    M("👟", "Di nuovo in strada", run.filter((a) => dd(a) > from(28)).length, 4, "corse", "4 corse in 4 settimane"),
+    M("🔥", "Un mese di costanza", streak, 4, "settimane", "4 settimane di fila con almeno 3 giorni attivi"),
+    M("🛣", "Fondista", best(run.filter((a) => dd(a) > from(120)).map((a) => a.km)), 21.1, "km", "un lungo da mezza maratona negli ultimi 4 mesi"),
+    M("⛰", "Capra di Lessinia", best(run.filter((a) => dd(a) > from(120)).map((a) => a.elev)), 800, "m D+", "800 metri di salita in una sola uscita"),
+    M("📅", "Mese pieno", sum(run.filter((a) => dd(a) > from(30)).map((a) => a.km)), 120, "km", "120 km di corsa in 30 giorni"),
+    M("🏋️", "Gambe d'acciaio", gym, 16, "sedute", "16 sedute di forza in 3 mesi"),
+    M("😴", "Campione del sonno", nights, 7, "notti", "7 notti di fila vicino al sonno che ti serve"),
+  ];
+}
+
 const avg = (v) => { v = v.filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 /** Ultimi 7 giorni contro le 4 settimane prima. up = 1 meglio alto, -1 meglio basso. */
 function trend(id, name, unit, rows, i, up, dec, tol) {
@@ -72,7 +108,7 @@ function trend(id, name, unit, rows, i, up, dec, tol) {
 
 export async function coachHub(env) {
   const X = await coachApi(env), today = romeDay();
-  const [B, P, S, W, LIB, mine] = await Promise.all([bodyApi(env, X), planApi(env, add(today, -35), 60), env.KV.get("coach_study", "json"), env.KV.get("coach_week", "json"), env.KV.get("coach_sources", "json"), planToday(env)]);
+  const [G, LOG, B, P, S, W, LIB, mine] = await Promise.all([env.KV.get("garmin_ext", "json"), env.KV.get("gym_log", "json"), bodyApi(env, X), planApi(env, add(today, -35), 60), env.KV.get("coach_study", "json"), env.KV.get("coach_week", "json"), env.KV.get("coach_sources", "json"), planToday(env)]);
   const D = (d) => P.days[d] || { races: [], plan: [], done: [] }, T = B.trends, R = B.readiness || {}, rec = B.recovery;
   // 🎙 la frase del giorno
   let say, sub;
@@ -82,7 +118,7 @@ export async function coachHub(env) {
   else if (R.level === "red") { say = "Oggi riposo."; sub = "Una passeggiata e a letto presto valgono più di un allenamento fatto stanco."; }
   else { say = R.level === "yellow" ? "Oggi piano." : "Giornata libera."; sub = "In programma non c'è niente" + (R.level === "yellow" ? ": al massimo qualcosa di facile." : ": puoi riposare o farti proporre la settimana dal calendario."); }
   // settimana (oggi + 6) e movimento degli ultimi 7 giorni
-  const strip7 = [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = add(today, i), x = D(d); return { d, shift: x.shift || null, races: x.races.map((r) => r.name), plan: x.plan.map((p) => ({ id: p.id, icon: p.icon, name: p.name, km: p.km, min: p.min, note: p.note || "", done: p.done, warn: p.warn })) }; });
+  const strip7 = [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = add(today, i), x = D(d); return { d, shift: x.shift || null, races: x.races.map((r) => r.name), plan: x.plan.map((p) => ({ id: p.id, icon: p.icon, name: p.name, fam: p.fam, src: p.src, km: p.km, min: p.min, note: p.note || "", done: p.done, warn: p.warn })) }; });
   const mv = []; for (let i = -34; i <= 0; i++) { const d = add(today, i), dn = D(d).done.filter((q) => q.f !== "log"); mv.push([d, Math.round(dn.reduce((s, q) => s + q.min, 0))]); }
   const trends = [
     trend("sleep", "Sonno", "ore", T.sleep, 1, 1, true, 0.3), trend("hrv", "HRV", "ms", T.hrv, 1, 1, false, 3), trend("rhr", "Battiti a riposo", "bpm", T.rhr, 1, -1, false, 2),
@@ -93,7 +129,7 @@ export async function coachHub(env) {
   const how = `${good.length ? "Meglio del solito: " + good.join(", ") + ". " : ""}${bad.length ? "Da tenere d'occhio: " + bad.join(", ") + "." : ""}`.trim() || "Tutto nella tua norma rispetto al mese scorso.";
   const okW = W && W.at && Date.now() - Date.parse(W.at) < 16 * DAY ? W : null;
   return {
-    today, at: B.at, say, sub, recovery: rec, ready: { label: R.label || null, score: rec ? null : R.score ?? null, level: R.level || null, why: (R.why || []).slice(0, 3) }, week: strip7, kept: P.kept, next: P.next, trends, how, body: B.line, radar: B.radar, radarNote: B.radarNote, goals: B.goals,
+    today, at: B.at, say, sub, recovery: rec, ready: { label: R.label || null, score: rec ? null : R.score ?? null, level: R.level || null, why: (R.why || []).slice(0, 3) }, week: strip7, kept: P.kept, next: P.next, trends, how, body: B.line, radar: B.radar, radarNote: B.radarNote, goals: B.goals.map((g) => ({ ...g, pos: climbPos(g) })), climb: CLIMB, badges: badges(G, Array.isArray(LOG) ? LOG : [], B, today), spirit: SPIRIT[Math.floor(Date.parse(today) / DAY) % SPIRIT.length],
     review: okW ? { at: okW.at, sum: okW.sum || "", good: okW.good || [], better: okW.better || [], next: okW.next || [] } : null,
     study: { days: (S && S.days) || 0, at: (S && S.at) || null, next: TOPICS[((S && S.n) || 0) % TOPICS.length][1], read: ((S && S.seen) || []).length, items: ((S && S.items) || []).slice(0, 12), verified: B.sources.length, verifiedAt: (LIB && LIB.at) || B.sourcesAt },
   };
