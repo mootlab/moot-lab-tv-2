@@ -173,6 +173,59 @@ public class CoachScreen extends Screen {
         if (T != null && T.optBoolean("has")) add(right, box("🦶 Tecnica di corsa", "Cadenza " + n(T, "cad") + " · contatto " + n(T, "gct") + " ms · rapporto verticale " + n(T, "vr") + "%", 0xFF55D6BE,
                 new String[][]{{"I tuoi numeri (8 settimane)", "Cadenza " + n(T, "cad") + " passi/min (buona 170-185)\nLunghezza del passo " + n(T, "stride") + " m\nContatto col terreno " + n(T, "gct") + " ms (buono sotto 260)\nOscillazione verticale " + n(T, "vo") + " cm\nRapporto verticale " + n(T, "vr") + "% (buono sotto 8%)\nEfficienza " + n(T, "ef") + (T.has("efTrend") && !T.isNull("efTrend") ? " (" + n(T, "efTrend") + "% in un mese)" : "")}}, "🦶 Tecnica di corsa"));
 
+        // 🎚 facile o forte (80/20)
+        JSONObject I = X.optJSONObject("intensity");
+        if (I != null) {
+            LinearLayout p = box("🎚 Facile " + I.optInt("low") + "% · medio " + I.optInt("mid") + "% · forte " + I.optInt("high") + "%", "Ultime 4 settimane. Obiettivo: ~80% facile, ~20% forte, poco nel mezzo.", Ui.GREEN,
+                    new String[][]{{"Il metodo 80/20", "I migliori atleti di resistenza fanno circa l'80% del tempo facile (zone 1-2) e il 20% davvero forte (zone 4-5). La zona 3, il 'medio', stanca tanto e fa crescere poco.\n\nI tuoi numeri: facile " + I.optInt("low") + "%, medio " + I.optInt("mid") + "%, forte " + I.optInt("high") + "%."}}, "🎚 Facile o forte?");
+            LinearLayout bar = Ui.row(a);
+            int[] cols = {Ui.GREEN, Ui.YELLOW, Ui.RED};
+            int[] vals = {I.optInt("low"), I.optInt("mid"), I.optInt("high")};
+            for (int i = 0; i < 3; i++) { View v = new View(a); v.setBackgroundColor(cols[i]); bar.addView(v, new LinearLayout.LayoutParams(0, dp(10), Math.max(1, vals[i]))); }
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10));
+            bl.setMargins(0, dp(8), 0, 0);
+            p.addView(bar, bl);
+            add(right, p);
+        }
+
+        // ⛰ salite e punteggi
+        JSONObject C = X.optJSONObject("climb"), SC = X.optJSONObject("scores");
+        if (C != null) add(right, box("⛰ Salite e resistenza", "Salita più lunga " + C.optInt("best") + " m D+ · " + C.optInt("n8") + " uscite in salita in 8 settimane" + (SC != null && SC.has("endurance") && !SC.isNull("endurance") ? "\nPunteggio resistenza " + SC.optInt("endurance") : "") + (C.has("hill") && !C.isNull("hill") ? " · salite " + C.optInt("hill") : ""), 0xFF9BE15D,
+                new String[][]{{"Salite", "Salita più lunga in una corsa: " + C.optInt("best") + " m\nUscite con salita nelle ultime 8 settimane: " + C.optInt("n8") + (C.has("perKm") && !C.isNull("perKm") ? "\nIn media " + n(C, "perKm") + " m di salita per km" : "")}, {"Punteggi Garmin", (SC != null && SC.has("endurance") && !SC.isNull("endurance") ? "Resistenza: " + SC.optInt("endurance") + " (" + SC.optString("enduranceCls") + ")\n" : "") + (C.has("hill") && !C.isNull("hill") ? "Salite: " + C.optInt("hill") + (C.has("hillStr") && !C.isNull("hillStr") ? " (forza " + C.optInt("hillStr") + ", resistenza " + C.optInt("hillEnd") + ")" : "") : "") + (SC != null && SC.has("vo2") && !SC.isNull("vo2") ? "\nVO2max: " + n(SC, "vo2") + (SC.has("fitnessAge") && !SC.isNull("fitnessAge") ? " · età fitness " + SC.optInt("fitnessAge") : "") : "")}}, "⛰ Salite e resistenza"));
+
+        // 🏋️ palestra
+        JSONObject ST = X.optJSONObject("strength");
+        if (ST != null) {
+            StringBuilder gs = new StringBuilder();
+            JSONArray grp = ST.optJSONArray("groups");
+            for (int i = 0; grp != null && i < grp.length(); i++) gs.append(grp.optJSONArray(i).optString(0)).append(": ").append(grp.optJSONArray(i).optInt(1)).append(" serie\n");
+            add(right, box("🏋️ Palestra: " + ST.optInt("n4w") + " sedute in 4 settimane", "Obiettivo: 2 a settimana (gambe, polpacci, core)", 0xFFFF8A65,
+                    new String[][]{{"Ultime 4 settimane", ST.optInt("n4w") + " sedute, " + ST.optInt("min4w") + " minuti.\n" + (gs.length() > 0 ? "\n" + gs : "\nPer vedere esercizi e carichi: sul Garmin avvia l'attività Forza e segna gli esercizi.")}, {"Per chi corre", "Due sedute da 30-40 minuti: squat o affondi, stacchi rumeni, polpacci, step-up, plank e plank laterali. Sono la miglior prevenzione degli infortuni."}}, "🏋️ Palestra"));
+        }
+
+        // 🏆 record
+        JSONArray rec = X.optJSONArray("records");
+        if (rec != null && rec.length() > 0) {
+            StringBuilder rs = new StringBuilder();
+            for (int i = 0; i < rec.length(); i++) { JSONObject r = rec.optJSONObject(i); rs.append(r.optString("name")).append(": ").append(r.optString("value")).append(r.optString("date").isEmpty() ? "" : " (" + r.optString("date") + ")").append("\n"); }
+            add(right, box("🏆 I tuoi record", rs.toString().split("\n")[0] + (rec.length() > 1 ? " · e altri " + (rec.length() - 1) : ""), Ui.ACCENT, new String[][]{{"Record personali (Garmin)", rs.toString().trim()}}, "🏆 Record personali"));
+        }
+
+        // 📊 grafici
+        LinearLayout gp = Ui.col(a);
+        gp.setPadding(dp(16), dp(12), dp(16), dp(12));
+        gp.setBackground(Ui.round(Ui.SURFACE, dp(16)));
+        gp.addView(Ui.bold(a, "📊 Andamenti", 17, Ui.TEXT));
+        if (load != null) { chart(gp, "Forma (90 giorni)", col(load.optJSONArray("series"), 1), Ui.BLUE); chart(gp, "Freschezza", col(load.optJSONArray("series"), 3), Ui.GREEN); }
+        if (hrv != null) chart(gp, "HRV notte (60 giorni) · norma " + n(hrv, "lo") + "–" + n(hrv, "hi") + " ms", col(hrv.optJSONArray("series"), 1), 0xFF7FB2FF);
+        if (rhr != null) chart(gp, "Battiti a riposo (60 giorni)", col(rhr.optJSONArray("series"), 1), Ui.RED);
+        if (sl != null) chart(gp, "Ore di sonno (30 giorni)", col(sl.optJSONArray("series"), 1), 0xFFB57EDC);
+        JSONArray wk = X.optJSONArray("weeks");
+        if (wk != null) { double[] km = new double[wk.length()]; for (int i = 0; i < km.length; i++) km[i] = wk.optJSONObject(i).optDouble("runKm", 0); chart(gp, "Km di corsa a settimana (12 settimane)", km, Ui.ACCENT); }
+        JSONObject PR = X.optJSONObject("progress");
+        if (PR != null && PR.optJSONArray("vo2Monthly") != null && PR.optJSONArray("vo2Monthly").length() > 1) chart(gp, "VO2max mese per mese", col(PR.optJSONArray("vo2Monthly"), 1), 0xFF55D6BE);
+        add(right, gp);
+
         // ⚖️ energia (solo Cri)
         JSONObject B = X.optJSONObject("body");
         if (B != null) {
@@ -181,6 +234,27 @@ public class CoachScreen extends Screen {
                     new String[][]{{"Energia per allenarti", "Metabolismo di base " + n(B, "bmr") + " kcal.\nEnergia giornaliera indicativa: " + n(B, "kcalRest") + " kcal nei giorni di riposo, " + n(B, "kcalTrain") + " nei giorni di allenamento.\nProteine: " + (pr != null ? pr.optInt(0) + "–" + pr.optInt(1) : "") + " g al giorno, in 4 pasti.\n\nSono numeri indicativi per avere energia, non una dieta." + (B.has("food") && !B.isNull("food") ? "\n\n🩹 Durante il recupero: " + B.optString("food") : "")}}, "⚖️ Corpo ed energia"));
         }
         if (first != null) first.requestFocus();
+    }
+
+    private static double[] col(JSONArray arr, int i) {
+        if (arr == null) return new double[0];
+        double[] v = new double[arr.length()];
+        for (int k = 0; k < v.length; k++) { JSONArray r = arr.optJSONArray(k); v[k] = r == null ? Double.NaN : r.optDouble(i, Double.NaN); }
+        return v;
+    }
+
+    private void chart(LinearLayout p, String label, double[] v, int color) {
+        int ok = 0;
+        for (double x : v) if (!Double.isNaN(x)) ok++;
+        if (ok < 2) return;
+        double[] clean = new double[ok];
+        int j = 0;
+        for (double x : v) if (!Double.isNaN(x)) clean[j++] = x;
+        TextView t = Ui.text(a, label + " · ultimo " + (Math.abs(clean[ok - 1] - Math.round(clean[ok - 1])) < 0.05 ? String.valueOf(Math.round(clean[ok - 1])) : String.format(java.util.Locale.ITALY, "%.1f", clean[ok - 1])), 12, Ui.MUTED);
+        t.setPadding(0, dp(8), 0, dp(2));
+        p.addView(t);
+        Spark s = new Spark(a).set(clean, color);
+        p.addView(s, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)));
     }
 
     private View chips() {

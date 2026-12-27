@@ -35,6 +35,8 @@ public class SportMeteoScreen extends Screen {
         LinearLayout bar = Ui.row(a);
         bar.addView(Ui.chip(a, "🌤 Meteo completo", v -> a.open(new WeatherScreen(a))));
         bar.addView(Ui.space(a, 8, 1));
+        bar.addView(Ui.chip(a, "🏅 Profilo atleta", v -> a.open(new CoachScreen(a))));
+        bar.addView(Ui.space(a, 8, 1));
         bar.addView(Ui.chip(a, "🎯 Obiettivi e piano", v -> a.open(new TrainScreen(a))));
         main.addView(bar);
         main.addView(Ui.space(a, 1, 8));
