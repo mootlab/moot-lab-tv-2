@@ -188,8 +188,6 @@ public class SettingsScreen extends Screen {
         LinearLayout t2 = chipRow();
         toggle(t2, "Prossimi impegni", "saverAgenda", true, null);
         toggle(t2, "Di notte (23–7) luce bassa e solo l'ora", "saverNight", true, null);
-        LinearLayout go = chipRow();
-        go.addView(Ui.chip(a, "▶ Prova adesso", v -> a.startScreensaver()));
         content.addView(Ui.text(a, "Non parte mentre giochi o guardi le telecamere. Il riquadro cambia angolo ogni due minuti per non segnare lo schermo.", 11, Ui.FAINT));
     }
 
