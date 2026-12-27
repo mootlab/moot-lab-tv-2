@@ -146,6 +146,12 @@ public class SettingsScreen extends Screen {
 
     private void saver() {
         title("🌙 Salvaschermo", "Spento all'inizio: scegli tu dopo quanti minuti parte. Ora grande, meteo di oggi, aria, pollini (graminacee e ulivo), allerte e impegni. Qualsiasi tasto lo chiude.");
+        // ▶ avvio immediato: lo vedi subito con le scelte attuali (qualsiasi tasto lo chiude)
+        LinearLayout go = chipRow();
+        TextView now = Ui.chip(a, "▶ Avvia adesso il salvaschermo", x -> a.startScreensaver());
+        now.setTextColor(0xFF000000);
+        Ui.focusable(now, 18, Ui.YELLOW);
+        go.addView(now);
         content.addView(Ui.bold(a, "Parte dopo", 13, Ui.TEXT));
         LinearLayout m = chipRow();
         for (int v : ScreensaverScreen.MINUTES) {
