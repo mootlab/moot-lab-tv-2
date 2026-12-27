@@ -76,6 +76,7 @@ public class MainActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         lastInput = System.currentTimeMillis();
+        if (stack.peek() instanceof PhotoShowScreen && ((PhotoShowScreen) stack.peek()).key(e)) return true; // ◀ ▶ tra le foto
         if (stack.peek() instanceof ScreensaverScreen) {
             if (e.getAction() == KeyEvent.ACTION_UP && System.currentTimeMillis() - saverAt > 800) back();
             return true;
@@ -91,6 +92,7 @@ public class MainActivity extends Activity {
     }
 
     /** "Prova adesso" dalle Impostazioni. */
+    public void startPhotoShow() { lastInput = saverAt = System.currentTimeMillis(); open(new PhotoShowScreen(this)); }
     public void startScreensaver() { lastInput = saverAt = System.currentTimeMillis(); open(ScreensaverScreen.create(this)); }
 
     public void back() {

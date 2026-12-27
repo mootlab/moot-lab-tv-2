@@ -78,11 +78,13 @@ public class ScreensaverScreen extends Screen {
      * Prepara la foto per lo schermo: le orizzontali quasi 16:9 a tutto schermo (taglio minimo); tutte le altre intere,
      * con dietro la stessa foto molto sfocata e scurita al posto delle bande nere. Mai ingrandite più di 2 volte.
      */
-    static android.graphics.Bitmap compose(android.graphics.Bitmap src, int W, int H, boolean fitOnly) {
+    static android.graphics.Bitmap compose(android.graphics.Bitmap src, int W, int H, boolean fitOnly) { return compose(src, W, H, fitOnly, false); }
+
+    static android.graphics.Bitmap compose(android.graphics.Bitmap src, int W, int H, boolean fitOnly, boolean hq) {
         try {
             int sw = src.getWidth(), sh = src.getHeight();
             float rs = sw / (float) sh, rd = W / (float) H;
-            android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(W, H, android.graphics.Bitmap.Config.RGB_565);
+            android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(W, H, hq ? android.graphics.Bitmap.Config.ARGB_8888 : android.graphics.Bitmap.Config.RGB_565);
             android.graphics.Canvas c = new android.graphics.Canvas(out);
             android.graphics.Paint pf = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
             if (!fitOnly && Math.abs(rs - rd) / rd < 0.12f) { // quasi la forma dello schermo: riempio
@@ -142,7 +144,7 @@ public class ScreensaverScreen extends Screen {
 
     /** Stile scelto in Impostazioni: "classic" (questo) o "clock" (🌌 Orologio con le nuvole colorate). */
     static String style() { return Prefs.str("saverStyle", "classic"); }
-    static ScreensaverScreen create(MainActivity a) { return "clock".equals(style()) ? new ClockSaverScreen(a) : new ScreensaverScreen(a); }
+    static ScreensaverScreen create(MainActivity a) { String st = style(); return "clock".equals(st) ? new ClockSaverScreen(a) : "photos".equals(st) && !Privacy.guest() ? new PhotoShowScreen(a) : new ScreensaverScreen(a); }
 
     @Override
     protected View build() {

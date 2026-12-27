@@ -28,7 +28,7 @@ export async function saverIndex(env, pre = "album") {
 }
 
 const albOf = (p) => p.alb || "casa";
-export const expiryOf = (a) => (a.keep ? 0 : Date.parse((a.date || romeDay(a.at || Date.now())) + "T12:00:00Z") + KEEP_DAYS * DAY);
+export const expiryOf = (a) => (a.keep ? 0 : Math.min(Date.parse((a.date || romeDay(a.at || Date.now())) + "T12:00:00Z") + KEEP_DAYS * DAY, a.expAt || Infinity));
 
 /** Elenco per TV/PC: foto dell'album attivo + riepilogo album. */
 export async function saverList(env, pre = "album") {
@@ -115,7 +115,7 @@ export async function saverEdit(env, b, pre = "album") {
   if (b.op === "active") {
     if (!(b.active === "all" || b.active === "recent" || A.albums[b.active])) return { ok: false, msg: "Album non trovato" };
     A.active = b.active;
-  } else if (b.op === "keep" && A.albums[b.alb]) { A.albums[b.alb].keep = !!b.keep; A.albums[b.alb].warned = false; }
+  } else if (b.op === "keep" && A.albums[b.alb]) { A.albums[b.alb].keep = !!b.keep; A.albums[b.alb].warned = false; delete A.albums[b.alb].expAt; }
   else if (b.op === "rename" && A.albums[b.alb]) { if (b.name) A.albums[b.alb].name = String(b.name).slice(0, 40); if (/^\d{4}-\d\d-\d\d$/.test(b.date || "")) { A.albums[b.alb].date = b.date; A.albums[b.alb].warned = false; } }
   else if (b.op === "del" || b.op === "cap" || b.op === "move") {
     const p = idx.find((x) => x.id === b.id);
@@ -172,7 +172,17 @@ export async function saverTick(env, send) {
       await send(env, `🧹 <b>Salvaschermo</b>: tra 7 giorni (il ${new Date(exp).toLocaleDateString("it-IT", { day: "numeric", month: "long", timeZone: "Europe/Rome" })}) tolgo le ${n} foto di <b>${a.name}</b>. Vuoi tenerle?`, { inline_keyboard: [[{ text: "📌 Tienilo", callback_data: "sk:" + id }, { text: "🗑 Togli ora", callback_data: "sd:" + id }]] }).catch(() => {});
     }
   }
-  if (changed) { const B = await saverAlbums(env, pre); for (const [id, a] of Object.entries(A.albums)) if (B.albums[id] && a.warned) B.albums[id].warned = true; await env.KV.put(pre + "_albums", JSON.stringify(B)); }
+  // 📦 troppo pieno (oltre l'80%): l'album più vecchio non protetto scade prima, con 7 giorni di preavviso
+  const live = await saverIndex(env, pre);
+  if (live.length >= MAX * 0.8) {
+    const old = Object.entries(A.albums).filter(([id, a]) => id !== "casa" && !a.keep && !a.expAt && live.some((p) => albOf(p) === id)).sort((x, y) => expiryOf(x[1]) - expiryOf(y[1]))[0];
+    if (old && expiryOf(old[1]) > Date.now() + 7 * DAY) {
+      old[1].expAt = Date.now() + 7 * DAY; old[1].warned = true; changed = true;
+      const n = live.filter((p) => albOf(p) === old[0]).length;
+      await send(env, `📦 <b>Salvaschermo quasi pieno</b> (${live.length}/${MAX} foto): per non appesantire tolgo tra 7 giorni l'album più vecchio, <b>${old[1].name}</b> (${n} foto). Vuoi tenerlo?`, { inline_keyboard: [[{ text: "📌 Tienilo", callback_data: "sk:" + old[0] }, { text: "🗑 Togli ora", callback_data: "sd:" + old[0] }]] }).catch(() => {});
+    }
+  }
+  if (changed) { const B = await saverAlbums(env, pre); for (const [id, a] of Object.entries(A.albums)) if (B.albums[id]) { if (a.warned) B.albums[id].warned = true; if (a.expAt) B.albums[id].expAt = a.expAt; } await env.KV.put(pre + "_albums", JSON.stringify(B)); }
   // 📦 spazio: avviso al massimo una volta a settimana
   const lego = (await env.KV.get("lego_index", "json")) || {};
   const nl = (lego.builds || []).reduce((s, b) => s + ((b.photos || []).length), 0);

@@ -860,7 +860,8 @@ export async function botMedia(env, m, send, deps = {}) {
       }
     }
     if (/^\s*(salva|album)\b/i.test(m.caption || "") && !env.FAMILY) {
-      const r = await saverFrom(env, fid, m.caption).catch((e) => "⚠️ Non riesco: " + h(e.message));
+      const best = m.photo ? (m.photo.filter((p) => !p.file_size || p.file_size < 3 * 1024 * 1024).pop() || m.photo[0]).file_id : fid; // la qualità più alta che sta nei limiti
+      const r = await saverFrom(env, best, m.caption).catch((e) => "⚠️ Non riesco: " + h(e.message));
       if (r.startsWith("⚠️")) return send(env, r);
       if (m._inherit) return; // risponde la prima foto del gruppo, con il totale
       if (m.media_group_id) { await new Promise((ok) => setTimeout(ok, 9000)); return send(env, await saverSummary(env, m.caption)); }

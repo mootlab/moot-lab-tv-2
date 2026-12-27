@@ -152,6 +152,9 @@ public class SettingsScreen extends Screen {
         now.setTextColor(0xFF000000);
         Ui.focusable(now, 18, Ui.YELLOW);
         go.addView(now);
+        go.addView(Ui.space(a, 10, 1));
+        TextView solo = Ui.chip(a, "🖼 Solo foto (senza ora, a tutto schermo)", x -> a.startPhotoShow());
+        go.addView(solo);
         content.addView(Ui.bold(a, "Parte dopo", 13, Ui.TEXT));
         LinearLayout m = chipRow();
         for (int v : ScreensaverScreen.MINUTES) {
@@ -163,7 +166,7 @@ public class SettingsScreen extends Screen {
         }
         content.addView(Ui.bold(a, "Stile", 13, Ui.TEXT));
         LinearLayout st = chipRow();
-        for (String[] g : new String[][]{{"classic", "🌙 Classico (foto, meteo, impegni)"}, {"clock", "🌌 Orologio (nuvole colorate, meteo, crypto)"}}) {
+        for (String[] g : new String[][]{{"classic", "🌙 Classico (foto, meteo, impegni)"}, {"clock", "🌌 Orologio (nuvole colorate, meteo, crypto)"}, {"photos", "🖼 Solo foto"}}) {
             boolean on = ScreensaverScreen.style().equals(g[0]);
             TextView t = Ui.chip(a, (on ? "✓ " : "") + g[1], x -> { Prefs.put("saverStyle", g[0]); show(); refocusChip(g[1]); });
             if (on) { t.setTextColor(0xFF000000); Ui.focusable(t, 18, Ui.ACCENT); }
