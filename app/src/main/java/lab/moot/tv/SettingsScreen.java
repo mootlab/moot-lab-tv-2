@@ -190,6 +190,11 @@ public class SettingsScreen extends Screen {
     /** Le nostre foto: quante sono, ogni quanto cambiano, e il QR per caricarle dal PC (una cartella intera) o dal telefono. */
     private void album() {
         content.addView(Ui.bold(a, "📷 Le nostre foto", 13, Ui.TEXT));
+        if (!Config.GENITORI) {
+            content.addView(Ui.bold(a, "Quale album far girare", 13, Ui.TEXT));
+            content.addView(Ui.text(a, "Scegli qui sotto. Foto nuove da Telegram: \"salva Nome 26/12/2026\".\nGli album scadono dopo 3 mesi (avviso 7 giorni prima).", 12, Ui.MUTED));
+        }
+        LinearLayout albRow = Config.GENITORI ? null : chipRow();
         LinearLayout row = Ui.row(a);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, dp(4), 0, dp(8));
@@ -207,11 +212,6 @@ public class SettingsScreen extends Screen {
         row.addView(tx, Ui.weightW(1));
         content.addView(row);
         // 🖼 quale album far girare (solo TV nostra): lo scegli tu, un album nuovo non si attiva da solo
-        if (!Config.GENITORI) {
-            content.addView(Ui.bold(a, "Quale album far girare", 13, Ui.TEXT));
-            content.addView(Ui.text(a, "Da Telegram: \"salva Gardaland 26/12/2026\" (anche più foto insieme). Un album nuovo non parte da solo: lo scegli qui. Gli album scadono dopo 3 mesi, con avviso su Telegram 7 giorni prima.", 12, Ui.MUTED));
-        }
-        LinearLayout albRow = Config.GENITORI ? null : chipRow();
         Backend.api("/api/album", 0, (o, s2) -> {
             int n = o != null && o.optJSONArray("photos") != null ? o.optJSONArray("photos").length() : 0;
             int tot = o != null ? o.optInt("total", n) : n;
