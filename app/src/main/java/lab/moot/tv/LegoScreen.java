@@ -1,7 +1,5 @@
 package lab.moot.tv;
 
-import android.animation.ObjectAnimator;
-import android.animation.ValueAnimator;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
@@ -20,8 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 🧱 Costruzioni LEGO: a tutto schermo la foto di copertina (che si muove piano, come al cinema),
- * il titolo grande e una "polaroid" in basso a destra con le altre foto che cambiano da sole.
+ * 🧱 Costruzioni LEGO: scena del futuro animata, il titolo grande e una "polaroid" con tutte le foto che cambiano da sole.
  * ◀ ▶ cambia foto · OK la apre a tutto schermo (OK di nuovo per tornare). Foto da Telegram: "lego …".
  */
 public class LegoScreen extends Screen {
@@ -32,14 +29,13 @@ public class LegoScreen extends Screen {
     private int idx = 0;
     private boolean full = false;
     private long lastSwap = 0, loadedAt = 0;
-    private String coverId = "";
 
     private FrameLayout root, polaroid;
-    private ImageView bg, pic, fullPic;
+    private FutureBgView bg;
+    private ImageView pic, fullPic;
     private TextView title, sub, count, cap, hint;
     private View overlay;
     private LinearLayout texts;
-    private ObjectAnimator kenX, kenY;
 
     public LegoScreen(MainActivity a) { super(a); }
 
@@ -52,13 +48,12 @@ public class LegoScreen extends Screen {
         root.setKeepScreenOn(true);
         root.setFocusable(true);
         root.setFocusableInTouchMode(true);
-        // sfondo con lento effetto zoom (Ken Burns)
-        bg = new ImageView(a);
-        bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        // sfondo del futuro disegnato da noi (animato)
+        bg = new FutureBgView(a);
         root.addView(bg, new FrameLayout.LayoutParams(-1, -1));
         // velo: scuro a sinistra e in basso per leggere i testi
         overlay = new View(a);
-        GradientDrawable gl = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xD9000000, 0x66000000, 0x00000000});
+        GradientDrawable gl = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0x99000000, 0x22000000, 0x00000000});
         overlay.setBackground(gl);
         root.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
         View bottom = new View(a);
@@ -70,8 +65,8 @@ public class LegoScreen extends Screen {
         texts.setPadding(dp(56), dp(44), dp(40), 0);
         TextView brick = Ui.bold(a, "🧱", 60, Color.WHITE);
         texts.addView(brick);
-        title = Ui.bold(a, "COSTRUZIONI LEGO", 64, Color.WHITE);
-        title.setShadowLayer(dp(18), 0, 0, 0xCCFFB300);
+        title = Ui.bold(a, "COSTRUZIONI\nLEGO", 50, Color.WHITE);
+        title.setShadowLayer(dp(16), 0, 0, 0xEEFF3FD0);
         title.setLetterSpacing(0.04f);
         texts.addView(title);
         View line = new View(a);
@@ -85,7 +80,7 @@ public class LegoScreen extends Screen {
         count = Ui.text(a, "", 18, 0xFFCFCFCF);
         count.setShadowLayer(dp(4), 0, dp(1), 0xCC000000);
         texts.addView(count);
-        root.addView(texts, new FrameLayout.LayoutParams(dp(900), -2, Gravity.TOP | Gravity.START));
+        root.addView(texts, new FrameLayout.LayoutParams(dp(400), -2, Gravity.TOP | Gravity.START));
         // polaroid con le altre foto
         polaroid = new FrameLayout(a);
         LinearLayout pol = Ui.col(a);
@@ -94,7 +89,7 @@ public class LegoScreen extends Screen {
         pic = new ImageView(a);
         pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
         pic.setBackgroundColor(0xFF222222);
-        pol.addView(pic, new LinearLayout.LayoutParams(dp(500), dp(310)));
+        pol.addView(pic, new LinearLayout.LayoutParams(dp(500), dp(340)));
         cap = Ui.bold(a, "", 20, 0xFF333333);
         cap.setGravity(Gravity.CENTER);
         cap.setPadding(0, dp(8), 0, 0);
@@ -102,8 +97,8 @@ public class LegoScreen extends Screen {
         polaroid.addView(pol);
         polaroid.setRotation(-3f);
         polaroid.setElevation(dp(16));
-        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
-        pl.setMargins(0, 0, dp(64), dp(56));
+        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_VERTICAL | Gravity.END);
+        pl.setMargins(0, 0, dp(48), 0);
         root.addView(polaroid, pl);
         hint = Ui.text(a, "◀ ▶ cambia foto  ·  OK foto a tutto schermo", 15, 0xCCFFFFFF);
         FrameLayout.LayoutParams hl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
@@ -124,7 +119,6 @@ public class LegoScreen extends Screen {
             if (code == KeyEvent.KEYCODE_BACK && full) { toggleFull(); return true; }
             return false;
         });
-        title.setText("COSTRUZIONI LEGO");
         sub.setText("Carico le foto…");
         return root;
     }
@@ -145,28 +139,13 @@ public class LegoScreen extends Screen {
         super.onShow();
         root.removeCallbacks(loop);
         root.postDelayed(loop, 1000);
-        startKen();
+        bg.start();
     }
 
     @Override
     public void onHide() {
         if (root != null) root.removeCallbacks(loop);
-        if (kenX != null) kenX.cancel();
-        if (kenY != null) kenY.cancel();
-    }
-
-    private void startKen() {
-        if (kenX != null) kenX.cancel();
-        if (kenY != null) kenY.cancel();
-        bg.setScaleX(1f); bg.setScaleY(1f);
-        kenX = ObjectAnimator.ofFloat(bg, "scaleX", 1f, 1.14f);
-        kenY = ObjectAnimator.ofFloat(bg, "scaleY", 1f, 1.14f);
-        for (ObjectAnimator o : new ObjectAnimator[]{kenX, kenY}) {
-            o.setDuration(24000);
-            o.setRepeatCount(ValueAnimator.INFINITE);
-            o.setRepeatMode(ValueAnimator.REVERSE);
-            o.start();
-        }
+        if (bg != null) bg.stop();
     }
 
     @Override
@@ -176,19 +155,18 @@ public class LegoScreen extends Screen {
             if (o == null) { if (data == null) sub.setText("Foto non disponibili ora"); return; }
             data = o;
             String t = o.optString("title", "Costruzioni LEGO");
-            title.setText(t.toUpperCase(java.util.Locale.ITALY));
+            title.setText(t.toUpperCase(java.util.Locale.ITALY).replaceFirst(" ", "\n"));
             String s = o.optString("sub", "");
             JSONArray P = o.optJSONArray("photos");
             photos.clear();
             String cov = o.optString("cover", "");
-            for (int i = 0; P != null && i < P.length(); i++) if (!P.optJSONObject(i).optString("id").equals(cov) || P.length() == 1) photos.add(P.optJSONObject(i));
+            for (int i = 0; P != null && i < P.length(); i++) photos.add(P.optJSONObject(i)); // girano tutte
             int n = P == null ? 0 : P.length();
             sub.setText(s.isEmpty() ? (n == 0 ? "Manda una foto al bot con scritto \"lego\"" : "Quello che stiamo costruendo insieme") : s);
             count.setText(n == 0 ? "" : "📸 " + n + (n == 1 ? " foto" : " foto"));
-            if (!cov.isEmpty() && !cov.equals(coverId)) { coverId = cov; Img.load(bg, img(cov), 1920); }
             polaroid.setVisibility(photos.isEmpty() ? View.GONE : View.VISIBLE);
             if (idx >= photos.size()) idx = 0;
-            if (!photos.isEmpty() && lastSwap == 0) show();
+            if (!photos.isEmpty() && lastSwap == 0) { for (int i = 0; i < photos.size(); i++) if (photos.get(i).optString("id").equals(cov)) idx = i; show(); }
         });
     }
 
