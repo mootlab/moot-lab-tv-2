@@ -364,7 +364,7 @@ R.dash = async () => {
   if (hot && hot.top && hot.top[0]) { const h0 = hot.top[0]; tile(10, "voli", "Volo più seguito", `${E(h0.flag || "")} ${E(h0.cs || h0.flight || h0.reg)}`, `${E(h0.model || h0.desc || "")}${h0.from || h0.to ? " · " + E(h0.from) + "→" + E(h0.to) : ""}`); }
   if (st && st.deadlines && st.deadlines.length) { const d = [...st.deadlines].sort((x, y) => x.days - y.days)[0]; tile(d.days <= 7 ? 60 : 24, "casa", "Scadenza", d.days <= 0 ? "oggi" : "tra " + d.days + " gg", E(d.title), d.days <= 7 ? "warn" : ""); }
   if (sp && sp.items) tile(26, "casa", "Spesa", sp.items.length ? sp.items.length + " cose" : "vuota", sp.items.slice(0, 5).map((x) => E(x.t)).join(", "));
-  if (rem && rem.items && rem.items[0]) { const r = rem.items[0]; tile(36, "casa", "Promemoria", hm(r.at), shortD(romeISO(new Date(r.at))) + " · " + E(r.text)); }
+  if (rem && rem.items && rem.items[0]) { const r = rem.items[0]; tile(36, "casa", "Promemoria", shortD(romeISO(new Date(r.at))) + " · " + hm(r.at), "📨 quel giorno ti scrivo: " + E(r.text)); }
   tile(8, "casa", "Prossima festa", festa(), "");
   const car = await get("career", 3600).catch(() => null);
   if (car && car.startIn != null && car.startIn >= 0) tile(car.startIn <= 7 ? 93 : 87, "carriera", "🏥 Nuovo lavoro AOUI", car.startIn === 0 ? "Oggi! 🍀" : car.startIn === 1 ? "Domani" : "tra " + car.startIn + " giorni", "dal " + shortD(car.aouiFrom) + " · " + E(car.totYearsTxt) + " di lavoro finora", car.startIn <= 7 ? "warn" : "");
