@@ -61,6 +61,10 @@ public class ScreensaverScreen extends Screen {
                         back.animate().alpha(1f).setDuration(1500).start();
                         fr.animate().alpha(0f).setDuration(1500).withEndAction(() -> fr.setImageDrawable(null)).start();
                         front = 1 - front;
+                        int sw = bmp.getWidth(), sh = bmp.getHeight();
+                        float rs = sw / (float) sh, rd = W / (float) H;
+                        band = !fitOnly && Math.abs(rs - rd) / rd < 0.12f ? 0 : Math.round((W - sw * Math.min(Math.min(W / (float) sw, H / (float) sh), 2f)) / 2f);
+                        placeBox();
                         if (albumLabel != null) { String lb = labels.get(id); albumLabel.setText(lb == null ? "" : lb); albumLabel.setVisibility(lb == null ? View.GONE : View.VISIBLE); }
                     });
                 });
@@ -105,6 +109,33 @@ public class ScreensaverScreen extends Screen {
             c.drawBitmap(src, null, new android.graphics.RectF((W - dw) / 2, (H - dh) / 2, (W + dw) / 2, (H + dh) / 2), pf);
             return out;
         } catch (Throwable e) { return null; }
+    }
+
+    /** Larghezza (px) della fascia libera ai lati della foto attuale: 0 se la foto riempie lo schermo. */
+    private int band = 0;
+
+    /**
+     * Dove mettere il riquadro: se la foto ha fasce libere ai lati (verticali o "quadrate"), al centro di una fascia,
+     * fuori dalla foto; altrimenti in un angolo, mai al centro. Si sposta ogni 2 minuti (niente segni sullo schermo).
+     */
+    private void placeBox() {
+        if (box == null) return;
+        int minute = Calendar.getInstance().get(Calendar.MINUTE);
+        int bw = box.getWidth() > 0 ? box.getWidth() : dp(240);
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) box.getLayoutParams();
+        if (band >= bw + dp(16)) {
+            boolean left = (minute / 2) % 2 == 0;
+            lp.gravity = (left ? Gravity.START : Gravity.END) | Gravity.CENTER_VERTICAL;
+            int mx = Math.max(dp(8), (band - bw) / 2);
+            lp.setMargins(left ? mx : 0, 0, left ? 0 : mx, 0);
+        } else {
+            int[] g = {Gravity.BOTTOM | Gravity.START, Gravity.BOTTOM | Gravity.END, Gravity.TOP | Gravity.END, Gravity.TOP | Gravity.START};
+            pos = (minute / 2) % g.length;
+            lp.gravity = g[pos];
+            int m = dp(24);
+            lp.setMargins(m, m, m, m);
+        }
+        box.setLayoutParams(lp);
     }
 
     public ScreensaverScreen(MainActivity a) { super(a); }
@@ -157,19 +188,19 @@ public class ScreensaverScreen extends Screen {
             root.addView(shade, new FrameLayout.LayoutParams(-1, -1));
         }
         box = Ui.col(a);
-        box.setPadding(dp(28), dp(20), dp(28), dp(20));
-        box.setBackground(Ui.round(0x38000000, dp(22))); // più trasparente: la foto si vede attraverso
-        clock = Ui.light(a, "", 96, 0xFFFFFFFF);
-        date = Ui.text(a, "", 22, 0xFFE0E4EA);
-        weather = Ui.bold(a, "", 20, 0xFFFFFFFF);
-        weather.setPadding(0, dp(10), 0, 0);
-        air = Ui.text(a, "", 16, 0xFFE0E4EA);
-        air.setPadding(0, dp(6), 0, 0);
-        alert = Ui.bold(a, "", 17, Ui.YELLOW);
-        alert.setPadding(0, dp(6), 0, 0);
+        box.setPadding(dp(14), dp(9), dp(14), dp(10)); // metà di prima: disturba meno le foto
+        box.setBackground(Ui.round(0x38000000, dp(14))); // più trasparente: la foto si vede attraverso
+        clock = Ui.light(a, "", 50, 0xFFFFFFFF);
+        date = Ui.text(a, "", 13, 0xFFE0E4EA);
+        weather = Ui.bold(a, "", 12, 0xFFFFFFFF);
+        weather.setPadding(0, dp(5), 0, 0);
+        air = Ui.text(a, "", 11, 0xFFE0E4EA);
+        air.setPadding(0, dp(3), 0, 0);
+        alert = Ui.bold(a, "", 11, Ui.YELLOW);
+        alert.setPadding(0, dp(3), 0, 0);
         alert.setVisibility(View.GONE);
-        agenda = Ui.text(a, "", 16, 0xFFD0D6DE);
-        agenda.setPadding(0, dp(10), 0, 0);
+        agenda = Ui.text(a, "", 11, 0xFFD0D6DE);
+        agenda.setPadding(0, dp(5), 0, 0);
         box.addView(clock);
         box.addView(date);
         box.addView(weather);
@@ -210,14 +241,7 @@ public class ScreensaverScreen extends Screen {
         air.setVisibility(Prefs.bool("saverAir", true) && !night && air.length() > 0 ? View.VISIBLE : View.GONE);
         alert.setVisibility(Prefs.bool("saverWeather", true) && alert.length() > 0 ? View.VISIBLE : View.GONE);
         agenda.setVisibility(Prefs.bool("saverAgenda", true) && !night && !Privacy.guest() ? View.VISIBLE : View.GONE); // agenda di casa: mai agli ospiti
-        // il blocco cambia angolo ogni minuto (niente segni sullo schermo)
-        int[] g = {Gravity.BOTTOM | Gravity.START, Gravity.TOP | Gravity.END, Gravity.BOTTOM | Gravity.END, Gravity.TOP | Gravity.START, Gravity.CENTER};
-        pos = (c.get(Calendar.MINUTE) / 2) % g.length;
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) box.getLayoutParams();
-        lp.gravity = g[pos];
-        int m = dp(40);
-        lp.setMargins(m, m, m, m);
-        box.setLayoutParams(lp);
+        placeBox();
         refresh();
     }
 
