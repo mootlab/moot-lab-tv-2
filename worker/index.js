@@ -21,6 +21,8 @@ import { watchTick, igStatus } from "./reminders.js";
 import { casaNuovaApi, tripsApi, scoresApi } from "./extra.js";
 import { studioApi } from "./studio.js";
 import { trainApi, trainWeekly } from "./training.js";
+import { studyTick, coachHub } from "./study.js";
+import { planApi, planEdit } from "./plan.js";
 import { guardTick, statusApi, dispatchTick } from "./guard.js";
 import { raceDetail } from "./extra2.js";
 import { gearApi, speedApi, wifiApi, fairsApi, racesApi } from "./extra2.js";
@@ -186,13 +188,15 @@ const worker = {
       return json((await env.KV.get(url.searchParams.get("name"), "json")) || {});
     }
     // studio di Edo (anche per i miei), viaggi, risultati, casa nuova (solo la nostra)
-    if (["/api/studio", "/api/trips", "/api/scores", "/api/casanuova", "/api/train", "/api/races", "/api/gear", "/api/speedtest", "/api/wifi", "/api/fairs", "/api/runmap", "/api/coach", "/api/body"].includes(url.pathname)) {
+    if (["/api/studio", "/api/trips", "/api/scores", "/api/casanuova", "/api/train", "/api/races", "/api/gear", "/api/speedtest", "/api/wifi", "/api/fairs", "/api/runmap", "/api/coach", "/api/body", "/api/hub", "/api/plan"].includes(url.pathname)) {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       if (url.pathname === "/api/fairs") return json({ list: fairsApi() });
       if (url.pathname === "/api/studio") return json(studioApi());
       if (url.pathname === "/api/scores") return json(await scoresApi(env, url.searchParams.get("d")));
       if (env.FAMILY) return json({ error: "non disponibile" }, 404);
       if (url.pathname === "/api/train") return json(await trainApi(env));
+      if (url.pathname === "/api/hub") return json(await coachHub(env));
+      if (url.pathname === "/api/plan") return req.method === "POST" ? json(await planEdit(env, await req.json().catch(() => ({})))) : json(await planApi(env, url.searchParams.get("from"), url.searchParams.get("n")));
       if (url.pathname === "/api/body") return env.FAMILY ? json({ error: "non disponibile" }, 404) : json(await bodyApi(env, await coachApi(env)));
       if (url.pathname === "/api/coach") return env.FAMILY ? json({ error: "non disponibile" }, 404) : json(await coachApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));
       if (url.pathname === "/api/races" && url.searchParams.get("id")) return json(await raceDetail(env, url.searchParams.get("id")));
@@ -1016,6 +1020,7 @@ async function run(env, all) {
   await statusAlerts(env).catch((e) => console.log("stato", e));
   await nightDigest(env).catch((e) => console.log("notte", e));
   await trainWeekly(env, tgSend).catch((e) => console.log("settimana allenamento", e));
+  if (!env.FAMILY) await studyTick(env).catch((e) => console.log("studio del coach", e));
   await guardTick(env, tgSend).catch((e) => console.log("guardiano", e));
   await dispatchTick(env).catch((e) => console.log("giri GitHub", e));
   await urgentAlerts(env, tgSend, { meteo: alerts, meteoT: () => alerts("Toscana"), giulia: tgGiulia, urgent: tgUrgent, urgentG: tgUrgentGiulia }).catch((e) => console.log("urgenti", e));

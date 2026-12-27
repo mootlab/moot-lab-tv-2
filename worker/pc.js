@@ -36,6 +36,8 @@ import { cardsApi } from "./cards.js";
 import { legoIndex, legoAdd, legoEdit, legoImage } from "./lego.js";
 import { saverList, saverAdd, saverEdit, saverImage, saverIndex } from "./saver.js";
 import { coachApi } from "./coach.js";
+import { planApi, planEdit } from "./plan.js";
+import { coachHub } from "./study.js";
 import { bodyApi, gymEdit } from "./body.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { athleteApi, athleteEdit } from "./athlete.js";
@@ -274,6 +276,9 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/lego") return json(await legoIndex(env));
   if (p === "/pc/api/body" && req.method === "POST") return json(await gymEdit(env, await req.json().catch(() => ({}))));
   if (p === "/pc/api/body") return json(await bodyApi(env, await coachApi(env)));
+  if (p === "/pc/api/plan" && req.method === "POST") return json(await planEdit(env, await req.json().catch(() => ({}))));
+  if (p === "/pc/api/plan") return json(await planApi(env, url.searchParams.get("from"), url.searchParams.get("n")));
+  if (p === "/pc/api/hub") return json(await coachHub(env));
   if (p === "/pc/api/coach") return json(await coachApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));
   if (p === "/pc/api/saver" && req.method === "POST") {
     const ct = req.headers.get("content-type") || "";

@@ -21,6 +21,7 @@ const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 // ---------- formule di Jack Daniels (VDOT) ----------
 const vo2At = (v) => -4.6 + 0.182258 * v + 0.000104 * v * v; // v in m/min
 const pctMax = (t) => 0.8 + 0.1894393 * Math.exp(-0.012778 * t) + 0.2989558 * Math.exp(-0.1932605 * t); // t in minuti
+import { planToday } from "./plan.js";
 export const vdotFrom = (meters, sec) => { const t = sec / 60, v = meters / t; return vo2At(v) / pctMax(t); };
 const speedFor = (vo2) => (-0.182258 + Math.sqrt(0.182258 ** 2 + 4 * 0.000104 * (4.6 + vo2))) / (2 * 0.000104); // m/min
 const paceAt = (vdot, frac) => 1000 / speedFor(vdot * frac) * 60; // sec/km
@@ -268,6 +269,8 @@ export async function trainLine(env) {
     const d = Math.round((Date.parse(romeISO() + "T12:00:00Z") - Date.parse(rec.date + "T12:00:00Z")) / 864e5), full = rec.fullDays || 42;
     if (d >= 0 && d < full) return { kind: "riposo", sleep: t.ready.sleepH ? `😴 Dormito ${Math.floor(t.ready.sleepH)}h${String(Math.round((t.ready.sleepH % 1) * 60)).padStart(2, "0")}` : "", plan: `🩹 Recupero dall'${rec.label || "intervento"}: giorno <b>${d}</b> di ${full}. Niente allenamenti finché il chirurgo non dà il via (solo movimento leggero se consigliato).`, race: null };
   }
+  const mine = await planToday(env).catch(() => null); // 🗓 se nel calendario c'è un allenamento di oggi, comanda quello
+  if (mine) return { kind: "mio", sleep: t.ready.sleepH ? `😴 Dormito ${Math.floor(t.ready.sleepH)}h${String(Math.round((t.ready.sleepH % 1) * 60)).padStart(2, "0")} · recupero <b>${t.ready.level}</b>` : "", plan: "🗓 Oggi in programma: <b>" + mine.map((x) => x.replace(/[&<>]/g, "")).join("</b> e <b>") + "</b>" + (t.ready.low ? `\n🟡 Però ${t.ready.why}: valuta di farlo facile o spostarlo.` : ""), race: null };
   const s = t.session;
   return { sleep: t.ready.sleepH ? `😴 Dormito ${Math.floor(t.ready.sleepH)}h${String(Math.round((t.ready.sleepH % 1) * 60)).padStart(2, "0")} · recupero <b>${t.ready.level}</b>` : `💪 Recupero <b>${t.ready.level}</b>`, plan: `👟 Oggi: <b>${s.title}</b>${s.detail ? " · " + s.detail : ""}`, kind: s.kind, race: t.phase.left >= 0 ? `🏃 ${t.cfg.race.name.split(" · ")[0]} tra <b>${t.phase.left}</b> giorni` : "" };
 }

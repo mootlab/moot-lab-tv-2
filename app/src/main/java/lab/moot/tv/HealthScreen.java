@@ -209,7 +209,7 @@ public class HealthScreen extends Screen {
         sp.addView(Ui.chip(a, "🏅 Profilo atleta", x -> a.open(new CoachScreen(a, who))));
         sp.addView(Ui.space(a, 8, 1));
         if (!g()) {
-            sp.addView(Ui.chip(a, "🧍 Il mio corpo", x -> a.open(new BodyScreen(a))));
+            sp.addView(Ui.chip(a, "🧠 Il coach", x -> a.open(new CoachHubScreen(a))));
             sp.addView(Ui.space(a, 8, 1));
             sp.addView(Ui.chip(a, "🏃 Corsa", x -> a.open(new RunScreen(a))));
             sp.addView(Ui.space(a, 8, 1));

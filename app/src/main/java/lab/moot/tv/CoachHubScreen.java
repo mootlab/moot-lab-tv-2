@@ -1,0 +1,258 @@
+package lab.moot.tv;
+
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** 🧠 La plancia del coach: oggi, prossimi 7 giorni (allenamenti spostabili), tendenze, obiettivi e studi (/api/hub, uguale al PC). */
+public class CoachHubScreen extends Screen {
+    private static final String[] WD = {"dom", "lun", "mar", "mer", "gio", "ven", "sab"};
+    private LinearLayout body, actions;
+    private View first;
+    private long loadedAt;
+    private String openDay;
+
+    public CoachHubScreen(MainActivity a) { super(a); }
+
+    @Override
+    protected View build() {
+        FrameLayout root = Ui.safeRoot(a);
+        root.setBackgroundColor(Ui.BG);
+        LinearLayout main = Ui.col(a);
+        root.addView(main);
+        main.addView(header("🧠 La plancia del coach", "Come siamo messi, in una schermata", 0xFF5AA9FF));
+        ScrollView sc = new ScrollView(a);
+        sc.setFocusable(false);
+        body = Ui.col(a);
+        sc.addView(body);
+        main.addView(sc, Ui.weightV(1));
+        return root;
+    }
+
+    @Override public View firstFocus() { return first; }
+    @Override public void tick() { super.tick(); if (System.currentTimeMillis() - loadedAt > 5 * 60_000) refresh(); }
+
+    @Override
+    public void refresh() { load(60_000); }
+
+    private void load(long age) {
+        loadedAt = System.currentTimeMillis();
+        Backend.api("/api/hub", age, (o, saved) -> { setUpdated(saved, o != null); render(o); });
+    }
+
+    // ---------- piccoli aiuti ----------
+    private static String day(String iso, boolean num) {
+        try {
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.set(Integer.parseInt(iso.substring(0, 4)), Integer.parseInt(iso.substring(5, 7)) - 1, Integer.parseInt(iso.substring(8, 10)), 12, 0);
+            return WD[c.get(java.util.Calendar.DAY_OF_WEEK) - 1] + (num ? " " + c.get(java.util.Calendar.DAY_OF_MONTH) : "");
+        } catch (Exception e) { return iso; }
+    }
+    private static String num(double v) { return Math.abs(v - Math.round(v)) < 0.05 ? String.valueOf(Math.round(v)) : String.format(Locale.ITALY, "%.1f", v); }
+    private static String list(JSONArray x) {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; x != null && i < x.length(); i++) s.append(i > 0 ? "\n" : "").append("• ").append(x.optString(i));
+        return s.toString();
+    }
+    private static String work(JSONObject p) {
+        return p.optString("icon") + " " + p.optString("name") + (p.isNull("km") ? "" : " " + num(p.optDouble("km")) + " km") + (p.isNull("min") ? "" : " " + p.optInt("min") + "'") + (p.optBoolean("done") ? " ✅" : "");
+    }
+    private void add(View v) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 0, 0, dp(12));
+        body.addView(v, lp);
+    }
+    private LinearLayout tile(LinearLayout row, int color) {
+        LinearLayout p = Ui.col(a);
+        p.setPadding(dp(12), dp(10), dp(12), dp(10));
+        Ui.focusable(p, 14, color);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        if (row.getChildCount() > 0) lp.setMargins(dp(8), 0, 0, 0);
+        row.addView(p, lp);
+        return p;
+    }
+    private void big(String t, List<String[]> l) { a.open(new BigTextScreen(a, t, "", l.toArray(new String[0][]), null)); }
+
+    // ---------- schermata ----------
+    private void render(JSONObject H) {
+        body.removeAllViews();
+        first = null;
+        if (H == null || H.isNull("say") || !H.has("say")) { body.addView(empty("Dati non disponibili ora: riprova tra poco.")); return; }
+
+        LinearLayout hero = Ui.col(a);
+        hero.setPadding(dp(20), dp(14), dp(20), dp(14));
+        hero.setBackground(Ui.round(0xFF173277, dp(18)));
+        JSONObject rec = H.optJSONObject("recovery"), rd = H.optJSONObject("ready");
+        hero.addView(Ui.bold(a, H.optString("say") + (rec != null ? "  " + rec.optInt("day") + "/" + rec.optInt("total") + " giorni" : rd != null && !rd.isNull("score") ? "  " + rd.optInt("score") + "/100" : ""), 28, 0xFFFFFFFF));
+        hero.addView(Ui.lines(Ui.text(a, H.optString("sub"), 16, 0xFFC8D6F3), 3));
+        hero.addView(Ui.lines(Ui.text(a, H.optString("how"), 13, 0xFF9FB9EA), 2));
+        add(hero);
+
+        // prossimi 7 giorni
+        JSONArray W = H.optJSONArray("week");
+        LinearLayout days = Ui.row(a);
+        days.setGravity(Gravity.TOP);
+        actions = Ui.col(a);
+        View back = null;
+        for (int i = 0; W != null && i < W.length(); i++) {
+            JSONObject d = W.optJSONObject(i);
+            JSONArray races = d.optJSONArray("races"), plan = d.optJSONArray("plan");
+            LinearLayout p = tile(days, races != null && races.length() > 0 ? 0xFF4A3B10 : i == 0 ? 0xFF1D3557 : Ui.SURFACE);
+            p.setMinimumHeight(dp(92));
+            p.addView(Ui.bold(a, i == 0 ? "Oggi" : day(d.optString("d"), true), 15, i == 0 ? 0xFF7CC0FF : Ui.TEXT));
+            if (!d.isNull("shift")) p.addView(Ui.oneLine(Ui.text(a, d.optString("shift"), 11, Ui.MUTED)));
+            for (int k = 0; races != null && k < races.length(); k++) p.addView(Ui.lines(Ui.bold(a, "🏁 " + races.optString(k), 12, 0xFFFFD43B), 2));
+            for (int k = 0; plan != null && k < plan.length(); k++) p.addView(Ui.lines(Ui.text(a, work(plan.optJSONObject(k)), 12, Ui.TEXT), 2));
+            if ((races == null || races.length() == 0) && (plan == null || plan.length() == 0)) p.addView(Ui.text(a, "libero", 12, Ui.MUTED));
+            p.setOnClickListener(v -> showDay(d));
+            if (first == null) first = p;
+            if (d.optString("d").equals(openDay)) { back = p; showDay(d); }
+        }
+        add(days);
+        add(actions);
+
+        // tendenze
+        JSONArray T = H.optJSONArray("trends");
+        LinearLayout tr = Ui.row(a);
+        List<String[]> tl = new ArrayList<>();
+        for (int i = 0; T != null && i < T.length(); i++) {
+            JSONObject t = T.optJSONObject(i);
+            boolean judged = !t.isNull("good"), ok = t.optBoolean("good");
+            String cmp = t.isNull("before") ? "" : t.optInt("dir") == 0 ? "come il solito" : (t.optInt("dir") > 0 ? "▲" : "▼") + " prima " + num(t.optDouble("before"));
+            int c = !judged ? Ui.MUTED : ok ? 0xFF3DDC97 : 0xFFFFB454;
+            LinearLayout p = tile(tr, Ui.SURFACE);
+            p.addView(Ui.oneLine(Ui.text(a, t.optString("name"), 12, Ui.MUTED)));
+            p.addView(Ui.oneLine(Ui.bold(a, num(t.optDouble("now")) + " " + t.optString("unit"), 17, Ui.TEXT)));
+            JSONArray sp = t.optJSONArray("spark");
+            List<Double> v = new ArrayList<>();
+            for (int k = 0; sp != null && k < sp.length(); k++) if (!sp.isNull(k)) v.add(sp.optDouble(k));
+            double[] dv = new double[v.size()];
+            for (int k = 0; k < dv.length; k++) dv[k] = v.get(k);
+            p.addView(new Spark(a).set(dv, 0xFF5AA9FF), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(28)));
+            p.addView(Ui.oneLine(Ui.text(a, cmp, 12, c)));
+            tl.add(new String[]{t.optString("name") + ": " + num(t.optDouble("now")) + " " + t.optString("unit"), "Media degli ultimi 7 giorni" + (cmp.isEmpty() ? "" : ". Rispetto alle 4 settimane prima: " + cmp)});
+        }
+        for (int i = 0; i < tr.getChildCount(); i++) tr.getChildAt(i).setOnClickListener(x -> big("📈 Questa settimana e il mese prima", tl));
+        add(tr);
+
+        // obiettivi, punto della settimana, studi
+        LinearLayout two = Ui.row(a);
+        two.setGravity(Gravity.TOP);
+        JSONArray G = H.optJSONArray("goals");
+        if (G != null && G.length() > 0) {
+            LinearLayout p = tile(two, Ui.SURFACE);
+            p.addView(Ui.bold(a, "🎯 La strada verso gli obiettivi", 16, Ui.ACCENT));
+            List<String[]> gl = new ArrayList<>();
+            for (int i = 0; i < G.length(); i++) {
+                JSONObject g = G.optJSONObject(i);
+                JSONArray s = g.optJSONArray("steps");
+                StringBuilder r = new StringBuilder();
+                boolean cur = false;
+                for (int k = 0; s != null && k < s.length(); k++) { JSONObject x = s.optJSONObject(k); boolean dn = x.optBoolean("done"); r.append(k > 0 ? "  →  " : "").append(dn ? "✅ " : !cur ? "🔵 " : "").append(x.optString("t")); if (!dn) cur = true; }
+                String t = g.optString("name") + " in " + g.optString("target"), now = g.isNull("now") ? "–" : g.optString("now");
+                p.addView(Ui.text(a, t + " · oggi ~" + now, 14, Ui.TEXT));
+                p.addView(Ui.lines(Ui.text(a, r.toString(), 12, Ui.MUTED), 2));
+                gl.add(new String[]{t, "Oggi: ~" + now + " (previsione Garmin, da riconfermare correndo dopo uno stop)\n\nTappe: " + r});
+            }
+            p.setOnClickListener(x -> big("🎯 La strada verso gli obiettivi", gl));
+        }
+        JSONObject R = H.optJSONObject("review");
+        if (R != null) {
+            LinearLayout p = tile(two, Ui.SURFACE);
+            p.addView(Ui.bold(a, "📝 Il punto della settimana", 16, 0xFFFF9F45));
+            p.addView(Ui.lines(Ui.text(a, R.optString("sum"), 13, Ui.TEXT), 6));
+            List<String[]> rl = new ArrayList<>();
+            rl.add(new String[]{"In breve", R.optString("sum")});
+            rl.add(new String[]{"👍 Bene", list(R.optJSONArray("good"))});
+            rl.add(new String[]{"🔧 Da migliorare", list(R.optJSONArray("better"))});
+            rl.add(new String[]{"➡️ La prossima settimana", list(R.optJSONArray("next"))});
+            p.setOnClickListener(x -> big("📝 Il punto della settimana", rl));
+        }
+        JSONObject S = H.optJSONObject("study");
+        if (S != null) {
+            LinearLayout p = tile(two, Ui.SURFACE);
+            p.addView(Ui.bold(a, "📚 Cosa sta studiando il coach", 16, 0xFF7CC0FF));
+            JSONArray it = S.optJSONArray("items");
+            List<String[]> sl = new ArrayList<>();
+            sl.add(new String[]{"Come funziona", "Ogni notte un argomento nuovo dalle riviste scientifiche. Questi sono riassunti automatici ancora da verificare: non cambiano i tuoi allenamenti. I consigli si basano su " + S.optInt("verified") + " fonti controllate."});
+            for (int i = 0; it != null && i < it.length(); i++) {
+                JSONObject x = it.optJSONObject(i);
+                if (i < 3) p.addView(Ui.lines(Ui.text(a, x.optString("icon") + " " + x.optString("title"), 13, Ui.TEXT), 2));
+                sl.add(new String[]{x.optString("icon") + " " + x.optString("title"), x.optString("says") + (x.optString("limits").isEmpty() ? "" : "\nQuanto è sicuro: " + x.optString("limits")) + "\n" + x.optString("journal") + " " + x.optString("year")});
+            }
+            p.addView(Ui.text(a, "Prossimo argomento: " + S.optString("next"), 12, Ui.MUTED));
+            p.setOnClickListener(x -> big("📚 Cosa sta studiando il coach", sl));
+        }
+        add(two);
+
+        LinearLayout ch = Ui.row(a);
+        ch.addView(Ui.chip(a, "🧍 Corpo e andamenti", x -> a.open(new BodyScreen(a))));
+        ch.addView(Ui.space(a, 8, 1));
+        ch.addView(Ui.chip(a, "🏅 Profilo atleta", x -> a.open(new CoachScreen(a))));
+        ch.addView(Ui.space(a, 8, 1));
+        ch.addView(Ui.chip(a, "🏁 Prossime gare", x -> a.open(new RacesScreen(a))));
+        add(ch);
+        View f = back != null ? back : first;
+        if (f != null) f.requestFocus();
+    }
+
+    /** Sotto la settimana: gli allenamenti del giorno scelto, con i tasti per spostarli. */
+    private void showDay(JSONObject d) {
+        openDay = d.optString("d");
+        actions.removeAllViews();
+        JSONArray plan = d.optJSONArray("plan");
+        if (plan == null || plan.length() == 0) {
+            LinearLayout r = Ui.row(a);
+            r.addView(Ui.text(a, day(openDay, true) + ": niente in programma.", 14, Ui.MUTED));
+            r.addView(Ui.space(a, 12, 1));
+            r.addView(Ui.chip(a, "🧠 Proponi questa settimana", x -> send("week", null, 0)));
+            actions.addView(r);
+            return;
+        }
+        for (int i = 0; i < plan.length(); i++) {
+            JSONObject p = plan.optJSONObject(i);
+            String id = p.optString("id"), warn = list(p.optJSONArray("warn"));
+            LinearLayout box = Ui.col(a);
+            box.setPadding(dp(14), dp(10), dp(14), dp(10));
+            box.setBackground(Ui.round(0xFF14203A, dp(14)));
+            box.addView(Ui.bold(a, work(p), 16, Ui.TEXT));
+            if (!p.optString("note").isEmpty()) box.addView(Ui.text(a, p.optString("note"), 14, 0xFFC8D6F3));
+            if (!warn.isEmpty()) box.addView(Ui.text(a, warn, 13, 0xFFFFB454));
+            LinearLayout r = Ui.row(a);
+            r.setPadding(0, dp(8), 0, 0);
+            r.addView(Ui.chip(a, "◀ Giorno prima", x -> send("move", id, -1)));
+            r.addView(Ui.space(a, 8, 1));
+            r.addView(Ui.chip(a, "Giorno dopo ▶", x -> send("move", id, 1)));
+            r.addView(Ui.space(a, 8, 1));
+            r.addView(Ui.chip(a, "Due giorni dopo ▶▶", x -> send("move", id, 2)));
+            r.addView(Ui.space(a, 8, 1));
+            r.addView(Ui.chip(a, p.optBoolean("done") ? "↺ Da rifare" : "✅ Fatto", x -> send("done", id, 0)));
+            box.addView(r);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, 0, dp(8));
+            actions.addView(box, lp);
+        }
+    }
+
+    private void send(String op, String id, int n) {
+        JSONObject b = new JSONObject();
+        try { b.put("op", op); if (id != null) b.put("id", id); if (n != 0) b.put("n", n); if (id == null) b.put("d", openDay); } catch (Exception ignored) { }
+        Backend.post("/api/plan", b, (o, t) -> {
+            if (o == null) { a.toast("Non riesco a salvare adesso, riprova"); return; }
+            JSONArray w = o.optJSONArray("warn");
+            a.toast(w != null && w.length() > 0 ? "🧠 " + w.optString(0) : o.optString("msg"));
+            load(0);
+        });
+    }
+}

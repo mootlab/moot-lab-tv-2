@@ -45,7 +45,7 @@ public class RunScreen extends Screen {
         rbar.addView(Ui.space(a, 8, 1));
         rbar.addView(Ui.chip(a, "🗺 Dove ho corso", v -> a.open(new RunMapScreen(a))));
         rbar.addView(Ui.space(a, 8, 1));
-        rbar.addView(Ui.chip(a, "🧍 Il mio corpo", v -> a.open(new BodyScreen(a))));
+        rbar.addView(Ui.chip(a, "🧠 Il coach", v -> a.open(new CoachHubScreen(a))));
         rbar.addView(Ui.space(a, 8, 1));
         rbar.addView(Ui.chip(a, "🏅 Profilo atleta", v -> a.open(new CoachScreen(a))));
         rbar.addView(Ui.space(a, 8, 1));

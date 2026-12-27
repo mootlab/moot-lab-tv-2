@@ -176,6 +176,8 @@ public class BodyScreen extends Screen {
             add(p);
         }
         LinearLayout ch = Ui.row(a);
+        ch.addView(Ui.chip(a, "🧠 Il coach", x -> a.open(new CoachHubScreen(a))));
+        ch.addView(Ui.space(a, 8, 1));
         ch.addView(Ui.chip(a, "🏅 Profilo atleta", x -> a.open(new CoachScreen(a))));
         ch.addView(Ui.space(a, 8, 1));
         ch.addView(Ui.chip(a, "❤️ Salute", x -> a.open(new HealthScreen(a, "cri"))));
