@@ -262,6 +262,12 @@ function sportDocs(d) {
 export async function trainLine(env) {
   const t = await trainApi(env).catch(() => null);
   if (!t || t.empty) return null;
+  // 🩹 durante il recupero da un intervento niente piano: comanda il chirurgo
+  const rec = await env.KV.get("recupero", "json").catch(() => null);
+  if (rec && rec.date && !rec.cleared) {
+    const d = Math.round((Date.parse(romeISO() + "T12:00:00Z") - Date.parse(rec.date + "T12:00:00Z")) / 864e5), full = rec.fullDays || 42;
+    if (d >= 0 && d < full) return { kind: "riposo", sleep: t.ready.sleepH ? `😴 Dormito ${Math.floor(t.ready.sleepH)}h${String(Math.round((t.ready.sleepH % 1) * 60)).padStart(2, "0")}` : "", plan: `🩹 Recupero dall'${rec.label || "intervento"}: giorno <b>${d}</b> di ${full}. Niente allenamenti finché il chirurgo non dà il via (solo movimento leggero se consigliato).`, race: null };
+  }
   const s = t.session;
   return { sleep: t.ready.sleepH ? `😴 Dormito ${Math.floor(t.ready.sleepH)}h${String(Math.round((t.ready.sleepH % 1) * 60)).padStart(2, "0")} · recupero <b>${t.ready.level}</b>` : `💪 Recupero <b>${t.ready.level}</b>`, plan: `👟 Oggi: <b>${s.title}</b>${s.detail ? " · " + s.detail : ""}`, kind: s.kind, race: t.phase.left >= 0 ? `🏃 ${t.cfg.race.name.split(" · ")[0]} tra <b>${t.phase.left}</b> giorni` : "" };
 }

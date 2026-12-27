@@ -277,7 +277,7 @@ export async function briefing(env, auto = false) {
 
   // 🏃 tu: sonno, recupero, allenamento e quando farlo
   if (T) {
-    const t = [T.sleep, T.plan];
+    const t = [T.sleep, T.plan].filter(Boolean);
     if (hw && T.kind !== "riposo") {
       const shift = ms && ms.days[today] && ms.days[today].v ? String(ms.days[today].v).match(/(\d{1,2})(?::\d{2})?\s*[-–]\s*(\d{1,2})/) : null;
       const busyAm = shift && +shift[1] < 12, busyPm = shift && +shift[2] > 14 && +shift[1] >= 11;
