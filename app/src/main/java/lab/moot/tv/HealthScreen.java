@@ -206,6 +206,8 @@ public class HealthScreen extends Screen {
         row(left, mk("hrv", "HRV stanotte"), mk("rhr", "Battiti a riposo"), mk("sleep", "Sonno"), mk("ready", "Prontezza"));
         row(left, mk("bb", "Body Battery"), mk("stress", "Stress"), mk("active", "Minuti attivi 7 gg"), mk("steps", "Passi"), mk("weight", "Peso"));
         LinearLayout sp = Ui.row(a);
+        sp.addView(Ui.chip(a, "🏅 Profilo atleta", x -> a.open(new CoachScreen(a, who))));
+        sp.addView(Ui.space(a, 8, 1));
         if (!g()) {
             sp.addView(Ui.chip(a, "🏃 Corsa", x -> a.open(new RunScreen(a))));
             sp.addView(Ui.space(a, 8, 1));

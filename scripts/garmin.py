@@ -198,12 +198,42 @@ def main():
 
     # attività (corsa, bici, palestra, camminata, escursione…)
     acts = {a["id"]: a for a in (old.get("activities") or [])}
-    for a in safe(api.get_activities_by_date, start, today.isoformat()) or []:
+    # la prima volta riprendo 4 mesi di attività per avere anche andatura, cadenza e potenza delle vecchie
+    astart = start if any("spd" in x or "cad" in x for x in acts.values()) else (today - datetime.timedelta(days=120)).isoformat()
+    for a in safe(api.get_activities_by_date, astart, today.isoformat()) or []:
         acts[a.get("activityId")] = {k: v for k, v in {
             "id": a.get("activityId"), "name": a.get("activityName"), "type": g(a, "activityType", "typeKey"), "start": a.get("startTimeLocal"),
             "min": round((a.get("duration") or 0) / 60, 1), "km": round((a.get("distance") or 0) / 1000, 2) or None, "hr": a.get("averageHR"), "hrMax": a.get("maxHR"),
             "kcal": a.get("calories"), "elev": a.get("elevationGain"), "te": a.get("aerobicTrainingEffect"), "teAn": a.get("anaerobicTrainingEffect"),
-            "load": a.get("activityTrainingLoad"), "z": [round((a.get(f"hrTimeInZone_{z}") or 0) / 60, 1) for z in range(1, 6)]}.items() if v not in (None, "", 0)}
+            "load": a.get("activityTrainingLoad"), "z": [round((a.get(f"hrTimeInZone_{z}") or 0) / 60, 1) for z in range(1, 6)],
+            # 🏅 profilo atleta: andatura e tecnica di corsa, potenza, quota
+            "spd": round(a["averageSpeed"], 3) if a.get("averageSpeed") else None,
+            "cad": round(a.get("averageRunningCadenceInStepsPerMinute") or a.get("averageBikingCadenceInRevPerMinute") or 0) or None,
+            "stride": round(a["avgStrideLength"]) if a.get("avgStrideLength") else None,
+            "gct": round(a["avgGroundContactTime"]) if a.get("avgGroundContactTime") else None,
+            "vo": round(a["avgVerticalOscillation"], 1) if a.get("avgVerticalOscillation") else None,
+            "vr": round(a["avgVerticalRatio"], 1) if a.get("avgVerticalRatio") else None,
+            "pw": round(a["avgPower"]) if a.get("avgPower") else None, "np": round(a["normPower"]) if a.get("normPower") else None,
+            "loss": a.get("elevationLoss"), "altMax": a.get("maxElevation"),
+            "label": a.get("trainingEffectLabel"), "vo2a": a.get("vO2MaxValue"),
+            "sets": (acts.get(a.get("activityId")) or {}).get("sets")}.items() if v not in (None, "", 0)}
+        # 🏋️ palestra: esercizi, serie, ripetizioni e carichi (solo la prima volta per ogni seduta)
+        x = acts[a.get("activityId")]
+        if "strength" in (x.get("type") or "") and "sets" not in x and hasattr(api, "get_activity_exercise_sets"):
+            es = safe(api.get_activity_exercise_sets, a.get("activityId")) or {}
+            agg = {}
+            for st_ in es.get("exerciseSets") or []:
+                if st_.get("setType") != "ACTIVE":
+                    continue
+                ex = (st_.get("exercises") or [{}])[0]
+                name = (ex.get("name") or ex.get("category") or "ALTRO").replace("_", " ").lower()
+                cat = (ex.get("category") or "").replace("_", " ").lower()
+                k = agg.setdefault(name, {"ex": name, "cat": cat, "sets": 0, "reps": 0, "kg": 0})
+                k["sets"] += 1
+                k["reps"] += st_.get("repetitionCount") or 0
+                k["kg"] = max(k["kg"], round((st_.get("weight") or 0) / 1000, 1))
+            x["sets"] = list(agg.values())[:20] or [{"ex": "nessun esercizio registrato", "sets": 0}]
+            time.sleep(0.5)
 
     # profilo, VO2max, età fitness, stato allenamento
     prof = g(safe(api.get_userprofile_settings), "userData") or g(safe(api.get_user_profile), "userData") or {}
@@ -219,6 +249,31 @@ def main():
     rp = safe(api.get_race_predictions) or {}
     if isinstance(rp, list):
         rp = rp[-1] if rp else {}
+    # 🏅 punteggi Garmin di resistenza e salite, soglia, record personali (se la libreria li offre)
+    def opt(name, *a):
+        fn = getattr(api, name, None)
+        return safe(fn, *a) if fn else None
+    d28 = (today - datetime.timedelta(days=28)).isoformat()
+    es_ = opt("get_endurance_score", d28, t) or {}
+    hs_ = opt("get_hill_score", d28, t) or {}
+    lt_ = opt("get_lactate_threshold") or {}
+    prs = opt("get_personal_record") or []
+    rec = []
+    for r_ in prs if isinstance(prs, list) else []:
+        if r_.get("typeId") in (1, 2, 3, 4, 5, 6, 7, 8) and r_.get("value"):
+            rec.append({"t": r_["typeId"], "v": round(r_["value"], 1), "d": (r_.get("actStartDateTimeInGMTFormatted") or r_.get("prStartTimeGmtFormatted") or "")[:10], "id": r_.get("activityId")})
+    extra = {k: v for k, v in {
+        "endurance": g(es_, "overallScore") or g(es_, "enduranceScoreDTO", "overallScore"),
+        "enduranceCls": g(es_, "enduranceScoreDTO", "classification") or g(es_, "classification"),
+        "hill": g(hs_, "overallScore") or g(hs_, "hillScoreDTOList", 0, "overallScore"),
+        "hillStr": g(hs_, "strengthScore") or g(hs_, "hillScoreDTOList", 0, "strengthScore"),
+        "hillEnd": g(hs_, "enduranceScore") or g(hs_, "hillScoreDTOList", 0, "enduranceScore"),
+        "ltSpeed": g(lt_, "speed_and_heart_rate", "speed") or prof.get("lactateThresholdSpeed"),
+        "ltHr": g(lt_, "speed_and_heart_rate", "heartRate"),
+        "ftp": g(lt_, "power", "functionalThresholdPower") or prof.get("functionalThresholdPower"),
+        "maxHr": prof.get("maxHeartRate") or None,
+        "records": rec or None,
+    }.items() if v not in (None, "", 0)}
     birth = prof.get("birthDate")
     age = None
     if birth:
@@ -233,6 +288,7 @@ def main():
         "acute": g(st, "acuteTrainingLoadDTO", "dailyTrainingLoadAcute"), "chronic": g(st, "acuteTrainingLoadDTO", "dailyTrainingLoadChronic"),
         "acwr": g(st, "acuteTrainingLoadDTO", "dailyAcuteChronicWorkloadRatio"),
         "pred": {k: v for k, v in {"5k": g(rp, "time5K"), "10k": g(rp, "time10K"), "half": g(rp, "timeHalfMarathon"), "full": g(rp, "timeMarathon")}.items() if v},
+        **extra,
         "loadAerobicLow": lb.get("monthlyLoadAerobicLow"), "loadAerobicHigh": lb.get("monthlyLoadAerobicHigh"), "loadAnaerobic": lb.get("monthlyLoadAnaerobic"),
     }.items() if v is not None}
 

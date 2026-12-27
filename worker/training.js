@@ -33,7 +33,7 @@ export const fmtPace = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)
 export const fmtTime = (s) => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
 const parseT = (t) => String(t || "").split(":").map(Number).reduce((a, b) => a * 60 + b, 0);
 
-function paces(vdot) {
+export function paces(vdot) {
   return {
     easy: [paceAt(vdot, 0.74), paceAt(vdot, 0.65)], // da… a…
     long: paceAt(vdot, 0.70),
@@ -45,14 +45,14 @@ function paces(vdot) {
 }
 
 // ---------- dati ----------
-const isRun = (a) => /running|trail|treadmill|track/i.test(a.type || "");
+export const isRun = (a) => /running|trail|treadmill|track/i.test(a.type || "");
 function weekKm(acts, endIso, n = 1) {
   const from = addDays(endIso, -7 * n);
   return acts.filter((a) => isRun(a) && (a.start || "").slice(0, 10) > from && (a.start || "").slice(0, 10) <= endIso).reduce((s, a) => s + (a.km || 0), 0) / n;
 }
 
 /** VDOT attuale: dalla previsione Garmin sui 10 km se c'è, altrimenti dal VO2max (un po' più prudente). */
-function currentVdot(G) {
+export function currentVdot(G) {
   const p = (G.profile || {}).pred || {};
   if (p["10k"]) return { vdot: vdotFrom(10000, p["10k"]), src: "previsione Garmin 10 km" };
   if (p.half) return { vdot: vdotFrom(21097.5, p.half), src: "previsione Garmin mezza" };
