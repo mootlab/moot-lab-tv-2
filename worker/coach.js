@@ -8,6 +8,7 @@
 // Mai diagnosi mediche: con dolore o sintomi il consiglio è sempre "senti il medico".
 // Dati personali solo nel database: qui nessun valore, solo i calcoli.
 
+import { exOf, EXER } from "./body.js";
 import { vdotFrom, raceTime, fmtPace, fmtTime, paces, currentVdot, isRun } from "./training.js";
 
 const DAY = 86400000;
@@ -171,8 +172,12 @@ export async function coachApi(env, who = "cri") {
   const groups = {};
   const realSet = (s) => s.sets && s.ex && !/^(unknown|nessun)/i.test(s.ex);
   for (const a of gym) for (const s of a.sets || []) if (realSet(s)) groups[s.cat || s.ex] = (groups[s.cat || s.ex] || 0) + s.sets;
-  const strength = { n4w: gym.length, perWeek: r1(gym.length / 4), min4w: Math.round(gym.reduce((s, a) => s + (a.min || 0), 0)), groups: Object.entries(groups).sort((a, b) => b[1] - a[1]).slice(0, 10), last: gym.length ? { date: day(gym[gym.length - 1]), sets: (gym[gym.length - 1].sets || []).filter(realSet) } : null, logged: gym.some((a) => (a.sets || []).some(realSet)) };
-  const legs = Object.keys(groups).some((k) => /squat|lunge|deadlift|leg|calf|polpacc|gamb|hip|glute|stacco|affondi/i.test(k));
+  // 🏋️ sedute scritte a mano (bot, PC, chat): si uniscono a quelle del Garmin dello stesso giorno
+  const manual = me ? ((await env.KV.get("gym_log", "json")) || []).filter((e) => e.d > add(today, -28) && (e.ex || []).length) : [];
+  for (const e of manual) for (const x of e.ex) if (EXER[x.i]) groups[x.n] = (groups[x.n] || 0) + x.sets;
+  const gymN = new Set([...gym.map(day), ...manual.map((e) => e.d)]).size;
+  const strength = { n4w: gymN, perWeek: r1(gymN / 4), min4w: Math.round(gym.reduce((s, a) => s + (a.min || 0), 0)), groups: Object.entries(groups).sort((a, b) => b[1] - a[1]).slice(0, 10), last: gym.length ? { date: day(gym[gym.length - 1]), sets: (gym[gym.length - 1].sets || []).filter(realSet) } : null, logged: gym.some((a) => (a.sets || []).some(realSet)) };
+  const legs = Object.keys(groups).some((k) => /pressa|step-up|balzi|squat|lunge|deadlift|leg|calf|polpacc|gamb|hip|glute|stacco|affondi/i.test(k));
   const core = Object.keys(groups).some((k) => /core|plank|crunch|abs|addom/i.test(k));
 
   // ---------- 🏁 gare in arrivo ----------
@@ -217,7 +222,13 @@ export async function coachApi(env, who = "cri") {
   if (rhr.delta != null && rhr.delta >= 5) tip(1, "❤️", "Recupero", "Battiti a riposo più alti del solito", `+${rhr.delta} battiti rispetto alla tua media.`, "Giornata leggera. Se resta alto più di 3-4 giorni o ti senti poco bene, senti il medico.");
   if (debt >= 3) tip(2, "😴", "Sonno", `Debito di sonno: ${hm(debt)} questa settimana`, `Ti servono circa ${hm(need)} a notte (calcolato sulle tue mattine migliori); ultimi 7 giorni media ${hm(sleep.avg7)}.`, sleep.idealBed ? `Prova ad andare a letto verso le ${sleep.idealBed} per 3-4 sere: è l'allenamento che rende di più.` : "Anticipa di 30 minuti l'ora di andare a letto.");
   if (bedSd != null && bedSd > 45) tip(3, "🕰", "Sonno", "Orari di sonno irregolari", `L'ora di andare a letto cambia di circa ${bedSd} minuti da una sera all'altra.`, "Tieni lo stesso orario (± 30 minuti), anche nel weekend: il corpo recupera meglio e l'HRV sale.");
-  if (!recovery && acwr != null && acwr > 1.4) tip(1, "📈", "Carico", "Stai aumentando troppo in fretta", `Rapporto carico acuto/cronico ${acwr}: sopra 1,3-1,5 il rischio di infortunio sale.`, "Questa settimana tieni il volume uguale o un po' più basso, niente doppie qualità.");
+  // 📏 regola sugli infortuni: conta la singola uscita rispetto alla più lunga dei 30 giorni prima (BJSM 2025, 5.205 runner), non il rapporto acuto/cronico
+  const lastRun = [...A].reverse().find((a) => isRun(a) && a.km);
+  if (!recovery && lastRun && daysBetween(day(lastRun), today) <= 7) {
+    const prev = Math.max(0, ...A.filter((a) => isRun(a) && a.km && a.start < lastRun.start && day(a) > add(day(lastRun), -30)).map((a) => a.km));
+    if (prev && lastRun.km > prev * 1.1) tip(1, "📏", "Carico", `Uscita molto più lunga del solito: ${r1(lastRun.km)} km`, `La più lunga dei 30 giorni prima era di ${r1(prev)} km (+${Math.round((lastRun.km / prev - 1) * 100)}%). Oltre il 10% in più in una volta sola il rischio di infortunio sale.`, `Per qualche giorno facile; il prossimo lungo tienilo intorno a ${r1(prev * 1.1)} km.`);
+  }
+  if (!recovery && acwr != null && acwr > 1.5) tip(1, "📈", "Carico", "Settimana molto più carica del solito", `Rapporto carico acuto/cronico ${acwr}: vuol dire fatica alta in questi giorni (da solo non dice se ti farai male).`, "Questa settimana tieni il volume uguale o un po' più basso, niente doppie qualità.");
   else if (!recovery && ramp != null && ramp > 6) tip(2, "📈", "Carico", "Crescita rapida della forma", `Forma (carico cronico) +${ramp} in una settimana: oltre 5-8 è tanto.`, "Bene la voglia, ma consolida: una settimana più leggera ogni 3-4.");
   if (!recovery && tsbNow != null && tsbNow < -25) tip(1, "🔋", "Carico", "Fatica alta", `Freschezza ${tsbNow}: stai accumulando più di quanto recuperi.`, "Due giorni facili o di riposo, poi riparti.");
   if (!recovery && intensity && intensity.low < 70) tip(2, "🎚", "Intensità", `Troppo tempo "nel mezzo": solo ${intensity.low}% facile`, `Ultime 4 settimane: ${intensity.low}% facile, ${intensity.mid}% medio, ${intensity.high}% forte. I migliori fanno circa 80% facile e 20% forte.`, zones.run ? `Nelle uscite facili resta sotto i ${zones.run[1].to} battiti, anche se ti sembra di andare piano: è così che cresce il motore.` : "Rallenta le uscite facili: devi poter parlare senza fiato corto.");

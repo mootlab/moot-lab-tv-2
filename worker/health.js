@@ -176,7 +176,7 @@ export async function healthApi(env, who = "cri", opt = {}) {
   if (stress.avg7 && stress.avg7 >= 45) T("🧘", "Stress alto", `Stress medio ${stress.avg7}/100. Inserisci pause brevi: 5 minuti di respirazione lenta, una camminata all'aperto, meno caffè nel pomeriggio.`, ["garminHrv"]);
   if (!recovery || recovery.days >= (rec.heavyDays || 14)) {
     if (act.weekMin < 150) T("🏃", "Sotto le linee OMS", `${act.weekMin} minuti attivi su 150 a settimana (i minuti intensi contano doppio). Basta aggiungere qualche camminata veloce o un'uscita in bici facile.`, ["who"]);
-    if (act.acwr && act.acwr > 1.5) T("⚠️", "Carico in aumento troppo veloce", `Il carico dell'ultima settimana è ${act.acwr} volte quello medio del mese: con aumenti oltre il 50% sale il rischio di infortuni e sovraccarico. Tieni la prossima settimana stabile.`, ["who"]);
+    if (act.acwr && act.acwr > 1.5) T("⚠️", "Settimana molto più carica del solito", `Il carico dell'ultima settimana è ${act.acwr} volte quello medio del mese: è un segno di fatica alta: tieni la prossima settimana stabile. Per gli infortuni conta soprattutto non allungare di colpo una singola uscita.`, []);
   }
   if (act.steps7 && act.steps7 < 5000) T("👟", "Pochi passi", `Media ${act.steps7} passi al giorno. Spezza la sedentarietà: 5 minuti in piedi ogni ora o una passeggiata dopo pranzo.`, ["who"]);
   if (weight && weight.bmi && weight.bmi < 18.5) T("⚖️", "Peso sotto la soglia OMS", "Il tuo indice di massa corporea è sotto 18,5: recupera in modo graduale, con pasti piccoli e regolari, e confrontati col medico su come riprendere peso.", ["bmi"]);
@@ -295,7 +295,7 @@ export async function healthApi(env, who = "cri", opt = {}) {
   for (const k in metrics) if (!metrics[k]) delete metrics[k];
 
   // stato di forma complessivo
-  const form = hrv.avg7 && hrv.low && hrv.avg7 < hrv.low && act.acwr > 1.3 ? "Sovraccarico: troppo carico per il recupero di adesso" : act.weekMin < 75 ? "Poco allenato in questo periodo" : act.acwr && act.acwr > 1.5 ? "In crescita troppo rapida" : "In equilibrio";
+  const form = hrv.avg7 && hrv.low && hrv.avg7 < hrv.low && act.acwr > 1.3 ? "Sovraccarico: troppo carico per il recupero di adesso" : act.weekMin < 75 ? "Poco allenato in questo periodo" : act.acwr && act.acwr > 1.5 ? "Più carico del solito" : "In equilibrio";
 
   if (!me && prefs.reflux) plan.push({ icon: "🫖", k: "Cena", v: `leggera ed entro le ${hm((minOf(bedTarget) ?? 23 * 60) - 3 * 60)} (3 ore prima di dormire) per il reflusso` });
   // 🌙 la notte: risvegli, battito, ora di letto e (se c'è) il diario di cena e reflusso

@@ -101,7 +101,7 @@ function readiness(G, verdict) {
   const sleepH = d.sleepSec ? d.sleepSec / 3600 : null;
   if (sleepH != null && sleepH < 6) why.push(`hai dormito ${sleepH.toFixed(1).replace(".", ",")} ore`);
   if (d.ready != null && d.ready < 35) why.push(`prontezza Garmin bassa (${d.ready})`);
-  if (prof.acwr && prof.acwr > 1.5) why.push("carico salito troppo in fretta");
+  if (prof.acwr && prof.acwr > 1.5) why.push("settimana molto più carica del solito");
   const rhr = (G.days || []).slice(-15, -1).map((x) => x.rhr).filter(Boolean);
   const base = rhr.length ? rhr.reduce((a, b) => a + b, 0) / rhr.length : null;
   if (base && d.rhr && d.rhr >= base + 6) why.push(`battito a riposo alto (${d.rhr} invece di ${Math.round(base)})`);

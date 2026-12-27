@@ -20,7 +20,7 @@ export const SECTIONS = [
   ["famiglia", "👨‍👩‍👦", "Edo, scuola e giochi", ["scuola", "games", "kids_pokemon", "lego_index"]],
   ["svago", "📺", "TV, social e foto", ["tv_watch", "tv_shows", "tv_upcoming", "tv_bells", "bus_times", "ig_watch", "social", "album_index", "albumg_index", "visits_log", "manual"]],
   ["impostazioni", "⚙️", "Impostazioni e collegamenti", ["tg_chat", "tg_chat_g", "sleep_habits"]],
-  ["salute", "❤️", "Salute (Cri, Giulia)", ["garmin_ext", "garmin2_ext", "garmin_hist", "garmin_acts_ext", "garmin2_acts_ext", "salute_prefs", "salute_prefs_g", "recupero", "diary_g", "health_notes"]],
+  ["salute", "❤️", "Salute (Cri, Giulia)", ["garmin_ext", "garmin2_ext", "garmin_hist", "garmin_acts_ext", "garmin2_acts_ext", "salute_prefs", "salute_prefs_g", "recupero", "diary_g", "health_notes", "gym_log", "body_marks", "body_learn", "athlete_goals"]],
 ];
 const SEC_OF = Object.fromEntries(SECTIONS.flatMap(([id, , , keys]) => keys.map((k) => [k, id])));
 

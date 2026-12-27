@@ -13,6 +13,8 @@ import { romeParts, cityApi, trainsApi } from "./city.js";
 import { getSchool, schoolSummary, readSchoolPhoto } from "./school.js";
 import { healthApi, healthLine } from "./health.js";
 import { newsApi } from "./news.js";
+import { gymAdd, gymEdit, bodyApi, exLine, cardioLine, MUS } from "./body.js";
+import { coachApi } from "./coach.js";
 import { myShifts } from "./myshifts.js";
 import { trainLine } from "./training.js";
 import { tonightTv } from "./reminders.js";
@@ -33,6 +35,9 @@ export const BOT_COMMANDS = [
   { command: "bus", description: "Quando uscire per il lavoro" },
   { command: "smog", description: "Semaforo antismog e i nostri mezzi" },
   { command: "pollini", description: "Graminacee e olivo a casa (37132), oggi e prossimi giorni" },
+  { command: "allenamento", description: "Segna palestra e cardio: /allenamento squat 4x10 40kg" },
+  { command: "corpo", description: "Il mio corpo: muscoli stanchi, da allenare, dolori" },
+  { command: "dolore", description: "Segna un dolore: /dolore polpaccio destro 4" },
   { command: "trail", description: "Notizie di trail running" },
   { command: "gravel", description: "Notizie di gravel e rulli" },
   { command: "rifiuti", description: "Quale bidone stasera" },
@@ -61,18 +66,19 @@ export const BOT_COMMANDS = [
   { command: "codice", description: "Sigla del foglio turni: /codice M 7-14" },
   { command: "buongiorno", description: "Messaggio delle 6:30 on/off" },
 ];
-export const BOT_COMMANDS_VER = "14";
+export const BOT_COMMANDS_VER = "15";
 // nel menu "/" di Telegram solo questi: gli altri comandi funzionano lo stesso, ma non servono a memoria
-export const BOT_MENU = ["menu", "oggi", "salute", "scuola", "turno", "spesa", "ricordami", "aiuto"].map((c) => BOT_COMMANDS.find((x) => x.command === c) || { command: "aiuto", description: "Come si usa il bot (spiegato semplice)" });
+export const BOT_MENU = ["menu", "oggi", "salute", "scuola", "turno", "allenamento", "corpo", "spesa", "ricordami", "aiuto"].map((c) => BOT_COMMANDS.find((x) => x.command === c) || { command: "aiuto", description: "Come si usa il bot (spiegato semplice)" });
 // tastiera fissa in basso: si tocca invece di scrivere
-export const KEYS = { "☀️ Oggi": "oggi", "❤️ Salute": "salute", "🏫 Scuola": "scuola", "👩‍⚕️ Turni": "turni", "🛒 Spesa": "spesa", "📋 Tutto": "menu", "👥 Ospiti": "ospiti", "🌾 Pollini": "pollini", "🏃 Trail": "trail", "🚴 Gravel": "gravel" };
-export const KEYBOARD = { keyboard: [[{ text: "☀️ Oggi" }, { text: "❤️ Salute" }, { text: "🏫 Scuola" }], [{ text: "👩‍⚕️ Turni" }, { text: "🛒 Spesa" }, { text: "📋 Tutto" }], [{ text: "🏃 Trail" }, { text: "🚴 Gravel" }, { text: "🌾 Pollini" }, { text: "👥 Ospiti" }]], resize_keyboard: true, is_persistent: true };
+export const KEYS = { "☀️ Oggi": "oggi", "❤️ Salute": "salute", "🏫 Scuola": "scuola", "👩‍⚕️ Turni": "turni", "🛒 Spesa": "spesa", "📋 Tutto": "menu", "👥 Ospiti": "ospiti", "🌾 Pollini": "pollini", "🏃 Trail": "trail", "🚴 Gravel": "gravel", "🏋️ Allenamento": "allenamento", "🧍 Il mio corpo": "corpo" };
+export const KEYBOARD = { keyboard: [[{ text: "☀️ Oggi" }, { text: "❤️ Salute" }, { text: "🏫 Scuola" }], [{ text: "👩‍⚕️ Turni" }, { text: "🛒 Spesa" }, { text: "📋 Tutto" }], [{ text: "🏋️ Allenamento" }, { text: "🧍 Il mio corpo" }], [{ text: "🏃 Trail" }, { text: "🚴 Gravel" }, { text: "🌾 Pollini" }, { text: "👥 Ospiti" }]], resize_keyboard: true, is_persistent: true };
 export const BOT_HOOK_VER = "3";
 
 const MENU = { inline_keyboard: [
   [{ text: "☀️ Oggi", callback_data: "c:oggi" }, { text: "❤️ Salute", callback_data: "c:salute" }, { text: "🏫 Scuola", callback_data: "c:scuola" }],
   [{ text: "👩‍⚕️ Turni", callback_data: "c:turni" }, { text: "➕ Turno", callback_data: "c:turno" }],
   [{ text: "🚆 Porta Nuova", callback_data: "c:treni" }, { text: "🚆 P. Vescovo", callback_data: "c:treni pv" }, { text: "🚌 Bus", callback_data: "c:bus" }],
+  [{ text: "🏋️ Allenamento", callback_data: "c:allenamento" }, { text: "🧍 Il mio corpo", callback_data: "c:corpo" }],
   [{ text: "🏃 Trail", callback_data: "c:trail" }, { text: "🚴 Gravel", callback_data: "c:gravel" }],
   [{ text: "🌾 Pollini", callback_data: "c:pollini" }, { text: "🚦 Smog", callback_data: "c:smog" }, { text: "♻️ Rifiuti", callback_data: "c:rifiuti" }, { text: "💊 Farmacie", callback_data: "c:farmacie" }],
   [{ text: "🛒 Spesa", callback_data: "c:spesa" }, { text: "⏰ Promemoria", callback_data: "c:promemoria" }, { text: "🗓 Calendario", callback_data: "c:calendario" }],
@@ -176,6 +182,61 @@ async function onThisDay(md) {
 const WCODE = (c) => c == null ? "" : c === 0 ? "☀️ sereno" : c <= 2 ? "🌤 poco nuvoloso" : c === 3 ? "☁️ nuvoloso" : c <= 48 ? "🌫 nebbia" : c <= 57 ? "🌦 pioviggine" : c <= 67 ? "🌧 pioggia" : c <= 77 ? "❄️ neve" : c <= 82 ? "🌧 rovesci" : c <= 86 ? "🌨 rovesci di neve" : "⛈ temporali";
 const AQI = (a) => a <= 20 ? ["🟢", "buona"] : a <= 40 ? ["🟢", "discreta"] : a <= 60 ? ["🟡", "moderata"] : a <= 80 ? ["🟠", "scadente"] : a <= 100 ? ["🔴", "molto scadente"] : ["🟣", "pessima"];
 const FIXED = [["12-25", "🎄 Natale"], ["01-01", "🥂 Capodanno"], ["01-06", "🧹 Befana"], ["02-14", "💘 San Valentino"], ["05-21", "⛪ San Zeno"], ["08-15", "🏖 Ferragosto"], ["12-13", "🕯 Santa Lucia"]];
+
+// ---------- 🏋️ allenamenti segnati a mano e 🧍 stato del corpo ----------
+const GYM_HELP = `🏋️ <b>Cosa hai fatto?</b>
+
+Scrivilo qui sotto, anche tutto insieme:
+<code>squat 4x10 40kg, panca 3x8 50kg, plank 3x60s</code>
+<code>ieri rulli 30 min, fatica 7</code>
+
+Oppure tocca un esercizio. Se hai acceso il Garmin, battiti e minuti li prendo da lì e li unisco.`;
+const PAIN_HELP = "🩹 <b>Dove ti fa male?</b>\nScrivi il punto e quanto da 1 a 10, es. <code>polpaccio destro 4</code>.";
+const QUICK = ["Squat", "Affondi", "Stacchi rumeni", "Hip thrust", "Leg curl", "Polpacci", "Panca", "Rematore", "Trazioni", "Spinte alto", "Plank", "Obliqui"];
+const pair = (l, n) => l.reduce((r, x, i) => { if (i % n === 0) r.push([]); r[r.length - 1].push(x); return r; }, []);
+const GYM_KB = { inline_keyboard: [...pair(QUICK.map((t, i) => ({ text: t, callback_data: "gy:e:" + i })), 3),
+  [{ text: "🏃 Tapis 20'", callback_data: "gy:t:tapis roulant 20 min" }, { text: "🚴 Rulli 30'", callback_data: "gy:t:rulli 30 min" }, { text: "Ellittica 20'", callback_data: "gy:t:ellittica 20 min" }],
+  [{ text: "🩹 Dolore", callback_data: "c:dolore" }, { text: "🧍 Il mio corpo", callback_data: "c:corpo" }, { text: "↩️ Togli ultimo", callback_data: "gy:undo" }]] };
+async function gymDone(env, r) {
+  const e = r.entry, L = [...e.ex.map(exLine), ...e.cardio.map(cardioLine)];
+  const rec = await env.KV.get("recupero", "json").catch(() => null);
+  const inRec = rec && rec.date && !rec.cleared && (Date.now() - Date.parse(rec.date)) / 864e5 < (rec.fullDays || 42);
+  return `✅ <b>Segnato</b> · ${nice(r.d)}\n${L.map((x) => "• " + h(x)).join("\n")}${r.added && r.added.unknown.length ? `\n\n❓ Non ho riconosciuto: ${h(r.added.unknown.join(", "))}` : ""}${inRec ? "\n\n🩹 <b>Sei ancora in recupero</b>: pesi, corsa e addominali solo con il via del chirurgo." : "\n\nAltro? Scrivi o tocca un esercizio."}`;
+}
+async function gymSave(env, t, send) {
+  const r = await gymAdd(env, t, "bot");
+  if (!r.ok) return send(env, "❓ " + h(r.msg));
+  await env.KV.put("gym_wait", "add", { expirationTtl: 1800 }); // puoi continuare a scrivere per mezz'ora
+  return send(env, await gymDone(env, r), GYM_KB);
+}
+async function painSave(env, t, send) {
+  const r = await gymEdit(env, { op: "pain", text: t });
+  if (!r.ok) return send(env, "❓ " + h(r.msg));
+  await env.KV.delete("gym_wait").catch(() => {});
+  return send(env, `🩹 Segnato: <b>${h(r.name)}</b>, ${r.level}/10. Lo vedi in rosso sulla figura.\n${r.level >= 6 ? "È forte: fermati e senti il medico." : "Vai leggero. Se non passa in qualche giorno, o peggiora, senti il medico."}`, { inline_keyboard: [[{ text: "✅ È passato", callback_data: "gy:h:" + r.m }]] });
+}
+async function bodyText(env) {
+  const B = await bodyApi(env, await coachApi(env));
+  const best = [...B.radar].sort((a, b) => b.v - a.v), l = B.log[0];
+  const t = `🧍 <b>Il mio corpo</b>\n\n${B.line.map(h).join("\n")}${B.slow.length ? `\n⏳ Recuperi più piano: ${h(B.slow.join(", "))}` : ""}\n\n🕸 <b>Radar</b>\n${B.radar.map((r) => `${"▰".repeat(Math.round(r.v / 10))}${"▱".repeat(10 - Math.round(r.v / 10))} ${r.k} <b>${r.v}</b>`).join("\n")}\n${B.radarNote ? "<i>" + h(B.radarNote) + "</i>" : `Punto forte: ${best[0].k.toLowerCase()} · da curare: ${best[best.length - 1].k.toLowerCase()}`}${B.goals.length ? "\n\n🎯 " + B.goals.map((g) => `${h(g.name)}: oggi ~${g.now || "–"} → ${g.target}${g.next && g.next !== g.target ? ` (prossima tappa ${g.next})` : ""}`).join("\n🎯 ") : ""}${l ? `\n\n🏋️ Ultima seduta ${nice(l.d)}: ${h([...l.ex, ...l.cardio].join(", "))}` : ""}\n\n<i>Stima da allenamenti e Garmin. La figura è sulla TV e sul pannello PC/iPhone.</i>`;
+  return [t, { inline_keyboard: [[{ text: "➕ Segna allenamento", callback_data: "c:allenamento" }, { text: "🩹 Dolore", callback_data: "c:dolore" }], ...B.muscles.filter((m) => m.state === "hurt").map((m) => [{ text: "✅ Passato: " + m.name, callback_data: "gy:h:" + m.id }])] }];
+}
+/** Testo scritto dopo aver toccato 🏋️ o 🩹 (vale mezz'ora). Se non sembra un allenamento lo lascio al resto del bot. */
+export async function gymText(env, raw, send) {
+  if (raw.startsWith("/")) return false;
+  if (/^(palestra|cardio)\b\s*:?\s*\S/i.test(raw) && /\d/.test(raw)) { await gymSave(env, raw.replace(/^\S+\s*:?\s*/, ""), send); return true; }
+  const w = await env.KV.get("gym_wait").catch(() => null);
+  if (!w) return false;
+  if (w === "pain") { const r = await gymEdit(env, { op: "pain", text: raw }); if (!r.ok) return false; await painSave(env, raw, send); return true; }
+  const ex = String(w).startsWith("kg:") ? w.slice(3) : null, m = raw.match(/^(\d{1,3}(?:[.,]\d+)?)\s*(?:kg)?$/i);
+  if (ex && m) { await gymEdit(env, { op: "undo" }); await gymSave(env, ex + " " + m[1] + "kg", send); return true; }
+  if (!/\d\s*x\s*\d|\d\s*(min|km|serie|')/i.test(raw.replace(/×/g, "x"))) return false; // non sembra un allenamento
+  const p = await gymAdd(env, raw, "bot");
+  if (!p.ok) return false;
+  await env.KV.put("gym_wait", "add", { expirationTtl: 1800 });
+  await send(env, await gymDone(env, p), GYM_KB);
+  return true;
+}
 
 // ---------- 🌾 pollini di graminacee e olivo a casa (zona 37132) ----------
 async function pollenText() {
@@ -607,14 +668,25 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
       (city.strike ? `\n⚠️ ${h(city.strike.title)}` : "") + `\n🏠 Ritorno: fine alle ${h(c.end)}\n<i>Stime: per gli orari veri usa il QR sulla TV (Google Maps).</i>`);
     return true;
   }
-  if (cmd === "pollini") { await send(env, await pollenText()); return; }
+  if (cmd === "pollini") { await send(env, await pollenText()); return true; }
+  if (cmd === "allenamento" || cmd === "palestra" || cmd === "cardio") {
+    const t = raw.replace(/^\/?\S+\s*:?\s*/, "").trim();
+    if (!t) { await env.KV.put("gym_wait", "add", { expirationTtl: 1800 }); await send(env, GYM_HELP, GYM_KB); return true; }
+    return await gymSave(env, t, send), true;
+  }
+  if (cmd === "dolore") {
+    const t = raw.replace(/^\/?\S+\s*:?\s*/, "").trim();
+    if (!t) { await env.KV.put("gym_wait", "pain", { expirationTtl: 1800 }); await send(env, PAIN_HELP); return true; }
+    return await painSave(env, t, send), true;
+  }
+  if (cmd === "corpo") { const [t, kb] = await bodyText(env); await send(env, t, kb); return true; }
   if (cmd === "trail" || cmd === "gravel") {
     const topic = cmd === "trail" ? "Trail & run" : "Gravel & bici";
     const r = await newsApi(env, topic).catch(() => null);
     const its = ((r && r.items) || []).filter((i) => i.title).slice(0, 8);
     const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + " min fa" : m < 1440 ? Math.round(m / 60) + " h fa" : Math.round(m / 1440) + " g fa"; };
     await send(env, `${cmd === "trail" ? "🏃 <b>Trail running</b>" : "🚴 <b>Gravel e rulli</b>"} · le ultime\n\n` + (its.length ? its.map((i) => `• <b>${h(i.title)}</b>\n<i>${h(i.source || "")}${i.time ? " · " + ago(i.time) : ""}</i> · <a href="${h(i.link)}">leggi</a>`).join("\n\n") : "Nessuna notizia in questo momento, riprova più tardi."));
-    return;
+    return true;
   }
   if (cmd === "smog") {
     const s = (await cityApi(env, false)).smog || {};
@@ -744,6 +816,18 @@ export async function botCallback(env, cq, send, deps = {}) {
     const r = await guestSet(env, data === "g:on", null, "telegram", true);
     await edit(guestText(r.on), guestKb(r.on));
     toast = r.on ? "Modalità ospiti attiva" : "TV tornata normale";
+  } else if (data.startsWith("gy:")) {
+    const [, k, ...rest] = data.split(":"), v = rest.join(":");
+    if (k === "e") {
+      const n = QUICK[+v] || "", iso = /plank|obliqui/i.test(n);
+      await edit(`🏋️ <b>${h(n)}</b>: quante serie?`, { inline_keyboard: [...pair((iso ? ["3x30s", "3x45s", "3x60s", "4x45s", "3x15", "3x20"] : ["3x8", "3x10", "3x12", "3x15", "4x6", "4x8", "4x10", "4x12", "5x5"]).map((x) => ({ text: x.replace("x", "×"), callback_data: "gy:s:" + v + ":" + x })), 3), [{ text: "‹ Indietro", callback_data: "gy:back" }]] });
+    } else if (k === "s") {
+      const [i, sr] = rest, t = QUICK[+i] + " " + sr, r = await gymAdd(env, t, "bot");
+      if (r.ok) { await env.KV.put("gym_wait", "kg:" + t, { expirationTtl: 1800 }); await edit(await gymDone(env, r) + `\n\n⚖️ Con che peso? Scrivi solo il numero, es. <code>40</code>. A corpo libero non serve.`, GYM_KB); toast = "Segnato"; } else toast = r.msg.slice(0, 180);
+    } else if (k === "t") { const r = await gymAdd(env, v, "bot"); await env.KV.put("gym_wait", "add", { expirationTtl: 1800 }); if (r.ok) await edit(await gymDone(env, r), GYM_KB); toast = r.ok ? "Segnato" : r.msg.slice(0, 180); }
+    else if (k === "undo") { const r = await gymEdit(env, { op: "undo" }); toast = r.msg; if (r.ok) await edit("↩️ " + h(r.msg) + "\n\n" + GYM_HELP, GYM_KB); }
+    else if (k === "back") await edit(GYM_HELP, GYM_KB);
+    else if (k === "h" && MUS[v]) { const r = await gymEdit(env, { op: "heal", m: v }); toast = r.msg; await edit(`✅ ${MUS[v][0]}: dolore passato, tolto dalla figura.`); }
   } else if (data.startsWith("c:")) {
     const line = data.slice(2);
     const cmd = line.split(" ")[0];

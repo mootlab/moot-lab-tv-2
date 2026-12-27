@@ -150,7 +150,7 @@ public class CoachScreen extends Screen {
 
         // 📈 forma
         if (load != null) add(right, box("📈 Forma " + n(load, "ctl") + " · fatica " + n(load, "atl") + " · freschezza " + n(load, "tsb"), load.optString("label") + "\nAcuto/cronico " + n(load, "acwr") + " · crescita 7 gg " + n(load, "ramp"), Ui.BLUE,
-                new String[][]{{"Cosa vuol dire", "Forma = media degli allenamenti delle ultime 6 settimane. Fatica = media dell'ultima settimana. Freschezza = forma − fatica.\n\nMentre carichi la freschezza è negativa (fino a −10/−25 va bene); il giorno della gara la vuoi tra +5 e +15.\nAcuto/cronico ideale tra 0,8 e 1,3: sopra 1,5 il rischio di infortunio sale."}}, "📈 Forma, fatica e freschezza"));
+                new String[][]{{"Cosa vuol dire", "Forma = media degli allenamenti delle ultime 6 settimane. Fatica = media dell'ultima settimana. Freschezza = forma − fatica.\n\nMentre carichi la freschezza è negativa (fino a −10/−25 va bene); il giorno della gara la vuoi tra +5 e +15.\nAcuto/cronico = questa settimana rispetto al solito: sopra 1,5 sei molto più carico del normale.\n\nPer gli infortuni conta soprattutto la singola uscita: non superare di oltre il 10% la più lunga degli ultimi 30 giorni."}}, "📈 Forma, fatica e freschezza"));
 
         // 😴 sonno
         if (sl != null) add(right, box("😴 Sonno: te ne servono " + hm(sl.optDouble("need", 8)), "Media 7 giorni " + hm(sl.optDouble("avg7", Double.NaN)) + " · debito " + hm(sl.optDouble("debt", 0)) + "\nA letto " + sl.optString("bed") + " → sveglia " + sl.optString("wake") + (sl.has("idealBed") && !sl.isNull("idealBed") ? " · ideale entro le " + sl.optString("idealBed") : ""), 0xFF7FB2FF,
@@ -261,6 +261,8 @@ public class CoachScreen extends Screen {
         LinearLayout sp = Ui.row(a);
         sp.setPadding(0, dp(4), 0, dp(10));
         if (!g()) {
+            sp.addView(Ui.chip(a, "🧍 Il mio corpo", x -> a.open(new BodyScreen(a))));
+            sp.addView(Ui.space(a, 8, 1));
             sp.addView(Ui.chip(a, "❤️ Salute", x -> a.open(new HealthScreen(a, "cri"))));
             sp.addView(Ui.space(a, 8, 1));
             sp.addView(Ui.chip(a, "🏃 Corsa", x -> a.open(new RunScreen(a))));

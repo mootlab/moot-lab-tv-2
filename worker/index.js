@@ -29,6 +29,7 @@ import { fuelApi, fuelHistAppend } from "./fuel.js";
 import { pinCheck, guestGet, guestSet } from "./privacy.js";
 import { salaryApi, contractTick } from "./salary.js";
 import { coachApi } from "./coach.js";
+import { bodyApi } from "./body.js";
 import { tvShowsApi } from "./tvshows.js";
 import { upcomingApi, upcomingEdit, bellsTick } from "./upcoming.js";
 import { pokemonApi } from "./kids.js";
@@ -185,13 +186,14 @@ const worker = {
       return json((await env.KV.get(url.searchParams.get("name"), "json")) || {});
     }
     // studio di Edo (anche per i miei), viaggi, risultati, casa nuova (solo la nostra)
-    if (["/api/studio", "/api/trips", "/api/scores", "/api/casanuova", "/api/train", "/api/races", "/api/gear", "/api/speedtest", "/api/wifi", "/api/fairs", "/api/runmap", "/api/coach"].includes(url.pathname)) {
+    if (["/api/studio", "/api/trips", "/api/scores", "/api/casanuova", "/api/train", "/api/races", "/api/gear", "/api/speedtest", "/api/wifi", "/api/fairs", "/api/runmap", "/api/coach", "/api/body"].includes(url.pathname)) {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       if (url.pathname === "/api/fairs") return json({ list: fairsApi() });
       if (url.pathname === "/api/studio") return json(studioApi());
       if (url.pathname === "/api/scores") return json(await scoresApi(env, url.searchParams.get("d")));
       if (env.FAMILY) return json({ error: "non disponibile" }, 404);
       if (url.pathname === "/api/train") return json(await trainApi(env));
+      if (url.pathname === "/api/body") return env.FAMILY ? json({ error: "non disponibile" }, 404) : json(await bodyApi(env, await coachApi(env)));
       if (url.pathname === "/api/coach") return env.FAMILY ? json({ error: "non disponibile" }, 404) : json(await coachApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));
       if (url.pathname === "/api/races" && url.searchParams.get("id")) return json(await raceDetail(env, url.searchParams.get("id")));
       if (url.pathname === "/api/races") { const t = await trainApi(env).catch(() => null); return json(await racesApi(env, t && t.vdot)); }

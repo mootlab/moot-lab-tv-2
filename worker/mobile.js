@@ -1,7 +1,7 @@
 // MOOT News per iPhone (stile Column): pagina dell'app, lettore pulito degli articoli,
 // notifiche push dell'app (Web Push con chiavi VAPID) e avvisi/comandi del bot Telegram.
 import APP_HTML from "./app.html";
-import { botCommand, botCallback, botMedia, BOT_COMMANDS, BOT_COMMANDS_VER, BOT_HOOK_VER, BOT_MENU, KEYS, KEYBOARD } from "./bot.js";
+import { botCommand, botCallback, botMedia, BOT_COMMANDS, BOT_COMMANDS_VER, BOT_HOOK_VER, BOT_MENU, KEYS, KEYBOARD, gymText } from "./bot.js";
 
 const ORIGIN = "https://mootlab-tv.mootlab.workers.dev";
 const UA = { "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", "accept-language": "it-IT,it;q=0.9", accept: "text/html,application/xhtml+xml,*/*" };
@@ -244,11 +244,11 @@ async function queueNight(env, chat, text) {
 }
 /** Tastiera fissa del bot nuova (es. il tasto 👥 Ospiti): la rimando una volta a Cri quando cambia. */
 export async function tgKeyboardRefresh(env) {
-  const V = "4";
+  const V = "5";
   if ((await env.KV.get("tg_kb_ver")) === V) return;
   if (quietNow()) return;
   await env.KV.put("tg_kb_ver", V);
-  await tg(env, "🆕 <b>Nuovi tasti qui sotto</b>\n🏃 <b>Trail</b> e 🚴 <b>Gravel</b>: le ultime notizie dei tuoi due sport, quando le chiedi.\n🌾 <b>Pollini</b>: graminacee e olivo a casa (37132), oggi e prossimi giorni.", false, undefined, KEYBOARD);
+  await tg(env, "🆕 <b>Nuovi tasti qui sotto</b>\n🏋️ <b>Allenamento</b>: scrivi o tocca quello che hai fatto in palestra o di cardio, lo unisco al Garmin.\n🧍 <b>Il mio corpo</b>: muscoli stanchi, da allenare e dolori.", false, undefined, KEYBOARD);
 }
 export async function tgSend(env, text) { if (quietNow()) return queueNight(env, await tgChat(env), text); return tg(env, text); }
 /** Messaggio a Giulia (se ha collegato il bot), con la stessa fascia oraria. */
@@ -392,6 +392,7 @@ export async function telegramUpdate(env, upd, deps = {}) {
   const arg = raw.split(/\s+/).slice(1).join(" ").toLowerCase();
   // anche senza barra: "turno domani 7-14", "treni", "oggi"
   if (!cmd.startsWith("/") && BOT_COMMANDS.some((c) => c.command === cmd)) cmd = "/" + cmd;
+  try { if (await gymText(env, raw, send)) return; } catch (e) { await tg(env, "😕 " + h(String(e.message || e)).slice(0, 200)); return; }
   try {
     if (await botCommand(env, cmd.slice(1), raw, send, deps)) return;
   } catch (e) { await tg(env, "😕 Qualcosa non va: " + h(String(e.message || e)).slice(0, 200)); return; }
