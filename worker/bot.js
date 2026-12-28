@@ -1224,10 +1224,10 @@ Se non trovi la persona: {"found":false,"names":["primi nomi che vedi"]}`;
     { inline_keyboard: [[{ text: "✅ Metti sulle TV", callback_data: "ts:ok:" + key }, { text: "❌ Annulla", callback_data: "ts:no:" + key }]] });
 }
 
-/** Il lunedì alle 9: come è andato The Singletracks in settimana, con frecce verdi e rosse. */
+/** La domenica sera (21:30, dopo l'analisi): come è andato The Singletracks in settimana, con frecce verdi e rosse. */
 export async function siteWeekly(env, send) {
   const p = romeParts();
-  if (p.wd !== 1 || p.hh !== 9) return;
+  if (p.wd !== 7 || p.hh !== 21 || p.mm < 30) return;
   const flag = "siteweek_" + p.iso;
   if (await env.KV.get(flag)) return;
   await env.KV.put(flag, "1", { expirationTtl: 3 * 86400 });
@@ -1240,8 +1240,9 @@ export async function siteWeekly(env, send) {
   const ts = (await env.KV.get("topsites_ext", "json")) || {};
   const me = ((ts.trail && ts.trail.it) || []).find((x) => x.us);
   const top = (a.top || []).slice(0, 3).map((x, i) => `${i + 1}. ${h(x.title)} (${x.views})`).join("\n");
+  const W = await env.KV.get("site_week", "json"), fresh = W && W.sum && Date.now() - Date.parse(W.at) < 2 * 86400000;
   await send(env, `🌲 <b>The Singletracks · la settimana</b>\n\n👥 Utenti: <b>${u7}</b> ${ar(u7, u7p)}\n👀 Visite: <b>${v7}</b> ${ar(v7, v7p)}\n📅 30 giorni: <b>${a.d30 ? a.d30.users : "–"}</b> ${a.d30 ? ar(a.d30.users, a.d30.prevUsers) : ""}` +
     (a.seo ? `\n🔎 Google: ${a.seo.clicks} clic, posizione media ${(+a.seo.position).toFixed(1)}` : "") +
     `\n🥇 Classifica mondiale: ${me && me.rank ? `<b>${me.rank.toLocaleString("it-IT")}°</b>${me.change ? (me.change > 0 ? ` 🟢▲ ${me.change}` : ` 🔴▼ ${-me.change}`) : ""}` : "ancora oltre il milione"}` +
-    (top ? `\n\n🏆 Più letti:\n${top}` : "") + `\n\nDettagli: pannello → The Singletracks`);
+    (top ? `\n\n🏆 Più letti:\n${top}` : "") + (fresh ? `\n\n📝 ${h(W.sum)}${(W.ideas || [])[0] ? `\n\n💡 ${h(W.ideas[0])}` : ""}` : "") + `\n\nDettagli: pannello → The Singletracks`);
 }

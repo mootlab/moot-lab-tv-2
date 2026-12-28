@@ -14,6 +14,7 @@ export const SAL_DEFAULT = {
   tabNew: 22896.54,       // ipotesi CCNL 2025-2027, dal 1/1/2027 (quando sarà firmato in via definitiva)
   extraYear: 0,           // altre voci fisse annue lorde (indennità, DEP già maturati…)
   premio: 600,            // premio di produttività / risultato annuo lordo (stima, dipende dal fondo aziendale)
+  tfrCut: 2,              // riduzione del lordo per chi è in regime TFR (assunti dal 2001): 2,5% sull'80% dello stipendio
   contrib: 9.15,          // % contributi a carico del dipendente (pensione 8,80% + fondo credito 0,35%)
   addReg: 1.23,           // addizionale regionale Veneto %
   addCom: 0.8,            // addizionale comunale Verona % (stima)
@@ -26,17 +27,18 @@ export const SAL_DEFAULT = {
 /** Netto annuo da lordo annuo (lavoro dipendente, 2026). Restituisce anche il dettaglio. */
 export function netFromGross(g, c = SAL_DEFAULT) {
   const contrib = g * c.contrib / 100;
-  const R = g - contrib;
+  const cut = Math.max(0, g - (c.premio || 0)) * (c.tfrCut || 0) / 100;
+  const R = g - contrib - cut;
   const irpefL = Math.min(R, 28000) * 0.23 + Math.max(0, Math.min(R, 50000) - 28000) * 0.33 + Math.max(0, R - 50000) * 0.43;
   let detr = R <= 15000 ? 1955 : R <= 28000 ? 1910 + 1190 * (28000 - R) / 13000 : R <= 50000 ? 1910 * (50000 - R) / 22000 : 0;
   if (R > 25000 && R <= 35000) detr += 65;
   // cuneo fiscale 2025+: sotto 20.000 € un bonus esente, tra 20.000 e 40.000 € una detrazione in più
-  const bonus = R <= 8500 ? g * 0.071 : R <= 15000 ? g * 0.053 : R <= 20000 ? g * 0.048 : 0;
+  const bonus = R <= 8500 ? R * 0.071 : R <= 15000 ? R * 0.053 : R <= 20000 ? R * 0.048 : 0;
   const detrCuneo = R > 20000 && R <= 32000 ? 1000 : R > 32000 && R <= 40000 ? 1000 * (40000 - R) / 8000 : 0;
   const irpef = Math.max(0, irpefL - detr - detrCuneo);
   const add = R * (c.addReg + c.addCom) / 100;
-  const net = (g - contrib - irpef - add + bonus) * (c.calib || 1);
-  return { gross: r0(g), contrib: r0(contrib), irpef: r0(irpef), add: r0(add), bonus: r0(bonus), net: r0(net), month: r0(net / 13), taxRate: Math.round(((g - net) / g) * 1000) / 10 };
+  const net = (g - contrib - cut - irpef - add + bonus) * (c.calib || 1);
+  return { gross: r0(g), contrib: r0(contrib), cut: r0(cut), irpef: r0(irpef), add: r0(add), bonus: r0(bonus), net: r0(net), month: r0(net / 13), taxRate: Math.round(((g - net) / g) * 1000) / 10 };
 }
 
 /** Netto in più al mese per un aumento lordo annuo, partendo da un lordo annuo. */
@@ -159,9 +161,11 @@ function contractStatus(news, manual) {
   const has = (re) => t.some((x) => re.test(x));
   let step = 2, text = "Il Governo ha dato il via libera: manca la certificazione della Corte dei conti, poi la firma definitiva all'ARAN.";
   if (has(/corte dei conti.{0,40}(ok|via libera|certifica|positiv)/)) { step = 3; text = "La Corte dei conti ha certificato: manca solo la firma definitiva all'ARAN (di solito pochi giorni)."; }
-  if (has(/(firma|sottoscri\w*|firmato).{0,30}definitiv|definitivamente (firmat|sottoscritt)/)) { step = 4; text = "Contratto firmato in via definitiva: aumenti e arretrati arrivano nelle prossime buste paga."; }
+  if (has(/(firmat[oa]|sottoscritt[oa]).{0,40}(definitiv|all.aran)|definitivamente (firmat|sottoscritt)|(è|e') (stato )?(firmat|sottoscritt).{0,30}ccnl/)) { step = 4; text = "Contratto firmato in via definitiva: aumenti e arretrati arrivano nelle prossime buste paga."; }
   const conv = (news.items || []).find((x) => /convocat|convocazione|firma (fissata|prevista)|(il|giorno) \d{1,2} (gennaio|febbraio|marzo|dicembre)/i.test(x.title) && /firma/i.test(x.title));
-  return { step, text, convocation: conv ? conv.title : "", ...(manual || {}) };
+  const convocation = step < 4 && conv ? conv.title : "";
+  // quello scritto a mano vale finché le notizie non portano un passo avanti
+  return manual && (manual.step || 0) >= step ? { ...manual, convocation: manual.convocation || (manual.step < 4 ? convocation : "") } : { step, text, convocation };
 }
 
 export async function salaryApi(env) {
@@ -228,7 +232,8 @@ export async function salaryApi(env) {
     paths: PATHS.map((x) => ({ ...x, need: fill(x.need, me), how: fill(x.how, me), detail: (x.detail || []).map(([t, v]) => [t, fill(v, me)]) })), age: birthY ? new Date().getFullYear() - birthY : null,
     profile: me ? { role: [job && job.role, job && job.area ? job.area.split("·")[0].trim() : ""].filter(Boolean).join(", "), education: me.education || "", titles: me.titles || [], experience: me.experience || "", skills: me.skills || [] } : null,
     notes: [
-      "Netto stimato con IRPEF 2026 (23% fino a 28.000 €, 33% fino a 50.000 €), detrazioni da lavoro dipendente, cuneo fiscale e addizionali Veneto e Verona. Non contano detrazioni per familiari, notti, festivi, straordinari.",
+      "Netto stimato con IRPEF 23% fino a 28.000 € (non cambia nel 2027), la riduzione del 2% per chi è in regime TFR, detrazioni da lavoro dipendente, cuneo fiscale e addizionali Veneto e Verona. Non contano detrazioni per familiari, notti, festivi, straordinari.",
+      "Il primo anno lavori 11 mesi: la tredicesima 2027 sarà in proporzione. Le addizionali Veneto e Verona di solito si pagano dall'anno dopo: nei primi mesi il netto può essere un po' più alto.",
       "Con la prima busta paga vera correggo il calcolo e diventa preciso.",
       "I requisiti dei passaggi di area li fissa ogni azienda nel suo regolamento: quando l'AOUI pubblica un avviso interno ti avviso subito.",
     ],

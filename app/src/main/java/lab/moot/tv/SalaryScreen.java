@@ -106,6 +106,7 @@ public class SalaryScreen extends Screen {
         t.addView(Ui.bold(a, "📋 Da lordo a netto, in un anno (stima)", 19, Ui.TEXT));
         t.addView(line("Lordo (tabellare × 13 + premio)", e(n.optDouble("gross"))));
         t.addView(line("− Contributi pensione (circa 9%)", e(n.optDouble("contrib"))));
+        if (n.optInt("cut") > 0) t.addView(line("− Riduzione TFR dipendenti pubblici (2%)", e(n.optDouble("cut"))));
         t.addView(line("− IRPEF (dopo le detrazioni)", e(n.optDouble("irpef"))));
         t.addView(line("− Addizionali Veneto e Verona", e(n.optDouble("add"))));
         if (n.optDouble("bonus") > 0) t.addView(line("+ Bonus cuneo fiscale", e(n.optDouble("bonus"))));

@@ -71,7 +71,7 @@ async function context(env) {
 /** Turni miei e di casa: { giorno: { v, off, red, wife, slot } }. slot = quando si riesce ad allenarsi. */
 const shiftsOf = async (env, from, n) => {
   const [s, cal] = await Promise.all([myShifts(env, from, n).catch(() => null), env.KV.get("calendar", "json").catch(() => null)]), W = (cal && cal.shifts && cal.shifts.days) || {}, S = (s && s.days) || {}, out = {};
-  for (let i = 0; i < n; i++) { const d = add(from, i), wife = W[d] || null; out[d] = { ...(S[d] || {}), wife, slot: slotFor(S[d] && S[d].v, wife) }; }
+  for (let i = 0; i < n; i++) { const d = add(from, i), wife = W[d] || null; out[d] = { ...(S[d] || {}), wife, slot: slotFor(S[d] && S[d].v, wife, 75, d) }; }
   return out;
 };
 const hoursOf = (s) => { const m = s && s.v ? String(s.v).match(/(\d{1,2})(?::\d\d)?\s*[-–]\s*(\d{1,2})/) : null; return m ? [+m[1], +m[2]] : null; };
@@ -148,7 +148,7 @@ function placeRuns(C, sh, days, items) {
         const x = C2.plan[C.plan.length + j]; sc += check(C2, x, sh).length * 10;
         for (const o of [add(d, -1), add(d, 1)]) if (ran.has(o) || set.includes(o)) sc += 7;
         if (j === k - 1 && k > 1 && wd(d) < 5) sc += 2;
-        if (sh[d] && sh[d].slot && !sh[d].slot.known) sc += 0.5;
+        if (sh[d] && sh[d].slot) { const q = sh[d].slot; if (!q.known) sc += 0.5; else if (q.ok && !q.best) sc += 1.5; if (q.late) sc += 1; }
         sc += j ? Math.max(0, 3 - gap(set[j - 1], d)) * 0.6 : 0; sc += wd(d) * 0.01;
       });
       if (!best || sc < best.sc) best = { sc, set: [...set] };
@@ -252,7 +252,7 @@ export async function planApi(env, from, n = 100) {
   const D = (d) => (days[d] = days[d] || { races: [], plan: [], done: [] });
   for (const r of C.races) if (r.date >= from && r.date < to) D(r.date).races.push({ name: r.name, km: r.km, dplus: r.dplus || 0, trail: !!r.trail, registered: !!r.registered });
   const fam = {};
-  for (const a of C.acts) { const d = a.start.slice(0, 10), f = isRun(a) ? "run" : /cycl|bik|ride|gravel/i.test(a.type || "") ? "bike" : /strength|fitness|hiit/i.test(a.type || "") ? "gym" : /walk|hik/i.test(a.type || "") ? "walk" : "mob"; (fam[d] = fam[d] || new Set()).add(f); if (d >= from && d < to) D(d).done.push({ f, t: `${{ run: "🏃", bike: "🚴", gym: "🏋️", walk: "🚶", mob: "🧘" }[f]} ${a.km ? r1(a.km) + " km" : Math.round(a.min || 0) + "'"}`, min: a.min || 0, km: a.km || 0 }); }
+  for (const a of C.acts) { const d = a.start.slice(0, 10), f = isRun(a) ? "run" : /cycl|bik|ride|gravel/i.test(a.type || "") ? "bike" : /strength|fitness|hiit/i.test(a.type || "") ? "gym" : /walk|hik/i.test(a.type || "") ? "walk" : "mob"; (fam[d] = fam[d] || new Set()).add(f); if (d >= from && d < to) D(d).done.push({ f, id: a.id, t: `${{ run: "🏃", bike: "🚴", gym: "🏋️", walk: "🚶", mob: "🧘" }[f]} ${a.km ? r1(a.km) + " km" : Math.round(a.min || 0) + "'"}`, min: a.min || 0, km: a.km || 0 }); }
   for (const g of C.log) { const f = (fam[g.d] = fam[g.d] || new Set()); if (g.ex.length) f.add("gym"); for (const c of g.cardio) f.add({ run: "run", bike: "bike", walk: "walk" }[c.k] || "mob"); if (g.d >= from && g.d < to) D(g.d).done.push({ f: "log", t: "📝 " + [...g.ex.map(exLine), ...g.cardio.map(cardioLine)].join(", "), min: 0, km: 0 }); }
   for (const p of C.plan) if (p.d >= from && p.d < to) { const K = KINDS[p.kind] || KINDS.easy; D(p.d).plan.push({ ...p, icon: K[0], fam: K[3] ? "hard" : K[2], name: p.title || K[1], type: K[1], done: !!p.done || !!(fam[p.d] && fam[p.d].has(K[2])), warn: p.d >= C.today && !p.done ? check(C, p, sh) : [] }); }
   for (const [d, s] of Object.entries(sh)) if (s && (s.v || s.off) && d >= from && d < to) D(d).shift = String(s.v || s.off).slice(0, 14);

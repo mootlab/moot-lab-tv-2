@@ -29,6 +29,8 @@ public class TrendScreen extends Screen {
         int[] n = {7, 30, 90};
         String[] l = {"7 giorni", "30 giorni", "3 mesi"};
         for (int i = 0; i < 3; i++) { final int q = n[i]; View c = Ui.chip(a, l[i], v -> draw(q)); if (i == 1) first = c; if (i > 0) seg.addView(Ui.space(a, 8, 1)); seg.addView(c); }
+        seg.addView(Ui.space(a, 8, 1));
+        seg.addView(Ui.chip(a, "🎓 Consigli", v -> tips()));
         main.addView(seg);
         body = Ui.col(a);
         main.addView(body, Ui.weightV(1));
@@ -38,12 +40,32 @@ public class TrendScreen extends Screen {
     @Override public View firstFocus() { return first; }
 
     private String f(double x) { return "ore".equals(t.optString("unit")) ? ChartView.fmt(x, true, 0).replace(":", "h") : String.format(Locale.ITALY, "%.0f", x); }
+    private String days(JSONArray x) {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; x != null && i < x.length(); i++) { JSONObject o = x.optJSONObject(i); String d = o.optString("d"); s.append(i > 0 ? "\n" : "").append(d.length() >= 10 ? d.substring(8, 10) + "/" + d.substring(5, 7) : d).append(":  ").append(o.optString("v")).append(o.optString("why").isEmpty() ? "" : "   (" + o.optString("why") + ")"); }
+        return s.toString();
+    }
+    private static String dots(JSONArray x) {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; x != null && i < x.length(); i++) s.append(i > 0 ? "\n" : "").append("• ").append(x.optString(i));
+        return s.toString();
+    }
+    /** 🎓 Cosa dicono i giorni alti e bassi e cosa fare. */
+    private void tips() {
+        JSONObject A = t.optJSONObject("advice");
+        if (A == null) { a.toast("Consigli non ancora disponibili"); return; }
+        boolean hi = t.optInt("up") == 1;
+        a.open(new BigTextScreen(a, "🎓 " + t.optString("name") + ": i consigli", "Confronti sui tuoi ultimi mesi: due cose che capitano insieme non sono per forza causa una dell'altra", new String[][]{
+                {"Cosa fare", dots(A.optJSONArray("tips"))}, {"Cosa dicono i tuoi giorni", dots(A.optJSONArray("facts"))},
+                {hi ? "👍 I giorni migliori" : "👉 I giorni più alti", days(A.optJSONArray("high"))}, {hi ? "👉 I giorni più bassi" : "👍 I giorni migliori", days(A.optJSONArray("low"))}}, null));
+    }
     static String help(String id) {
         switch (id) {
             case "sleep": return "La singola notte conta poco: guarda la media. Se scende per una settimana, prima si recupera il sonno e poi si spinge.";
             case "hrv": return "Dentro la fascia verde sei recuperato. Sotto la fascia per più giorni: stanchezza, stress o un malanno in arrivo, quindi si va facile.";
             case "rhr": return "Più bassi sono, più il cuore è allenato. Se salgono di 5 o più sopra la media per 3-4 giorni rallenta; se non ti senti bene, senti il medico.";
             case "stress": return "Lo stima il Garmin dal battito: 0-25 riposo, 26-50 basso, 51-75 medio, oltre 75 alto. Conta la media, non il singolo giorno.";
+            case "steps": return "Quanti passi fai ogni giorno. Non serve inseguire i 10.000: conta muoversi un po' tutti i giorni.";
             default: return "Minuti di attività registrati ogni giorno. L'OMS consiglia almeno 150-300 minuti a settimana di attività moderata.";
         }
     }

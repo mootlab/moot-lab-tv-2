@@ -23,7 +23,9 @@ public class CoachHubScreen extends Screen {
     private long loadedAt;
     private String openDay;
 
-    public CoachHubScreen(MainActivity a) { super(a); }
+    private final boolean her;
+    public CoachHubScreen(MainActivity a) { this(a, ""); }
+    public CoachHubScreen(MainActivity a, String who) { super(a); her = "giulia".equals(who); }
 
     @Override
     protected View build() {
@@ -31,7 +33,7 @@ public class CoachHubScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("🧠 La plancia del coach", "Come siamo messi, in una schermata", 0xFF5AA9FF));
+        main.addView(header(her ? "💜 Giulia" : "🧠 La plancia del coach", her ? "Come sta, e un'idea leggera per oggi" : "Come siamo messi, in una schermata", her ? 0xFFFF9EC7 : 0xFF5AA9FF));
         ScrollView sc = new ScrollView(a);
         sc.setFocusable(false);
         body = Ui.col(a);
@@ -48,7 +50,7 @@ public class CoachHubScreen extends Screen {
 
     private void load(long age) {
         loadedAt = System.currentTimeMillis();
-        Backend.api("/api/hub", age, (o, saved) -> { setUpdated(saved, o != null); render(o); });
+        Backend.api(her ? "/api/hub?who=giulia" : "/api/hub", age, (o, saved) -> { setUpdated(saved, o != null); render(o); });
     }
 
     // ---------- piccoli aiuti ----------
@@ -102,19 +104,19 @@ public class CoachHubScreen extends Screen {
         LinearLayout hero = Ui.row(a);
         hero.setGravity(Gravity.CENTER_VERTICAL);
         hero.setPadding(dp(22), dp(14), dp(22), dp(14));
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{0xFF2447B8, 0xFF16306F, 0xFF0E1A35});
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, her ? new int[]{0xFF8A3F86, 0xFF4A2A78, 0xFF14183A} : new int[]{0xFF2447B8, 0xFF16306F, 0xFF0E1A35});
         bg.setCornerRadius(dp(20));
         hero.setBackground(bg);
         JSONObject rec = H.optJSONObject("recovery"), rd = H.optJSONObject("ready");
         LinearLayout ht = Ui.col(a);
         ht.addView(Ui.bold(a, H.optString("say"), 32, 0xFFFFFFFF));
-        ht.addView(Ui.lines(Ui.text(a, H.optString("sub"), 16, 0xFFC8D6F3), 3));
+        ht.addView(Ui.lines(Ui.text(a, (her ? "💡 L'idea di oggi: " : "") + H.optString("sub"), 16, 0xFFC8D6F3), 3));
         ht.addView(Ui.lines(Ui.text(a, H.optString("how"), 13, 0xFF9FB9EA), 2));
         if (!H.optString("spirit").isEmpty()) { TextView q = Ui.bold(a, "“" + H.optString("spirit") + "”", 17, 0xFFFFFFFF); q.setPadding(0, dp(8), 0, 0); ht.addView(Ui.lines(q, 2)); }
         hero.addView(ht, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         RingView ring = null;
         if (rec != null) ring = new RingView(a).set(100f * rec.optInt("day") / Math.max(1, rec.optInt("total")), 0xFF7CC0FF, rec.optInt("day") + "/" + rec.optInt("total"), "giorni");
-        else if (rd != null && !rd.isNull("score")) { String lv = rd.optString("level"); ring = new RingView(a).set(rd.optInt("score"), "green".equals(lv) ? 0xFF3DDC97 : "yellow".equals(lv) ? 0xFFFFD43B : 0xFFFF5D6C, String.valueOf(rd.optInt("score")), "prontezza"); }
+        else if (rd != null && !rd.isNull("score")) { String lv = rd.optString("level"); ring = new RingView(a).set(rd.optInt("score"), "green".equals(lv) ? 0xFF3DDC97 : "yellow".equals(lv) ? 0xFFFFD43B : 0xFFFF5D6C, String.valueOf(rd.optInt("score")), her ? "sonno" : "prontezza"); }
         if (ring != null) { LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(128), dp(128)); rp.setMargins(dp(20), 0, 0, 0); hero.addView(ring, rp); }
         add(hero);
 
@@ -140,8 +142,7 @@ public class CoachHubScreen extends Screen {
             if (first == null) first = p;
             if (d.optString("d").equals(openDay)) { back = p; showDay(d); }
         }
-        add(days);
-        add(actions);
+        if (!her) { add(days); add(actions); }
 
         // tendenze
         JSONArray T = H.optJSONArray("trends");
@@ -165,6 +166,8 @@ public class CoachHubScreen extends Screen {
         final JSONArray hb = H.optJSONArray("hrvBand");
         for (int i = 0; i < tr.getChildCount(); i++) { final JSONObject one = T.optJSONObject(i); tr.getChildAt(i).setOnClickListener(x -> a.open(new TrendScreen(a, one, hb))); }
         add(tr);
+        if (her && first == null && tr.getChildCount() > 0) first = tr.getChildAt(0);
+        if (her) { care(H); if (first != null) first.requestFocus(); return; }
 
         // 🔎 ultima corsa spiegata
         JSONObject lr = H.optJSONObject("run");
@@ -182,7 +185,7 @@ public class CoachHubScreen extends Screen {
             List<String[]> rl = new ArrayList<>();
             rl.add(new String[]{head, list(lg) + "\n" + list(lf)});
             if (ls.length() > 0) rl.add(new String[]{"Chilometro per chilometro", ls.toString()});
-            p.setOnClickListener(x -> big("🔎 La tua ultima corsa", rl));
+            p.setOnClickListener(x -> { if (lr.optString("id").isEmpty()) big("🔎 La tua ultima corsa", rl); else a.open(new RunOpenScreen(a, lr.optString("id"), "")); });
             add(rr);
         }
         // ⛰ la scalata: una montagna per obiettivo
@@ -274,6 +277,36 @@ public class CoachHubScreen extends Screen {
         add(ch);
         View f = back != null ? back : first;
         if (f != null) f.requestFocus();
+    }
+
+    /** 💜 Schede con esercizi spiegati e consigli leggeri. */
+    private void care(JSONObject H) {
+        JSONArray C = H.optJSONArray("cards");
+        LinearLayout row = Ui.row(a);
+        row.setGravity(Gravity.TOP);
+        for (int i = 0; C != null && i < C.length(); i++) {
+            JSONObject c = C.optJSONObject(i);
+            JSONArray it = c.optJSONArray("items");
+            String t = c.optString("icon") + " " + c.optString("title");
+            LinearLayout p = tile(row, Ui.SURFACE);
+            p.addView(Ui.lines(Ui.bold(a, t, 16, 0xFFFF9EC7), 2));
+            List<String[]> l = new ArrayList<>();
+            for (int k = 0; it != null && k < it.length(); k++) {
+                JSONArray q = it.optJSONArray(k);
+                if (k < 4) p.addView(Ui.lines(Ui.text(a, q.optString(0), 13, Ui.TEXT), 2));
+                l.add(new String[]{q.optString(0), q.optJSONArray(1) != null ? list(q.optJSONArray(1)) : q.optString(1)});
+            }
+            p.addView(Ui.text(a, "Apri ›", 12, Ui.MUTED));
+            p.setOnClickListener(x -> big(t, l));
+        }
+        if (row.getChildCount() > 0) add(row);
+        LinearLayout ch = Ui.row(a);
+        ch.addView(Ui.chip(a, "🏃 Le sue attività", x -> a.open(new RunListScreen(a, "giulia", ""))));
+        ch.addView(Ui.space(a, 8, 1));
+        ch.addView(Ui.chip(a, "❤️ Salute nel dettaglio", x -> a.open(new HealthScreen(a, "giulia"))));
+        ch.addView(Ui.space(a, 8, 1));
+        ch.addView(Ui.chip(a, "🫁 Respira 5 minuti", x -> a.open(new BreathScreen(a))));
+        add(ch);
     }
 
     /** Sotto la settimana: gli allenamenti del giorno scelto, con i tasti per spostarli. */

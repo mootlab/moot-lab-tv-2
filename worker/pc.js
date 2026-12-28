@@ -37,7 +37,7 @@ import { legoIndex, legoAdd, legoEdit, legoImage } from "./lego.js";
 import { saverList, saverAdd, saverEdit, saverImage, saverIndex } from "./saver.js";
 import { coachApi } from "./coach.js";
 import { planApi, planEdit } from "./plan.js";
-import { coachHub, compareEdit } from "./study.js";
+import { coachHub, compareEdit, careHub, runsApi, runApi } from "./study.js";
 import { bodyApi, gymEdit } from "./body.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { athleteApi, athleteEdit } from "./athlete.js";
@@ -180,6 +180,9 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc" || p === "/pc/") return new Response(PC_HTML, { headers: PC_HEAD });
   // 💻 "MOOT LAB Coach": la stessa pagina, solo allenamento e salute, installabile come programma a parte
   if (p === "/pc/coach") return new Response(PC_HTML.replace('<html lang="it">', '<html lang="it" data-app="coach">').replace("/pc/manifest.webmanifest", "/pc/coach.webmanifest").replace('href="/pc/icon.svg"', 'href="/pc/coach.svg"').replace("<title>MOOT LAB · Verona Panel</title>", "<title>MOOT LAB Coach</title>").replace('content="MOOT Panel"', 'content="MOOT Coach"'), { headers: PC_HEAD });
+  if (p === "/pc/giulia") return new Response(PC_HTML.replace('<html lang="it">', '<html lang="it" data-app="giulia">').replace("/pc/manifest.webmanifest", "/pc/giulia.webmanifest").replace('href="/pc/icon.svg"', 'href="/pc/giulia.svg"').replace("<title>MOOT LAB · Verona Panel</title>", "<title>Giulia · benessere</title>").replace('content="MOOT Panel"', 'content="Giulia"'), { headers: PC_HEAD });
+  if (p === "/pc/giulia.webmanifest") return new Response(JSON.stringify({ id: "/pc/giulia", name: "Giulia · benessere", short_name: "Giulia", lang: "it", start_url: "/pc/giulia", scope: "/pc/giulia", display: "standalone", background_color: "#14183a", theme_color: "#14183a", icons: [{ src: "/pc/giulia.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }] }), { headers: { "content-type": "application/manifest+json" } });
+  if (p === "/pc/giulia.svg") return new Response(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b0559f"/><stop offset="1" stop-color="#2a2466"/></linearGradient></defs><rect width="512" height="512" rx="110" fill="url(#a)"/><path d="M256 400C120 310 96 236 122 184c26-50 98-54 134 8 36-62 108-58 134-8 26 52 2 126-134 216z" fill="none" stroke="#fff" stroke-width="22" stroke-linejoin="round"/><path d="M130 268h70l26-54 44 98 28-44h84" fill="none" stroke="#ffd6e8" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/></svg>`, { headers: { "content-type": "image/svg+xml", "cache-control": "max-age=86400" } });
   if (p === "/pc/coach.webmanifest") return new Response(JSON.stringify({ id: "/pc/coach", name: "MOOT LAB Coach", short_name: "MOOT Coach", description: "Allenamento, salute e gare in un posto solo", lang: "it", start_url: "/pc/coach", scope: "/pc/coach", display: "standalone", background_color: "#0a1020", theme_color: "#0a1020", icons: [{ src: "/pc/coach.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }, { src: "/app/icon.png", sizes: "180x180", type: "image/png" }] }), { headers: { "content-type": "application/manifest+json" } });
   if (p === "/pc/coach.svg") return new Response(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2447b8"/><stop offset="1" stop-color="#0a1020"/></linearGradient></defs><rect width="512" height="512" rx="110" fill="url(#a)"/><path d="M40 420 180 250l60 60L350 130l122 290z" fill="#0d1730"/><path d="m350 130-34 56 26 16 20-14 22 22z" fill="#fff"/><path d="M80 404 190 300l60 44 100-206" fill="none" stroke="#ffd43b" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/><path d="M350 138V62l62 24-62 24" fill="#ffd43b" stroke="#ffd43b" stroke-width="8" stroke-linejoin="round"/></svg>`, { headers: { "content-type": "image/svg+xml", "cache-control": "max-age=86400" } });
   if (p === "/pc/manifest.webmanifest") return new Response(JSON.stringify({ name: "MOOT LAB · Verona Panel", short_name: "MOOT Panel", start_url: "/pc", display: "standalone", background_color: "#0b0f14", theme_color: "#0b0f14", icons: [{ src: "/pc/icon.svg", sizes: "any", type: "image/svg+xml" }] }), { headers: { "content-type": "application/manifest+json" } });
@@ -215,7 +218,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
     const tok = hex(raw);
     const gen = +(await env.KV.get("pc_gen")) || 0;
     const name = String(b.name || "").slice(0, 40);
-    await env.KV.put("pcsess:" + (await sha(tok)), JSON.stringify({ at: Date.now(), gen, where: where(req), name }), { expirationTtl: SESSION_DAYS * 86400 });
+    await env.KV.put("pcsess:" + (await sha(tok)), JSON.stringify({ at: Date.now(), gen, where: where(req), name, ...(b.app === "giulia" ? { scope: "giulia" } : {}) }), { expirationTtl: SESSION_DAYS * 86400 });
     await send(env, `🖥 <b>Nuovo accesso al pannello PC</b>\n${h(where(req))}${name ? " · " + h(name) : ""}\n\nNon sei stato tu? Scrivi /escipc e butto fuori tutti i PC.`);
     return json({ ok: true }, 200, { "set-cookie": `pc=${tok}; Path=/pc; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; Secure; SameSite=Strict` });
   }
@@ -229,6 +232,15 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/me") return json({ ok: !!s, where: s && s.where });
   if (!s) return json({ error: "non autorizzato" }, 401);
   // 🧱 foto LEGO dentro <img> (il browser non manda l'header x-pc): basta la sessione
+  // 💜 telefono di Giulia: vede solo le sue pagine, tutto il resto è chiuso
+  if (s.scope === "giulia") {
+    if (req.method !== "GET" || req.headers.get("x-pc") !== "1") return json({ error: "non disponibile qui" }, 403);
+    if (p === "/pc/api/guest") return json({ on: false });
+    if (p === "/pc/api/hub") return json(await careHub(env));
+    if (p === "/pc/api/runs") return json(await runsApi(env, "giulia", url.searchParams.get("k")));
+    if (p === "/pc/api/run") return json(await runApi(env, url.searchParams.get("id"), "giulia"));
+    if (p === "/pc/api/salute") url.search = "?chi=giulia"; else return json({ error: "non disponibile qui" }, 403);
+  }
   if (p.startsWith("/pc/api/legoimg/") && req.method === "GET") return legoImage(env, p.slice(16));
   if (p.startsWith("/pc/api/saverimg/") && req.method === "GET") return saverImage(env, p.slice(17));
   if (req.method === "GET" && req.headers.get("x-pc") !== "1") return json({ error: "richiesta non valida" }, 403);
@@ -284,7 +296,11 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/plan" && req.method === "POST") return json(await planEdit(env, await req.json().catch(() => ({}))));
   if (p === "/pc/api/plan") return json(await planApi(env, url.searchParams.get("from"), url.searchParams.get("n")));
   if (p === "/pc/api/hub" && req.method === "POST") return json(await compareEdit(env, await req.json().catch(() => ({}))));
-  if (p === "/pc/api/hub") return json(await coachHub(env));
+  if (p === "/pc/api/hub") return json(url.searchParams.get("who") === "giulia" ? await careHub(env) : await coachHub(env));
+  if (p === "/pc/api/runs") return json(await runsApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri", url.searchParams.get("k")));
+  if (p === "/pc/api/run") return json(await runApi(env, url.searchParams.get("id"), url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));
+  if (p === "/pc/api/siteweek") return json((await env.KV.get("site_week", "json")) || {});
+  if (p === "/pc/api/bikeroutes") return json((await env.KV.get("bike_routes", "json")) || { items: [] });
   if (p === "/pc/api/coach") return json(await coachApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));
   if (p === "/pc/api/saver" && req.method === "POST") {
     const ct = req.headers.get("content-type") || "";

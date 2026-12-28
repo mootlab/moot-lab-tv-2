@@ -21,7 +21,7 @@ import { watchTick, igStatus } from "./reminders.js";
 import { casaNuovaApi, tripsApi, scoresApi } from "./extra.js";
 import { studioApi } from "./studio.js";
 import { trainApi, trainWeekly, trueForm } from "./training.js";
-import { studyTick, coachHub } from "./study.js";
+import { studyTick, coachHub, careHub, runsApi, runApi } from "./study.js";
 import { planApi, planEdit, planTick } from "./plan.js";
 import { guardTick, statusApi, dispatchTick } from "./guard.js";
 import { raceDetail } from "./extra2.js";
@@ -184,18 +184,22 @@ const worker = {
     // ---- dati calcolati da GitHub (classifiche F1/MotoGP, velocità del sito): li salva il backend su D1
     // GitHub rilegge lo storico Garmin per aggiungere solo gli ultimi giorni (dati privati: solo con la chiave, mai nella versione genitori)
     if (url.pathname === "/api/ext" && req.method === "GET") {
-      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY || !["garmin_ext", "garmin2_ext", "garmin_acts_ext", "garmin2_acts_ext"].includes(url.searchParams.get("name"))) return json({ error: "unauthorized" }, 401);
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY || !["garmin_ext", "garmin2_ext", "garmin_acts_ext", "garmin2_acts_ext", "garmin_runs_ext", "garmin2_runs_ext"].includes(url.searchParams.get("name"))) return json({ error: "unauthorized" }, 401);
       return json((await env.KV.get(url.searchParams.get("name"), "json")) || {});
     }
     // studio di Edo (anche per i miei), viaggi, risultati, casa nuova (solo la nostra)
-    if (["/api/studio", "/api/trips", "/api/scores", "/api/casanuova", "/api/train", "/api/races", "/api/gear", "/api/speedtest", "/api/wifi", "/api/fairs", "/api/runmap", "/api/coach", "/api/body", "/api/hub", "/api/plan"].includes(url.pathname)) {
+    if (["/api/studio", "/api/trips", "/api/scores", "/api/casanuova", "/api/train", "/api/races", "/api/gear", "/api/speedtest", "/api/wifi", "/api/fairs", "/api/runmap", "/api/coach", "/api/body", "/api/hub", "/api/plan", "/api/runs", "/api/run", "/api/bikeroutes", "/api/siteweek"].includes(url.pathname)) {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       if (url.pathname === "/api/fairs") return json({ list: fairsApi() });
       if (url.pathname === "/api/studio") return json(studioApi());
       if (url.pathname === "/api/scores") return json(await scoresApi(env, url.searchParams.get("d")));
       if (env.FAMILY) return json({ error: "non disponibile" }, 404);
       if (url.pathname === "/api/train") return json(await trainApi(env));
-      if (url.pathname === "/api/hub") return json(await coachHub(env));
+      if (url.pathname === "/api/hub") return json(url.searchParams.get("who") === "giulia" ? await careHub(env) : await coachHub(env));
+      if (url.pathname === "/api/siteweek") return json((await env.KV.get("site_week", "json")) || {});
+      if (url.pathname === "/api/bikeroutes") return json((await env.KV.get("bike_routes", "json")) || { items: [] });
+      if (url.pathname === "/api/runs") return json(await runsApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri", url.searchParams.get("k")));
+      if (url.pathname === "/api/run") return json(await runApi(env, url.searchParams.get("id"), url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));
       if (url.pathname === "/api/plan") return req.method === "POST" ? json(await planEdit(env, await req.json().catch(() => ({})))) : json(await planApi(env, url.searchParams.get("from"), url.searchParams.get("n")));
       if (url.pathname === "/api/body") return env.FAMILY ? json({ error: "non disponibile" }, 404) : json(await bodyApi(env, await coachApi(env)));
       if (url.pathname === "/api/coach") return env.FAMILY ? json({ error: "non disponibile" }, 404) : json(await coachApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));
@@ -341,7 +345,7 @@ const worker = {
     if (url.pathname === "/api/ext" && req.method === "POST") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
       const name = url.searchParams.get("name") || "";
-      if (!["sports_ext", "speed_ext", "epg_ext", "topsites_ext", "prices_ext", "fun_ext", "esports_ext", "wp_ext", "seriec_ext", "cyber_ext", "utmbme_ext", "apkver_ext", "backup_ext", "garmin_ext", "garmin2_ext", "garmin_acts_ext", "garmin2_acts_ext"].includes(name)) return json({ error: "nome non valido" }, 400);
+      if (!["sports_ext", "speed_ext", "epg_ext", "topsites_ext", "prices_ext", "fun_ext", "esports_ext", "wp_ext", "seriec_ext", "cyber_ext", "utmbme_ext", "apkver_ext", "backup_ext", "garmin_ext", "garmin2_ext", "garmin_acts_ext", "garmin2_acts_ext", "garmin_runs_ext", "garmin2_runs_ext"].includes(name)) return json({ error: "nome non valido" }, 400);
       const body = await req.text();
       try { JSON.parse(body); } catch (e) { return json({ error: "JSON non valido" }, 400); }
       let save = body;

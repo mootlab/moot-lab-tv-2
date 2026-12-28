@@ -3,7 +3,7 @@ const g = (q) => "https://news.google.com/rss/search?q=" + encodeURIComponent(q)
 
 const b = (q) => "bing:" + q;
 export const TOPICS = [
-  { name: "Verona", color: "#ffd23f", feeds: [b("Verona"), b("Verona cronaca"), b("Verona comune"), g("site:larena.it when:2d"), g("site:veronasera.it when:2d"), g("(site:daily.verona.network OR site:telenuovo.it OR site:veronaoggi.it OR site:verona-in.it) when:3d"), g("Verona (comune OR Tommasi OR traffico OR cantiere OR filobus OR quartiere) when:3d"), "https://www.ansa.it/veneto/notizie/veneto_rss.xml"] },
+  { name: "Verona", color: "#ffd23f", vr: true, feeds: [b("Verona"), b("Verona cronaca"), b("Verona comune"), g("site:larena.it when:2d"), g("site:veronasera.it when:2d"), g("(site:daily.verona.network OR site:telenuovo.it OR site:veronaoggi.it OR site:verona-in.it) when:3d"), g("Verona (comune OR Tommasi OR traffico OR cantiere OR filobus OR quartiere) when:3d"), "https://www.ansa.it/veneto/notizie/veneto_rss.xml"] },
   { name: "Hellas", color: "#4f8bff", feeds: ["https://www.hellas1903.it/feed/", "https://www.calciohellas.it/feed/", g("Hellas Verona when:7d"), g("Verona (site:hellaslive.it OR site:hellasverona.it OR site:sport.sky.it) when:14d")] },
   { name: "Sport", color: "#fc4c02", feeds: [b("Hellas Verona"), b("Serie A"), b("calcio mercato"), b("Formula 1"), b("MotoGP"), b("Sinner tennis"), b("ciclismo"), b("Nazionale italiana"), b("basket Serie A"), b("volley")] },
   { name: "Cucina", color: "#e67e22", feeds: [b("ricette"), b("ricetta facile"), b("ricette di stagione"), b("cucina italiana"), b("piatti tipici veronesi"), b("dolci ricetta"), b("ristoranti Verona"), b("chef stellati")] },
@@ -23,10 +23,10 @@ export const TOPICS = [
   { name: "Cyber: Italia", color: "#ef4444", hidden: true, it: true, feeds: ["https://www.redhotcyber.com/feed/", "https://www.cybersecurity360.it/feed/", g("(site:csirt.gov.it OR site:acn.gov.it OR site:commissariatodips.it) when:14d"), g("(CSIRT OR \"Agenzia per la cybersicurezza\" OR \"Polizia Postale\") (allerta OR avviso OR vulnerabilità OR attacco) when:7d"), g("(\"attacco informatico\" OR ransomware OR \"data breach\" OR CSIRT OR ACN) when:7d"), b("attacco informatico")] },
   { name: "Cyber: mondo", color: "#a855f7", hidden: true, tr: true, rw: true, feeds: ["https://www.bleepingcomputer.com/feed/", "https://feeds.feedburner.com/TheHackersNews", "https://krebsonsecurity.com/feed/"] },
   { name: "Sky Wifi: guasti", color: "#0ea5e9", hidden: true, it: true, feeds: [g("\"Sky Wifi\" (down OR guasto OR disservizio OR problemi OR \"non funziona\") when:14d"), g("(\"Open Fiber\" OR FiberCop) guasto Verona when:30d"), b("Sky Wifi guasto")] },
-  { name: "Bici: gravel", color: "#84cc16", hidden: true, it: true, need: "gravel", avoid: "rally|wrc|automobil|\\bauto\\b|motocross|moto gp|motogp|enduro moto|pilota|formula 1|\\bf1\\b|camion", feeds: [g("(gravel OR \"bici gravel\") when:7d"), g("(site:bikeitalia.it OR site:cyclinside.it OR site:bicitv.it OR site:mtb-mag.com) gravel when:30d"), b("bici gravel"), b("gravel bike novità")] },
-  { name: "Bici: percorsi ed eventi", color: "#84cc16", hidden: true, it: true, feeds: [g("(gravel OR cicloturismo) (percorso OR itinerario OR anello OR \"granfondo gravel\" OR evento) Italia when:30d"), g("(Veneto OR Lessinia OR Garda OR Valpolicella) (gravel OR ciclabile OR cicloturismo) when:60d"), b("percorsi gravel Italia"), b("eventi gravel 2027")] },
-  { name: "Bici: Canyon", color: "#94a3b8", hidden: true, tr: true, rw: true, feeds: [g("(\"Canyon Bicycles\" OR \"Canyon Grizl\" OR \"Canyon Grail\" OR \"Canyon bikes\") when:30d"), g("Canyon (recall OR richiamo) bici when:180d"), b("Canyon Grizl"), b("Canyon bike recall")] },
-  { name: "Bici: Zwift e rulli", color: "#f97316", hidden: true, tr: true, rw: true, feeds: [g("Zwift when:14d"), g("(\"smart trainer\" OR \"rulli bici\" OR MyWhoosh OR Wahoo KICKR) when:30d"), b("Zwift aggiornamento"), b("rulli interattivi bici")] },
+  { name: "Bici: gravel", color: "#84cc16", hidden: true, tr: true, hq: true, need: "gravel", avoid: "rally|wrc|automobil|\\bauto\\b|motocross|moto gp|motogp|enduro moto|pilota|formula 1|\\bf1\\b|camion|driveway|walkway|paver|quarry|gravel pit|gravel road crash|truck", feeds: ["https://bikepacking.com/feed/", "https://www.gravelcyclist.com/feed/", "https://www.bikeradar.com/feed", g("(\"gravel bike\" OR \"gravel race\" OR \"Unbound Gravel\" OR \"UCI Gravel\") when:14d"), g("(gravel OR \"bici gravel\") when:7d"), g("(site:bikeitalia.it OR site:cyclinside.it OR site:bicitv.it OR site:mtb-mag.com) gravel when:30d"), b("bici gravel")] },
+  { name: "Bici: percorsi ed eventi", color: "#84cc16", hidden: true, tr: true, hq: true, need: "ride", avoid: "\\bmoto\\b|fotovoltaic|palasport|\\bcsi\\b|automobil", feeds: [g("(gravel OR cicloturismo) (percorso OR itinerario OR anello OR \"granfondo gravel\" OR evento) Italia when:30d"), g("(Veneto OR Lessinia OR Garda OR Valpolicella) (gravel OR ciclabile OR cicloturismo) when:60d"), b("percorsi gravel Italia"), b("eventi gravel 2027")] },
+  { name: "Bici: Canyon", color: "#94a3b8", hidden: true, tr: true, rw: true, hq: true, need: "canyon", avoid: "grand canyon|avvocat|lawyer|attorney|killed|crash", feeds: [g("(\"Canyon Bicycles\" OR \"Canyon Grizl\" OR \"Canyon Grail\" OR \"Canyon bikes\") when:30d"), g("Canyon (recall OR richiamo) bici when:180d"), b("Canyon Grizl"), b("Canyon bike recall")] },
+  { name: "Bici: Zwift e rulli", color: "#f97316", hidden: true, tr: true, rw: true, hq: true, need: "rollers", avoid: "lego|scarpe|stivali|shoes|boots|leopardstown", feeds: [g("Zwift when:14d"), g("(\"smart trainer\" OR \"rulli bici\" OR MyWhoosh OR Wahoo KICKR) when:30d"), b("Zwift aggiornamento"), b("rulli interattivi bici")] },
   { name: "Foto: droni e FPV", color: "#38bdf8", hidden: true, tr: true, rw: true, need: "drone", feeds: ["https://dronedj.com/feed/", "https://dronexl.co/feed/", g("(DJI OR FPV) (drone OR Mini OR Air OR Mavic OR Avata OR Neo OR Flip OR Matrice) when:10d"), g("(DJI OR drone OR FPV) (leak OR leaked OR rumor OR rumors OR \"coming soon\") when:30d"), b("DJI nuovo drone"), b("drone FPV novità")] },
   { name: "Foto: action cam", color: "#f59e0b", hidden: true, tr: true, rw: true, need: "action", feeds: [g("(GoPro OR Insta360 OR \"Osmo Action\" OR \"Osmo 360\" OR \"Osmo Pocket\" OR \"action cam\") when:10d"), g("(GoPro OR Insta360 OR \"DJI Osmo\") (leak OR leaked OR rumor OR rumors) when:30d"), b("GoPro novità"), b("Insta360 nuova"), b("action cam nuova")] },
   { name: "Lavori: acqua luce gas", color: "#38bdf8", hidden: true, it: true, need: "works", feeds: [g("(\"Acque Veronesi\" OR Megareti OR \"AGSM AIM\" OR AGSM) (lavori OR interruzione OR \"sospensione\" OR guasto OR cantiere) when:30d"), g("Verona (\"interruzione acqua\" OR \"senza acqua\" OR \"interruzione gas\" OR \"interruzione energia\" OR \"blackout\") when:30d"), b("Acque Veronesi interruzione"), b("Megareti lavori Verona"), b("AGSM AIM lavori Verona")] },
@@ -60,6 +60,7 @@ export const TOPICS = [
   { name: "Contratto sanità", color: "#4fd1c5", hidden: true, it: true, noCrime: true, feeds: [g('"CCNL" "comparto sanità" when:30d'), g('contratto sanità aumenti arretrati busta paga when:30d'), g('sciopero sanità Veneto OR sciopero "comparto sanità" when:30d'), g('Aran sanità firma definitiva when:60d'), b("CCNL comparto sanità 2025-2027")] },
   { name: "Sanità", color: "#ff6b6b", feeds: [b("sanità Veneto"), b("infermieri stipendi"), b("personale sanitario"), b("ospedali Veneto"), b("Azienda Zero Veneto"), b("Servizio sanitario nazionale"), g("site:quotidianosanita.it when:2d")] },
   { name: "Italia", color: "#4fa3ff", feeds: [b("ultime notizie Italia"), b("governo"), b("politica italiana"), "https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml", g("site:adnkronos.com when:1d"), "https://news.google.com/rss?hl=it&gl=IT&ceid=IT:it"] },
+  { name: "Mondo live", color: "#ff5d5d", hidden: true, tr: true, hq: true, live: 24, avoid: "cricket|premier league|champions league|\\bnba\\b|\\bnfl\\b|rugby|horoscope|crossword|recipe|quiz|oroscopo|calciomercato|newsletter", feeds: ["https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml", "https://feeds.bbci.co.uk/news/world/rss.xml", "https://www.aljazeera.com/xml/rss/all.xml", "https://www.theguardian.com/world/rss", "https://rss.nytimes.com/services/xml/rss/nyt/World.xml", "https://www.france24.com/en/rss", "https://rss.dw.com/rdf/rss-en-world", "https://feeds.skynews.com/feeds/rss/world.xml", b("esteri ultima ora"), b("mondo ultima ora")] },
   { name: "Mondo", color: "#8e7cff", feeds: [b("notizie dal mondo"), b("esteri"), b("Stati Uniti"), b("Unione Europea"), b("Ucraina"), b("Medio Oriente"), b("Cina"), "https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml", g("esteri when:1d")] },
 ];
 const FOR_YOU = ["Verona", "Hellas", "Lavoro AOUI", "Trail & run", "Tech", "Montagna", "Italia"];
@@ -74,16 +75,21 @@ const strip = (h) => ent(h).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
 
 // notizie solo in italiano: conta le parole più comuni delle due lingue
 const IT_W = /\b(il|lo|la|gli|le|di|del|della|dei|che|per|con|una|uno|sono|è|nel|nella|alla|dal|non|più|anche|come|tra|questo|oggi)\b/g;
+const FO_W = /\b(les|des|une|du|est|avec|pour|dans|sur|qui|plus|et|el|los|las|del|más|con la|para|una nueva|der|die|und|das|mit|für|ist|ein|eine|von|auf|parcours|étapes)\b/g;
 const EN_W = /\b(the|and|of|to|is|for|with|this|that|are|from|was|will|has|have|new|on|at|by|its)\b/g;
 function isItalian(t) {
   const s = " " + String(t || "").toLowerCase() + " ";
-  return (s.match(IT_W) || []).length >= (s.match(EN_W) || []).length;
+  const it = (s.match(IT_W) || []).length;
+  return it >= (s.match(EN_W) || []).length && it >= (s.match(FO_W) || []).length;
 }
 const NEED = {
   books: /libr|romanz|autor|scrittor|editor|lettur|lettor|bestseller|best seller|classifica|saggio|premio strega|kindle|ebook|e-book|presentazion|poesi|fumett|narrativa|giallo|thriller|pagine/,
   photoEvents: /mostr|festival|concors|fiera|esposizion|workshop|photo show|fotografi/,
   flood: /(alluvion|esond|piena|allert|mareggiat|acqua alta|tsunami|maremoto|flood|inondaz|tifone|uragano|ciclon|typhoon|hurricane|cyclone|storm surge|frana)/,
   gravel: /(gravel|bikepacking|unbound|sterrat)/,
+  ride: /(gravel|cicl|bici|bike|granfondo|mtb|sterrat|eurovelo|pedal)/,
+  canyon: /canyon.*(bic|bike|ciclis|grizl|grail|endurace|aeroad|ultimate|spectral|gravel|sender|lux|exceed|recall|richiam)|(bic|bike|ciclis|grizl|grail|gravel|recall|richiam).*canyon/,
+  rollers: /(zwift|mywhoosh|rouvy|trainingpeaks virtual|rull[io]|smart trainer|kickr|tacx|wahoo|elite (avanti|justo|direto|suito)|home trainer)/,
   drone: /(drone|droni|dji|fpv|avata|mavic|quadricottero|uav)/,
   action: /(gopro|insta360|osmo|action cam|actioncam|videocamera 360|camera 360)/,
   works: /(acque veronesi|megareti|agsm|aim |interruzion|sospension|senza acqua|blackout|guasto|cantier|lavori)/,
@@ -93,6 +99,8 @@ const NEED = {
   events: /event|festa|feste|sagra|sagre|mercatin|spettacol|bambin|famigli|laborator|mostra|concert|parco|gardaland|natura viva|flover|presep|luci|pattin|teatro|museo|weekend|apre|inaugur|sport|corso|camp|gioc|animazion|babbo natale|carnevale|befana|fiera|visit|gita|escursion/,
 };
 
+// fonti straniere: si traducono sempre, e se la traduzione manca la notizia non si mostra
+const FX = [["bbci.co.uk", "BBC"], ["aljazeera.com", "Al Jazeera"], ["theguardian.com", "The Guardian"], ["nytimes.com", "New York Times"], ["france24.com", "France 24"], ["dw.com", "Deutsche Welle"], ["skynews.com", "Sky News"], ["bikepacking.com", "Bikepacking.com"], ["gravelcyclist.com", "Gravel Cyclist"], ["bikeradar.com", "BikeRadar"]];
 function parse(xml, feed) {
   const out = [];
   for (const m of xml.matchAll(/<item[\s>][\s\S]*?<\/item>/gi)) {
@@ -117,6 +125,27 @@ function parse(xml, feed) {
   return out;
 }
 
+/** Parla davvero di Verona e provincia? (giornale locale, oppure un posto veronese nel titolo o nel testo) */
+const LOCAL_SRC = /veronasera|larena\.it|l'arena|luceverde|veronaoggi|telenuovo|tgverona|daily\.verona|verona-in|comune\.verona/;
+function inVerona(i) {
+  if (i.title.length < 16 || /^(notizie su |eventi a partire)/i.test(i.title)) return false;
+  const src = (i.link + " " + i.source).toLowerCase(), t = i.title.toLowerCase(), all = t + " " + (i.summary || "").toLowerCase(), P = PLACES.filter((p) => p !== "arena" && p !== "affi");
+  const hit = (s) => P.some((p) => s.includes(p));
+  if (hit(t) || LOCAL_SRC.test(src)) return true;
+  return hit(all) && !FAR.some((f) => t.includes(f) || src.includes(f));
+}
+const ROAD = /strad[ae]|\bviale\b|\bcorso [a-z]|\bpont[ei]\b|tangenzial|autostrad|casell|\ba4\b|\ba22\b|viabilit|traffic|galleri|rotond|rotator|incroci|sottopass|filobus|filovia|\bztl\b|marciapied|parchegg|lungadige|svincol|statale|provinciale|senso unico|semafor|transit|autobus|\batv\b|treni?\b|stazione/;
+const VEH = /\bauto\b|\bmoto\b|scooter|camion|\btir\b|furgon|\bbici|ciclist|motociclist|pedon|automobilist|veicol|conducent|investit|schiant|tampona|\bvia (?!libera)[a-z]/;
+const NOT_ROAD = /licenzia|tribunale|mercatini|sul lavoro|infortunio|sci\b|valanga|escursionist/;
+function roadNews(i) {
+  if (/luceverde|telegram/i.test(i.source)) return true;
+  if (!inVerona(i)) return false;
+  const t = (i.title + " " + (i.summary || "")).toLowerCase();
+  if (/^a (milano|roma|torino|bologna|napoli|venezia|padova|vicenza|brescia|trento|mantova)\b/i.test(i.title)) return false;
+  if (/bollino (nero|rosso)|\ba22\b|\ba4\b/i.test(t) && LOCAL_SRC.test((i.link + " " + i.source).toLowerCase())) return true;
+  return !NOT_ROAD.test(i.title.toLowerCase()) && (ROAD.test(t) || VEH.test(t));
+}
+
 topicItems.diag = {};
 /** Bing News accetta solo ricerche semplici (niente virgolette, OR limitati): tengo la prima alternativa di ogni gruppo. */
 function bingQuery(q) {
@@ -132,7 +161,7 @@ async function topicItems(env, tp) {
   for (const f of tp.feeds) {
     const ck = "feed:" + hash(f);
     const cached = await env.KV.get(ck, "json");
-    if (cached && Date.now() - cached.at < 15 * 60000) { diag.push("kv:" + cached.items.length); lists.push(cached.items); continue; }
+    if (cached && Date.now() - cached.at < (tp.live ? 4 : 15) * 60000) { diag.push("kv:" + cached.items.length); lists.push(cached.items); continue; }
     try {
       const UA = { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", accept: "application/rss+xml, application/xml, text/xml, */*" };
       let items = [];
@@ -161,6 +190,7 @@ async function topicItems(env, tp) {
         diag.push(r.status + ":" + more.length);
         items = items.concat(more);
       }
+      { const fx = !f.startsWith("bing:") && FX.find(([d]) => f.includes(d)); if (fx) items = items.map((i) => ({ ...i, fx: true, source: fx[1] })); }
       if (items.length) { await env.KV.put(ck, JSON.stringify({ at: Date.now(), items: items.slice(0, 40) }), { expirationTtl: 3 * 86400 }); lists.push(items); }
       else lists.push(cached ? cached.items : []); // fonte giù: tengo le ultime notizie buone
     } catch (e) { diag.push("err"); lists.push(cached ? cached.items : []); }
@@ -181,13 +211,16 @@ async function topicItems(env, tp) {
     if (!vr && FAR.some((f) => t.includes(f))) return false;
     return PLACES.some((p) => t.includes(p));
   });
+  if (tp.vr) all = all.filter(inVerona);
+  if (tp.live) all = all.filter((i) => i.time && i.time > Date.now() - tp.live * 3600000 && i.time < Date.now() + 600000);
   if (tp.it) all = all.filter((i) => isItalian(i.title + " " + i.summary));
   if (tp.noCrime) all = all.filter(crimeFree);
   if (tp.need) all = all.filter((i) => NEED[tp.need].test((i.title + " " + i.summary).toLowerCase()));
   if (tp.avoid) { const av = new RegExp(tp.avoid, "i"); all = all.filter((i) => !av.test(i.title + " " + i.summary)); pinned = pinned.filter((i) => !av.test(i.title + " " + i.summary)); }
   if (tp.boost) { const bo = all.filter((i) => tp.boost.test((i.title + " " + i.summary).toLowerCase())); all = [...bo, ...all.filter((i) => !bo.includes(i))]; }
-  const res = [...pinned, ...all].slice(0, 60);
-  if (tp.tr || tp.rw) await italianize(env, res, !!tp.rw);
+  let res = [...pinned, ...all].slice(0, 60);
+  if (tp.tr || tp.rw) await italianize(env, res, !!tp.rw, !!tp.hq);
+  res = res.filter((i) => !i.fx || i.translated);
   await addImages(env, res);
   return res;
 }
@@ -196,14 +229,14 @@ async function topicItems(env, tp) {
  * Titoli chiari in italiano con l'AI di Cloudflare (gratuita): traduce le notizie in inglese e, dove serve,
  * riscrive i titoli "acchiappa-click" spiegando cosa succede davvero. Risultati in cache, così ogni notizia si traduce una volta.
  */
-async function italianize(env, items, rewrite) {
+async function italianize(env, items, rewrite, hq) {
   topicItems.diag.ai = "avviata";
   if (!env.AI || !items.length) return items;
   const todo = [];
   for (const it of items.slice(0, 30)) {
-    const need = rewrite || !isItalian(it.title + " " + it.summary);
+    const need = rewrite || it.fx || !isItalian(it.title + " " + it.summary);
     if (!need) continue;
-    const k = "tr:" + hash((rewrite ? "rw:" : "") + it.title);
+    const k = "tr:" + hash((hq ? "hq:" : "") + (rewrite ? "rw:" : "") + it.title);
     const c = await env.KV.get(k, "json");
     if (c) { it.title = c.t || it.title; if (c.s) it.summary = c.s; it.translated = true; continue; }
     todo.push({ it, k });
@@ -213,12 +246,12 @@ async function italianize(env, items, rewrite) {
     const list = chunk.map((x, n) => `${n + 1}) TITOLO: ${x.it.title}\n   TESTO: ${(x.it.summary || "").slice(0, 300)}`).join("\n");
     const sys = rewrite
       ? "Sei un redattore italiano. Per ogni notizia scrivi un titolo chiaro e concreto in italiano (max 14 parole) che dica esattamente cosa succede o cosa esce, senza frasi acchiappa-click, e una frase di riassunto (max 25 parole). Non inventare nulla che non sia nel testo."
-      : "Sei un traduttore. Traduci in italiano corretto e naturale il titolo (max 16 parole) e il testo in una frase di riassunto (max 25 parole). Non inventare nulla.";
+      : "Sei un traduttore. Traduci in italiano corretto e naturale il titolo (max 16 parole) e il testo in un riassunto di una o due frasi (max 40 parole). Non inventare nulla.";
     try {
-      const req = { messages: [{ role: "system", content: sys + " Rispondi SOLO con righe nel formato: numero|titolo|riassunto" }, { role: "user", content: list }], max_tokens: 1200 };
+      const req = { messages: [{ role: "system", content: sys + " Rispondi SOLO con righe nel formato: numero|titolo|riassunto" }, { role: "user", content: list }], max_tokens: 1800 };
       let out = null;
       const text = (o) => String(o?.response ?? o?.choices?.[0]?.message?.content ?? (typeof o === "string" ? o : "") ?? "");
-      for (const model of ["@cf/meta/llama-3.1-8b-instruct-fast", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/google/gemma-4-26b-a4b-it"]) {
+      for (const model of hq ? ["@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct-fast"] : ["@cf/meta/llama-3.1-8b-instruct-fast", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/google/gemma-4-26b-a4b-it"]) {
         try { out = await env.AI.run(model, model.includes("gemma") ? { ...req, chat_template_kwargs: { enable_thinking: false } } : req); if (text(out).trim()) break; } catch (e) { topicItems.diag.ai = model + ": " + String(e).slice(0, 100); }
       }
       const txt = text(out).replace(/^null$/, "");
@@ -384,6 +417,7 @@ export async function warmNews(env) {
   const m = Math.floor(Date.now() / 60000);
   const n = PRIO[m % PRIO.length];
   if (TOPICS.some((t) => t.name === n)) await newsApi(env, n, true);
+  if (m % 5 === 2 && !env.FAMILY) await newsApi(env, "Mondo live", true).catch(() => {}); // 🔴 come un televideo
   if (m % 5 === 0) await newsApi(env, "Mobile", true);
 }
 
@@ -450,7 +484,7 @@ export async function trafficApi(env, force) {
   items = items.concat(lv);
   for (const ch of TG_CHANNELS) items = items.concat(await telegramChannel(ch));
   const since = Date.now() - 48 * 3600000;
-  items = items.filter((i) => (i.time >= since || i.source.startsWith("Telegram")) && !/hellas|serie [ab]\b|calciomercato|bentegodi.*gol/i.test(i.title)).map((i) => {
+  items = items.filter((i) => (i.time >= since || i.source.startsWith("Telegram")) && roadNews(i) && !/hellas|serie [ab]\b|calciomercato|bentegodi.*gol/i.test(i.title)).map((i) => {
     const t = (i.title + " " + i.summary).toLowerCase();
     const k = KIND.find(([, , re]) => re.test(t)) || ["notizia", "📰"];
     return { ...i, kind: k[0], icon: k[1], route: ROUTE.some((r) => t.includes(r)) };

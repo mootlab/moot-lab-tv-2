@@ -25,6 +25,14 @@ public class RouteView extends View {
         return this;
     }
 
+    public RouteView path(org.json.JSONArray P, int color) {
+        pts.clear();
+        this.color = color;
+        for (int i = 0; P != null && i < P.length(); i++) { org.json.JSONArray q = P.optJSONArray(i); if (q != null) pts.add(new double[]{q.optDouble(0), q.optDouble(1)}); }
+        invalidate();
+        return this;
+    }
+
     private void decode(String s) {
         if (s == null) return;
         int i = 0, lat = 0, lng = 0;

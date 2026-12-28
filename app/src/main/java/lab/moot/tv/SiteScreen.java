@@ -300,9 +300,23 @@ public class SiteScreen extends Screen {
         right.addView(SportViews.section(a, "Ultimi articoli · " + (wp != null ? wp.optInt("posts") : 0) + " pubblicati"));
         JSONObject ga = o != null ? o.optJSONObject("analytics") : null;
         JSONArray top = ga != null ? ga.optJSONArray("top") : null;
+        JSONArray day = ga != null ? ga.optJSONArray("topToday") : null;
+        if (day != null && day.length() > 0) {
+            StringBuilder ds = new StringBuilder(), dl = new StringBuilder();
+            for (int i = 0; i < day.length(); i++) {
+                String s = (i + 1) + ".  " + day.optJSONObject(i).optString("title") + "  ·  " + day.optJSONObject(i).optInt("views");
+                if (i < 3) ds.append(i > 0 ? "\n" : "").append(s);
+                dl.append(i > 0 ? "\n" : "").append(s).append(" visite");
+            }
+            android.widget.TextView dt = Ui.lines(Ui.bold(a, "🚀 Più letti OGGI\n" + ds, 12, Ui.TEXT), 7);
+            dt.setPadding(dp(10), dp(8), dp(10), dp(8));
+            Ui.focusable(dt, 10, Ui.SURFACE_2);
+            dt.setOnClickListener(v -> a.open(new BigTextScreen(a, "🚀 Gli articoli più letti oggi", "Si aggiorna durante la giornata", new String[][]{{"Oggi", dl.toString()}}, null)));
+            right.addView(dt);
+        }
         JSONObject seo = ga != null ? ga.optJSONObject("seo") : null;
         boolean seoOk = seo != null && !seo.has("error");
-        int maxPosts = (top != null && top.length() > 0) ? (seoOk ? 3 : 4) : 6;
+        int maxPosts = (top != null && top.length() > 0) ? (day != null && day.length() > 0 ? 2 : seoOk ? 3 : 4) : 6;
         if (posts != null && posts.length() > 0) {
             for (int i = 0; i < Math.min(maxPosts, posts.length()); i++) right.addView(post(posts.optJSONObject(i)));
         } else {

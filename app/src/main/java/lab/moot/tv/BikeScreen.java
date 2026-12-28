@@ -37,7 +37,7 @@ public class BikeScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackgroundColor(0xFF0A1020);
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Bici · " + Config.OWNER_NAME, "Gravel · strada · rulli — da Strava", BLUE));
@@ -48,17 +48,38 @@ public class BikeScreen extends Screen {
         bar.addView(garageChip);
         bar.addView(Ui.space(a, 8, 1));
         bar.addView(Ui.chip(a, "📰 Mondo gravel, Canyon e Zwift", v -> a.open(new TopicTabsScreen(a, "🚴 Mondo bici", "Gravel · percorsi ed eventi · Canyon · Zwift e rulli — tutto in italiano", 0xFF84CC16, new String[][]{
-                {"🪨 Gravel", "Bici: gravel", "Novità, prove e consigli sul mondo gravel, da siti italiani."},
+                {"🪨 Gravel", "Bici: gravel", "Novità, prove e consigli sul mondo gravel, da siti italiani e stranieri, tradotti in automatico."},
                 {"🗺 Percorsi ed eventi", "Bici: percorsi ed eventi", "Itinerari, anelli e granfondo gravel in Italia, con occhio a Veneto, Lessinia, Garda e Valpolicella."},
                 {"📣 Canyon", "Bici: Canyon", "Novità Canyon (Grizl, Grail…) e soprattutto eventuali richiami di sicurezza, tradotti.\n\nI richiami ufficiali sono anche su canyon.com, nella pagina Sicurezza / Richiami."},
                 {"🖥 Zwift e rulli", "Bici: Zwift e rulli", "Zwift non permette ad altre app di collegarsi direttamente. Però funziona così: in Zwift vai su Impostazioni → Connessioni → Strava. Da lì ogni sessione sui rulli arriva su Strava e quindi qui, nella pagina Bici, contata come “Zwift” (ore, km, fuori contro rulli).\n\nQui intanto le novità di Zwift e dei rulli smart, tradotte."},
         }))));
+        LinearLayout bar2 = Ui.row(a);
+        bar2.setPadding(0, dp(8), 0, 0);
+        bar2.addView(Ui.chip(a, "🚴 Tutte le uscite con i grafici", v -> a.open(new RunListScreen(a, "", "bike"))));
+        bar2.addView(Ui.space(a, 8, 1));
+        bar2.addView(Ui.chip(a, "🗺 Percorsi vicini, dal più facile", v -> routes()));
         main.addView(bar);
+        main.addView(bar2);
         main.addView(Ui.space(a, 1, 8));
         body = Ui.col(a);
         main.addView(body, Ui.weightV(1));
         body.addView(empty("Carico la bici…"));
         return root;
+    }
+
+    private void routes() {
+        Backend.api("/api/bikeroutes", 60 * 60_000, (o, s) -> {
+            JSONArray I = o == null ? null : o.optJSONArray("items");
+            if (I == null || I.length() == 0) { a.toast("Percorsi non disponibili ora"); return; }
+            String[] lv = {"", "🟢 per iniziare", "🟡 medio", "🟠 impegnativo", "🔴 molto duro"};
+            java.util.List<String[]> l = new java.util.ArrayList<>();
+            l.add(new String[]{"Da dove partire", o.optString("intro")});
+            for (int i = 0; i < I.length(); i++) {
+                JSONObject x = I.optJSONObject(i);
+                l.add(new String[]{x.optString("name"), x.optString("area") + " · " + lv[Math.max(0, Math.min(4, x.optInt("lv")))] + "\n" + fmt(x.optDouble("km")) + " km" + (x.isNull("up") ? "" : " · " + x.optInt("up") + " m di salita") + "\n" + x.optString("note") + "\nTraccia: " + x.optString("src") + " (link dal PC o dal telefono, Bici → Percorsi vicini)"});
+            }
+            a.open(new BigTextScreen(a, "🗺 Percorsi vicini", "Prima di partire controlla traccia, meteo, neve e divieti", l.toArray(new String[0][]), null));
+        });
     }
 
     private TextView garageChip;

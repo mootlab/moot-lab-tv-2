@@ -43,7 +43,7 @@ public final class Hubs {
             .t("📅", "Calendario e turni", "Impegni, turni di tutti, festività", CalendarScreen::new)
             .t("🏫", "Scuola di Edo", "Mensa, chiusure e 📚 Impara", SchoolScreen::new)
             .t("📚", "Impara con Edo", "Bandiere, numeri, lettere, pianeti, tabelline", StudyScreen::new)
-            .mine("💜", "Salute di Giulia", "Sonno, battito, passi e consigli", a -> new HealthScreen(a, "giulia"))
+            .mine("💜", "Salute di Giulia", "Sonno, battito, passi e consigli", a -> new CoachHubScreen(a, "giulia"))
             .theirs("🏃", "Il mio sport", "Le mie camminate e uscite in bici", FamilySportScreen::new));
         if (G) l.add(new Hub("casa", "🏡", "Casa", "Prezzi di luce e gas, scadenze, garage", 0xFFF39C12)
             .t("💶", "Prezzi luce, gas e benzina", "Mercato dell'energia, carburanti vicini", PricesScreen::new)
@@ -68,7 +68,8 @@ public final class Hubs {
                 .t("🧠", "Plancia", "Cosa faccio oggi e nei prossimi 7 giorni?", CoachHubScreen::new)
                 .t("❤️", "Corpo e salute", "Come sto? Muscoli, sonno, HRV, stress", BodyScreen::new)
                 .t("🏅", "Atleta", "Quanto valgo? Livello, forma, obiettivi", RunScreen::new)
-                .t("🏃", "Attività", "Com'è andata? Le ultime uscite con i grafici", ActsScreen::new)
+                .t("🏃", "Attività", "Com'è andata? Le ultime uscite con i grafici", a -> new RunListScreen(a, "", ""))
+                .mine("💜", "Giulia", "Come sta, idee leggere ed esercizi spiegati", a -> new CoachHubScreen(a, "giulia"))
                 .t("🏁", "Gare", "Per cosa mi alleno? Le mie gare", RacesScreen::new)
                 .t("🏔", "UTMB", "Classifiche, gare e video", UtmbScreen::new)
                 .t("📁", "Documenti", "Certificato, tessera della società, abbonamenti", DocsScreen::new)
@@ -85,6 +86,10 @@ public final class Hubs {
             .t("🏍", "MotoGP", "Gare, classifiche, orari", a -> new RacingScreen(a, "motogp"))
             .t("🎾", "Tennis", "Tornei e classifica ATP", a -> new RacingScreen(a, "atp")));
         l.add(new Hub("mondo", "🌍", "Mondo e viaggi", G ? "Notizie, meteo, voli, webcam, soldi" : "Notizie, meteo, viaggi, voli, webcam", 0xFF60A5FA)
+            .t("🔴", "Live", "Cosa succede nel mondo adesso, in italiano", a -> new TopicTabsScreen(a, "🔴 Live dal mondo", "Come un televideo: le ultime 24 ore, aggiornate ogni 5 minuti", 0xFFFF5D5D, new String[][]{
+                    {"🌍 Mondo", "Mondo live", "ANSA, BBC, Al Jazeera, The Guardian, New York Times, France 24, Deutsche Welle e Sky News.\n\nLe notizie straniere sono tradotte in automatico: qualche parola può non essere perfetta."},
+                    {"🇮🇹 Italia", "Italia", "Le ultime notizie dall'Italia."},
+                    {"📍 Verona", "Verona", "Le ultime notizie da Verona e provincia."}}).live())
             .t("📰", "Notizie", "Italia e mondo, per argomento", NewsScreen::new)
             .t("🌤", "Meteo", "Verona e i prossimi giorni", WeatherScreen::new)
             .mine("🚗", "Viaggi in auto", "Toscana e Caorle: strada, traffico, orari", TripsScreen::new)

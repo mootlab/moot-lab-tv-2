@@ -6,6 +6,8 @@
 import { bodyApi } from "./body.js";
 import { coachApi } from "./coach.js";
 import { planApi, planToday } from "./plan.js";
+import { restart } from "./restart.js";
+import { myShifts } from "./myshifts.js";
 
 const DAY = 864e5;
 const romeDay = (t = Date.now()) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
@@ -104,8 +106,9 @@ function badges(G, LOG, B, today) {
 
 const avg = (v) => { v = v.filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 /** 🔎 Ultima corsa spiegata: ritmo, zone, chilometri e confronto con una corsa simile allo stesso passo. */
-export function lastRun(G, ACTS, restart) {
-  const R = ((G && G.activities) || []).filter((a) => /running|trail|treadmill|track/i.test(a.type || "") && a.start && a.km && a.min), a = R[R.length - 1];
+export function lastRun(G, ACTS, restart, id) {
+  const me0 = id && ((G && G.activities) || []).find((x) => String(x.id) === String(id)), stop = me0 ? me0.start : "9999";
+  const R = ((G && G.activities) || []).filter((a) => /running|trail|treadmill|track/i.test(a.type || "") && a.start && a.km && a.min && a.start <= stop), a = id ? R.find((x) => String(x.id) === String(id)) : R[R.length - 1];
   if (!a) return null;
   const spd = (x) => x.spd || (x.km * 1000) / (x.min * 60), p = (s) => { s = Math.round(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }, z = (a.z || []).slice(0, 5), zt = z.reduce((s, x) => s + x, 0);
   const det = ((ACTS && ACTS.list) || []).find((x) => x.id === a.id), F = (((det && det.zones) || []).find((x) => x.z === 4) || {}).from || null;
@@ -116,7 +119,7 @@ export function lastRun(G, ACTS, restart) {
   if (twin) { const d = Math.round(a.hr - twin.hr), w = new Date(twin.start.slice(0, 10) + "T12:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "long", timeZone: "UTC" }); (d <= 2 ? good : fix).push(d > 2 ? `Allo stesso passo del ${w} il cuore ha battuto ${d} volte in più al minuto: ${restart ? "normale dopo lo stop, è il fiato da ricostruire" : "stanchezza, caldo o poco sonno possono spiegarlo"}` : d < -2 ? `Allo stesso passo del ${w} il cuore ha battuto ${-d} volte in meno: stai migliorando` : `Stesso passo e stessi battiti del ${w}`); }
   if (hard != null && hard > 30 && (restart || !/interval|x\s?\d|ripet|tempo|soglia/i.test(a.name || ""))) fix.push(`${hard}% del tempo in zona 4-5: per una corsa facile è tanto. La prossima più lenta${F ? `, sotto i ${F} battiti` : ""}`);
   else if (hard != null && hard <= 20) good.push("Quasi tutta in zona facile: è così che si costruisce la base");
-  return { d: a.start.slice(0, 10), name: a.name || "Corsa", km: a.km, min: Math.round(a.min), pace: p(1000 / spd(a)), hr: Math.round(a.hr) || null, hrMax: Math.round(a.hrMax) || null, up: Math.round(a.elev || 0), z: zt ? z.map((x) => Math.round((x / zt) * 100)) : null, laps: laps.map((l) => l.slice(0, 2)), good, fix };
+  return { id: a.id, d: a.start.slice(0, 10), name: a.name || "Corsa", km: a.km, min: Math.round(a.min), pace: p(1000 / spd(a)), hr: Math.round(a.hr) || null, hrMax: Math.round(a.hrMax) || null, up: Math.round(a.elev || 0), z: zt ? z.map((x) => Math.round((x / zt) * 100)) : null, laps: laps.map((l) => l.slice(0, 2)), good, fix };
 }
 
 /** Ultimi 7 giorni contro le 4 settimane prima. up = 1 meglio alto, -1 meglio basso. */
@@ -125,6 +128,68 @@ function trend(id, name, unit, rows, i, up, dec, tol) {
   if (a == null) return null;
   const f = (x) => (dec ? r1(x) : Math.round(x)), df = b == null ? null : a - b, big = df != null && Math.abs(df) >= tol;
   return { id, name, unit, now: f(a), before: b == null ? null : f(b), dir: !big ? 0 : df > 0 ? 1 : -1, good: !big ? null : (df > 0 ? 1 : -1) === up, spark: v.slice(-30), full: rows.slice(-90).map((x) => [x[0], x[i] ?? null]), up };
+}
+
+// ---------- 🏃 tutte le attività, apribili una per una ----------
+const KINDA = (t) => (/run|trail|track/i.test(t || "") ? ["run", "🏃", "Corsa"] : /cycl|bik|ride|gravel/i.test(t || "") ? ["bike", "🚴", /indoor|virtual/i.test(t) ? "Rulli" : "Bici"] : /walk/i.test(t || "") ? ["walk", "🚶", "Camminata"] : /hik/i.test(t || "") ? ["walk", "🥾", "Escursione"] : /swim/i.test(t || "") ? ["swim", "🏊", "Nuoto"] : /strength|fitness/i.test(t || "") ? ["gym", "🏋️", "Palestra"] : /yoga|pilates|breath|stretch|mobil/i.test(t || "") ? ["mob", "🧘", "Mobilità"] : ["other", "⏱", "Attività"]);
+const pace = (a) => { const v = a.spd || (a.km && a.min ? (a.km * 1000) / (a.min * 60) : 0); if (!v) return null; const s = Math.round(1000 / v); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const extOf = (who) => (who === "giulia" ? ["garmin2_ext", "garmin2_runs_ext"] : ["garmin_ext", "garmin_runs_ext"]);
+const light = (a, has) => { const [f, icon, type] = KINDA(a.type); return { id: a.id, d: a.start.slice(0, 10), h: a.start.slice(11, 16), name: a.name || type, f, icon, type, km: a.km || null, min: Math.round(a.min || 0), pace: f === "run" || f === "walk" ? pace(a) : null, kmh: f === "bike" && a.km && a.min ? r1(a.km / (a.min / 60)) : null, hr: Math.round(a.hr) || null, up: Math.round(a.elev || 0), kcal: a.kcal || null, te: a.te ? r1(a.te) : null, has: !!has }; };
+export async function runsApi(env, who, k) {
+  const [g, r] = extOf(who), [G, RX] = await Promise.all([env.KV.get(g, "json"), env.KV.get(r, "json")]), L = (RX && RX.list) || {};
+  const A = ((G && G.activities) || []).filter((a) => a.start && a.id).sort((a, b) => b.start.localeCompare(a.start)).map((a) => light(a, L[a.id]));
+  return { items: (k ? A.filter((a) => a.f === k) : A).slice(0, 150) };
+}
+export async function runApi(env, id, who) {
+  const [g, r] = extOf(who), [G, RX, REC] = await Promise.all([env.KV.get(g, "json"), env.KV.get(r, "json"), who === "cri" ? env.KV.get("recupero", "json") : null]);
+  const A = (G && G.activities) || [], a = A.find((x) => String(x.id) === String(id)); if (!a) return { empty: true };
+  const X = ((RX && RX.list) || {})[a.id] || {}, l = light(a, X.chart), c = X.chart ? { ...X.chart } : null, today = romeDay();
+  if (c && c.spd) { if (l.f === "bike") c.kmh = c.spd.map((v) => (v == null ? null : r1(v * 3.6))); else c.pace = c.spd.map((v) => (v > 0.5 ? Math.round((1000 / v / 60) * 100) / 100 : null)); delete c.spd; }
+  const same = A.filter((x) => x.type === a.type && x.start < a.start).slice(-10), m = (k, d = 0) => { const v = same.map((x) => x[k]).filter(Boolean); return v.length >= 3 ? +(v.reduce((s, x) => s + x, 0) / v.length).toFixed(d) : null; }, sp = m("spd", 3);
+  const RS = who === "cri" ? restart(REC, A, today) : null, on = RS && RS.active && a.start.slice(0, 10) >= RS.at;
+  const an = l.f === "run" ? lastRun(G, { list: [{ id: a.id, laps: X.laps, zones: X.zones }] }, on ? RS : null, a.id) : null, z = (a.z || []).slice(0, 5), zt = z.reduce((s, x) => s + x, 0);
+  const good = an ? an.good : [], fix = an ? an.fix : [];
+  return { ...l, hrMax: Math.round(a.hrMax) || null, down: Math.round(a.loss || 0), altMax: a.altMax ? Math.round(a.altMax) : null, load: a.load ? Math.round(a.load) : null, cad: a.cad || null, stride: a.stride || null, gct: a.gct || null, vo: a.vo || null, vr: a.vr || null, pw: a.pw || null, np: a.np || null, sets: a.sets || null,
+    z: zt ? z.map((x) => Math.round((x / zt) * 100)) : null, zmin: zt ? z.map((x) => Math.round(x)) : null, chart: c, path: X.path || null, laps: (X.laps || []).filter((q) => q.distance >= 200).map((q) => ({ km: Math.round(q.distance / 10) / 100, pace: pace({ km: q.distance / 1000, min: q.duration / 60 }), kmh: r1((q.distance / q.duration) * 3.6), hr: Math.round(q.averageHR || 0) || null, up: Math.round(q.elevationGain || 0), cad: Math.round(q.averageRunCadence || 0) || null })),
+    weather: X.weather && X.weather.temp != null ? { t: Math.round(((X.weather.temp - 32) * 5) / 9), hum: X.weather.hum || null, wind: X.weather.wind || null } : null, gear: (X.gear || [])[0] || null, more: X.more || {},
+    usual: same.length >= 3 ? { hr: m("hr"), cad: m("cad"), gct: m("gct"), vo: m("vo", 1), pow: m("pw"), pace: sp && l.f !== "bike" ? Math.round((1000 / sp / 60) * 100) / 100 : null, kmh: sp && l.f === "bike" ? r1(sp * 3.6) : null, n: same.length } : null, good, fix, who };
+}
+
+// ---------- 🎓 consigli dentro ogni grafico: giorni alti e bassi, cosa li accompagna, cosa fare ----------
+const DO = {
+  sleep: ["Stessa ora per andare a letto, anche nel weekend: conta più di dormire tanto una volta sola.", "Ultimo caffè entro il primo pomeriggio e luci basse nell'ultima ora.", "Se una notte va male, il giorno dopo fai solo attività facile."],
+  hrv: ["Guarda la media di 7 giorni, non la singola notte.", "La fanno salire sonno regolare, corsa facile e respiro lento; la abbassano notti corte, alcol e lavori duri troppo vicini.", "Se resta sotto la tua fascia per 3-4 giorni, togli i lavori duri finché risale."],
+  rhr: ["Scendono piano, in mesi, con tanta attività facile.", "Se salgono di 5 o più per alcuni giorni: riposo, acqua e sonno. Se non ti senti bene, senti il medico."],
+  stress: ["Due pause vere al giorno da 3 minuti: in piedi, spalle giù, respiro lento (4 secondi dentro, 6 fuori).", "Al computer: schiena appoggiata, piedi a terra, avambracci sul tavolo e ci si alza ogni ora.", "Una camminata di 10-15 minuti appena finito il lavoro aiuta a staccare.", "Non inseguire il numero: è una stima e si alza anche digerendo o con un caffè."],
+  move: ["Poco ogni giorno batte tanto una volta sola.", "Nei giorni senza allenamento bastano 20-30 minuti di camminata."],
+};
+function insight(id, rows, i, C) {
+  const F = rows.slice(-90).map((x) => [x[0], x[i]]).filter((x) => x[1] != null), L = F.slice(-30); if (L.length < 7) return { facts: [], high: [], low: [], tips: DO[id] || [] };
+  const u = { sleep: "ore", hrv: "ms", rhr: "battiti", stress: "", move: "minuti" }[id], tol = { sleep: 0.4, hrv: 3, rhr: 2, stress: 4, move: 12 }[id], f = (x) => (id === "sleep" ? String(r1(x)).replace(".", ",") : Math.round(x)), facts = [];
+  const cmp = (test, a, b) => { const p = F.filter((x) => test(x[0]) === true).map((x) => x[1]), q = F.filter((x) => test(x[0]) === false).map((x) => x[1]); if (p.length < 4 || q.length < 4) return; const x = avg(p), y = avg(q); if (Math.abs(x - y) >= tol) facts.push(`${a}: ${f(x)}${u ? " " + u : ""} in media. ${b}: ${f(y)}.`); };
+  cmp(C.work, "Nei giorni di lavoro", "Nei giorni a casa");
+  if (id !== "sleep") cmp((d) => (C.sleep[d] == null ? null : C.sleep[d] < 6.75), "Dopo una notte corta", "Dopo una notte normale");
+  if (id !== "move") cmp((d) => C.active(add(d, -1)), "Il giorno dopo un allenamento", "Senza allenamento il giorno prima");
+  const why = (d) => [C.work(d) === true ? "lavoro" : C.work(d) === false ? "a casa" : "", C.sleep[d] != null && id !== "sleep" ? "sonno " + String(r1(C.sleep[d])).replace(".", ",") + " ore" : "", C.active(d) ? "allenamento" : "", C.steps[d] >= 12000 ? "tanti passi" : ""].filter(Boolean).join(", ");
+  const S = [...L].sort((a, b) => b[1] - a[1]), pick = (v) => v.map((x) => ({ d: x[0], v: f(x[1]), why: why(x[0]) }));
+  if (!facts.length) facts.push("Per ora non vedo un legame chiaro con lavoro, sonno o allenamenti: servono più giorni.");
+  return { facts, high: pick(S.slice(0, 3)), low: pick(S.slice(-3).reverse()), tips: DO[id] || [] };
+}
+const ctxOf = (D, A, shift) => { const act = new Set(A.filter((a) => (a.min || 0) >= 20).map((a) => a.start.slice(0, 10))); return { work: shift, sleep: Object.fromEntries(D.map((x) => [x.date, x.sleepSec ? x.sleepSec / 3600 : null])), steps: Object.fromEntries(D.map((x) => [x.date, x.steps || 0])), active: (d) => act.has(d) }; };
+
+/** 💜 Pagina di benessere (stesso disegno della plancia): niente numeri sul peso, niente obiettivi, tono leggero. Le schede personali arrivano da D1 "care_tips". */
+export async function careHub(env) {
+  const [G, cal, TIPS, X] = await Promise.all([env.KV.get("garmin2_ext", "json"), env.KV.get("calendar", "json"), env.KV.get("care_tips", "json"), coachApi(env, "giulia").catch(() => null)]);
+  const D = ((G && G.days) || []).filter((x) => x.date), A = ((G && G.activities) || []).filter((a) => a.start), today = romeDay(), SH = (cal && cal.shifts && cal.shifts.days) || {}, L = D[D.length - 1] || {}, night = [...D].reverse().find((x) => x.sleepSec) || {};
+  if (!D.length) return { empty: true };
+  const W = (d) => (SH[d] ? !/^(R|riposo|ferie)$/i.test(SH[d]) : null), C = ctxOf(D, A, W), ser = (k, f = (x) => x) => D.map((x) => [x.date, x[k] != null ? f(x[k]) : null]);
+  const R = { sleep: ser("sleepSec", (x) => r1(x / 3600)), hrv: ser("hrv"), rhr: ser("rhr"), stress: ser("stress"), move: ser("steps") };
+  const T = [trend("sleep", "Sonno", "ore", R.sleep, 1, 1, true, 0.3), trend("hrv", "HRV", "ms", R.hrv, 1, 1, false, 3), trend("rhr", "Battiti a riposo", "bpm", R.rhr, 1, -1, false, 2), trend("stress", "Stress", "", R.stress, 1, -1, false, 4), trend("steps", "Passi", "al giorno", R.move, 1, 1, false, 900)].filter(Boolean);
+  for (const t of T) t.advice = t.id === "steps" ? { facts: [], high: [], low: [], tips: ["Contano anche le commissioni e i giochi col bimbo.", "Una passeggiata breve dopo i pasti vale più di una lunga ogni tanto."] } : insight(t.id, R[t.id], 1, C);
+  const st = avg(D.slice(-7).map((x) => x.steps).filter((x) => x > 500)), h = night.sleepSec ? night.sleepSec / 3600 : null, sh = SH[today];
+  const say = h == null ? "Ciao Giulia." : h >= 7 ? "Hai dormito bene." : "Oggi con calma.", idea = (TIPS && TIPS.ideas && TIPS.ideas.length && TIPS.ideas[Math.floor(Date.parse(today) / DAY) % TIPS.ideas.length]) || "Una passeggiata di 15 minuti, quando ti va.";
+  const hv = D.slice(-60).map((x) => x.hrv).filter(Boolean);
+  return { who: "giulia", today, at: (G && G.at) || null, say, sub: idea, how: [h != null ? `Stanotte ${Math.floor(h)}h${String(Math.round((h % 1) * 60)).padStart(2, "0")} di sonno` : "", st ? `${Math.round(st / 100) * 100} passi al giorno questa settimana` : "", sh ? (W(today) ? "oggi turno " + sh : "oggi riposo") : ""].filter(Boolean).join(" · "), spirit: "", week: [], ready: { score: night.sleepScore || null, level: night.sleepScore >= 75 ? "green" : "yellow", ringLabel: "sonno", why: [] }, trends: T, hrvBand: hv.length >= 21 && X && X.hrv && X.hrv.lo ? [X.hrv.lo, X.hrv.hi] : null, runs: A.slice(-8).reverse().map((a) => light(a, false)), cards: (TIPS && TIPS.cards) || [], goals: [], badges: [], auto: [], next: [], days: D.length };
 }
 
 /** ⚖️ Confronto prima/dopo una data, dai dati Garmin. Titoli, periodi e note arrivano dal database privato ("job_compare"). */
@@ -166,6 +231,7 @@ export async function coachHub(env) {
     trend("sleep", "Sonno", "ore", T.sleep, 1, 1, true, 0.3), trend("hrv", "HRV", "ms", T.hrv, 1, 1, false, 3), trend("rhr", "Battiti a riposo", "bpm", T.rhr, 1, -1, false, 2),
     trend("stress", "Stress", "", T.stress, 1, -1, false, 4), trend("move", "Movimento", "min al giorno", mv, 1, 1, false, 8),
   ].filter(Boolean);
+  { const DD = (G && G.days) || [], sf = await myShifts(env, add(today, -90), 92).catch(() => null), S7 = (sf && sf.days) || {}, C = ctxOf(DD, ((G && G.activities) || []).filter((a) => a.start), (d) => (S7[d] && (S7[d].v || S7[d].off) ? !!S7[d].v : null)), RW = { sleep: T.sleep, hrv: T.hrv, rhr: T.rhr, stress: T.stress, move: mv }; for (const t of trends) t.advice = insight(t.id, RW[t.id], 1, C); }
   if (rec) for (const t of trends) if (t.id === "move") t.good = null; // in recupero muoversi meno è giusto
   const good = trends.filter((t) => t.good === true).map((t) => t.name.toLowerCase()), bad = trends.filter((t) => t.good === false).map((t) => t.name.toLowerCase());
   const how = `${good.length ? "Meglio del solito: " + good.join(", ") + ". " : ""}${bad.length ? "Da tenere d'occhio: " + bad.join(", ") + "." : ""}`.trim() || "Tutto nella tua norma rispetto al mese scorso.";

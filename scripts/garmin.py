@@ -8,8 +8,10 @@ logging.disable(logging.CRITICAL)  # niente log della libreria nei log pubblici
 
 OUT = sys.argv[1]
 OUT_ACTS = sys.argv[2] if len(sys.argv) > 2 else None  # dettaglio completo delle ultime 2 attività
+OUT_RUNS = sys.argv[3] if len(sys.argv) > 3 else None
 KEY = os.environ.get("GARMIN_KEY", "garmin_ext")  # garmin_ext = Cri, garmin2_ext = Giulia
 URL = "https://mootlab-tv.mootlab.workers.dev/api/ext?name=" + KEY
+URL_RUNS = "https://mootlab-tv.mootlab.workers.dev/api/ext?name=" + KEY.replace("_ext", "_runs_ext")
 URL_ACTS = "https://mootlab-tv.mootlab.workers.dev/api/ext?name=" + KEY.replace("_ext", "_acts_ext")
 KEEP = 400  # giorni di storico
 
@@ -159,6 +161,27 @@ def activity_full(api, a):
                 ser[short] = [round(v, 5 if short in ("lat", "lon") else 2) if isinstance(v, (int, float)) else None for v in vals]
         out["series"] = ser
     return {k: v for k, v in out.items() if v not in (None, [], {})}
+
+
+def compact(x):
+    """🔎 Un'attività in formato leggero (circa 160 punti per grafico) per aprirla dall'elenco."""
+    S = x.get("series") or {}
+    n = len(S.get("dist") or S.get("hr") or [])
+    st = max(1, -(-n // 160))
+    pick = lambda v, d=1: [round(q, d) if isinstance(q, (int, float)) else None for q in v[::st]]
+    c = {k: pick(S[k], d) for k, d in (("hr", 0), ("alt", 0), ("pow", 0), ("vo", 1), ("gct", 0), ("stride", 0), ("temp", 0), ("resp", 0), ("bb", 0), ("pc", 0)) if S.get(k)}
+    if S.get("dist"):
+        c["km"] = [round(q / 1000, 2) if isinstance(q, (int, float)) else None for q in S["dist"][::st]]
+    if S.get("speed"):
+        c["spd"] = pick(S["speed"], 2)
+    cad = S.get("cad2") or S.get("cad")
+    if cad:
+        c["cad"] = [None if q is None else round(q * (2 if q < 120 and "run" in (x.get("type") or "") else 1)) for q in cad[::st]]
+    path = [[a, o] for a, o in zip((S.get("lat") or [])[::st], (S.get("lon") or [])[::st]) if a is not None and o is not None]
+    laps = [{k: round(l[k], 2) if isinstance(l[k], float) else l[k] for k in ("distance", "duration", "averageHR", "elevationGain", "averageRunCadence", "averagePower") if l.get(k) is not None} for l in (x.get("laps") or [])[:60]]
+    su = x.get("summary") or {}
+    more = {k: su.get(j) for k, j in (("vo2", "vO2MaxValue"), ("sweat", "waterEstimated"), ("bbDiff", "differenceBodyBattery"), ("stamina0", "beginPotentialStamina"), ("stamina1", "endPotentialStamina"), ("maxSpd", "maxSpeed"), ("steps", "steps"), ("tempAvg", "averageTemperature")) if su.get(j) is not None}
+    return {k: v for k, v in {"chart": c, "path": path, "laps": laps, "zones": x.get("zones"), "weather": x.get("weather"), "gear": x.get("gear"), "more": more}.items() if v}
 
 
 def plan_calendar(api, old, today):
@@ -338,6 +361,22 @@ def main():
         if lst and [x.get("id") for x in lst] != [x.get("id") for x in (prev.get("list") or [])] or any(x.get("id") not in have for x in lst):
             json.dump({"at": int(time.time() * 1000), "list": lst}, open(OUT_ACTS, "w"))
             note("Garmin", f"dettaglio attività aggiornato ({len(lst)})")
+
+    # 🔎 dettagli delle ultime 50 attività: pochi alla volta, per non stressare Garmin
+    if OUT_RUNS:
+        pr = (prev_history(URL_RUNS).get("list")) or {}
+        want = [a for a in sorted(acts.values(), key=lambda q: q.get("start") or "", reverse=True) if (a.get("min") or 0) >= 6][:50]
+        todo = [a for a in want if str(a["id"]) not in pr][:6]
+        for a in todo:
+            try:
+                pr[str(a["id"])] = compact(activity_full(api, {"activityId": a["id"], "activityName": a.get("name"), "activityType": {"typeKey": a.get("type")}, "startTimeLocal": a.get("start")}))
+            except Exception as e:
+                note("Garmin", "dettaglio non riuscito (" + type(e).__name__ + ")")
+            time.sleep(0.8)
+        if todo:
+            keep = {str(a["id"]) for a in want}
+            json.dump({"at": int(time.time() * 1000), "list": {k: v for k, v in pr.items() if k in keep}}, open(OUT_RUNS, "w"))
+            note("Garmin", f"attività apribili: {len(pr)} (nuove {len(todo)})")
 
     cut = (today - datetime.timedelta(days=KEEP)).isoformat()
     cal = plan_calendar(api, old.get("calendar"), today)
