@@ -18,7 +18,7 @@ jobs:
       - name: Scarica, cifra e salva (calendario, cantina, garage, scadenze, classifiche…)
         if: env.APP_KEY != ''
         run: |
-          pip install -q cryptography >/dev/null 2>&1 || true
+          pip install -q cryptography==51.0.1 >/dev/null 2>&1 || true
           python3 scripts/backup.py
           gh release view backup-store >/dev/null 2>&1 || gh release create backup-store --title "Copie di sicurezza cifrate" --notes "File cifrati: si aprono solo con la chiave del backend (scripts/backup.py restore)." --prerelease
           gh release upload backup-store backup-*.bin --clobber

@@ -5,6 +5,9 @@ on:
     - cron: "41 * * * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   wp:
     runs-on: ubuntu-latest

@@ -113,7 +113,7 @@ const worker = {
       if (reqKey && reqKey !== env.APP_KEY && !family && !url.pathname.startsWith("/tg/")) await env.KV.put(badKey, String(n + 1), { expirationTtl: 3700 });
     }
     if (family) {
-      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/api/games", "/api/version", "/api/status", "/api/visits", "/impostazioni/calendario", "/impostazioni/calendario/api", "/impostazioni/album", "/impostazioni/album/api", "/api/album", "/api/pharmacies", "/api/pizze", "/api/city", "/api/trains", "/api/tornado", "/api/world", "/api/hotflights", "/p", "/strava/connect", "/strava/callback", "/api/veicoli", "/api/energy", "/api/studio", "/api/scores", "/api/fuel", "/api/tvshows", "/api/upcoming"].includes(url.pathname) || url.pathname.startsWith("/tv/") || url.pathname.startsWith("/scadenze");
+      const ok = ["/api/state", "/api/down", "/api/news", "/api/traffic", "/api/sports", "/api/sitehealth", "/api/markets", "/api/epg", "/api/calendar", "/api/kitchen", "/api/wine", "/api/gaming", "/api/data", "/api/air", "/api/games", "/api/version", "/api/status", "/api/visits", "/impostazioni/calendario", "/impostazioni/calendario/api", "/impostazioni/album", "/impostazioni/album/api", "/api/album", "/api/pharmacies", "/api/pizze", "/api/city", "/api/trains", "/api/tornado", "/api/world", "/api/hotflights", "/p", "/strava/connect", "/strava/callback", "/api/veicoli", "/api/energy", "/api/studio", "/api/scores", "/api/fuel", "/api/tvshows", "/api/upcoming", "/api/bikeroutes", "/api/relax"].includes(url.pathname) || url.pathname.startsWith("/tv/") || url.pathname.startsWith("/scadenze");
       if (!ok) return new Response("Non disponibile in questa versione", { status: 404 });
       env = new Proxy(env, { get: (t, p) => (p === "APP_KEY" ? famKey : p === "FAMILY" ? true : p === "__realKey" ? t.APP_KEY : t[p]) });
     }
@@ -920,7 +920,7 @@ export default {
       const p = new URL(req.url).pathname;
       if (p === "/pc" || p.startsWith("/pc/")) {
         const e2 = withStore(env);
-        return secure(await pcHandle(req, e2, ctx, (r) => worker.fetch(r, env, ctx), tgSend));
+        return secure(await pcHandle(req, e2, ctx, (r) => worker.fetch(r, env, ctx), tgUrgent)); // codice e avvisi di accesso: sempre subito, anche di notte
       }
       return secure(await worker.fetch(req, env, ctx));
     }
@@ -961,6 +961,14 @@ function withStore(env) {
       const exp = opt && opt.expirationTtl ? Date.now() + opt.expirationTtl * 1000 : null;
       await db.prepare("INSERT INTO kv (k, v, exp) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, exp = excluded.exp").bind(k, v, exp).run();
     },
+    /** Contatore in un colpo solo nel database: tante richieste insieme non possono superare un limite. */
+    async incr(k, ttl) {
+      await init();
+      const now = Date.now(), r = await db.prepare("INSERT INTO kv (k, v, exp) VALUES (?1, '1', ?2) ON CONFLICT(k) DO UPDATE SET v = CASE WHEN exp < ?3 THEN '1' ELSE CAST(CAST(v AS INTEGER) + 1 AS TEXT) END, exp = CASE WHEN exp < ?3 THEN ?2 ELSE exp END RETURNING v").bind(k, now + ttl * 1000, now).first();
+      return +(r && r.v) || 1;
+    },
+    /** Toglie i dati scaduti da più di un giorno. */
+    async sweep() { await init(); await db.prepare("DELETE FROM kv WHERE exp IS NOT NULL AND exp < ?").bind(Date.now() - 86400000).run(); },
     async delete(k) {
       await init();
       await db.prepare("DELETE FROM kv WHERE k = ?").bind(k).run();
@@ -1028,6 +1036,7 @@ async function run(env, all) {
   await statusAlerts(env).catch((e) => console.log("stato", e));
   await nightDigest(env).catch((e) => console.log("notte", e));
   await trainWeekly(env, tgSend).catch((e) => console.log("settimana allenamento", e));
+  { const q = new Date(); if (q.getUTCHours() === 3 && q.getUTCMinutes() === 23 && env.KV.sweep) await env.KV.sweep().catch((e) => console.log("pulizia", e)); }
   if (!env.FAMILY) await planTick(env).catch((e) => console.log("calendario allenamenti", e));
   if (!env.FAMILY) await studyTick(env).catch((e) => console.log("studio del coach", e));
   await guardTick(env, tgSend).catch((e) => console.log("guardiano", e));

@@ -159,7 +159,7 @@ function where(req) {
   const cf = req.cf || {};
   const ua = req.headers.get("user-agent") || "";
   const br = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "browser";
-  const os = /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "Mac" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iPhone" : /Linux/.test(ua) ? "Linux" : "";
+  const os = /Windows/.test(ua) ? "Windows" : /iPhone|iPad/.test(ua) ? "iPhone" : /Mac OS/.test(ua) ? "Mac" : /Android/.test(ua) ? "Android" : /Linux/.test(ua) ? "Linux" : "";
   return `${br}${os ? " su " + os : ""}${cf.city ? " · " + cf.city : ""}${cf.country ? " (" + cf.country + ")" : ""}`;
 }
 
@@ -197,6 +197,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/login/code" && req.method === "POST") {
     const last = +(await env.KV.get("pccode_last")) || 0;
     if (Date.now() - last < 45000) return json({ ok: true, wait: true });
+    if (await env.KV.incr("pcask:" + ip, 3600) > 8) return json({ error: "Troppi codici richiesti: riprova tra un'ora" }, 429);
     const code = code6();
     await env.KV.put("pccode", JSON.stringify({ h: await sha(code + ":" + env.APP_KEY), exp: Date.now() + 5 * 60000, tries: 0 }), { expirationTtl: 600 });
     await env.KV.put("pccode_last", String(Date.now()), { expirationTtl: 120 });
@@ -208,10 +209,11 @@ export async function pcHandle(req, env, ctx, inner, send) {
     const c = await env.KV.get("pccode", "json");
     const code = String(b.code || "").replace(/\D/g, "");
     if (!c || Date.now() > c.exp || c.tries >= 5) { await env.KV.delete("pccode").catch(() => {}); return json({ error: "Codice scaduto: chiedine uno nuovo" }, 401); }
+    // il tentativo si conta PRIMA di controllare: anche mille richieste nello stesso istante restano 5
+    c.tries = await env.KV.incr("pctry:" + c.h.slice(0, 24), 900);
+    if (c.tries > 5) { await env.KV.delete("pccode").catch(() => {}); return json({ error: "Codice scaduto: chiedine uno nuovo" }, 401); }
     if ((await sha(code + ":" + env.APP_KEY)) !== c.h) {
-      c.tries++;
-      await env.KV.put("pccode", JSON.stringify(c), { expirationTtl: 600 });
-      await env.KV.put(badKey, String((+(await env.KV.get(badKey)) || 0) + 1), { expirationTtl: 3700 });
+      await env.KV.incr(badKey, 3700);
       return json({ error: `Codice sbagliato (${5 - c.tries} tentativi rimasti)` }, 401);
     }
     await env.KV.delete("pccode");

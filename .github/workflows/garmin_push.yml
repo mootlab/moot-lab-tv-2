@@ -5,6 +5,9 @@ on:
 
 concurrency: garmin
 
+permissions:
+  contents: read
+
 jobs:
   push:
     runs-on: ubuntu-latest
@@ -19,7 +22,7 @@ jobs:
           python-version: "3.12"
       - name: Scrive gli allenamenti preparati (solo esiti nei log)
         run: |
-          pip install -q garminconnect > /dev/null 2>&1
+          pip install -q garminconnect==0.3.23 > /dev/null 2>&1
           r=0; python3 scripts/garmin_push.py pushed.json || r=1
           if [ -s pushed.json ]; then python3 scripts/d1_put.py garmin_pushed pushed.json || r=1; fi
           rm -f pushed.json

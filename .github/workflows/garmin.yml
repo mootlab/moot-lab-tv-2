@@ -8,6 +8,9 @@ on:
 
 concurrency: garmin
 
+permissions:
+  contents: read
+
 jobs:
   garmin:
     runs-on: ubuntu-latest
@@ -25,7 +28,7 @@ jobs:
       - name: Dati di salute da Garmin (solo conteggi nei log)
         if: env.GARMIN_EMAIL != '' && env.APP_KEY != ''
         run: |
-          pip install -q garminconnect > /dev/null 2>&1
+          pip install -q garminconnect==0.3.23 > /dev/null 2>&1
           python3 scripts/garmin.py garmin.json garmin_acts.json garmin_runs.json || true
           if [ -s garmin.json ]; then python3 scripts/d1_put.py garmin_ext garmin.json; fi
           if [ -s garmin_acts.json ]; then python3 scripts/d1_put.py garmin_acts_ext garmin_acts.json; fi
