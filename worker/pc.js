@@ -37,6 +37,7 @@ import { legoIndex, legoAdd, legoEdit, legoImage } from "./lego.js";
 import { saverList, saverAdd, saverEdit, saverImage, saverIndex } from "./saver.js";
 import { coachApi } from "./coach.js";
 import { planApi, planEdit } from "./plan.js";
+import { relaxApi, relaxEdit } from "./relax.js";
 import { coachHub, compareEdit, careHub, runsApi, runApi } from "./study.js";
 import { bodyApi, gymEdit } from "./body.js";
 import { sportMeteoApi } from "./sportmeteo.js";
@@ -234,6 +235,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
   // 🧱 foto LEGO dentro <img> (il browser non manda l'header x-pc): basta la sessione
   // 💜 telefono di Giulia: vede solo le sue pagine, tutto il resto è chiuso
   if (s.scope === "giulia") {
+    if (p === "/pc/api/relax" && req.headers.get("x-pc") === "1") return json(req.method === "POST" ? await relaxEdit(env, await req.json().catch(() => ({})), "giulia") : await relaxApi(env, "giulia"));
     if (req.method !== "GET" || req.headers.get("x-pc") !== "1") return json({ error: "non disponibile qui" }, 403);
     if (p === "/pc/api/guest") return json({ on: false });
     if (p === "/pc/api/hub") return json(await careHub(env));
@@ -299,6 +301,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/hub") return json(url.searchParams.get("who") === "giulia" ? await careHub(env) : await coachHub(env));
   if (p === "/pc/api/runs") return json(await runsApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri", url.searchParams.get("k")));
   if (p === "/pc/api/run") return json(await runApi(env, url.searchParams.get("id"), url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));
+  if (p === "/pc/api/relax") { const w = url.searchParams.get("who") === "giulia" ? "giulia" : "cri"; return json(req.method === "POST" ? await relaxEdit(env, await req.json().catch(() => ({})), w) : await relaxApi(env, w)); }
   if (p === "/pc/api/siteweek") return json((await env.KV.get("site_week", "json")) || {});
   if (p === "/pc/api/bikeroutes") return json((await env.KV.get("bike_routes", "json")) || { items: [] });
   if (p === "/pc/api/coach") return json(await coachApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));

@@ -87,7 +87,7 @@ public class MainActivity extends Activity {
     private void maybeScreensaver() {
         int min = ScreensaverScreen.minutes();
         Screen s = stack.peek();
-        if (min <= 0 || s == null || s instanceof ScreensaverScreen || s instanceof GamePlayScreen || s instanceof CamerasScreen) return;
+        if (min <= 0 || s == null || s instanceof ScreensaverScreen || s instanceof GamePlayScreen || s instanceof ExercisePlayScreen || s instanceof CamerasScreen) return;
         if (System.currentTimeMillis() - lastInput >= min * 60_000L) { saverAt = System.currentTimeMillis(); open(ScreensaverScreen.create(this)); }
     }
 

@@ -23,6 +23,7 @@ import { studioApi } from "./studio.js";
 import { trainApi, trainWeekly, trueForm } from "./training.js";
 import { studyTick, coachHub, careHub, runsApi, runApi } from "./study.js";
 import { planApi, planEdit, planTick } from "./plan.js";
+import { relaxApi, relaxEdit } from "./relax.js";
 import { guardTick, statusApi, dispatchTick } from "./guard.js";
 import { raceDetail } from "./extra2.js";
 import { gearApi, speedApi, wifiApi, fairsApi, racesApi } from "./extra2.js";
@@ -188,11 +189,12 @@ const worker = {
       return json((await env.KV.get(url.searchParams.get("name"), "json")) || {});
     }
     // studio di Edo (anche per i miei), viaggi, risultati, casa nuova (solo la nostra)
-    if (["/api/studio", "/api/trips", "/api/scores", "/api/casanuova", "/api/train", "/api/races", "/api/gear", "/api/speedtest", "/api/wifi", "/api/fairs", "/api/runmap", "/api/coach", "/api/body", "/api/hub", "/api/plan", "/api/runs", "/api/run", "/api/bikeroutes", "/api/siteweek"].includes(url.pathname)) {
+    if (["/api/studio", "/api/trips", "/api/scores", "/api/casanuova", "/api/train", "/api/races", "/api/gear", "/api/speedtest", "/api/wifi", "/api/fairs", "/api/runmap", "/api/coach", "/api/body", "/api/hub", "/api/plan", "/api/runs", "/api/run", "/api/bikeroutes", "/api/siteweek", "/api/relax"].includes(url.pathname)) {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY) return json({ error: "unauthorized" }, 401);
       if (url.pathname === "/api/fairs") return json({ list: fairsApi() });
       if (url.pathname === "/api/studio") return json(studioApi());
       if (url.pathname === "/api/scores") return json(await scoresApi(env, url.searchParams.get("d")));
+      if (url.pathname === "/api/relax") { const w = env.FAMILY ? "" : url.searchParams.get("who") === "giulia" ? "giulia" : "cri"; return json(req.method === "POST" ? (w ? await relaxEdit(env, await req.json().catch(() => ({})), w) : { ok: true, msg: "Ben fatto 👏" }) : await relaxApi(env, w)); }
       // percorsi in bici: ai genitori solo la zona di Verona, senza i miei appunti
       if (url.pathname === "/api/bikeroutes" && env.FAMILY) { const B = (await env.KV.get("bike_routes", "json")) || {}; return json({ at: B.at, intro: "Si comincia dai verdi: corti, piatti e facili.", items: (B.items || []).filter((x) => /verona|montorio|lessinia/i.test(x.area)) }); }
       if (env.FAMILY) return json({ error: "non disponibile" }, 404);

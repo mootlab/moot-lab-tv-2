@@ -46,7 +46,7 @@ public final class Hubs {
             .mine("💜", "Salute di Giulia", "Sonno, battito, passi e consigli", a -> new CoachHubScreen(a, "giulia"))
             .theirs("🏃", "Il mio sport", "Le mie camminate e uscite in bici", FamilySportScreen::new)
             .theirs("🗺", "Percorsi in bici", "Verona, Montorio e Lessinia, dal più facile", BikeRoutesScreen::new)
-            .theirs("🫁", "Respira 5 minuti", "Un esercizio lento per rilassarsi", BreathScreen::new));
+            .theirs("🧘", "Esercizi", "Respiro, stretching e yoga facile, un passo alla volta", a -> new ExercisesScreen(a, "")));
         if (G) l.add(new Hub("casa", "🏡", "Casa", "Prezzi di luce e gas, scadenze, garage", 0xFFF39C12)
             .t("💶", "Prezzi luce, gas e benzina", "Mercato dell'energia, carburanti vicini", PricesScreen::new)
             .t("💡", "Energia oggi", "Prezzo della luce ora per ora e del gas", EnergyScreen::new)
@@ -71,6 +71,7 @@ public final class Hubs {
                 .t("❤️", "Corpo e salute", "Come sto? Muscoli, sonno, HRV, stress", BodyScreen::new)
                 .t("🏅", "Atleta", "Quanto valgo? Livello, forma, obiettivi", RunScreen::new)
                 .t("🏃", "Attività", "Com'è andata? Le ultime uscite con i grafici", a -> new RunListScreen(a, "", ""))
+                .mine("🧘", "Esercizi", "Respiro, stretching e yoga facile, con l'orologio", a -> new ExercisesScreen(a, "cri"))
                 .mine("💜", "Giulia", "Come sta, idee leggere ed esercizi spiegati", a -> new CoachHubScreen(a, "giulia"))
                 .t("🏁", "Gare", "Per cosa mi alleno? Le mie gare", RacesScreen::new)
                 .t("🏔", "UTMB", "Classifiche, gare e video", UtmbScreen::new)

@@ -271,7 +271,7 @@ public class CoachHubScreen extends Screen {
         ch.addView(Ui.space(a, 8, 1));
         ch.addView(Ui.chip(a, "🏅 Atleta", x -> a.open(new RunScreen(a))));
         ch.addView(Ui.space(a, 8, 1));
-        ch.addView(Ui.chip(a, "🫁 Respira 5 minuti", x -> a.open(new BreathScreen(a))));
+        ch.addView(Ui.chip(a, "🧘 Esercizi", x -> a.open(new ExercisesScreen(a, "cri"))));
         ch.addView(Ui.space(a, 8, 1));
         ch.addView(Ui.chip(a, "🏁 Prossime gare", x -> a.open(new RacesScreen(a))));
         add(ch);
@@ -305,7 +305,7 @@ public class CoachHubScreen extends Screen {
         ch.addView(Ui.space(a, 8, 1));
         ch.addView(Ui.chip(a, "❤️ Salute nel dettaglio", x -> a.open(new HealthScreen(a, "giulia"))));
         ch.addView(Ui.space(a, 8, 1));
-        ch.addView(Ui.chip(a, "🫁 Respira 5 minuti", x -> a.open(new BreathScreen(a))));
+        ch.addView(Ui.chip(a, "🧘 Esercizi", x -> a.open(new ExercisesScreen(a, "giulia"))));
         add(ch);
     }
 

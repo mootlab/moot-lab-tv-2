@@ -180,7 +180,7 @@ def compact(x):
     path = [[a, o] for a, o in zip((S.get("lat") or [])[::st], (S.get("lon") or [])[::st]) if a is not None and o is not None]
     laps = [{k: round(l[k], 2) if isinstance(l[k], float) else l[k] for k in ("distance", "duration", "averageHR", "elevationGain", "averageRunCadence", "averagePower") if l.get(k) is not None} for l in (x.get("laps") or [])[:60]]
     su = x.get("summary") or {}
-    more = {k: su.get(j) for k, j in (("vo2", "vO2MaxValue"), ("sweat", "waterEstimated"), ("bbDiff", "differenceBodyBattery"), ("stamina0", "beginPotentialStamina"), ("stamina1", "endPotentialStamina"), ("maxSpd", "maxSpeed"), ("steps", "steps"), ("tempAvg", "averageTemperature")) if su.get(j) is not None}
+    more = {k: su.get(j) for k, j in (("vo2", "vO2MaxValue"), ("sweat", "waterEstimated"), ("bbDiff", "differenceBodyBattery"), ("stamina0", "beginPotentialStamina"), ("stamina1", "endPotentialStamina"), ("maxSpd", "maxSpeed"), ("steps", "steps"), ("tempAvg", "averageTemperature"), ("st0", "startStress"), ("st1", "endStress"), ("respAvg", "avgRespirationRate")) if su.get(j) is not None}
     return {k: v for k, v in {"chart": c, "path": path, "laps": laps, "zones": x.get("zones"), "weather": x.get("weather"), "gear": x.get("gear"), "more": more}.items() if v}
 
 
@@ -365,7 +365,7 @@ def main():
     # 🔎 dettagli delle ultime 50 attività: pochi alla volta, per non stressare Garmin
     if OUT_RUNS:
         pr = (prev_history(URL_RUNS).get("list")) or {}
-        want = [a for a in sorted(acts.values(), key=lambda q: q.get("start") or "", reverse=True) if (a.get("min") or 0) >= 6][:50]
+        want = [a for a in sorted(acts.values(), key=lambda q: q.get("start") or "", reverse=True) if (a.get("min") or 0) >= (3 if any(k in (a.get("type") or "") for k in ("breath", "yoga", "medit", "pilates")) else 6)][:50]
         todo = [a for a in want if str(a["id"]) not in pr][:6]
         for a in todo:
             try:
