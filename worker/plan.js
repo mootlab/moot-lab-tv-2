@@ -41,8 +41,10 @@ export function kindOf(sport, title) {
   return "easy";
 }
 /** Allinea il programma al calendario Garmin. Quello che Cri sposta da noi resta dove l'ha messo; se cambia data su Garmin, seguo Garmin. */
-export function syncGarmin(raw, cal, today) {
+export function syncGarmin(raw, cal, today, ours) {
   if (!cal || !Array.isArray(cal.items)) return false;
+  // quelli scritti da noi sul calendario Garmin sono già nel programma: non li rileggo come se fossero di un'altra app
+  if (ours) cal = { ...cal, items: cal.items.filter((x) => !ours.has(String(x.w))) };
   let ch = false; const ids = new Set(cal.items.map((x) => x.id));
   for (const c of cal.items) {
     if (!c.id || !ISO.test(c.d || "")) continue;
@@ -61,9 +63,9 @@ const full = (C) => [...C.plan, ...C.hidden];
 
 async function context(env) {
   // RS: cosa è sbloccato e a che gradino della ripartenza siamo
-  const [CFG, G, all, races, rec, log] = await Promise.all([env.KV.get("train_cfg", "json"), env.KV.get("garmin_ext", "json"), getPlan(env), env.KV.get("races", "json"), env.KV.get("recupero", "json"), env.KV.get("gym_log", "json")]);
+  const [PU, CFG, G, all, races, rec, log] = await Promise.all([env.KV.get("garmin_pushed", "json"), env.KV.get("train_cfg", "json"), env.KV.get("garmin_ext", "json"), getPlan(env), env.KV.get("races", "json"), env.KV.get("recupero", "json"), env.KV.get("gym_log", "json")]);
   const today = romeDay();
-  if (syncGarmin(all, G && G.calendar, today)) await putPlan(env, all);
+  if (syncGarmin(all, G && G.calendar, today, new Set(Object.values((PU && PU.items) || {}).map((x) => String(x.w))))) await putPlan(env, all);
   const plan = all.filter((p) => !p.off), hidden = all.filter((p) => p.off);
   const recEnd = rec && rec.date && !rec.cleared && add(rec.date, rec.fullDays || 42) > today ? add(rec.date, rec.fullDays || 42) : null;
   const RS = restart(rec, (G && G.activities) || [], today);
