@@ -1,6 +1,7 @@
 // 🗓 Calendario del coach: allenamenti in programma (inseriti da Cri o proposti), gare, cose fatte e turni.
 // Ogni volta che si aggiunge o si sposta qualcosa il coach ricontrolla i giorni vicini e dice cosa non torna.
 // Dati solo nel database ("plan"). Regole con fonte: vedi body.js (singola uscita, forza).
+import { restart, step, STOP } from "./restart.js";
 import { isRun } from "./training.js";
 import { myShifts } from "./myshifts.js";
 import { cardioLine, exLine } from "./body.js";
@@ -57,12 +58,14 @@ export function syncGarmin(raw, cal, today) {
 const full = (C) => [...C.plan, ...C.hidden];
 
 async function context(env) {
+  // RS: cosa è sbloccato e a che gradino della ripartenza siamo
   const [G, all, races, rec, log] = await Promise.all([env.KV.get("garmin_ext", "json"), getPlan(env), env.KV.get("races", "json"), env.KV.get("recupero", "json"), env.KV.get("gym_log", "json")]);
   const today = romeDay();
   if (syncGarmin(all, G && G.calendar, today)) await putPlan(env, all);
   const plan = all.filter((p) => !p.off), hidden = all.filter((p) => p.off);
   const recEnd = rec && rec.date && !rec.cleared && add(rec.date, rec.fullDays || 42) > today ? add(rec.date, rec.fullDays || 42) : null;
-  return { today, plan, hidden, acts: ((G && G.activities) || []).filter((a) => a.start), races: (Array.isArray(races) ? races : []).filter((r) => ISO.test(r.date || "")), recEnd, log: Array.isArray(log) ? log : [] };
+  const RS = restart(rec, (G && G.activities) || [], today);
+  return { RS, today, plan, hidden, acts: ((G && G.activities) || []).filter((a) => a.start), races: (Array.isArray(races) ? races : []).filter((r) => ISO.test(r.date || "")), recEnd, log: Array.isArray(log) ? log : [] };
 }
 const shiftsOf = async (env, from, n) => { const s = await myShifts(env, from, n).catch(() => null); return (s && s.days) || {}; };
 const hoursOf = (s) => { const m = s && s.v ? String(s.v).match(/(\d{1,2})(?::\d\d)?\s*[-–]\s*(\d{1,2})/) : null; return m ? [+m[1], +m[2]] : null; };
@@ -73,6 +76,8 @@ function check(C, x, sh) {
   const w = [], K = KINDS[x.kind] || KINDS.easy, hard = K[3], others = C.plan.filter((p) => p.id !== x.id);
   if (x.kind === "rest") return w;
   if (C.recEnd && x.d < C.recEnd && x.kind !== "walk") w.push("sei ancora nel periodo di recupero: serve il via del chirurgo");
+  if (C.RS.hold.includes("gym") && x.kind === "gym") w.push("per pesi e addominali manca ancora il via del chirurgo");
+  if (C.RS.active && (hard || x.kind === "trail")) w.push("sei in ripartenza: per ora solo corsa lenta e cammino, i lavori duri arrivano dopo");
   if (hard) {
     const near = others.filter((p) => (KINDS[p.kind] || [])[3] && Math.abs(gap(p.d, x.d)) <= 1);
     if (near.length) w.push(`${near[0].d === x.d ? "lo stesso giorno" : "il giorno " + (near[0].d < x.d ? "prima" : "dopo")} c'è già un lavoro duro (${KINDS[near[0].kind][1]}): meglio almeno un giorno facile in mezzo`);
@@ -135,7 +140,11 @@ async function proposeWeek(env, C, day) {
   const longest = Math.max(0, ...runs.filter((a) => a.start.slice(0, 10) >= add(mon, -30)).map((a) => a.km), ...plannedRuns.map((p) => p.km));
   const race = C.races.filter((r) => r.date >= mon).sort((a, b) => a.date.localeCompare(b.date))[0], toRace = race ? gap(mon, race.date) : 999;
   let S, why;
-  if (recent < 4) { S = [["easy", 25, 3, "Alterna 2' di corsa lenta e 1' di cammino. Deve sembrarti facile."], ["easy", 25, 3, "Come la prima: 2' corsa, 1' cammino."], ["easy", 30, 4, "3' corsa, 1' cammino se stai bene."], ["gym", 30, null, "Leggero, a corpo libero: squat, affondi, ponte, polpacci. Addominali solo se il chirurgo ha detto sì."], ["mobility", 15, null, "Anche, caviglie e schiena."]]; why = "Riparti dopo uno stop: poche uscite corte, niente di veloce."; }
+  if (C.RS.active) {
+    const n0 = C.RS.runs + C.plan.filter((p) => (KINDS[p.kind] || [])[2] === "run" && p.d >= C.today && p.d < mon && !p.done).length;
+    S = [0, 1, 2].map((i) => { const [m, t] = step(n0 + i); return ["easy", m, null, t + STOP]; });
+    S.push(C.RS.hold.includes("gym") ? ["mobility", 15, null, "Caviglie, anche e schiena, senza sforzare l'addome."] : ["gym", 30, null, "Leggero, a corpo libero: squat, affondi, ponte, polpacci."]); why = "Ripartenza dolce: tre uscite lente, un gradino alla volta.";
+  } else if (recent < 4) { S = [["easy", 25, 3, "Alterna 2' di corsa lenta e 1' di cammino. Deve sembrarti facile."], ["easy", 25, 3, "Come la prima: 2' corsa, 1' cammino."], ["easy", 30, 4, "3' corsa, 1' cammino se stai bene."], ["gym", 30, null, "Leggero, a corpo libero: squat, affondi, ponte, polpacci. Addominali solo se il chirurgo ha detto sì."], ["mobility", 15, null, "Anche, caviglie e schiena."]]; why = "Riparti dopo uno stop: poche uscite corte, niente di veloce."; }
   else {
     const L = Math.floor(longest * 11) / 10, e = r1(Math.max(4, L * 0.55)), taper = toRace <= 13, hill = race && race.dplus >= 200;
     if (taper) { S = [["easy", null, e, "Tranquillo, con 4 allunghi da 20\"."], ["easy", null, r1(e * 0.8), "Tranquillo."], ["mobility", 15, null, "Sciolto."]]; why = `Scarico: tra ${toRace} giorni c'è ${race.name}.`; }
@@ -143,6 +152,7 @@ async function proposeWeek(env, C, day) {
   }
   const ext = C.plan.filter((p) => p.gid && p.d >= mon && p.d <= add(mon, 6) && (KINDS[p.kind] || [])[2] === "run").length;
   if (ext >= 2) { S = S.filter((x) => KINDS[x[0]][2] !== "run"); why = "Le corse di questa settimana arrivano già dal tuo piano su Garmin: aggiungo solo forza, mobilità e rulli."; }
+  if (C.RS.hold.includes("gym")) S = S.filter((x) => x[0] !== "gym");
   const put = [], C2 = { ...C, plan: [...C.plan] };
   for (const [kind, min, km, note] of S) {
     const left = free.filter((d) => !put.some((p) => p.d === d));

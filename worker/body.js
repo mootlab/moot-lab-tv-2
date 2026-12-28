@@ -169,7 +169,7 @@ export const SRC_AT = "2026-12-27";
 export async function bodyApi(env, coach) {
   const [LIB, G, LOG, MARKS, LEARN, GOALS] = await Promise.all([env.KV.get("coach_sources", "json"), env.KV.get("garmin_ext", "json"), getLog(env), env.KV.get("body_marks", "json"), env.KV.get("body_learn", "json"), env.KV.get("athlete_goals", "json")]);
   const X = coach || {}, D = (G && G.days) || [], A = ((G && G.activities) || []).filter((a) => a.start), P = (G && G.profile) || {};
-  const now = Date.now(), today = romeDay(now), rec = X.recovery && X.recovery.active ? X.recovery : null;
+  const now = Date.now(), today = romeDay(now), rec = X.recovery && X.recovery.active ? X.recovery : null, held = !rec && (X.hold || []).includes("gym");
   const dayOf = (a) => a.start.slice(0, 10);
   // chi dorme poco o ha l'HRV bassa recupera più piano
   let slow = 1; const slowWhy = [];
@@ -206,9 +206,9 @@ export async function bodyApi(env, coach) {
     const fatigue = Math.round(100 * (1 - Math.exp(-load / 6)));
     const wk = r1(S.filter((x) => now - x[0] < 7 * DAY).reduce((s, x) => s + x[2], 0)), w4 = r1(S.filter((x) => now - x[0] < 28 * DAY).reduce((s, x) => s + x[2], 0) / 4);
     const last = S.length ? S.reduce((a, b) => (b[0] > a[0] ? b : a)) : null;
-    const mark = marks.find((x) => x.m === id), prot = rec && (id === "abs" || id === "obliques");
+    const mark = marks.find((x) => x.m === id), prot = (rec || held) && (id === "abs" || id === "obliques");
     const free = load > 0.98 ? Math.ceil(hl * Math.log2(load / 0.98)) : 0; // ore per tornare sopra l'85% di recupero
-    const state = mark ? "hurt" : prot ? "protect" : fatigue >= 40 ? "tired" : wk >= goal * 0.6 ? "good" : rec ? "rest" : w4 < goal * 0.5 && wk < goal * 0.3 ? "todo" : "rest";
+    const state = mark ? "hurt" : prot ? "protect" : fatigue >= 40 ? "tired" : wk >= goal * 0.6 ? "good" : rec || held ? "rest" : w4 < goal * 0.5 && wk < goal * 0.3 ? "todo" : "rest";
     const label = { hurt: "Dolore segnato", protect: "Da proteggere", tired: "Affaticato", good: "Allenato bene", todo: "Da allenare", rest: rec ? "A riposo" : "Riposato" }[state];
     return { id, name, state, label, recovered: 100 - fatigue, free, week: wk, month: w4, goal, last: last ? romeDay(last[0]) : null, from: last ? last[3] : null, note: mark ? mark.note : null, level: mark ? mark.level : null, markDays: mark ? gap(mark.d, today) : null, learned: L.n, ex: EXER.filter((e) => (e[2][id] || 0) >= 0.8).map((e) => e[1]).slice(0, 4) };
   });
@@ -248,11 +248,11 @@ export async function bodyApi(env, coach) {
   };
   const tired = muscles.filter((m) => m.state === "tired").map((m) => m.name), todo = muscles.filter((m) => m.state === "todo").map((m) => m.name);
   const hurt = muscles.filter((m) => m.state === "hurt").map((m) => m.name);
-  const line = [hurt.length ? "🔴 Dolore: " + hurt.join(", ") : "", rec ? "🩹 Addome da proteggere: niente esercizi finché il chirurgo non dà il via" : "", tired.length ? "🟠 Affaticati: " + tired.join(", ") : "", todo.length ? "⚪ Da allenare: " + todo.join(", ") : "", !hurt.length && !tired.length && !todo.length && !rec ? "🔵 Muscoli riposati" : ""].filter(Boolean);
+  const line = [hurt.length ? "🔴 Dolore: " + hurt.join(", ") : "", rec ? "🩹 Addome da proteggere: niente esercizi finché il chirurgo non dà il via" : "", held ? "🩹 Pesi e addominali: ancora fermi finché il chirurgo non dà il via. La corsa è sbloccata" : "", tired.length ? "🟠 Affaticati: " + tired.join(", ") : "", todo.length ? "⚪ Da allenare: " + todo.join(", ") : "", !hurt.length && !tired.length && !todo.length && !rec && !held ? "🔵 Muscoli riposati" : ""].filter(Boolean);
   const log = [...LOG].reverse().slice(0, 30).map((e) => { const g = A.find((a) => dayOf(a) === e.d && isGym(a)) || (e.cardio.length ? A.find((a) => dayOf(a) === e.d) : null); return { id: e.id, d: e.d, rpe: e.rpe || null, ex: e.ex.map(exLine), cardio: e.cardio.map(cardioLine), garmin: g ? { name: g.name, min: Math.round(g.min || 0), hr: g.hr || null, kcal: g.kcal || null } : null }; });
   // progressi di forza: carico massimo per esercizio
   const pr = {};
   for (const e of LOG) for (const x of e.ex) if (x.kg) (pr[x.n] = pr[x.n] || []).push([e.d, x.kg]);
   const lifts = Object.entries(pr).map(([n, v]) => ({ n, first: v[0][1], best: Math.max(...v.map((y) => y[1])), last: v[v.length - 1][1], series: v.slice(-20) })).sort((a, b) => b.series.length - a.series.length).slice(0, 8);
-  return { at: (G && G.at) || null, today, recovery: rec, slow: slowWhy, geo: { W, H, HEAD, OUT, FRONT, BACK }, muscles, line, radar, radarNote, goals, trends, log, lifts, readiness: X.readiness || null, sleepNeed: (X.sleep && X.sleep.need) || null, hrv: X.hrv ? { avg7: X.hrv.avg7, base: X.hrv.base, lo: X.hrv.lo, hi: X.hrv.hi, state: X.hrv.state } : null, rhr: X.rhr ? { avg7: X.rhr.avg7, base: X.rhr.base, last: X.rhr.last } : null, sources: SRC.concat(((LIB && LIB.items) || []).filter((x) => Array.isArray(x) && /^https:\/\//.test(x[3] || ""))).slice(0, 30), sourcesAt: (LIB && LIB.at) || SRC_AT };
+  return { at: (G && G.at) || null, today, recovery: rec, held, restart: X.restart || null, slow: slowWhy, geo: { W, H, HEAD, OUT, FRONT, BACK }, muscles, line, radar, radarNote, goals, trends, log, lifts, readiness: X.readiness || null, sleepNeed: (X.sleep && X.sleep.need) || null, hrv: X.hrv ? { avg7: X.hrv.avg7, base: X.hrv.base, lo: X.hrv.lo, hi: X.hrv.hi, state: X.hrv.state } : null, rhr: X.rhr ? { avg7: X.rhr.avg7, base: X.rhr.base, last: X.rhr.last } : null, sources: SRC.concat(((LIB && LIB.items) || []).filter((x) => Array.isArray(x) && /^https:\/\//.test(x[3] || ""))).slice(0, 30), sourcesAt: (LIB && LIB.at) || SRC_AT };
 }

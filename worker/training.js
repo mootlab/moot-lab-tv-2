@@ -21,6 +21,7 @@ const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 // ---------- formule di Jack Daniels (VDOT) ----------
 const vo2At = (v) => -4.6 + 0.182258 * v + 0.000104 * v * v; // v in m/min
 const pctMax = (t) => 0.8 + 0.1894393 * Math.exp(-0.012778 * t) + 0.2989558 * Math.exp(-0.1932605 * t); // t in minuti
+import { restart, step, STOP } from "./restart.js";
 import { planToday } from "./plan.js";
 export const vdotFrom = (meters, sec) => { const t = sec / 60, v = meters / t; return vo2At(v) / pctMax(t); };
 const speedFor = (vo2) => (-0.182258 + Math.sqrt(0.182258 ** 2 + 4 * 0.000104 * (4.6 + vo2))) / (2 * 0.000104); // m/min
@@ -75,6 +76,12 @@ function session(iso, ph, P, wk, cfg, ready) {
   const d = dow(iso), weekN = Math.floor(days("2026-12-14", iso) / 7);
   const gymOk = cfg.strengthFrom && iso >= cfg.strengthFrom;
   const easy = `${fmtPace(P.easy[0])}–${fmtPace(P.easy[1])}/km`;
+  if (cfg.restart) { // 🌱 ripartenza: tre uscite dolci a settimana (mar, gio, sab), gradino per gradino
+    const run = [2, 4, 6].includes(d), wait = " · la palestra parte dopo il via del medico";
+    if (!run) return gymOk && (d === 3 || d === 5) ? { kind: "palestra", title: `${cfg.gym}: forza leggera`, detail: "30' a corpo libero o con poco peso" } : { kind: "riposo", title: "Riposo attivo", detail: "una camminata tranquilla e a letto presto" + (gymOk ? "" : wait), care: true };
+    let n = cfg.restart.runs; for (let x = addDays(romeISO(), cfg.restart.ranToday ? 1 : 0); x < iso; x = addDays(x, 1)) if ([2, 4, 6].includes(dow(x))) n++;
+    const [min, txt] = step(n); return { kind: "facile", title: `Ripartenza: ${min}'`, detail: txt + STOP };
+  }
   const longKm = Math.round(Math.min(ph.id === "base" ? 12 : 19, Math.max(8, wk * 0.32)));
   let s;
   if (d === 2) {
@@ -122,15 +129,18 @@ export async function trainApi(env, opt = {}) {
   // stesso cervello di Salute: se non mi passano il giudizio, lo chiedo io
   let verdict = opt.verdict;
   if (!verdict && !opt.noHealth) { try { const { healthApi } = await import("./health.js"); verdict = (await healthApi(env, "cri", { noTrain: true })).verdict; } catch (e) { verdict = null; } }
-  const [G, cfgDb, hist, docsDb] = await Promise.all([env.KV.get("garmin_ext", "json"), env.KV.get("train_cfg", "json"), env.KV.get("train_hist", "json"), env.KV.get("sport_docs", "json")]);
+  const [REC, G, cfgDb, hist, docsDb] = await Promise.all([env.KV.get("recupero", "json"), env.KV.get("garmin_ext", "json"), env.KV.get("train_cfg", "json"), env.KV.get("train_hist", "json"), env.KV.get("sport_docs", "json")]);
   const docs = sportDocs(docsDb);
   const cfg = { ...DEF, ...(cfgDb || {}), race: { ...DEF.race, ...((cfgDb || {}).race || {}) } };
   if (!G) return { empty: true, cfg, docs };
   const today = romeISO(), acts = G.activities || [];
+  const RS = restart(REC, acts, today);
+  if (RS.hold.includes("gym")) cfg.strengthFrom = "9999-12-31"; // il via per i pesi non è ancora arrivato
+  if (RS.active) cfg.restart = { runs: RS.runs, ranToday: acts.some((a) => isRun(a) && (a.start || "").slice(0, 10) === today) };
   const V = currentVdot(G);
   if (!V) return { empty: true, cfg, docs };
   const P = paces(V.vdot);
-  const ph = phaseFor(today, cfg.race.date, cfg.strengthFrom);
+  const ph = cfg.restart ? { id: "base", name: "Ripartenza dolce: corsa e cammino", left: days(today, cfg.race.date) } : phaseFor(today, cfg.race.date, cfg.strengthFrom);
   const wk = Math.max(weekKm(acts, today, 4), 15);
   const R = readiness(G, verdict);
   const week = [];
@@ -150,7 +160,7 @@ export async function trainApi(env, opt = {}) {
   const wx = await sessionWeather(week[0].kind).catch(() => null);
   return {
     board, feas, wx, coachNotes: await env.KV.get("coach_notes", "json").catch(() => null),
-    at: G.at, day: today, cfg: { race: cfg.race, runs: cfg.runs, gym: cfg.gym, strengthFrom: cfg.strengthFrom },
+    at: G.at, day: today, cfg: { race: cfg.race, runs: cfg.runs, gym: cfg.gym, strengthFrom: cfg.strengthFrom === "9999-12-31" ? "" : cfg.strengthFrom },
     vdot: Math.round(V.vdot * 10) / 10, src: V.src, vo2: prof.vo2, vo2Hist: H.map((x) => [x.date, x.vo2]).filter((x) => x[1]),
     paces: Object.fromEntries(Object.entries(P).map(([k, v]) => [k, Array.isArray(v) ? v.map(fmtPace).join("–") : fmtPace(v)])),
     phase: ph, weekKm: Math.round(weekKm(acts, today, 1) * 10) / 10, avgKm4: Math.round(weekKm(acts, today, 4) * 10) / 10,

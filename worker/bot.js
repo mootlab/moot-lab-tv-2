@@ -201,7 +201,7 @@ async function gymDone(env, r) {
   const e = r.entry, L = [...e.ex.map(exLine), ...e.cardio.map(cardioLine)];
   const rec = await env.KV.get("recupero", "json").catch(() => null);
   const inRec = rec && rec.date && !rec.cleared && (Date.now() - Date.parse(rec.date)) / 864e5 < (rec.fullDays || 42);
-  return `✅ <b>Segnato</b> · ${nice(r.d)}\n${L.map((x) => "• " + h(x)).join("\n")}${r.added && r.added.unknown.length ? `\n\n❓ Non ho riconosciuto: ${h(r.added.unknown.join(", "))}` : ""}${inRec ? "\n\n🩹 <b>Sei ancora in recupero</b>: pesi, corsa e addominali solo con il via del chirurgo." : "\n\nAltro? Scrivi o tocca un esercizio."}`;
+  return `✅ <b>Segnato</b> · ${nice(r.d)}\n${L.map((x) => "• " + h(x)).join("\n")}${r.added && r.added.unknown.length ? `\n\n❓ Non ho riconosciuto: ${h(r.added.unknown.join(", "))}` : ""}${rec && rec.cleared && (rec.hold || []).includes("gym") && e.ex.length ? "\n\n🩹 Per pesi e addominali manca ancora il via del chirurgo." : inRec ? "\n\n🩹 <b>Sei ancora in recupero</b>: pesi, corsa e addominali solo con il via del chirurgo." : "\n\nAltro? Scrivi o tocca un esercizio."}`;
 }
 async function gymSave(env, t, send) {
   const r = await gymAdd(env, t, "bot");
