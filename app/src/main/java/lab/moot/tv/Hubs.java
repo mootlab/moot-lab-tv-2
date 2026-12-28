@@ -44,7 +44,9 @@ public final class Hubs {
             .t("🏫", "Scuola di Edo", "Mensa, chiusure e 📚 Impara", SchoolScreen::new)
             .t("📚", "Impara con Edo", "Bandiere, numeri, lettere, pianeti, tabelline", StudyScreen::new)
             .mine("💜", "Salute di Giulia", "Sonno, battito, passi e consigli", a -> new CoachHubScreen(a, "giulia"))
-            .theirs("🏃", "Il mio sport", "Le mie camminate e uscite in bici", FamilySportScreen::new));
+            .theirs("🏃", "Il mio sport", "Le mie camminate e uscite in bici", FamilySportScreen::new)
+            .theirs("🗺", "Percorsi in bici", "Verona, Montorio e Lessinia, dal più facile", BikeRoutesScreen::new)
+            .theirs("🫁", "Respira 5 minuti", "Un esercizio lento per rilassarsi", BreathScreen::new));
         if (G) l.add(new Hub("casa", "🏡", "Casa", "Prezzi di luce e gas, scadenze, garage", 0xFFF39C12)
             .t("💶", "Prezzi luce, gas e benzina", "Mercato dell'energia, carburanti vicini", PricesScreen::new)
             .t("💡", "Energia oggi", "Prezzo della luce ora per ora e del gas", EnergyScreen::new)

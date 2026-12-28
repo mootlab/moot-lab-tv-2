@@ -57,7 +57,7 @@ public class BikeScreen extends Screen {
         bar2.setPadding(0, dp(8), 0, 0);
         bar2.addView(Ui.chip(a, "🚴 Tutte le uscite con i grafici", v -> a.open(new RunListScreen(a, "", "bike"))));
         bar2.addView(Ui.space(a, 8, 1));
-        bar2.addView(Ui.chip(a, "🗺 Percorsi vicini, dal più facile", v -> routes()));
+        bar2.addView(Ui.chip(a, "🗺 Percorsi vicini, dal più facile", v -> a.open(new BikeRoutesScreen(a))));
         main.addView(bar);
         main.addView(bar2);
         main.addView(Ui.space(a, 1, 8));
@@ -65,21 +65,6 @@ public class BikeScreen extends Screen {
         main.addView(body, Ui.weightV(1));
         body.addView(empty("Carico la bici…"));
         return root;
-    }
-
-    private void routes() {
-        Backend.api("/api/bikeroutes", 60 * 60_000, (o, s) -> {
-            JSONArray I = o == null ? null : o.optJSONArray("items");
-            if (I == null || I.length() == 0) { a.toast("Percorsi non disponibili ora"); return; }
-            String[] lv = {"", "🟢 per iniziare", "🟡 medio", "🟠 impegnativo", "🔴 molto duro"};
-            java.util.List<String[]> l = new java.util.ArrayList<>();
-            l.add(new String[]{"Da dove partire", o.optString("intro")});
-            for (int i = 0; i < I.length(); i++) {
-                JSONObject x = I.optJSONObject(i);
-                l.add(new String[]{x.optString("name"), x.optString("area") + " · " + lv[Math.max(0, Math.min(4, x.optInt("lv")))] + "\n" + fmt(x.optDouble("km")) + " km" + (x.isNull("up") ? "" : " · " + x.optInt("up") + " m di salita") + "\n" + x.optString("note") + "\nTraccia: " + x.optString("src") + " (link dal PC o dal telefono, Bici → Percorsi vicini)"});
-            }
-            a.open(new BigTextScreen(a, "🗺 Percorsi vicini", "Prima di partire controlla traccia, meteo, neve e divieti", l.toArray(new String[0][]), null));
-        });
     }
 
     private TextView garageChip;

@@ -193,6 +193,8 @@ const worker = {
       if (url.pathname === "/api/fairs") return json({ list: fairsApi() });
       if (url.pathname === "/api/studio") return json(studioApi());
       if (url.pathname === "/api/scores") return json(await scoresApi(env, url.searchParams.get("d")));
+      // percorsi in bici: ai genitori solo la zona di Verona, senza i miei appunti
+      if (url.pathname === "/api/bikeroutes" && env.FAMILY) { const B = (await env.KV.get("bike_routes", "json")) || {}; return json({ at: B.at, intro: "Si comincia dai verdi: corti, piatti e facili.", items: (B.items || []).filter((x) => /verona|montorio|lessinia/i.test(x.area)) }); }
       if (env.FAMILY) return json({ error: "non disponibile" }, 404);
       if (url.pathname === "/api/train") return json(await trainApi(env));
       if (url.pathname === "/api/hub") return json(url.searchParams.get("who") === "giulia" ? await careHub(env) : await coachHub(env));
