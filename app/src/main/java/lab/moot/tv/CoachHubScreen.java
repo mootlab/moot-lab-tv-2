@@ -243,6 +243,7 @@ public class CoachHubScreen extends Screen {
             rl.add(new String[]{"👍 Bene", list(R.optJSONArray("good"))});
             rl.add(new String[]{"🔧 Da migliorare", list(R.optJSONArray("better"))});
             rl.add(new String[]{"➡️ La prossima settimana", list(R.optJSONArray("next"))});
+            if (R.optJSONArray("learned") != null && R.optJSONArray("learned").length() > 0) rl.add(new String[]{"🎓 Cosa ho imparato per te", list(R.optJSONArray("learned"))});
             p.setOnClickListener(x -> big("📝 Il punto della settimana", rl));
         }
         JSONObject S = H.optJSONObject("study");

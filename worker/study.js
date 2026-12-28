@@ -18,6 +18,11 @@ export const TOPICS = [
   ["🩹", "Infortuni di chi corre", '(TITLE:running OR TITLE:runners) AND (TITLE:injury OR TITLE:injuries OR TITLE:tendinopathy OR TITLE:pain)'],
   ["🏋️", "Forza per la resistenza", '(TITLE:"strength training" OR TITLE:"resistance training" OR TITLE:plyometric) AND (TITLE:endurance OR TITLE:running OR TITLE:runners OR TITLE:athletes)'],
   ["⛰", "Trail e ultra", '(TITLE:ultramarathon OR TITLE:"ultra-endurance" OR TITLE:"trail running" OR TITLE:"mountain running" OR TITLE:"downhill running" OR TITLE:"uphill running")'],
+  ["🛡", "Prevenire gli infortuni", '(TITLE:"injury prevention" OR TITLE:"prevention program" OR TITLE:"injury risk") AND (TITLE:exercise OR TITLE:athletes OR TITLE:running OR TITLE:sport OR TITLE:sports)'],
+  ["🧑‍⚕️", "Fisioterapia", '(TITLE:physiotherapy OR TITLE:"physical therapy" OR TITLE:"manual therapy" OR TITLE:rehabilitation) AND (TITLE:athletes OR TITLE:running OR TITLE:runners OR TITLE:tendinopathy OR TITLE:sport OR TITLE:"back pain" OR TITLE:"neck pain")'],
+  ["🔁", "Tornare a fare sport dopo uno stop", '(TITLE:"return to sport" OR TITLE:"return to running" OR TITLE:"return to exercise" OR TITLE:detraining)'],
+  ["🪑", "Schiena, postura e lavoro", '(TITLE:"low back pain" OR TITLE:"neck pain" OR TITLE:sedentary OR TITLE:"office workers") AND (TITLE:exercise OR TITLE:breaks OR TITLE:"physical activity" OR TITLE:stretching)'],
+  ["🌿", "Rilassarsi davvero", '(TITLE:"slow breathing" OR TITLE:"slow-paced breathing" OR TITLE:mindfulness OR TITLE:relaxation OR TITLE:yoga) AND (TITLE:stress OR TITLE:sleep OR TITLE:"heart rate variability" OR TITLE:athletes)'],
   ["😴", "Sonno e turni", '(TITLE:sleep) AND (TITLE:athletes OR TITLE:"shift work" OR TITLE:"shift workers" OR TITLE:exercise)'],
   ["🥗", "Mangiare e bere", '(TITLE:carbohydrate OR TITLE:protein OR TITLE:hydration OR TITLE:nutrition) AND (TITLE:athletes OR TITLE:endurance OR TITLE:exercise)'],
   ["💓", "HRV e recupero", '(TITLE:"heart rate variability" OR TITLE:recovery) AND (TITLE:athletes OR TITLE:training OR TITLE:endurance)'],
@@ -167,7 +172,7 @@ export async function coachHub(env) {
   const okW = W && W.at && Date.now() - Date.parse(W.at) < 16 * DAY ? W : null;
   return {
     today, at: B.at, say, sub, auto: (P.auto || []).slice(0, 6), runs: P.runs, compare: compareBox(JC, G, today), recovery: rec, restart: RS, held: B.held, ready: { label: R.label || null, score: rec ? null : R.score ?? null, level: R.level || null, why: (R.why || []).slice(0, 3) }, run: lastRun(G, ACTS, RS), week: strip7, kept: P.kept, next: P.next, trends, hrvBand: B.hrv && B.hrv.lo ? [B.hrv.lo, B.hrv.hi] : null, how, body: B.line, radar: B.radar, radarNote: B.radarNote, goals: B.goals.map((g) => ({ ...g, pos: climbPos(g) })), climb: CLIMB, badges: badges(G, Array.isArray(LOG) ? LOG : [], B, today), spirit: SPIRIT[Math.floor(Date.parse(today) / DAY) % SPIRIT.length],
-    review: okW ? { at: okW.at, sum: okW.sum || "", good: okW.good || [], better: okW.better || [], next: okW.next || [] } : null,
+    review: okW ? { at: okW.at, sum: okW.sum || "", good: okW.good || [], better: okW.better || [], next: okW.next || [], learned: (okW.learned || []).slice(0, 3) } : null,
     study: { days: (S && S.days) || 0, at: (S && S.at) || null, next: TOPICS[((S && S.n) || 0) % TOPICS.length][1], read: ((S && S.seen) || []).length, items: ((S && S.items) || []).slice(0, 12), verified: B.sources.length, verifiedAt: (LIB && LIB.at) || B.sourcesAt },
   };
 }
