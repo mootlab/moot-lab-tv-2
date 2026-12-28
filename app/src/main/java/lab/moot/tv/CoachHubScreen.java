@@ -130,7 +130,9 @@ public class CoachHubScreen extends Screen {
             LinearLayout p = tile(days, races != null && races.length() > 0 ? 0xFF4A3B10 : i == 0 ? 0xFF1D3557 : Ui.SURFACE);
             p.setMinimumHeight(dp(92));
             p.addView(Ui.bold(a, i == 0 ? "Oggi" : day(d.optString("d"), true), 15, i == 0 ? 0xFF7CC0FF : Ui.TEXT));
-            if (!d.isNull("shift")) p.addView(Ui.oneLine(Ui.text(a, d.optString("shift"), 11, Ui.MUTED)));
+            JSONObject sl = d.optJSONObject("slot");
+            if (plan != null && plan.length() > 0 && sl != null) p.addView(Ui.oneLine(Ui.text(a, sl.optBoolean("ok") ? "🕔 dalle " + sl.optString("t") : "👶 difficile uscire", 11, sl.optBoolean("ok") ? 0xFF9FB9EA : 0xFFFFB454)));
+            else if (!d.isNull("shift")) p.addView(Ui.oneLine(Ui.text(a, d.optString("shift"), 11, Ui.MUTED)));
             for (int k = 0; races != null && k < races.length(); k++) p.addView(Ui.lines(Ui.bold(a, "🏁 " + races.optString(k), 12, 0xFFFFD43B), 2));
             for (int k = 0; plan != null && k < plan.length(); k++) { JSONObject wk = plan.optJSONObject(k); p.addView(Ui.lines(Ui.bold(a, work(wk), 12, famColor(wk.optString("fam"))), 2)); }
             if ((races == null || races.length() == 0) && (plan == null || plan.length() == 0)) p.addView(Ui.text(a, "libero", 12, Ui.MUTED));
@@ -144,7 +146,6 @@ public class CoachHubScreen extends Screen {
         // tendenze
         JSONArray T = H.optJSONArray("trends");
         LinearLayout tr = Ui.row(a);
-        List<String[]> tl = new ArrayList<>();
         for (int i = 0; T != null && i < T.length(); i++) {
             JSONObject t = T.optJSONObject(i);
             boolean judged = !t.isNull("good"), ok = t.optBoolean("good");
@@ -160,9 +161,9 @@ public class CoachHubScreen extends Screen {
             for (int k = 0; k < dv.length; k++) dv[k] = v.get(k);
             p.addView(new Spark(a).set(dv, 0xFF5AA9FF), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(28)));
             p.addView(Ui.oneLine(Ui.text(a, cmp, 12, c)));
-            tl.add(new String[]{t.optString("name") + ": " + num(t.optDouble("now")) + " " + t.optString("unit"), "Media degli ultimi 7 giorni" + (cmp.isEmpty() ? "" : ". Rispetto alle 4 settimane prima: " + cmp)});
         }
-        for (int i = 0; i < tr.getChildCount(); i++) tr.getChildAt(i).setOnClickListener(x -> big("📈 Questa settimana e il mese prima", tl));
+        final JSONArray hb = H.optJSONArray("hrvBand");
+        for (int i = 0; i < tr.getChildCount(); i++) { final JSONObject one = T.optJSONObject(i); tr.getChildAt(i).setOnClickListener(x -> a.open(new TrendScreen(a, one, hb))); }
         add(tr);
 
         // 🔎 ultima corsa spiegata
@@ -262,9 +263,11 @@ public class CoachHubScreen extends Screen {
         add(two);
 
         LinearLayout ch = Ui.row(a);
-        ch.addView(Ui.chip(a, "🧍 Corpo e andamenti", x -> a.open(new BodyScreen(a))));
+        ch.addView(Ui.chip(a, "❤️ Corpo e salute", x -> a.open(new BodyScreen(a))));
         ch.addView(Ui.space(a, 8, 1));
-        ch.addView(Ui.chip(a, "🏅 Profilo atleta", x -> a.open(new CoachScreen(a))));
+        ch.addView(Ui.chip(a, "🏅 Atleta", x -> a.open(new RunScreen(a))));
+        ch.addView(Ui.space(a, 8, 1));
+        ch.addView(Ui.chip(a, "🫁 Respira 5 minuti", x -> a.open(new BreathScreen(a))));
         ch.addView(Ui.space(a, 8, 1));
         ch.addView(Ui.chip(a, "🏁 Prossime gare", x -> a.open(new RacesScreen(a))));
         add(ch);

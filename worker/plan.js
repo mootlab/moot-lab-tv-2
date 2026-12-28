@@ -1,6 +1,7 @@
 // 🗓 Calendario del coach: allenamenti in programma (inseriti da Cri o proposti), gare, cose fatte e turni.
 // Ogni volta che si aggiunge o si sposta qualcosa il coach ricontrolla i giorni vicini e dice cosa non torna.
 // Dati solo nel database ("plan"). Regole con fonte: vedi body.js (singola uscita, forza).
+import { slotFor } from "./slots.js";
 import { restart, step, STOP } from "./restart.js";
 import { isRun } from "./training.js";
 import { myShifts } from "./myshifts.js";
@@ -59,15 +60,20 @@ const full = (C) => [...C.plan, ...C.hidden];
 
 async function context(env) {
   // RS: cosa è sbloccato e a che gradino della ripartenza siamo
-  const [G, all, races, rec, log] = await Promise.all([env.KV.get("garmin_ext", "json"), getPlan(env), env.KV.get("races", "json"), env.KV.get("recupero", "json"), env.KV.get("gym_log", "json")]);
+  const [CFG, G, all, races, rec, log] = await Promise.all([env.KV.get("train_cfg", "json"), env.KV.get("garmin_ext", "json"), getPlan(env), env.KV.get("races", "json"), env.KV.get("recupero", "json"), env.KV.get("gym_log", "json")]);
   const today = romeDay();
   if (syncGarmin(all, G && G.calendar, today)) await putPlan(env, all);
   const plan = all.filter((p) => !p.off), hidden = all.filter((p) => p.off);
   const recEnd = rec && rec.date && !rec.cleared && add(rec.date, rec.fullDays || 42) > today ? add(rec.date, rec.fullDays || 42) : null;
   const RS = restart(rec, (G && G.activities) || [], today);
-  return { RS, today, plan, hidden, acts: ((G && G.activities) || []).filter((a) => a.start), races: (Array.isArray(races) ? races : []).filter((r) => ISO.test(r.date || "")), recEnd, log: Array.isArray(log) ? log : [] };
+  return { runs: Math.max(1, Math.min(7, (CFG && CFG.runs) || 3)), gat: (G && G.at) || 0, RS, today, plan, hidden, acts: ((G && G.activities) || []).filter((a) => a.start), races: (Array.isArray(races) ? races : []).filter((r) => ISO.test(r.date || "")), recEnd, log: Array.isArray(log) ? log : [] };
 }
-const shiftsOf = async (env, from, n) => { const s = await myShifts(env, from, n).catch(() => null); return (s && s.days) || {}; };
+/** Turni miei e di casa: { giorno: { v, off, red, wife, slot } }. slot = quando si riesce ad allenarsi. */
+const shiftsOf = async (env, from, n) => {
+  const [s, cal] = await Promise.all([myShifts(env, from, n).catch(() => null), env.KV.get("calendar", "json").catch(() => null)]), W = (cal && cal.shifts && cal.shifts.days) || {}, S = (s && s.days) || {}, out = {};
+  for (let i = 0; i < n; i++) { const d = add(from, i), wife = W[d] || null; out[d] = { ...(S[d] || {}), wife, slot: slotFor(S[d] && S[d].v, wife) }; }
+  return out;
+};
 const hoursOf = (s) => { const m = s && s.v ? String(s.v).match(/(\d{1,2})(?::\d\d)?\s*[-–]\s*(\d{1,2})/) : null; return m ? [+m[1], +m[2]] : null; };
 const isNight = (s) => { const h = hoursOf(s); return !!h && h[1] < h[0] && h[0] >= 19; };
 
@@ -85,6 +91,9 @@ function check(C, x, sh) {
     if (g && x.kind !== "long") w.push("il giorno prima c'è palestra: le gambe potrebbero essere pesanti");
     if (isNight(sh[add(x.d, -1)]) || isNight(sh[x.d])) w.push("c'è di mezzo un turno di notte: meglio facile o riposo");
   }
+  const sl = sh[x.d] && sh[x.d].slot;
+  if (sl && !sl.ok && !["mobility", "rest", "rollers", "gym"].includes(x.kind)) w.push(sl.why + ": difficile uscire");
+  if (K[2] === "run") { const nr = others.find((p) => (KINDS[p.kind] || [])[2] === "run" && !p.done && gap(p.d, x.d) === 0); if (nr) w.push("quel giorno c'è già un'altra corsa"); }
   for (const r of C.races) { const n = gap(x.d, r.date); if (n >= 1 && n <= (r.km >= 15 ? 4 : 2) && (hard || x.kind === "gym")) w.push(`tra ${n} ${n === 1 ? "giorno" : "giorni"} c'è ${r.name}: arriva riposato`); if (n < 0 && n >= -3 && hard) w.push(`hai appena corso ${r.name}: prima recupera`); }
   if (x.km && K[2] === "run") {
     const past = Math.max(0, ...C.acts.filter((a) => isRun(a) && a.km && a.start.slice(0, 10) < x.d && a.start.slice(0, 10) >= add(x.d, -30)).map((a) => a.km));
@@ -116,15 +125,39 @@ export async function planEdit(env, b) {
     const e = { ...(x || { id: newId(), src: "io" }), d: b.d, kind: b.kind, min: num(b.min, 1500), km: num(b.km, 400), dplus: num(b.dplus, 20000), note: String(b.note || "").slice(0, 200) };
     if (x) Object.assign(x, e); else C.plan.push(e);
     if (e.gid) (x || e).mine = true;
+    if (x) x.lock = true;
     await putPlan(env, full(C));
     return verdict(env, C, e);
   }
   if (!x && ["move", "del", "done"].includes(b.op)) return { ok: false, msg: "Allenamento non trovato" };
-  if (b.op === "move") { const d = ISO.test(b.d || "") ? b.d : add(x.d, Math.max(-60, Math.min(60, +b.n || 0))); x.d = d; await putPlan(env, full(C)); const v = await verdict(env, C, x); return { ...v, msg: `${x.title || KINDS[x.kind][1]} spostato a ${it(d)}${v.warn.length ? "" : ": va bene così"}${x.gid ? ". Sull'orologio resta il giorno di Garmin" : ""}` }; }
+  if (b.op === "move") { const d = ISO.test(b.d || "") ? b.d : add(x.d, Math.max(-60, Math.min(60, +b.n || 0))); x.d = d; x.lock = true; await putPlan(env, full(C)); const v = await verdict(env, C, x); return { ...v, msg: `${x.title || KINDS[x.kind][1]} spostato a ${it(d)}${v.warn.length ? "" : ": va bene così"}${x.gid ? ". Sull'orologio resta il giorno di Garmin" : ""}` }; }
   if (b.op === "del") { if (x.gid) { x.off = true; await putPlan(env, full(C)); } else await putPlan(env, full(C).filter((p) => p !== x)); return { ok: true, warn: [], msg: "Tolto dal calendario" }; }
   if (b.op === "done") { x.done = !x.done; await putPlan(env, full(C)); return { ok: true, warn: [], msg: x.done ? "✅ Fatto!" : "Rimesso da fare" }; }
   if (b.op === "week") return proposeWeek(env, C, ISO.test(b.d || "") ? b.d : C.today);
   return { ok: false, msg: "Operazione non valida" };
+}
+
+/** Mette le corse nei giorni migliori della settimana: niente giorni attaccati, turni di casa, gare. Il lungo è l'ultimo. */
+function placeRuns(C, sh, days, items) {
+  const isR = (p) => (KINDS[p.kind] || [])[2] === "run", ran = new Set([...C.acts.filter(isRun).map((a) => a.start.slice(0, 10)), ...C.plan.filter(isR).map((p) => p.d)]);
+  const k = Math.min(items.length, days.length); let best = null;
+  const go = (i, from, set) => {
+    if (i === k) {
+      const C2 = { ...C, plan: [...C.plan, ...set.map((d, j) => ({ ...items[j], id: "t" + j, d }))] }; let sc = 0;
+      set.forEach((d, j) => {
+        const x = C2.plan[C.plan.length + j]; sc += check(C2, x, sh).length * 10;
+        for (const o of [add(d, -1), add(d, 1)]) if (ran.has(o) || set.includes(o)) sc += 7;
+        if (j === k - 1 && k > 1 && wd(d) < 5) sc += 2;
+        if (sh[d] && sh[d].slot && !sh[d].slot.known) sc += 0.5;
+        sc += j ? Math.max(0, 3 - gap(set[j - 1], d)) * 0.6 : 0; sc += wd(d) * 0.01;
+      });
+      if (!best || sc < best.sc) best = { sc, set: [...set] };
+      return;
+    }
+    for (let q = from; q < days.length; q++) go(i + 1, q + 1, [...set, days[q]]);
+  };
+  go(0, 0, []);
+  return best ? best.set.map((d, j) => ({ ...items[j], d })) : [];
 }
 
 /** 🧠 Il coach propone la settimana: riempie solo i giorni liberi, parte da quello che fai davvero. */
@@ -154,6 +187,10 @@ async function proposeWeek(env, C, day) {
   if (ext >= 2) { S = S.filter((x) => KINDS[x[0]][2] !== "run"); why = "Le corse di questa settimana arrivano già dal tuo piano su Garmin: aggiungo solo forza, mobilità e rulli."; }
   if (C.RS.hold.includes("gym")) S = S.filter((x) => x[0] !== "gym");
   const put = [], C2 = { ...C, plan: [...C.plan] };
+  // prima le corse, tutte insieme (il lungo per ultimo), poi il resto nei giorni che restano
+  { const R = S.filter((x) => KINDS[x[0]][2] === "run"), L = R.findIndex((x) => x[0] === "long"); if (L >= 0) R.push(R.splice(L, 1)[0]); S = S.filter((x) => KINDS[x[0]][2] !== "run");
+    const doneR = C.acts.filter((a) => isRun(a) && a.start.slice(0, 10) >= mon && a.start.slice(0, 10) <= add(mon, 6)).length + C.plan.filter((p) => (KINDS[p.kind] || [])[2] === "run" && p.d >= C.today && p.d >= mon && p.d <= add(mon, 6)).length;
+    for (const p of placeRuns(C, sh, free, R.slice(0, Math.max(0, C.runs - doneR)).map(([kind, min, km, note]) => ({ id: newId(), src: "coach", kind, min, km, dplus: null, note })))) { p.id = newId(); put.push(p); C2.plan.push(p); } }
   for (const [kind, min, km, note] of S) {
     const left = free.filter((d) => !put.some((p) => p.d === d));
     if (left.length <= (free.length >= 6 ? 1 : 0)) break; // tengo un giorno libero
@@ -165,6 +202,46 @@ async function proposeWeek(env, C, day) {
   if (!put.length) return { ok: false, msg: "Non trovo giorni adatti in questa settimana" };
   await putPlan(env, [...C2.plan, ...C.hidden]);
   return { ok: true, warn: [], msg: `Ho messo ${put.length} allenamenti. ${why} Spostali come vuoi.` };
+}
+
+/** 🔁 Il calendario si tiene in ordine da solo: Garmin/Runna comanda, le corse saltate si spostano, la settimana nuova si prepara.
+ *  Non tocca mai quello che Cri ha messo o spostato a mano. Gira quando arrivano dati nuovi o cambiano i turni. */
+export async function planTick(env) {
+  const C = await context(env), cal = await env.KV.get("calendar", "json").catch(() => null), sig = [C.today, C.gat, JSON.stringify((cal && cal.shifts && cal.shifts.days) || {}).length, C.plan.length].join("|");
+  const S = (await env.KV.get("plan_auto", "json")) || { log: [] };
+  if (S.sig === sig) return null;
+  const isR = (p) => (KINDS[p.kind] || [])[2] === "run", mon = add(C.today, -wd(C.today)), out = [], say = (t) => out.push(t);
+  if (!C.recEnd) {
+    // 1) settimane con corse da Garmin (Runna o altro): tolgo le mie
+    const gw = new Set(C.plan.filter((p) => p.gid && isR(p) && p.d >= mon).map((p) => add(p.d, -wd(p.d)))), rm = C.plan.filter((p) => p.src === "coach" && isR(p) && !p.done && p.d >= C.today && gw.has(add(p.d, -wd(p.d))));
+    if (rm.length) { C.plan = C.plan.filter((p) => !rm.includes(p)); say(`⌚ Ci sono le corse del calendario Garmin: ho tolto ${rm.length} ${rm.length === 1 ? "mia proposta" : "mie proposte"}`); }
+    // 2) corse fatte: segno ✅; corse saltate da poco: le tolgo dal giorno passato e risistemo la settimana
+    const ran = C.acts.filter(isRun).map((a) => a.start.slice(0, 10));
+    for (const p of C.plan) if (isR(p) && !p.done && p.d <= C.today && ran.includes(p.d)) p.done = true;
+    const mine = (p) => p.src === "coach" && isR(p) && !p.done && !p.lock, sh = await shiftsOf(env, add(mon, -2), 18);
+    for (const m0 of [mon, add(mon, 7)]) {
+    const end = add(m0, 6);
+    const miss = C.plan.filter((p) => mine(p) && p.d < C.today && p.d >= m0), next = C.plan.filter((p) => mine(p) && p.d >= C.today && p.d >= m0 && p.d <= end);
+    const doneN = new Set(ran.filter((d) => d >= m0 && d <= end)).size, fixed = C.plan.filter((p) => isR(p) && !mine(p) && !p.done && p.d >= C.today && p.d >= m0 && p.d <= end).length, want = Math.max(0, Math.min(C.runs - doneN - fixed, miss.length + next.length));
+    const bad = next.some((p) => { const s = sh[p.d] && sh[p.d].slot; return (s && !s.ok) || ran.includes(add(p.d, -1)) || (ran.includes(p.d)); });
+    if (miss.length || bad || next.length > want) {
+      const items = [...miss, ...next].sort((a, b) => a.d.localeCompare(b.d)).slice(0, want), rest = C.plan.filter((p) => !miss.includes(p) && !next.includes(p)), days = [];
+      for (let d = m0 > C.today ? m0 : C.today; d <= end; d = add(d, 1)) if (!C.races.some((r) => r.date === d) && !ran.includes(d) && !rest.some((p) => p.d === d && isR(p))) days.push(d);
+      const placed = placeRuns({ ...C, plan: rest }, sh, days, items).filter((p) => { const s = sh[p.d].slot; return s.ok && !ran.includes(add(p.d, -1)) && !rest.some((q) => isR(q) && Math.abs(gap(q.d, p.d)) <= 1); }).filter((p, i, v) => !i || gap(v[i - 1].d, p.d) > 1);
+      for (const p of placed) { const o = items.find((x) => x.id === p.id); if (o && o.d !== p.d) say(`${miss.includes(o) ? "🔁 Corsa saltata" : "🔁 Corsa"} di ${it(o.d)}: spostata a ${it(p.d)}`); }
+      const lost = items.length - placed.length; if (lost > 0) say(`😌 ${lost === 1 ? "Una corsa non ci sta" : lost + " corse non ci stanno"} più in questa settimana: niente recuperi forzati, si riparte lunedì`);
+      C.plan = [...rest, ...placed];
+    }
+    }
+    await putPlan(env, full(C));
+    // 3) da giovedì preparo la settimana dopo, se è ancora vuota
+    const nx = add(mon, 7), C3 = await context(env);
+    if (wd(C.today) >= 3 && S.prep !== nx && !C3.plan.some((p) => isR(p) && p.d >= nx && p.d <= add(nx, 6))) { const r = await proposeWeek(env, C3, nx); if (r.ok) S.prep = nx, say(`🧠 Preparata la settimana che parte ${it(nx)}`); }
+  } else await putPlan(env, full(C));
+  S.sig = [C.today, C.gat, JSON.stringify((cal && cal.shifts && cal.shifts.days) || {}).length, (await getPlan(env)).filter((p) => !p.off).length].join("|"); S.at = Date.now();
+  S.log = [...out.map((t) => ({ d: C.today, t })), ...(S.log || [])].slice(0, 30);
+  await env.KV.put("plan_auto", JSON.stringify(S));
+  return out;
 }
 
 /** Calendario da from per n giorni: gare, programma (con avvisi), cose fatte, turni di Cri. */
@@ -179,9 +256,10 @@ export async function planApi(env, from, n = 100) {
   for (const g of C.log) { const f = (fam[g.d] = fam[g.d] || new Set()); if (g.ex.length) f.add("gym"); for (const c of g.cardio) f.add({ run: "run", bike: "bike", walk: "walk" }[c.k] || "mob"); if (g.d >= from && g.d < to) D(g.d).done.push({ f: "log", t: "📝 " + [...g.ex.map(exLine), ...g.cardio.map(cardioLine)].join(", "), min: 0, km: 0 }); }
   for (const p of C.plan) if (p.d >= from && p.d < to) { const K = KINDS[p.kind] || KINDS.easy; D(p.d).plan.push({ ...p, icon: K[0], fam: K[3] ? "hard" : K[2], name: p.title || K[1], type: K[1], done: !!p.done || !!(fam[p.d] && fam[p.d].has(K[2])), warn: p.d >= C.today && !p.done ? check(C, p, sh) : [] }); }
   for (const [d, s] of Object.entries(sh)) if (s && (s.v || s.off) && d >= from && d < to) D(d).shift = String(s.v || s.off).slice(0, 14);
+  for (const [d, s] of Object.entries(sh)) if (d >= from && d < to) { if (s.wife) D(d).wife = String(s.wife).slice(0, 24); if (d >= C.today) D(d).slot = s.slot; }
   // come sta andando: programma degli ultimi 28 giorni
   const past = C.plan.filter((p) => p.d < C.today && p.d >= add(C.today, -28) && p.kind !== "rest"), ok = past.filter((p) => p.done || (fam[p.d] && fam[p.d].has((KINDS[p.kind] || [])[2]))).length;
-  return { today: C.today, from, n, days, kinds: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, [v[0], v[1]]])), recEnd: C.recEnd, kept: past.length ? { ok, tot: past.length } : null, next: C.races.filter((r) => r.date >= C.today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3).map((r) => ({ name: r.easy ? r.name.split(" · ")[0] + " (lungo tranquillo)" : r.name, d: r.date, easy: !!r.easy, days: gap(C.today, r.date) })) };
+  return { today: C.today, runs: C.runs, auto: ((await env.KV.get("plan_auto", "json")) || {}).log || [], from, n, days, kinds: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, [v[0], v[1]]])), recEnd: C.recEnd, kept: past.length ? { ok, tot: past.length } : null, next: C.races.filter((r) => r.date >= C.today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3).map((r) => ({ name: r.easy ? r.name.split(" · ")[0] + " (lungo tranquillo)" : r.name, d: r.date, easy: !!r.easy, days: gap(C.today, r.date) })) };
 }
 /** Riga di oggi per il buongiorno (null se in programma non c'è niente). */
 export async function planToday(env) {

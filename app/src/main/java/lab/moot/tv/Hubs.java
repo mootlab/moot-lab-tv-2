@@ -65,14 +65,15 @@ public final class Hubs {
                 .mine("📲", "Studio palmare", "Il palmare del magazzino spiegato semplice: passi, parole, quiz", WorkStudyScreen::new)
                 .t("🚌", "Andare al lavoro", "Bus, bici, a piedi, scooter e auto", a -> new CityScreen(a, "work")));
             l.add(new Hub("allenamento", "🏃", "Allenamento e salute", "Salute, corsa, bici, gare", 0xFFFF5A5A)
-                .t("🎯", "Obiettivi e piano", "Allenamento di oggi, ritmi e gara di febbraio", TrainScreen::new)
-                .t("📁", "Documenti", "Certificato, tessera della società, abbonamenti e dati per le iscrizioni", DocsScreen::new)
-                .t("🌦", "Meteo per allenarsi", "Oggi e la settimana: ora migliore, vento per la bici, luce", SportMeteoScreen::new)
-                .t("❤️", "La mia salute", "Sonno, recupero, cosa mangiare oggi", HealthScreen::new)
-                .t("🏃", "Corsa", "Uscite, record, scarpe", RunScreen::new)
-                .t("🏁", "Prossime gare", "Le gare a cui sei iscritto, con certificato e tessera", RacesScreen::new)
-                .t("🗺", "Dove ho corso", "Mappa del mondo con i puntini delle uscite", RunMapScreen::new)
-                .t("🏔", "Gare e UTMB", "Le mie gare, classifiche, video", UtmbScreen::new)
+                .t("🧠", "Plancia", "Cosa faccio oggi e nei prossimi 7 giorni?", CoachHubScreen::new)
+                .t("❤️", "Corpo e salute", "Come sto? Muscoli, sonno, HRV, stress", BodyScreen::new)
+                .t("🏅", "Atleta", "Quanto valgo? Livello, forma, obiettivi", RunScreen::new)
+                .t("🏃", "Attività", "Com'è andata? Le ultime uscite con i grafici", ActsScreen::new)
+                .t("🏁", "Gare", "Per cosa mi alleno? Le mie gare", RacesScreen::new)
+                .t("🏔", "UTMB", "Classifiche, gare e video", UtmbScreen::new)
+                .t("📁", "Documenti", "Certificato, tessera della società, abbonamenti", DocsScreen::new)
+                .t("🗺", "Dove ho corso", "Mappa con i puntini delle uscite", RunMapScreen::new)
+                .t("🌦", "Meteo per allenarsi", "Oggi e la settimana: ora migliore, vento, luce", SportMeteoScreen::new)
                 .t("🚴", "Bici", "Uscite in bici e gravel", BikeScreen::new)
                 .t("🚲", "Garage bici", "Canyon Grizzly: catena, gomme, lattice, pastiglie, km da Strava", GarageScreen::new));
         }

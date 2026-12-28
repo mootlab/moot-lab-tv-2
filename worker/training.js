@@ -306,3 +306,23 @@ export async function trainWeekly(env, send) {
     t.goals.map((g) => `${g.trend} ${g.label}: oggi <b>${g.nowTxt}</b> · ${g.gapTxt}`).join("\n") +
     `\n\n<b>Fase</b>: ${t.phase.name}\n<b>Prossimi giorni</b>\n${next}`);
 }
+
+/** 🏃 La scheda Strava stimava il livello trattando ogni corsa come una gara (una corsa lenta = "velocità 0").
+ *  Uso lo stesso livello del coach (previsione Garmin), così i numeri sono uguali dappertutto. */
+export async function trueForm(env, s) {
+  if (!s || s.error || !s.attributes) return s;
+  const [G, REC, H] = await Promise.all([env.KV.get("garmin_ext", "json"), env.KV.get("recupero", "json"), env.KV.get("train_hist", "json")]);
+  const V = G ? currentVdot(G) : null; if (!V) return s;
+  const r = (x) => Math.round(x * 10) / 10, sp = (v) => Math.max(0, Math.min(100, Math.round(((v - 30) / 35) * 100))), today = romeISO(), N = s.attributes.now, P = s.attributes.prev;
+  const old = (H || []).filter((x) => x.vdot && x.date <= addDays(today, -28)).pop(), was = old ? old.vdot : V.vdot;
+  s.vdot = r(V.vdot); s.vdotTrend = V.vdot - was > 0.5 ? "in crescita" : V.vdot - was < -0.5 ? "in calo" : "stabile";
+  N.speed = sp(V.vdot); if (N.raw) N.raw.vdot = r(V.vdot);
+  if (P) { P.speed = sp(was); if (P.raw) P.raw.vdot = r(was); }
+  s.predictions = { "5 km": Math.round(raceTime(V.vdot, 5000)), "10 km": Math.round(raceTime(V.vdot, 10000)), "Mezza": Math.round(raceTime(V.vdot, 21097.5)), "Maratona": Math.round(raceTime(V.vdot, 42195)) };
+  const RS = restart(REC, G.activities || [], today), W = (s.verdict && s.verdict.reasons ? s.verdict.reasons : []).filter((x) => !/VDOT/.test(x.text));
+  if (RS.active) {
+    s.verdict = { status: "In ripartenza", score: 0, reasons: [{ good: true, text: `${RS.runs} ${RS.runs === 1 ? "corsa" : "corse"} dal via libera` }, { good: true, text: `livello ${r(V.vdot)}, 10 km in circa ${fmtTime(raceTime(V.vdot, 10000))}` }, { good: true, text: "km e costanza sono bassi per lo stop: risalgono correndo" }] };
+    for (const a of s.activities || []) if (a.kind === "Qualità" && new Date(a.date).toISOString().slice(0, 10) >= RS.at) a.kind = "Lento";
+  } else { const sc = W.reduce((t, x) => t + (x.good ? 1 : -1), 0) + (s.vdotTrend === "in crescita" ? 1 : s.vdotTrend === "in calo" ? -1 : 0); s.verdict = { status: sc >= 2 ? "Stai migliorando" : sc <= -2 ? "In calo" : "Stabile", score: sc, reasons: W }; }
+  return s;
+}

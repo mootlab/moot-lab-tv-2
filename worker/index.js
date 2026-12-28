@@ -20,9 +20,9 @@ import { alboTick, alboApi } from "./aovr.js";
 import { watchTick, igStatus } from "./reminders.js";
 import { casaNuovaApi, tripsApi, scoresApi } from "./extra.js";
 import { studioApi } from "./studio.js";
-import { trainApi, trainWeekly } from "./training.js";
+import { trainApi, trainWeekly, trueForm } from "./training.js";
 import { studyTick, coachHub } from "./study.js";
-import { planApi, planEdit } from "./plan.js";
+import { planApi, planEdit, planTick } from "./plan.js";
 import { guardTick, statusApi, dispatchTick } from "./guard.js";
 import { raceDetail } from "./extra2.js";
 import { gearApi, speedApi, wifiApi, fairsApi, racesApi } from "./extra2.js";
@@ -1002,7 +1002,7 @@ async function run(env, all) {
     },
     async () => {
       if (!env.STRAVA_CLIENT_ID) return;
-      const s = await strava(env); if (s) state.strava = s;
+      const s = await strava(env); if (s) state.strava = env.FAMILY ? s : await trueForm(env, s).catch(() => s);
       const f = await strava(env, "strava_refresh_family").catch((e) => ({ error: String(e.message || e) })); if (f) state.stravaFamily = f;
     },
     async () => { state.alerts = await alerts(); },
@@ -1020,6 +1020,7 @@ async function run(env, all) {
   await statusAlerts(env).catch((e) => console.log("stato", e));
   await nightDigest(env).catch((e) => console.log("notte", e));
   await trainWeekly(env, tgSend).catch((e) => console.log("settimana allenamento", e));
+  if (!env.FAMILY) await planTick(env).catch((e) => console.log("calendario allenamenti", e));
   if (!env.FAMILY) await studyTick(env).catch((e) => console.log("studio del coach", e));
   await guardTick(env, tgSend).catch((e) => console.log("guardiano", e));
   await dispatchTick(env).catch((e) => console.log("giri GitHub", e));

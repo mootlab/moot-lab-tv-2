@@ -240,7 +240,7 @@ export async function bodyApi(env, coach) {
   });
 
   // ---- 📈 andamenti
-  const n30 = D.slice(-30), n120 = D.slice(-120), L = D[D.length - 1] || {}, night = [...D].reverse().find((x) => x.sleepSec) || {};
+  const n30 = D.slice(-120), n120 = D.slice(-120), L = D[D.length - 1] || {}, night = [...D].reverse().find((x) => x.sleepSec) || {};
   const trends = {
     night: night.sleepSec ? { d: night.date, h: night.sleepSec / 3600, deep: (night.deep || 0) / 3600, rem: (night.rem || 0) / 3600, light: (night.light || 0) / 3600, awake: (night.awake || 0) / 3600, score: night.sleepScore || null } : null,
     sleep: n120.map((x) => [x.date, x.sleepSec ? r1(x.sleepSec / 3600) : null]), hrv: n120.map((x) => [x.date, x.hrv || null]), rhr: n120.map((x) => [x.date, x.rhr || null]),

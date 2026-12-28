@@ -141,18 +141,21 @@ function chartSeries(S) {
   const step = Math.max(1, Math.floor(S.dist.length / 200));
   const pick = (arr) => (arr ? arr.filter((_, i) => i % step === 0) : null);
   const sp = pick(S.speed);
-  return { km: pick(S.dist).map((d) => (d == null ? null : +(d / 1000).toFixed(2))), hr: pick(S.hr), pace: sp ? sp.map((v) => (v > 0.5 ? +(1000 / v / 60).toFixed(2) : null)) : null, alt: pick(S.alt), cad: pick(S.cad2 || S.cad), vo: pick(S.vo), gct: pick(S.gct), pow: pick(S.pow) };
+  return { km: pick(S.dist).map((d) => (d == null ? null : +(d / 1000).toFixed(2))), hr: pick(S.hr), pace: sp ? sp.map((v) => (v > 0.5 ? +(1000 / v / 60).toFixed(2) : null)) : null, alt: pick(S.alt), cad: pick(S.cad2 || (S.cad ? S.cad.map((v) => (v == null ? null : v * (v < 120 ? 2 : 1))) : null)), vo: pick(S.vo), gct: pick(S.gct), pow: pick(S.pow) };
 }
 
 export async function actsApi(env, who = "cri") {
   const d = (await env.KV.get(who === "giulia" ? "garmin2_acts_ext" : "garmin_acts_ext", "json")) || {};
+  // "di solito": media delle ultime 10 corse prima di questa, per dare un senso ai numeri
+  const G = await env.KV.get(who === "giulia" ? "garmin2_ext" : "garmin_ext", "json"), A = (G && G.activities) || [];
+  const usual = (a) => { const v = A.filter((x) => x.type === a.type && x.id !== a.id && (x.start || "") < (a.start || "")).slice(-10); if (v.length < 3) return null; const m = (k, dec = 0) => { const q = v.map((x) => x[k]).filter(Boolean); return q.length >= 3 ? +(q.reduce((s, x) => s + x, 0) / q.length).toFixed(dec) : null; }; const sp = m("spd", 3); return { hr: m("hr"), cad: m("cad"), gct: m("gct"), vo: m("vo", 1), pow: m("pw"), pace: sp ? +(1000 / sp / 60).toFixed(2) : null, n: v.length }; };
   const list = (d.list || []).map((a) => {
     const S = a.summary || {};
     return {
       id: a.id, name: a.name, type: TYPES[a.type] || a.type, start: a.start, location: a.location || "",
       km: S.distance ? +(S.distance / 1000).toFixed(2) : null, time: dur(S.movingDuration || S.duration), pace: pace(S.averageMovingSpeed || S.averageSpeed),
       hr: S.averageHR || null, kcal: S.calories || null, up: S.elevationGain || null, laps: (a.laps || []).length,
-      chart: chartSeries(a.series), text: activityText(a, who === "giulia" ? "Giulia" : "Cri"),
+      chart: chartSeries(a.series), usual: usual(a), text: activityText(a, who === "giulia" ? "Giulia" : "Cri"),
     };
   });
   return { at: d.at || null, list };

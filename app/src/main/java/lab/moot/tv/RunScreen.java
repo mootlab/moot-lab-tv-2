@@ -36,20 +36,18 @@ public class RunScreen extends Screen {
         root.setBackgroundColor(Ui.BG);
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Scheda atleta · " + Config.OWNER_NAME, "Strava + Garmin · ultime 6 settimane contro le 6 precedenti", ORANGE));
+        main.addView(header("🏅 Atleta · " + Config.OWNER_NAME, "Strava + Garmin · ultime 6 settimane contro le 6 precedenti", ORANGE));
         // piccole icone: prossime gare (fuori da UTMB), mappa, piano
         LinearLayout rbar = Ui.row(a);
-        rbar.addView(Ui.chip(a, "📋 Attività da copiare", v -> a.open(new ActsScreen(a))));
-        rbar.addView(Ui.space(a, 8, 1));
         rbar.addView(Ui.chip(a, "🏁 Prossime gare", v -> a.open(new RacesScreen(a))));
         rbar.addView(Ui.space(a, 8, 1));
         rbar.addView(Ui.chip(a, "🗺 Dove ho corso", v -> a.open(new RunMapScreen(a))));
         rbar.addView(Ui.space(a, 8, 1));
         rbar.addView(Ui.chip(a, "🧠 Il coach", v -> a.open(new CoachHubScreen(a))));
         rbar.addView(Ui.space(a, 8, 1));
-        rbar.addView(Ui.chip(a, "🏅 Profilo atleta", v -> a.open(new CoachScreen(a))));
+        rbar.addView(Ui.chip(a, "📈 Forma e numeri", v -> a.open(new CoachScreen(a))));
         rbar.addView(Ui.space(a, 8, 1));
-        rbar.addView(Ui.chip(a, "🎯 Obiettivi e piano", v -> a.open(new TrainScreen(a))));
+        rbar.addView(Ui.chip(a, "🏃 Attività", v -> a.open(new ActsScreen(a))));
         main.addView(rbar);
         main.addView(Ui.space(a, 1, 6));
         body = Ui.col(a);

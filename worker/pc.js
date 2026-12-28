@@ -169,6 +169,7 @@ function code6() {
   return String(a[0] % 1000000).padStart(6, "0");
 }
 
+const PC_HEAD = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com https://speed.cloudflare.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" };
 export async function pcHandle(req, env, ctx, inner, send) {
   const url = new URL(req.url);
   const p = url.pathname;
@@ -176,7 +177,11 @@ export async function pcHandle(req, env, ctx, inner, send) {
   const badKey = "pcbad:" + ip + ":" + Math.floor(Date.now() / 3600000);
 
   if (p === "/pc/ver") return json({ v: PC_VER });
-  if (p === "/pc" || p === "/pc/") return new Response(PC_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com https://speed.cloudflare.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" } });
+  if (p === "/pc" || p === "/pc/") return new Response(PC_HTML, { headers: PC_HEAD });
+  // 💻 "MOOT LAB Coach": la stessa pagina, solo allenamento e salute, installabile come programma a parte
+  if (p === "/pc/coach") return new Response(PC_HTML.replace('<html lang="it">', '<html lang="it" data-app="coach">').replace("/pc/manifest.webmanifest", "/pc/coach.webmanifest").replace('href="/pc/icon.svg"', 'href="/pc/coach.svg"').replace("<title>MOOT LAB · Verona Panel</title>", "<title>MOOT LAB Coach</title>").replace('content="MOOT Panel"', 'content="MOOT Coach"'), { headers: PC_HEAD });
+  if (p === "/pc/coach.webmanifest") return new Response(JSON.stringify({ id: "/pc/coach", name: "MOOT LAB Coach", short_name: "MOOT Coach", description: "Allenamento, salute e gare in un posto solo", lang: "it", start_url: "/pc/coach", scope: "/pc/coach", display: "standalone", background_color: "#0a1020", theme_color: "#0a1020", icons: [{ src: "/pc/coach.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }, { src: "/app/icon.png", sizes: "180x180", type: "image/png" }] }), { headers: { "content-type": "application/manifest+json" } });
+  if (p === "/pc/coach.svg") return new Response(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2447b8"/><stop offset="1" stop-color="#0a1020"/></linearGradient></defs><rect width="512" height="512" rx="110" fill="url(#a)"/><path d="M40 420 180 250l60 60L350 130l122 290z" fill="#0d1730"/><path d="m350 130-34 56 26 16 20-14 22 22z" fill="#fff"/><path d="M80 404 190 300l60 44 100-206" fill="none" stroke="#ffd43b" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/><path d="M350 138V62l62 24-62 24" fill="#ffd43b" stroke="#ffd43b" stroke-width="8" stroke-linejoin="round"/></svg>`, { headers: { "content-type": "image/svg+xml", "cache-control": "max-age=86400" } });
   if (p === "/pc/manifest.webmanifest") return new Response(JSON.stringify({ name: "MOOT LAB · Verona Panel", short_name: "MOOT Panel", start_url: "/pc", display: "standalone", background_color: "#0b0f14", theme_color: "#0b0f14", icons: [{ src: "/pc/icon.svg", sizes: "any", type: "image/svg+xml" }] }), { headers: { "content-type": "application/manifest+json" } });
   if (p === "/pc/icon.svg") return new Response(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b0f14"/><path d="M14 46V18l18 16 18-16v28" fill="none" stroke="#7cc4ff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/></svg>`, { headers: { "content-type": "image/svg+xml", "cache-control": "max-age=86400" } });
 
@@ -386,6 +391,8 @@ export async function pcHandle(req, env, ctx, inner, send) {
     if (req.method === "POST") { const b = await req.json().catch(() => ({})); const c = (await env.KV.get("train_cfg", "json")) || {};
       if (b.target && /^\d:\d{2}:\d{2}$/.test(b.target)) c.race = { ...(c.race || {}), target: b.target };
       if (b.strengthFrom !== undefined && (b.strengthFrom === "" || /^\d{4}-\d{2}-\d{2}$/.test(b.strengthFrom))) c.strengthFrom = b.strengthFrom;
+      if (+b.runs >= 1 && +b.runs <= 7) c.runs = Math.round(+b.runs);
+      if (b.target === "" && c.race) c.race.target = "";
       await env.KV.put("train_cfg", JSON.stringify(c)); }
     return json(await trainApi(env));
   }

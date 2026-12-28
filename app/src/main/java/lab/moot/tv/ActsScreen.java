@@ -124,9 +124,25 @@ public class ActsScreen extends Screen {
                 if (v.length < 3) continue;
                 if (n % 2 == 0) { r2 = Ui.row(a); grid.addView(r2); }
                 LinearLayout p = Ui.panel(a);
-                p.addView(Ui.text(a, s[1], 12, Ui.MUTED));
-                Spark sp = new Spark(a).set(v, (int) Long.parseLong(s[2], 16));
-                p.addView(sp, new LinearLayout.LayoutParams(-1, dp(56)));
+                boolean pc = s[0].equals("pace");
+                int dec = s[0].equals("vo") ? 1 : 0;
+                double[] q = v.clone();
+                java.util.Arrays.sort(q);
+                double lo = q[(int) (q.length * 0.02)], hi = q[Math.max(0, (int) Math.ceil(q.length * 0.98) - 1)], sm = 0;
+                for (double z : v) sm += z;
+                JSONObject us = x.optJSONObject("usual");
+                double ref = us == null || us.isNull(s[0]) ? Double.NaN : us.optDouble(s[0]);
+                String[] un = {"/km", "bpm", "m", "passi/min", "cm", "ms", "W"}, ky = {"pace", "hr", "alt", "cad", "vo", "gct", "pow"};
+                String unit = "";
+                for (int z = 0; z < ky.length; z++) if (ky[z].equals(s[0])) unit = un[z];
+                p.addView(Ui.oneLine(Ui.bold(a, s[1].replace(" (in alto = più lento)", " (in alto = più veloce)"), 13, Ui.TEXT)));
+                p.addView(Ui.oneLine(Ui.text(a, "media " + ChartView.fmt(sm / v.length, pc, dec) + " " + unit + " · da " + ChartView.fmt(lo, pc, dec) + " a " + ChartView.fmt(hi, pc, dec) + (Double.isNaN(ref) ? "" : " · di solito " + ChartView.fmt(ref, pc, dec)), 12, 0xFFFFE08A)));
+                double[] w = v.clone();
+                for (int z = 0; z < w.length; z++) w[z] = Math.max(lo, Math.min(hi, w[z]));
+                double[] km = arr(ch.optJSONArray("km"));
+                String[] kx = new String[w.length];
+                for (int z = 0; z < kx.length; z++) kx[z] = km.length < 2 ? "" : String.format(java.util.Locale.ITALY, "%.1f", km[Math.min(km.length - 1, z * km.length / kx.length)]);
+                p.addView(new ChartView(a).data(w, kx, (int) Long.parseLong(s[2], 16)).avg(ref).style(pc, pc, dec), new LinearLayout.LayoutParams(-1, dp(104)));
                 LinearLayout.LayoutParams lp = Ui.weightW(1);
                 lp.setMargins(0, 0, dp(8), dp(8));
                 r2.addView(p, lp);

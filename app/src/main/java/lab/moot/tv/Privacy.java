@@ -18,7 +18,7 @@ public final class Privacy {
 
     /** Chiedono il PIN (e in modalità ospiti spariscono). */
     private static final Set<String> PIN = new HashSet<>(Arrays.asList(
-            "SalaryScreen", "GrowthScreen", "CareerScreen", "ContractScreen", "AouiScreen", "CasaNuovaScreen", "EnergyScreen", "HealthScreen", "CoachScreen", "BodyScreen", "CoachHubScreen", "DocsScreen"));
+            "SalaryScreen", "GrowthScreen", "CareerScreen", "ContractScreen", "AouiScreen", "CasaNuovaScreen", "EnergyScreen", "HealthScreen", "CoachScreen", "BodyScreen", "CoachHubScreen", "TrendScreen", "DocsScreen"));
 
     /** In modalità ospiti spariscono anche queste (cose nostre, ma senza PIN nell'uso normale). */
     private static final Set<String> GUEST = new HashSet<>(Arrays.asList(
