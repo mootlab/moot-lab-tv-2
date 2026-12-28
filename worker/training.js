@@ -76,6 +76,8 @@ function session(iso, ph, P, wk, cfg, ready) {
   const d = dow(iso), weekN = Math.floor(days("2026-12-14", iso) / 7);
   const gymOk = cfg.strengthFrom && iso >= cfg.strengthFrom;
   const easy = `${fmtPace(P.easy[0])}–${fmtPace(P.easy[1])}/km`;
+  const er = (cfg.easyRaces || []).find((r) => days(iso, r.date) >= 0 && days(iso, r.date) <= 2);
+  if (er) return iso === er.date ? { kind: "lungo", title: "Lungo tranquillo: " + er.name.split(" · ")[0], detail: "nessun tempo da fare: ritmo in cui riesci a parlare, cammina ai ristori, fermati se qualcosa fa male" } : { kind: "riposo", title: "Riposo prima del lungo", detail: "camminata tranquilla e a letto presto", care: true };
   if (cfg.restart) { // 🌱 ripartenza: tre uscite dolci a settimana (mar, gio, sab), gradino per gradino
     const run = [2, 4, 6].includes(d) && iso !== addDays(cfg.restart.last || "2000-01-01", 1), wait = " · la palestra parte dopo il via del medico";
     if (!run) return gymOk && (d === 3 || d === 5) ? { kind: "palestra", title: `${cfg.gym}: forza leggera`, detail: "30' a corpo libero o con poco peso" } : { kind: "riposo", title: "Riposo attivo", detail: "una camminata tranquilla e a letto presto" + (gymOk ? "" : wait), care: true };
@@ -84,14 +86,15 @@ function session(iso, ph, P, wk, cfg, ready) {
   }
   const longKm = Math.round(Math.min(ph.id === "base" ? 12 : 19, Math.max(8, wk * 0.32)));
   let s;
-  if (d === 2) {
+  if (d === 2 && cfg.race.trail && ph.id !== "base" && ph.id !== "taper" && weekN % 2 === 0) s = { kind: "qualità", title: "Salite", detail: `riscaldamento 15', 8 × 1' in salita a sforzo deciso, scendi di corsetta, defaticamento 10'` };
+  else if (d === 2) {
     if (ph.id === "base") s = { kind: "facile", title: "Corsa facile + 6 allunghi", detail: `40' a ${easy}, poi 6 × 20" svelti (non tirati) con 1' di recupero` };
     else if (ph.id === "specific") s = weekN % 2 ? { kind: "qualità", title: "Ritmo gara", detail: `riscaldamento 15', 3 × 3 km a ${fmtPace(P.marathon - 8)}/km con 3' facili, defaticamento 10'` } : { kind: "qualità", title: "Soglia", detail: `riscaldamento 15', 2 × 12' a ${fmtPace(P.threshold)}/km con 3' facili, defaticamento 10'` };
     else if (ph.id === "taper") s = { kind: "qualità", title: "Richiamo breve", detail: `riscaldamento 15', 3 × 1 km a ${fmtPace(P.threshold)}/km, defaticamento 10'` };
     else s = weekN % 2 ? { kind: "qualità", title: "Ripetute VO2max", detail: `riscaldamento 15', 5 × 3' a ${fmtPace(P.interval)}/km con 2' di corsetta, defaticamento 10'` } : { kind: "qualità", title: "Soglia a blocchi", detail: `riscaldamento 15', 3 × 8' a ${fmtPace(P.threshold)}/km con 2' facili, defaticamento 10'` };
   } else if (d === 4) s = { kind: "facile", title: "Corsa facile", detail: `${ph.id === "taper" ? 30 : 45}' a ${easy}` };
   else if (d === 6) s = { kind: "facile", title: "Facile + allunghi", detail: `35' a ${easy} + 6 × 20" svelti` };
-  else if (d === 0) s = ph.id === "taper" ? { kind: "gara", title: iso === cfg.race.date ? "🏁 GARA!" : "Riposo", detail: iso === cfg.race.date ? `partenza tranquilla, primi 5 km a ${fmtPace(parseT(cfg.race.target) / cfg.race.km + 5)}/km, poi a sensazione` : "" } : { kind: "lungo", title: "Lungo", detail: `${longKm} km a ${fmtPace(P.long)}/km, tutto in scioltezza${ph.id === "specific" ? ", ultimi 3 km a ritmo gara" : ""}` };
+  else if (d === 0) s = ph.id === "taper" ? { kind: "gara", title: iso === cfg.race.date ? "🏁 GARA!" : "Riposo", detail: iso === cfg.race.date ? !cfg.race.target ? "partenza tranquilla, salite a passo svelto, discese controllate" : `partenza tranquilla, primi 5 km a ${fmtPace(parseT(cfg.race.target) / cfg.race.km + 5)}/km, poi a sensazione` : "" } : { kind: "lungo", title: "Lungo", detail: `${longKm} km a ${fmtPace(P.long)}/km, tutto in scioltezza${ph.id === "specific" ? ", ultimi 3 km a ritmo gara" : ""}` };
   else if (d === 3 || d === 5) s = gymOk ? { kind: "palestra", title: `${cfg.gym}: forza`, detail: d === 3 ? "gambe e core (mai il giorno prima delle ripetute), 45'" : "parte alta e core, 45' · poi sauna o bagno turco 10–15'" } : { kind: "riposo", title: "Riposo attivo", detail: CARE_DAY[(d + weekN) % CARE_DAY.length] + " · la palestra parte dopo il via del medico" };
   else s = { kind: "riposo", title: "Riposo", detail: CARE_DAY[(weekN + 1) % CARE_DAY.length] + " · dormi bene e cammina un po'" };
   if (s.kind === "riposo") s.care = true;
@@ -129,11 +132,12 @@ export async function trainApi(env, opt = {}) {
   // stesso cervello di Salute: se non mi passano il giudizio, lo chiedo io
   let verdict = opt.verdict;
   if (!verdict && !opt.noHealth) { try { const { healthApi } = await import("./health.js"); verdict = (await healthApi(env, "cri", { noTrain: true })).verdict; } catch (e) { verdict = null; } }
-  const [REC, G, cfgDb, hist, docsDb] = await Promise.all([env.KV.get("recupero", "json"), env.KV.get("garmin_ext", "json"), env.KV.get("train_cfg", "json"), env.KV.get("train_hist", "json"), env.KV.get("sport_docs", "json")]);
+  const [RACES, REC, G, cfgDb, hist, docsDb] = await Promise.all([env.KV.get("races", "json"), env.KV.get("recupero", "json"), env.KV.get("garmin_ext", "json"), env.KV.get("train_cfg", "json"), env.KV.get("train_hist", "json"), env.KV.get("sport_docs", "json")]);
   const docs = sportDocs(docsDb);
   const cfg = { ...DEF, ...(cfgDb || {}), race: { ...DEF.race, ...((cfgDb || {}).race || {}) } };
   if (!G) return { empty: true, cfg, docs };
   const today = romeISO(), acts = G.activities || [];
+  cfg.easyRaces = (Array.isArray(RACES) ? RACES : []).filter((r) => r.easy); // gare corse come allenamento, senza tempo da fare
   const RS = restart(REC, acts, today);
   if (RS.hold.includes("gym")) cfg.strengthFrom = "9999-12-31"; // il via per i pesi non è ancora arrivato
   if (RS.active) cfg.restart = { last: acts.filter((a) => isRun(a) && a.start).map((a) => a.start.slice(0, 10)).sort().pop(), runs: RS.lvl, ranToday: acts.some((a) => isRun(a) && (a.start || "").slice(0, 10) === today) };
@@ -148,7 +152,7 @@ export async function trainApi(env, opt = {}) {
   // obiettivi: dove sono oggi e freccia rispetto a 4 settimane fa
   const H = hist || [];
   const old = H.length ? H.filter((x) => x.date <= addDays(today, -21)).slice(-1)[0] || H[0] : null;
-  const goals = [{ id: "race", label: cfg.race.name + " · obiettivo " + cfg.race.target, km: cfg.race.km, sec: parseT(cfg.race.target) }, ...cfg.goals].map((g) => {
+  const goals = [...(cfg.race.target ? [{ id: "race", label: cfg.race.name + " · obiettivo " + cfg.race.target, km: cfg.race.km, sec: parseT(cfg.race.target) }] : []), ...cfg.goals].map((g) => {
     const now = raceTime(V.vdot, g.km * 1000);
     const was = old && old.vdot ? raceTime(old.vdot, g.km * 1000) : null;
     const need = vdotFrom(g.km * 1000, g.sec);
@@ -156,7 +160,7 @@ export async function trainApi(env, opt = {}) {
   });
   const prof = G.profile || {};
   const board = athleteBoard(G, H, today, cfg);
-  const feas = feasibility(G, H, today, cfg, goals[0]);
+  const feas = cfg.race.target ? feasibility(G, H, today, cfg, goals[0]) : null;
   const wx = await sessionWeather(week[0].kind).catch(() => null);
   return {
     board, feas, wx, coachNotes: await env.KV.get("coach_notes", "json").catch(() => null),

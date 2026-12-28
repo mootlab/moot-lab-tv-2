@@ -15,7 +15,7 @@ import { vdotFrom, raceTime, fmtPace, fmtTime, paces, currentVdot, isRun } from 
 const DAY = 86400000;
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
 const add = (d, n) => iso(Date.parse(d + "T12:00:00Z") + n * DAY);
-const daysBetween = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / DAY);
+const daysBetween = (a, b) => Math.round((Date.parse(b.slice(0, 10) + "T12:00:00Z") - Date.parse(a.slice(0, 10) + "T12:00:00Z")) / 864e5);
 const avg = (v) => { v = v.filter((x) => x != null && !isNaN(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 const sd = (v) => { v = v.filter((x) => x != null && !isNaN(x)); if (v.length < 3) return null; const m = avg(v); return Math.sqrt(avg(v.map((x) => (x - m) ** 2))); };
 const r0 = (x) => (x == null ? null : Math.round(x));
@@ -189,10 +189,10 @@ export async function coachApi(env, who = "cri") {
     let pred = V && m ? raceTime(V.vdot, m) : null;
     if (pred && r.dplus) pred += (r.dplus / 100) * (r.trail ? 360 : 240); // regola pratica: ~4-6 minuti ogni 100 m di salita
     if (pred && r.trail && r.km) pred *= 1.06; // sentiero e discese tecniche
-    const tgt = r.id === "rg27" || (cfg && cfg.race && cfg.race.date === r.date) ? (cfg && cfg.race && cfg.race.target) || null : r.target || null;
+    const tgt = r.easy ? null : (cfg && cfg.race && cfg.race.date === r.date) ? (cfg && cfg.race && cfg.race.target) || null : r.target || null;
     const tSec = tgt ? tgt.split(":").map(Number).reduce((s, x) => s * 60 + x, 0) : null;
     const phase = days > 84 ? "base" : days > 42 ? "costruzione" : days > 14 ? "specifico" : days > 3 ? "scarico" : "gara";
-    return { id: r.id, name: r.name, date: r.date, days, km: r.km, dplus: r.dplus || 0, trail: !!r.trail, registered: !!r.registered, pred: pred ? fmtTime(pred) : null, predPace: pred && r.km ? fmtPace(pred / r.km) : null, target: tgt, targetPace: tSec && r.km ? fmtPace(tSec / r.km) : null, gapMin: pred && tSec ? Math.round((pred - tSec) / 60) : null, phase, weeks: Math.floor(days / 7) };
+    return { id: r.id, name: r.name, date: r.date, days, km: r.km, dplus: r.dplus || 0, trail: !!r.trail, easy: !!r.easy, registered: !!r.registered, pred: pred ? fmtTime(pred) : null, predPace: pred && r.km ? fmtPace(pred / r.km) : null, target: tgt, targetPace: tSec && r.km ? fmtPace(tSec / r.km) : null, gapMin: pred && tSec ? Math.round((pred - tSec) / 60) : null, phase, weeks: Math.floor(days / 7) };
   });
 
   // ---------- ⚖️ corpo ed energia (solo Cri: niente numeri sul peso per Giulia) ----------
@@ -246,6 +246,11 @@ export async function coachApi(env, who = "cri") {
     if (recovery && r.days > recovery.left) { tip(2, "🏁", "Gare", `${r.name}: tra ${r.days} giorni`, `Prima viene il recupero (mancano ${recovery.left} giorni), poi restano circa ${Math.floor((r.days - recovery.left) / 7)} settimane di allenamento.`, r.target ? `L'obiettivo ${r.target} va valutato dopo il via del chirurgo: ripartiamo graduali e vediamo.` : "Ripartiamo graduali dopo il via del chirurgo."); continue; }
     if (r.days <= 14) tip(1, "🏁", "Gare", `${r.name}: settimane di scarico`, `Mancano ${r.days} giorni.`, "Riduci il volume del 30-50% ma tieni qualche allungo veloce; dormi tanto; niente cose nuove (scarpe, cibo) il giorno della gara.");
     else if (r.target && r.gapMin != null) tip(2, "🏁", "Gare", `${r.name}: ${r.gapMin <= 0 ? "obiettivo alla portata" : `mancano ~${r.gapMin} minuti all'obiettivo`}`, `Previsione oggi ${r.pred} (${r.predPace}/km), obiettivo ${r.target} (${r.targetPace}/km). Fase: ${r.phase}, ${r.weeks} settimane.`, r.gapMin <= 0 ? "Tieni la costanza e lavora sul ritmo gara nei lunghi." : "Servono costanza e un lavoro di soglia a settimana (es. 3 × 10' al ritmo soglia " + (pacesOut ? pacesOut.threshold : "") + ").");
+    if (r.easy && !recovery) {
+      const need = Math.round(r.km * 0.7), ok = long4 >= need;
+      tip(3, "🏁", "Gare", `${r.name.split(" · ")[0]}: lungo tranquillo, senza tempo`, `Mancano ${r.days} giorni. La tua uscita più lunga delle ultime 4 settimane è ${r1(long4)} km.`, ok ? "Ci arrivi con la base giusta: ritmo in cui riesci a parlare e un minuto di cammino ai ristori." : `Per farla tutta serve aver corso bene almeno ${need} km entro due settimane prima. Se non ci arriviamo, quel giorno facciamo solo una parte del percorso: 21 km senza base sono il modo più facile per farsi male.`);
+      continue;
+    }
     if (!RS.active && r.km >= 15 && long4 < r.km * 0.75 && r.days < 60 && !recovery) tip(2, "🏁", "Gare", `Allunga il lungo per ${r.name}`, `Il lungo più lungo delle ultime 4 settimane è di ${r1(long4)} km.`, `Aumenta di 1-2 km a settimana fino a ${Math.round(r.km * 0.85)}-${Math.round(r.km)} km almeno 3 settimane prima.`);
     if (!RS.active && r.trail && r.dplus && !recovery && r.days < 90) tip(3, "⛰", "Gare", `Salite per ${r.name} (${r.dplus} m D+)`, `Nelle ultime 8 settimane: ${climb.n8} uscite con salita.`, "Una uscita a settimana con salite (Torricelle, colline): ripetute in salita camminando forte e corsa in discesa controllata.");
   }

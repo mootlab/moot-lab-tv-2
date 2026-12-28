@@ -138,7 +138,7 @@ async function proposeWeek(env, C, day) {
   const runs = C.acts.filter((a) => isRun(a) && a.km), recent = runs.filter((a) => a.start.slice(0, 10) >= add(C.today, -28)).length;
   const plannedRuns = C.plan.filter((p) => (KINDS[p.kind] || [])[2] === "run" && p.km && p.d < mon && p.d >= add(mon, -30) && p.d >= C.today);
   const longest = Math.max(0, ...runs.filter((a) => a.start.slice(0, 10) >= add(mon, -30)).map((a) => a.km), ...plannedRuns.map((p) => p.km));
-  const race = C.races.filter((r) => r.date >= mon).sort((a, b) => a.date.localeCompare(b.date))[0], toRace = race ? gap(mon, race.date) : 999;
+  const race = C.races.filter((r) => r.date >= mon && !r.easy).sort((a, b) => a.date.localeCompare(b.date))[0], toRace = race ? gap(mon, race.date) : 999;
   let S, why;
   if (C.RS.active) {
     const n0 = C.RS.lvl + C.plan.filter((p) => (KINDS[p.kind] || [])[2] === "run" && p.d >= C.today && p.d < mon && !p.done).length;
@@ -181,7 +181,7 @@ export async function planApi(env, from, n = 100) {
   for (const [d, s] of Object.entries(sh)) if (s && (s.v || s.off) && d >= from && d < to) D(d).shift = String(s.v || s.off).slice(0, 14);
   // come sta andando: programma degli ultimi 28 giorni
   const past = C.plan.filter((p) => p.d < C.today && p.d >= add(C.today, -28) && p.kind !== "rest"), ok = past.filter((p) => p.done || (fam[p.d] && fam[p.d].has((KINDS[p.kind] || [])[2]))).length;
-  return { today: C.today, from, n, days, kinds: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, [v[0], v[1]]])), recEnd: C.recEnd, kept: past.length ? { ok, tot: past.length } : null, next: C.races.filter((r) => r.date >= C.today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3).map((r) => ({ name: r.name, d: r.date, days: gap(C.today, r.date) })) };
+  return { today: C.today, from, n, days, kinds: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, [v[0], v[1]]])), recEnd: C.recEnd, kept: past.length ? { ok, tot: past.length } : null, next: C.races.filter((r) => r.date >= C.today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3).map((r) => ({ name: r.easy ? r.name.split(" · ")[0] + " (lungo tranquillo)" : r.name, d: r.date, easy: !!r.easy, days: gap(C.today, r.date) })) };
 }
 /** Riga di oggi per il buongiorno (null se in programma non c'è niente). */
 export async function planToday(env) {
