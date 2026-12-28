@@ -14,7 +14,7 @@ export const LADDER = [
   [35, "35' di corsa lenta."], [35, "35' di corsa lenta."], [40, "40' di corsa lenta."],
   [40, "40' di corsa lenta."], [45, "45' di corsa lenta."], [45, "45' di corsa lenta."], [50, "50' di corsa lenta."],
 ];
-export const STOP = " Fermati se senti dolore all'addome o alle ferite, e in quel caso senti il chirurgo.";
+export const STOP = " Fermati se senti dolore, e in quel caso senti il medico.";
 /** hold = cosa resta fermo; active = siamo in ripartenza; runs = corse fatte dal via libera. */
 export function restart(rec, acts, today) {
   if (!rec || !rec.cleared) return { hold: [], active: false, runs: 0, lvl: 0 };

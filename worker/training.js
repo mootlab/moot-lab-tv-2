@@ -281,7 +281,7 @@ export async function trainLine(env) {
   const rec = await env.KV.get("recupero", "json").catch(() => null);
   if (rec && rec.date && !rec.cleared) {
     const d = Math.round((Date.parse(romeISO() + "T12:00:00Z") - Date.parse(rec.date + "T12:00:00Z")) / 864e5), full = rec.fullDays || 42;
-    if (d >= 0 && d < full) return { kind: "riposo", sleep: t.ready.sleepH ? `😴 Dormito ${Math.floor(t.ready.sleepH)}h${String(Math.round((t.ready.sleepH % 1) * 60)).padStart(2, "0")}` : "", plan: `🩹 Recupero dall'${rec.label || "intervento"}: giorno <b>${d}</b> di ${full}. Niente allenamenti finché il chirurgo non dà il via (solo movimento leggero se consigliato).`, race: null };
+    if (d >= 0 && d < full) return { kind: "riposo", sleep: t.ready.sleepH ? `😴 Dormito ${Math.floor(t.ready.sleepH)}h${String(Math.round((t.ready.sleepH % 1) * 60)).padStart(2, "0")}` : "", plan: `🩹 Recupero dall'${rec.label || "intervento"}: giorno <b>${d}</b> di ${full}. Niente allenamenti finché il medico non dà il via (solo movimento leggero se consigliato).`, race: null };
   }
   const mine = await planToday(env).catch(() => null); // 🗓 se nel calendario c'è un allenamento di oggi, comanda quello
   if (mine) return { kind: "mio", sleep: t.ready.sleepH ? `😴 Dormito ${Math.floor(t.ready.sleepH)}h${String(Math.round((t.ready.sleepH % 1) * 60)).padStart(2, "0")} · recupero <b>${t.ready.level}</b>` : "", plan: "🗓 Oggi in programma: <b>" + mine.map((x) => x.replace(/[&<>]/g, "")).join("</b> e <b>") + "</b>" + (t.ready.low ? `\n🟡 Però ${t.ready.why}: valuta di farlo facile o spostarlo.` : ""), race: null };

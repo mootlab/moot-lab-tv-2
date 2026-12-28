@@ -206,7 +206,7 @@ export async function bodyApi(env, coach) {
     const fatigue = Math.round(100 * (1 - Math.exp(-load / 6)));
     const wk = r1(S.filter((x) => now - x[0] < 7 * DAY).reduce((s, x) => s + x[2], 0)), w4 = r1(S.filter((x) => now - x[0] < 28 * DAY).reduce((s, x) => s + x[2], 0) / 4);
     const last = S.length ? S.reduce((a, b) => (b[0] > a[0] ? b : a)) : null;
-    const mark = marks.find((x) => x.m === id), prot = (rec || held) && (id === "abs" || id === "obliques");
+    const mark = marks.find((x) => x.m === id), prot = (rec || held) && (X.protect || []).includes(id);
     const free = load > 0.98 ? Math.ceil(hl * Math.log2(load / 0.98)) : 0; // ore per tornare sopra l'85% di recupero
     const state = mark ? "hurt" : prot ? "protect" : fatigue >= 40 ? "tired" : wk >= goal * 0.6 ? "good" : rec || held ? "rest" : w4 < goal * 0.5 && wk < goal * 0.3 ? "todo" : "rest";
     const label = { hurt: "Dolore segnato", protect: "Da proteggere", tired: "Affaticato", good: "Allenato bene", todo: "Da allenare", rest: rec ? "A riposo" : "Riposato" }[state];
@@ -248,7 +248,7 @@ export async function bodyApi(env, coach) {
   };
   const tired = muscles.filter((m) => m.state === "tired").map((m) => m.name), todo = muscles.filter((m) => m.state === "todo").map((m) => m.name);
   const hurt = muscles.filter((m) => m.state === "hurt").map((m) => m.name);
-  const line = [hurt.length ? "🔴 Dolore: " + hurt.join(", ") : "", rec ? "🩹 Addome da proteggere: niente esercizi finché il chirurgo non dà il via" : "", held ? "🩹 Pesi e addominali: ancora fermi finché il chirurgo non dà il via. La corsa è sbloccata" : "", tired.length ? "🟠 Affaticati: " + tired.join(", ") : "", todo.length ? "⚪ Da allenare: " + todo.join(", ") : "", !hurt.length && !tired.length && !todo.length && !rec && !held ? "🔵 Muscoli riposati" : ""].filter(Boolean);
+  const line = [hurt.length ? "🔴 Dolore: " + hurt.join(", ") : "", rec ? "🩹 Zona da proteggere: niente esercizi finché il medico non dà il via" : "", held ? "🩹 Pesi: ancora fermi finché il medico non dà il via. La corsa è sbloccata" : "", tired.length ? "🟠 Affaticati: " + tired.join(", ") : "", todo.length ? "⚪ Da allenare: " + todo.join(", ") : "", !hurt.length && !tired.length && !todo.length && !rec && !held ? "🔵 Muscoli riposati" : ""].filter(Boolean);
   const log = [...LOG].reverse().slice(0, 30).map((e) => { const g = A.find((a) => dayOf(a) === e.d && isGym(a)) || (e.cardio.length ? A.find((a) => dayOf(a) === e.d) : null); return { id: e.id, d: e.d, rpe: e.rpe || null, ex: e.ex.map(exLine), cardio: e.cardio.map(cardioLine), garmin: g ? { name: g.name, min: Math.round(g.min || 0), hr: g.hr || null, kcal: g.kcal || null } : null }; });
   // progressi di forza: carico massimo per esercizio
   const pr = {};

@@ -130,7 +130,7 @@ export async function coachApi(env, who = "cri") {
   const level = score == null ? "–" : score >= 75 ? "green" : score >= 50 ? "yellow" : "red";
   const readiness = { score, garmin, level, label: { green: "🟢 Pronto: oggi puoi spingere", yellow: "🟡 Così così: allenamento facile o tecnica", red: "🔴 Recupera: riposo o passeggiata", "–": "–" }[level], why: parts.sort((a, b) => a.s - b.s).map((p) => p.t) };
   if (RS.active && readiness.level === "green") readiness.label = "🟢 Pronto per un'uscita dolce";
-  if (recovery) { readiness.label = "🩹 In recupero: segui le indicazioni del chirurgo"; load.label = "⚪ A riposo per il recupero: la forma riparte dopo il via"; }
+  if (recovery) { readiness.label = "🩹 In recupero: segui le indicazioni del medico"; load.label = "⚪ A riposo per il recupero: la forma riparte dopo il via"; }
 
   // ---------- ❤️ zone e passi personali ----------
   const lthr = P.ltHr || P.lthr || null;
@@ -217,11 +217,11 @@ export async function coachApi(env, who = "cri") {
 
   // ---------- 🧠 consigli: i più importanti per primi, ognuno col suo perché ----------
   if (recovery) {
-    tip(0, "🩹", "Recupero", recovery.phase === "riposo" ? "Fase di riposo dopo l'intervento" : "Ripresa dolce dopo l'intervento",
+    tip(0, "🩹", "Recupero", recovery.phase === "riposo" ? "Fase di riposo" : "Ripresa dolce",
       `Sono passati ${recovery.day} giorni su ${recovery.total} del recupero completo.`,
-      "Segui solo quello che dice il chirurgo: camminate e movimento leggero se te li ha consigliati, niente sforzi, pesi o corse finché non ti dà il via. Dopo la visita dimmi cosa ti ha detto e aggiorno il piano.");
+      "Segui solo quello che dice il medico: camminate e movimento leggero se te li ha consigliati, niente sforzi, pesi o corse finché non ti dà il via. Dopo la visita dimmi cosa ti ha detto e aggiorno il piano.");
   }
-  if (RS.active) tip(0, "🌱", "Ripartenza", "Via libera alla corsa: si riparte piano", `Corse fatte dal via libera: ${RS.runs}. Il fiato torna prima di tendini e muscoli.`, (RS.lvl > 6 ? "Tre uscite a settimana di corsa lenta, a un ritmo in cui riesci a parlare, mai due giorni di fila. " : "Tre uscite a settimana di corsa lenta e cammino, mai due giorni di fila. ") + (gymHold ? "Pesi e addominali restano fermi finché il chirurgo non dice sì. " : "") + "Se senti dolore all'addome fermati e senti il medico.");
+  if (RS.active) tip(0, "🌱", "Ripartenza", "Via libera alla corsa: si riparte piano", `Corse fatte dal via libera: ${RS.runs}. Il fiato torna prima di tendini e muscoli.`, (RS.lvl > 6 ? "Tre uscite a settimana di corsa lenta, a un ritmo in cui riesci a parlare, mai due giorni di fila. " : "Tre uscite a settimana di corsa lenta e cammino, mai due giorni di fila. ") + (gymHold ? "I pesi restano fermi finché il medico non dice sì. " : "") + "Se senti dolore fermati e senti il medico.");
   if (hrv.state === "sotto la tua norma") tip(1, "💓", "Recupero", "HRV sotto la tua norma", `Media di 7 giorni ${hrv.avg7} ms, sotto la tua fascia normale ${hrv.lo}–${hrv.hi}. Di solito vuol dire fatica accumulata, poco sonno, stress o un malanno in arrivo.`, "Oggi e domani solo facile (zona 1-2) o riposo; più sonno; niente ripetute finché non torna nella fascia.");
   if (rhr.delta != null && rhr.delta >= 5) tip(1, "❤️", "Recupero", "Battiti a riposo più alti del solito", `+${rhr.delta} battiti rispetto alla tua media.`, "Giornata leggera. Se resta alto più di 3-4 giorni o ti senti poco bene, senti il medico.");
   if (debt >= 3) tip(2, "😴", "Sonno", `Debito di sonno: ${hm(debt)} questa settimana`, `Ti servono circa ${hm(need)} a notte (calcolato sulle tue mattine migliori); ultimi 7 giorni media ${hm(sleep.avg7)}.`, sleep.idealBed ? `Prova ad andare a letto verso le ${sleep.idealBed} per 3-4 sere: è l'allenamento che rende di più.` : "Anticipa di 30 minuti l'ora di andare a letto.");
@@ -243,7 +243,7 @@ export async function coachApi(env, who = "cri") {
   if (!recovery && !gymHold && strength.perWeek < 1.5) tip(3, "🏋️", "Forza", "Più forza per correre meglio e non farti male", `Palestra ultime 4 settimane: ${strength.n4w} sedute.`, "Due sedute da 30-40 minuti a settimana: squat o affondi, stacchi rumeni, polpacci, step-up, plank e laterali. Sono la miglior prevenzione degli infortuni per chi corre.");
   else if (!recovery && !gymHold && strength.logged && (!legs || !core)) tip(4, "🏋️", "Forza", "Completa la scheda", `Nelle ultime sedute ${!legs ? "mancano gli esercizi per le gambe" : ""}${!legs && !core ? " e " : ""}${!core ? "manca il core" : ""}.`, !legs ? "Aggiungi squat/affondi, stacchi rumeni e polpacci." : "Aggiungi plank, plank laterali e dead bug.");
   for (const r of raceList.slice(0, 2)) {
-    if (recovery && r.days > recovery.left) { tip(2, "🏁", "Gare", `${r.name}: tra ${r.days} giorni`, `Prima viene il recupero (mancano ${recovery.left} giorni), poi restano circa ${Math.floor((r.days - recovery.left) / 7)} settimane di allenamento.`, r.target ? `L'obiettivo ${r.target} va valutato dopo il via del chirurgo: ripartiamo graduali e vediamo.` : "Ripartiamo graduali dopo il via del chirurgo."); continue; }
+    if (recovery && r.days > recovery.left) { tip(2, "🏁", "Gare", `${r.name}: tra ${r.days} giorni`, `Prima viene il recupero (mancano ${recovery.left} giorni), poi restano circa ${Math.floor((r.days - recovery.left) / 7)} settimane di allenamento.`, r.target ? `L'obiettivo ${r.target} va valutato dopo il via del medico: ripartiamo graduali e vediamo.` : "Ripartiamo graduali dopo il via del medico."); continue; }
     if (r.days <= 14) tip(1, "🏁", "Gare", `${r.name}: settimane di scarico`, `Mancano ${r.days} giorni.`, "Riduci il volume del 30-50% ma tieni qualche allungo veloce; dormi tanto; niente cose nuove (scarpe, cibo) il giorno della gara.");
     else if (r.target && r.gapMin != null) tip(2, "🏁", "Gare", `${r.name}: ${r.gapMin <= 0 ? "obiettivo alla portata" : `mancano ~${r.gapMin} minuti all'obiettivo`}`, `Previsione oggi ${r.pred} (${r.predPace}/km), obiettivo ${r.target} (${r.targetPace}/km). Fase: ${r.phase}, ${r.weeks} settimane.`, r.gapMin <= 0 ? "Tieni la costanza e lavora sul ritmo gara nei lunghi." : "Servono costanza e un lavoro di soglia a settimana (es. 3 × 10' al ritmo soglia " + (pacesOut ? pacesOut.threshold : "") + ").");
     if (r.easy && !recovery) {
@@ -255,11 +255,11 @@ export async function coachApi(env, who = "cri") {
     if (!RS.active && r.trail && r.dplus && !recovery && r.days < 90) tip(3, "⛰", "Gare", `Salite per ${r.name} (${r.dplus} m D+)`, `Nelle ultime 8 settimane: ${climb.n8} uscite con salita.`, "Una uscita a settimana con salite (Torricelle, colline): ripetute in salita camminando forte e corsa in discesa controllata.");
   }
   if (body && body.trend28 != null && body.trend28 <= -1.5 && !recovery) tip(2, "⚖️", "Energia", "Stai perdendo peso", `${body.trend28} kg in 4 settimane.`, "Se non lo stai cercando, mangia di più nei giorni di allenamento (carboidrati prima e dopo, proteine a ogni pasto): con poca energia si recupera male.");
-  if (body && body.trend28 != null && body.trend28 <= -1.5 && recovery) tip(3, "⚖️", "Energia", `Peso: ${body.trend28} kg nelle ultime 4 settimane`, "Dopo un intervento può capitare.", "Segui le indicazioni sull'alimentazione e chiedi al controllo quando puoi tornare a mangiare come prima: per ripartire con gli allenamenti servirà energia.");
+  if (body && body.trend28 != null && body.trend28 <= -1.5 && recovery) tip(3, "⚖️", "Energia", `Peso: ${body.trend28} kg nelle ultime 4 settimane`, "Dopo uno stop può capitare.", "Segui le indicazioni sull'alimentazione e chiedi al controllo quando puoi tornare a mangiare come prima: per ripartire con gli allenamenti servirà energia.");
   if (!advice.some((x) => x.prio <= 2)) tip(5, "✅", "In generale", "Tutto in equilibrio", "Nessun segnale da correggere.", "Continua con costanza: è lei che fa crescere tutto il resto.");
   advice.sort((a, b) => a.prio - b.prio);
 
-  return { who, at: G.at, today, recovery, hold: RS.hold, restart: RS.active ? { runs: RS.runs, lvl: RS.lvl, at: RS.at } : null, readiness, load, intensity, hrv, rhr, sleep, zones, paces: pacesOut, tech, climb, weeks, long4: r1(long4), strength, races: raceList, body, records, scores, progress, strava, advice: advice.slice(0, 12) };
+  return { who, at: G.at, today, recovery, hold: RS.hold, protect: (REC && Array.isArray(REC.protect) && REC.protect) || [], restart: RS.active ? { runs: RS.runs, lvl: RS.lvl, at: RS.at } : null, readiness, load, intensity, hrv, rhr, sleep, zones, paces: pacesOut, tech, climb, weeks, long4: r1(long4), strength, races: raceList, body, records, scores, progress, strava, advice: advice.slice(0, 12) };
 }
 
 const isRunCadence = (t) => t.cad > 120; // la cadenza in bici (giri) è molto più bassa: non la confondo
