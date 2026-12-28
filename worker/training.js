@@ -77,7 +77,7 @@ function session(iso, ph, P, wk, cfg, ready) {
   const gymOk = cfg.strengthFrom && iso >= cfg.strengthFrom;
   const easy = `${fmtPace(P.easy[0])}–${fmtPace(P.easy[1])}/km`;
   if (cfg.restart) { // 🌱 ripartenza: tre uscite dolci a settimana (mar, gio, sab), gradino per gradino
-    const run = [2, 4, 6].includes(d), wait = " · la palestra parte dopo il via del medico";
+    const run = [2, 4, 6].includes(d) && iso !== addDays(cfg.restart.last || "2000-01-01", 1), wait = " · la palestra parte dopo il via del medico";
     if (!run) return gymOk && (d === 3 || d === 5) ? { kind: "palestra", title: `${cfg.gym}: forza leggera`, detail: "30' a corpo libero o con poco peso" } : { kind: "riposo", title: "Riposo attivo", detail: "una camminata tranquilla e a letto presto" + (gymOk ? "" : wait), care: true };
     let n = cfg.restart.runs; for (let x = addDays(romeISO(), cfg.restart.ranToday ? 1 : 0); x < iso; x = addDays(x, 1)) if ([2, 4, 6].includes(dow(x))) n++;
     const [min, txt] = step(n); return { kind: "facile", title: `Ripartenza: ${min}'`, detail: txt + STOP };
@@ -136,11 +136,11 @@ export async function trainApi(env, opt = {}) {
   const today = romeISO(), acts = G.activities || [];
   const RS = restart(REC, acts, today);
   if (RS.hold.includes("gym")) cfg.strengthFrom = "9999-12-31"; // il via per i pesi non è ancora arrivato
-  if (RS.active) cfg.restart = { runs: RS.runs, ranToday: acts.some((a) => isRun(a) && (a.start || "").slice(0, 10) === today) };
+  if (RS.active) cfg.restart = { last: acts.filter((a) => isRun(a) && a.start).map((a) => a.start.slice(0, 10)).sort().pop(), runs: RS.lvl, ranToday: acts.some((a) => isRun(a) && (a.start || "").slice(0, 10) === today) };
   const V = currentVdot(G);
   if (!V) return { empty: true, cfg, docs };
   const P = paces(V.vdot);
-  const ph = cfg.restart ? { id: "base", name: "Ripartenza dolce: corsa e cammino", left: days(today, cfg.race.date) } : phaseFor(today, cfg.race.date, cfg.strengthFrom);
+  const ph = cfg.restart ? { id: "base", name: "Ripartenza dolce: solo corsa lenta", left: days(today, cfg.race.date) } : phaseFor(today, cfg.race.date, cfg.strengthFrom);
   const wk = Math.max(weekKm(acts, today, 4), 15);
   const R = readiness(G, verdict);
   const week = [];

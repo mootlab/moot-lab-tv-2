@@ -221,7 +221,7 @@ export async function coachApi(env, who = "cri") {
       `Sono passati ${recovery.day} giorni su ${recovery.total} del recupero completo.`,
       "Segui solo quello che dice il chirurgo: camminate e movimento leggero se te li ha consigliati, niente sforzi, pesi o corse finché non ti dà il via. Dopo la visita dimmi cosa ti ha detto e aggiorno il piano.");
   }
-  if (RS.active) tip(0, "🌱", "Ripartenza", "Via libera alla corsa: si riparte piano", `Corse fatte dal via libera: ${RS.runs}. Il fiato torna prima di tendini e muscoli.`, "Tre uscite a settimana di corsa lenta e cammino, mai due giorni di fila. " + (gymHold ? "Pesi e addominali restano fermi finché il chirurgo non dice sì. " : "") + "Se senti dolore all'addome fermati e senti il medico.");
+  if (RS.active) tip(0, "🌱", "Ripartenza", "Via libera alla corsa: si riparte piano", `Corse fatte dal via libera: ${RS.runs}. Il fiato torna prima di tendini e muscoli.`, (RS.lvl > 6 ? "Tre uscite a settimana di corsa lenta, a un ritmo in cui riesci a parlare, mai due giorni di fila. " : "Tre uscite a settimana di corsa lenta e cammino, mai due giorni di fila. ") + (gymHold ? "Pesi e addominali restano fermi finché il chirurgo non dice sì. " : "") + "Se senti dolore all'addome fermati e senti il medico.");
   if (hrv.state === "sotto la tua norma") tip(1, "💓", "Recupero", "HRV sotto la tua norma", `Media di 7 giorni ${hrv.avg7} ms, sotto la tua fascia normale ${hrv.lo}–${hrv.hi}. Di solito vuol dire fatica accumulata, poco sonno, stress o un malanno in arrivo.`, "Oggi e domani solo facile (zona 1-2) o riposo; più sonno; niente ripetute finché non torna nella fascia.");
   if (rhr.delta != null && rhr.delta >= 5) tip(1, "❤️", "Recupero", "Battiti a riposo più alti del solito", `+${rhr.delta} battiti rispetto alla tua media.`, "Giornata leggera. Se resta alto più di 3-4 giorni o ti senti poco bene, senti il medico.");
   if (debt >= 3) tip(2, "😴", "Sonno", `Debito di sonno: ${hm(debt)} questa settimana`, `Ti servono circa ${hm(need)} a notte (calcolato sulle tue mattine migliori); ultimi 7 giorni media ${hm(sleep.avg7)}.`, sleep.idealBed ? `Prova ad andare a letto verso le ${sleep.idealBed} per 3-4 sere: è l'allenamento che rende di più.` : "Anticipa di 30 minuti l'ora di andare a letto.");
@@ -254,7 +254,7 @@ export async function coachApi(env, who = "cri") {
   if (!advice.some((x) => x.prio <= 2)) tip(5, "✅", "In generale", "Tutto in equilibrio", "Nessun segnale da correggere.", "Continua con costanza: è lei che fa crescere tutto il resto.");
   advice.sort((a, b) => a.prio - b.prio);
 
-  return { who, at: G.at, today, recovery, hold: RS.hold, restart: RS.active ? { runs: RS.runs, at: RS.at } : null, readiness, load, intensity, hrv, rhr, sleep, zones, paces: pacesOut, tech, climb, weeks, long4: r1(long4), strength, races: raceList, body, records, scores, progress, strava, advice: advice.slice(0, 12) };
+  return { who, at: G.at, today, recovery, hold: RS.hold, restart: RS.active ? { runs: RS.runs, lvl: RS.lvl, at: RS.at } : null, readiness, load, intensity, hrv, rhr, sleep, zones, paces: pacesOut, tech, climb, weeks, long4: r1(long4), strength, races: raceList, body, records, scores, progress, strava, advice: advice.slice(0, 12) };
 }
 
 const isRunCadence = (t) => t.cad > 120; // la cadenza in bici (giri) è molto più bassa: non la confondo

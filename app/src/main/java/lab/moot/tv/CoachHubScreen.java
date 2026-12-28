@@ -165,6 +165,25 @@ public class CoachHubScreen extends Screen {
         for (int i = 0; i < tr.getChildCount(); i++) tr.getChildAt(i).setOnClickListener(x -> big("📈 Questa settimana e il mese prima", tl));
         add(tr);
 
+        // 🔎 ultima corsa spiegata
+        JSONObject lr = H.optJSONObject("run");
+        if (lr != null) {
+            LinearLayout rr = Ui.row(a);
+            LinearLayout p = tile(rr, Ui.SURFACE);
+            p.addView(Ui.bold(a, "🔎 La tua ultima corsa · " + day(lr.optString("d"), true), 16, Ui.ACCENT));
+            String head = String.format(Locale.ITALY, "%.2f", lr.optDouble("km")) + " km · " + lr.optInt("min") + " minuti · " + lr.optString("pace") + "/km" + (lr.isNull("hr") ? "" : " · " + lr.optInt("hr") + " battiti, massimo " + lr.optInt("hrMax"));
+            p.addView(Ui.bold(a, head, 18, Ui.TEXT));
+            JSONArray lg = lr.optJSONArray("good"), lf = lr.optJSONArray("fix"), lp = lr.optJSONArray("laps");
+            for (int i = 0; lg != null && i < lg.length(); i++) p.addView(Ui.lines(Ui.text(a, "👍 " + lg.optString(i), 14, 0xFF8FE3BE), 2));
+            for (int i = 0; lf != null && i < lf.length(); i++) p.addView(Ui.lines(Ui.text(a, "👉 " + lf.optString(i), 14, 0xFFFFC27A), 2));
+            StringBuilder ls = new StringBuilder();
+            for (int i = 0; lp != null && i < lp.length(); i++) { JSONArray q = lp.optJSONArray(i); ls.append(i > 0 ? "\n" : "").append("km ").append(i + 1).append(":  ").append(q.optString(0)).append(q.isNull(1) ? "" : "  ·  " + q.optInt(1) + " battiti"); }
+            List<String[]> rl = new ArrayList<>();
+            rl.add(new String[]{head, list(lg) + "\n" + list(lf)});
+            if (ls.length() > 0) rl.add(new String[]{"Chilometro per chilometro", ls.toString()});
+            p.setOnClickListener(x -> big("🔎 La tua ultima corsa", rl));
+            add(rr);
+        }
         // ⛰ la scalata: una montagna per obiettivo
         JSONArray G = H.optJSONArray("goals");
         if (G != null && G.length() > 0) {
