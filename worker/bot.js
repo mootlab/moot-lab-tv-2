@@ -1108,7 +1108,7 @@ export async function reminderTick(env, send) {
   if (!l.length || l[0].at > Date.now()) return;
   const due = l.filter((x) => x.at <= Date.now());
   await env.KV.put("reminders", JSON.stringify(l.filter((x) => x.at > Date.now())));
-  for (const x of due) await send(env, "⏰ <b>Promemoria</b>\n" + h(x.text));
+  for (const x of due) { const [t, ...r] = String(x.text).split("\n"); await send(env, `⏰ <b>${h(t)}</b>${r.length ? "\n\n" + h(r.join("\n")) : ""}`); } // prima riga in grassetto
 }
 
 // ---------- spesa ----------
