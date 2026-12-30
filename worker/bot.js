@@ -309,11 +309,11 @@ export async function briefing(env, auto = false) {
   if (sh[today] || sh[tom]) oggi.push(`💜 ${h(who)}: oggi <b>${h(sh[today] || "–")}</b> · domani <b>${h(sh[tom] || "–")}</b>`);
   const md = today.slice(5);
   for (const b of cal.birthdays.filter((b) => b.md === md)) oggi.push(`${b.kind === "anniversary" ? "💍" : "🎂"} <b>${h(b.name)}</b>${b.year ? " (" + (p.y - b.year) + ")" : ""}`);
-  for (const e of cal.events.filter((e) => e.date === today)) oggi.push(`📅 <b>${h(e.title)}</b>`);
+  for (const e of cal.events.filter((e) => e.tg !== false && e.date === today)) oggi.push(`📅 <b>${h(e.title)}</b>`);
   const nx = hel && (hel.next || [])[0];
   const hDay = nx ? new Date(nx.date).toLocaleDateString("sv", { timeZone: "Europe/Rome" }) : "";
   if (nx && hDay === today) oggi.push(`💛💙 <b>Hellas</b> ${h(nx.home.name)} – ${h(nx.away.name)} ore <b>${new Date(nx.date).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}</b>`);
-  for (const x of tv || []) oggi.push(`📺 Stasera <b>${h(x.label)}</b> alle ${x.time} su ${h(x.ch)}`);
+  for (const x of tv || []) oggi.push(x.fresh ? `📺 <b>STASERA ALLE ${x.time} · ${h(x.label.toUpperCase())}, PUNTATA NUOVA</b> · ${h(x.ch)}` : `📺 Stasera alle ${x.time} ${h(x.label)} (replica) · ${h(x.ch)}`);
   // 🏃 gare: solo Lessinia / Verona città e le maratone Majors del giorno
   for (const l of await trailsLines(env, today).catch(() => [])) oggi.push(l);
   const cm = commuteLines(city.commute, today);
@@ -359,7 +359,7 @@ export async function briefing(env, auto = false) {
   for (let i = 1; i <= 7; i++) {
     const iso = isoAdd(today, i);
     for (const b of cal.birthdays.filter((b) => b.md === iso.slice(5))) ev.push(`${b.kind === "anniversary" ? "💍" : "🎂"} ${short(iso)} ${h(b.name)}`);
-    for (const e of cal.events.filter((e) => e.date === iso)) ev.push(`📅 ${short(iso)} ${h(e.title)}`);
+    for (const e of cal.events.filter((e) => e.tg !== false && e.date === iso)) ev.push(`📅 ${short(iso)} ${h(e.title)}`);
   }
   if (nx && hDay > today && nx.date - Date.now() < 7 * 864e5) ev.push(`💛💙 ${short(hDay)} ${h(nx.home.name)} – ${h(nx.away.name)} ore ${new Date(nx.date).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}`);
   for (const v of (votes || [])) { const d = Math.round((Date.parse(v.date) - Date.parse(today)) / 864e5); if (d >= 0 && d <= 7) ev.push(`🗳 ${d ? "tra " + d + " giorni" : "<b>oggi si vota</b>"}: ${h(v.name)}`); }
@@ -442,12 +442,12 @@ export async function giuliaBriefing(env, deps = {}) {
   // calendario e conti alla rovescia
   const ev = [];
   // eventi di oggi e di domani in evidenza, gli altri della settimana sotto "In arrivo"
-  const evT = (cal.events || []).filter((e) => e.date === today), evD = (cal.events || []).filter((e) => e.date === tom);
+  const evT = (cal.events || []).filter((e) => e.tg !== false && e.date === today), evD = (cal.events || []).filter((e) => e.tg !== false && e.date === tom);
   const bdT = (cal.birthdays || []).filter((b) => b.md === today.slice(5)), bdD = (cal.birthdays || []).filter((b) => b.md === tom.slice(5));
   const agenda = [...evT.map((e) => `• ${h(e.title)}`), ...bdT.map((b) => `🎂 Compleanno di <b>${h(b.name)}</b>: fagli gli auguri!`)];
   const agendaD = [...evD.map((e) => `• ${h(e.title)}`), ...bdD.map((b) => `🎂 compleanno di ${h(b.name)}`)];
   if (agenda.length || agendaD.length) sec(`📅 <b>In calendario</b>\n${agenda.length ? "<b>Oggi</b>\n" + agenda.join("\n") : "Oggi niente di segnato"}${agendaD.length ? "\n<b>Domani</b>\n" + agendaD.join("\n") : ""}`);
-  for (let i = 2; i <= 7; i++) { const d = isoAdd(today, i); for (const e of (cal.events || []).filter((e) => e.date === d)) ev.push(`📅 ${short(d)} ${h(e.title)} <i>(tra ${i} ${i === 1 ? "giorno" : "giorni"})</i>`); for (const b of (cal.birthdays || []).filter((b) => b.md === d.slice(5))) ev.push(`🎂 ${short(d)} ${h(b.name)}`); }
+  for (let i = 2; i <= 7; i++) { const d = isoAdd(today, i); for (const e of (cal.events || []).filter((e) => e.tg !== false && e.date === d)) ev.push(`📅 ${short(d)} ${h(e.title)} <i>(tra ${i} ${i === 1 ? "giorno" : "giorni"})</i>`); for (const b of (cal.birthdays || []).filter((b) => b.md === d.slice(5))) ev.push(`🎂 ${short(d)} ${h(b.name)}`); }
   for (const [fmd, name] of FIXED) { let iso = p.y + "-" + fmd; if (iso < today) iso = (p.y + 1) + "-" + fmd; const d = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5); if (d <= 14) ev.push(`${name} ${d ? "tra <b>" + d + "</b> giorni" : "<b>oggi!</b>"}`); }
   const CLg = await careerLine(env, "giulia").catch(() => null);
   if (CLg) ev.unshift(CLg);
@@ -474,7 +474,7 @@ export async function giuliaBriefing(env, deps = {}) {
   }
   // farmacia di turno più vicina (37132)
   // 📺 solo MasterChef in prima serata su Sky Uno (niente repliche, niente altri programmi)
-  const tvG = (await tonightTv(env).catch(() => [])).filter((x) => /masterchef/i.test(x.label));
+  const tvG = (await tonightTv(env).catch(() => [])).filter((x) => /masterchef/i.test(x.label) && x.fresh);
   if (tvG.length) sec(`📺 <b>Stasera alle ${h(tvG[0].time)} su Sky Uno c'è MasterChef</b> 👨‍🍳`);
   if (deps.pharmacies) { const ph = await deps.pharmacies(45.428, 11.053).catch(() => null); const f = ph && (ph.duty || [])[0]; if (f) sec(`💊 <b>Farmacia di turno più vicina</b>: ${h(f.name)}, ${h(f.address)} (${String(f.km.toFixed(1)).replace(".", ",")} km)${f.phone ? " · " + h(f.phone) : ""}`); }
   // sito di Cri
@@ -635,7 +635,7 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
   if (cmd === "calendario") {
     const cal = await getCal(env);
     const end = isoAdd(today, 30);
-    const ev = cal.events.filter((e) => e.date >= today && e.date <= end).slice(0, 12).map((e) => `📅 ${short(e.date)} ${h(e.title)}`);
+    const ev = cal.events.filter((e) => e.tg !== false && e.date >= today && e.date <= end).slice(0, 12).map((e) => `📅 ${short(e.date)} ${h(e.title)}`);
     const bd = [];
     for (let i = 0; i <= 30; i++) { const iso = isoAdd(today, i); for (const b of cal.birthdays) if (b.md === iso.slice(5)) bd.push(`${b.kind === "anniversary" ? "💍" : "🎂"} ${short(iso)} ${h(b.name)}${b.year ? " (" + (+iso.slice(0, 4) - b.year) + ")" : ""}`); }
     await send(env, `🗓 <b>Prossimi 30 giorni</b>\n` + ([...ev, ...bd.slice(0, 10)].join("\n") || "Niente in programma"));

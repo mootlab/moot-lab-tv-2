@@ -4,7 +4,7 @@
 
 export const TV_SHOWS = [
   { id: "masterchef", q: "masterchef", emoji: "👨‍🍳", title: "MasterChef Italia", edition: "16ª edizione (2026-27)", channel: "Sky Uno · NOW · in chiaro su TV8 dopo qualche giorno",
-    day: "giovedì 21:15", hosts: "Giudici: Bruno Barbieri, Antonino Cannavacciuolo, Giorgio Locatelli", start: "2026-12-10", end: "", episodes: 12,
+    day: "giovedì 21:15", night: 4, hosts: "Giudici: Bruno Barbieri, Antonino Cannavacciuolo, Giorgio Locatelli", start: "2026-12-10", end: "2027-02-25", episodes: 12,
     about: "Il talent di cucina per cuochi amatoriali. Si parte con i Live Cooking e i Golden Pass, poi la Masterclass con Mystery Box, Invention Test, esterne e Pressure Test. Tema di quest'anno: \"la cucina parla\".",
     outdoor: "Le esterne cambiano ogni anno. Verona c'entra: nella scorsa edizione la semifinale si è giocata nel ristorante dello chef tristellato Giancarlo Perbellini.",
     news: "MasterChef Italia 2026" },
@@ -23,7 +23,7 @@ export const TV_SHOWS = [
     about: "Il prequel di Gomorra – La serie: Napoli, 1977, l'adolescenza di Pietro Savastano a Secondigliano, prima di diventare il boss.",
     outdoor: "Girata a Napoli.", news: "\"Gomorra - Le origini\" seconda stagione" },
   { id: "pechino", q: "pechino express", emoji: "🎒", title: "Pechino Express 2027 – Sud America", edition: "nuova edizione · 10 coppie", channel: "Sky Uno · NOW",
-    day: "giovedì 21:15 (come gli anni scorsi)", hosts: "Costantino della Gherardesca", start: "", startNote: "Nel 2027, data non ancora annunciata (le ultime edizioni sono partite a marzo)", end: "",
+    day: "giovedì 21:15 (come gli anni scorsi)", night: 4, hosts: "Costantino della Gherardesca", start: "", startNote: "Nel 2027, data non ancora annunciata (le ultime edizioni sono partite a marzo)", end: "",
     about: "Adventure game a coppie con un euro al giorno, autostop e prove. Quest'anno da ovest a est del Sud America: Cile, Argentina e Brasile. Tra le coppie: Elisabetta e Marzia Gregoraci, Rocco Siffredi e Rózsa Tassi, Andrew Howe e Tommaso Marino.",
     outdoor: "Tutta in esterna: Cile → Argentina → Brasile.", news: "\"Pechino Express\" 2027" },
 ];

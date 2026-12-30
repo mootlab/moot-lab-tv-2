@@ -467,7 +467,7 @@ export async function newsAlerts(env, state) {
         if (b.kind === "anniversary") { await alert(env, "an:" + k + ":" + b.name + ":" + off, `💍 <b>${word}</b> è l'anniversario di matrimonio di <b>${h(b.name)}</b>${age}`, { title: "💍 Anniversario", body: `${word}: ${b.name}${age}`, tag: "an" + k }, 48); continue; }
         await alert(env, "bd:" + k + ":" + b.name + ":" + off, `🎂 <b>${word}</b> è il compleanno di <b>${h(b.name)}</b>${age}`, { title: "🎂 Compleanno", body: `${word}: ${b.name}${age}`, tag: "bd" + k }, 48);
       }
-      for (const e of cal.events || []) if (off < 7 && e.date === k) {
+      for (const e of cal.events || []) if (off < 7 && e.tg !== false && e.date === k) {
         await alert(env, "ev:" + k + ":" + hash(e.title) + ":" + off, `📌 <b>${word}</b>${e.time ? " alle " + h(e.time) : ""}: ${h(e.title)}`, { title: "📌 Promemoria", body: `${word}${e.time ? " alle " + e.time : ""}: ${e.title}`, tag: "ev" + k }, 48);
       }
     }
