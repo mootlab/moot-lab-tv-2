@@ -31,10 +31,10 @@ public class CoachHubScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header(her ? "💜 Giulia" : "🧠 La plancia del coach", her ? "Come sta, e un'idea leggera per oggi" : "Come siamo messi, in una schermata", her ? 0xFFFF9EC7 : 0xFF5AA9FF));
+        main.addView(header(her ? "💜 Giulia" : "🧠 La plancia del coach", her ? "Come sta, e un'idea leggera per oggi" : "Come siamo messi, in una schermata", her ? 0xFFFF9EC7 : 0xFF7CC0FF));
         ScrollView sc = new ScrollView(a);
         sc.setFocusable(false);
         body = Ui.col(a);
@@ -162,7 +162,7 @@ public class CoachHubScreen extends Screen {
             for (int k = 0; sp != null && k < sp.length(); k++) if (!sp.isNull(k)) v.add(sp.optDouble(k));
             double[] dv = new double[v.size()];
             for (int k = 0; k < dv.length; k++) dv[k] = v.get(k);
-            p.addView(new Spark(a).set(dv, 0xFF5AA9FF), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(28)));
+            p.addView(new Spark(a).set(dv, 0xFF7CC0FF), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(28)));
             p.addView(Ui.oneLine(Ui.text(a, cmp, 12, c)));
         }
         final JSONArray hb = H.optJSONArray("hrvBand");
@@ -349,7 +349,7 @@ public class CoachHubScreen extends Screen {
             String id = p.optString("id"), warn = list(p.optJSONArray("warn"));
             LinearLayout box = Ui.col(a);
             box.setPadding(dp(14), dp(10), dp(14), dp(10));
-            box.setBackground(Ui.round(0xFF14203A, dp(14)));
+            box.setBackground(Ui.round(0xFF15203A, dp(14)));
             box.addView(Ui.bold(a, work(p), 16, Ui.TEXT));
             if (!p.optString("note").isEmpty()) box.addView(Ui.text(a, p.optString("note"), 14, 0xFFC8D6F3));
             if (!warn.isEmpty()) box.addView(Ui.text(a, warn, 13, 0xFFFFB454));

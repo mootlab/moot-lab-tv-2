@@ -24,7 +24,7 @@ public class RunListScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(0xFF0A1020);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("giulia".equals(who) ? "🏃 Le attività di Giulia" : "🏃 Tutte le attività", "Premi OK su una riga per aprire dati, percorso e grafici", 0xFF7CC0FF));

@@ -48,7 +48,7 @@ final class SportViews {
             Img.load(logo, r.logo, 48);
             row.addView(logo);
             row.addView(Ui.space(a, 6, 1));
-            TextView name = Ui.oneLine(me ? Ui.bold(a, r.name, 12, Ui.ACCENT) : isDown(r.note) ? Ui.bold(a, r.name, 12, 0xFFFF6B6B) : Ui.text(a, r.name, 12, Ui.TEXT));
+            TextView name = Ui.oneLine(me ? Ui.bold(a, r.name, 12, Ui.ACCENT) : isDown(r.note) ? Ui.bold(a, r.name, 12, 0xFFFF5D6C) : Ui.text(a, r.name, 12, Ui.TEXT));
             row.addView(name, Ui.weight(1));
             row.addView(cell(a, String.valueOf(r.played), 24, Ui.MUTED, false));
             row.addView(cell(a, (r.gd > 0 ? "+" : "") + r.gd, 30, Ui.MUTED, false));

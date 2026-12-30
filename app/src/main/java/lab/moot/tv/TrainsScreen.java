@@ -34,10 +34,10 @@ public class TrainsScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("🚆 Treni a Verona", "Tabellone ufficiale RFI in tempo reale · tutti i treni, Italo compreso · binario, ritardi, soppressioni, scioperi · ogni minuto", 0xFF2ECC71));
+        main.addView(header("🚆 Treni a Verona", "Tabellone ufficiale RFI in tempo reale · tutti i treni, Italo compreso · binario, ritardi, soppressioni, scioperi · ogni minuto", 0xFF3DDC97));
         LinearLayout bar = Ui.row(a);
         for (int i = 0; i < STATIONS.length; i++) {
             final int k = i;

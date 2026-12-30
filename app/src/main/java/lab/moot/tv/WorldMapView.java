@@ -51,7 +51,7 @@ public class WorldMapView extends View {
         float w = getWidth(), h = getHeight();
         float cw = w / W, ch = h / H, r = Math.min(cw, ch) * 0.36f;
         p.setStyle(Paint.Style.FILL);
-        p.setColor(0xFF2B3240);
+        p.setColor(0xFF2B3B5C);
         for (int j = 0; j < H; j++) for (int i = 0; i < W; i++) if (mask[j * W + i]) c.drawCircle((i + 0.5f) * cw, (j + 0.5f) * ch, r, p);
         // dai più deboli ai più forti, così i grossi stanno sopra
         for (Dot d : dots) draw(c, d, w, h, false);

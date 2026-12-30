@@ -33,7 +33,7 @@ public class CoachScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header(g() ? "🏅 Profilo atleta di Giulia" : "🏅 Profilo atleta", "Garmin + Strava messi insieme: come stai, cosa fare e perché", g() ? 0xFFB57EDC : Ui.ACCENT));

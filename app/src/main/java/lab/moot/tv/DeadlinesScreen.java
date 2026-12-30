@@ -28,7 +28,7 @@ public class DeadlinesScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Scadenze", "Bollo · assicurazione · revisione · gomme · e tutto il resto", Ui.YELLOW));

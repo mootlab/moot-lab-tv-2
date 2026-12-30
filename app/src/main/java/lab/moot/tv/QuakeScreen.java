@@ -49,7 +49,7 @@ public class QuakeScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Terremoti · INGV", "Dati ufficiali INGV in diretta · aggiornati ogni 5 minuti · OK per la scheda dell'evento", 0xFFFF8A3D));

@@ -15,7 +15,7 @@ import java.util.Locale;
 /** Prezzi di tutti i giorni: carburanti a Verona (MIMIT, prezzi delle 8 di oggi) e costi da tenere d'occhio (mutui, inflazione, gas). */
 public class PricesScreen extends Screen {
 
-    private static final int FUEL = 0xFF2ECC71;
+    private static final int FUEL = 0xFF3DDC97;
     private LinearLayout fuel, costs;
     private View first;
     private long loadedAt;
@@ -25,7 +25,7 @@ public class PricesScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("⛽ Prezzi e costi", "Carburanti in provincia di Verona (dati ufficiali MIMIT) · mutui, inflazione, gas · aggiornati più volte al giorno", FUEL));

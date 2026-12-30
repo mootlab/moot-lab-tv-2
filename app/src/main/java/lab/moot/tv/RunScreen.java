@@ -33,7 +33,7 @@ public class RunScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🏅 Atleta · " + Config.OWNER_NAME, "Strava + Garmin · ultime 6 settimane contro le 6 precedenti", ORANGE));

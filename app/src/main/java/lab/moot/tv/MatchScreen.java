@@ -34,7 +34,7 @@ public class MatchScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header(Ui.or(base.league, "Partita"), "Si aggiorna da solo ogni 30 secondi durante la partita", Ui.ACCENT));

@@ -41,7 +41,7 @@ public class AtlasScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🗺 Nazioni e capitali", "Piantina politica · scegli un continente · scorri l'elenco per evidenziare la nazione e la sua capitale", 0xFF3498DB));

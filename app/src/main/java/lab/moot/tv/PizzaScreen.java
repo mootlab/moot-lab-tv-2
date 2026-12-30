@@ -17,7 +17,7 @@ import java.util.Calendar;
 /** Pizze a domicilio: le nostre pizzerie con numeri, orari, "aperta adesso" e chi fa la mozzarella senza lattosio. OK = QR per chiamare. */
 public class PizzaScreen extends Screen {
 
-    private static final int RED = 0xFFE74C3C;
+    private static final int RED = 0xFFFF5D6C;
     private LinearLayout list, detail;
     private View first;
 
@@ -26,7 +26,7 @@ public class PizzaScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🍽 Cibo e negozi", "Pizzerie, cinese, locali, macellerie e supermercati · 🟢 aperto adesso · OK per il menù e il numero", RED));

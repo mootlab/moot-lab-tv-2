@@ -341,7 +341,7 @@ export const ICON_PNG = "iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAANYklEQVR
 export function manifest(key) {
   return JSON.stringify({
     name: "MOOT LAB News", short_name: "MOOT News", start_url: "/app?key=" + encodeURIComponent(key), scope: "/",
-    display: "standalone", background_color: "#0f1115", theme_color: "#0f1115",
+    display: "standalone", background_color: "#0a1020", theme_color: "#0a1020",
     icons: [{ src: "/app/icon.png", sizes: "180x180", type: "image/png" }],
   });
 }
@@ -353,11 +353,11 @@ export function appHtml(key) {
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="MOOT News">
-<meta name="theme-color" content="#0f1115"><link rel="apple-touch-icon" href="/app/icon.png">
+<meta name="theme-color" content="#0a1020"><link rel="apple-touch-icon" href="/app/icon.png">
 <link rel="manifest" href="/app/manifest.webmanifest?key=${encodeURIComponent(key)}">
 <title>MOOT LAB News</title>
 <style>
-:root{--bg:#0f1115;--card:#1a1d23;--card2:#22262e;--tx:#eef1f6;--mu:#9aa3b2;--fa:#6b7385;--acc:#ffd23f}
+:root{--bg:#0a1020;--card:#131d36;--card2:#1c2945;--tx:#eef3fb;--mu:#9fb0cc;--fa:#7386a8;--acc:#7cc0ff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 header{position:sticky;top:0;z-index:5;background:rgba(15,17,21,.88);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);padding:calc(env(safe-area-inset-top) + 10px) 16px 0}
@@ -378,7 +378,7 @@ a.it:active{transform:scale(.985);background:var(--card2)}
 .t{font-size:16px;font-weight:650;line-height:1.28;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .s{font-size:13px;color:var(--mu);margin-top:4px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .empty{color:var(--mu);text-align:center;padding:50px 0}
-.sk{height:96px;border-radius:16px;background:linear-gradient(90deg,#1a1d23,#22262e,#1a1d23);background-size:200% 100%;animation:sk 1.2s infinite;margin-bottom:10px}@keyframes sk{to{background-position:-200% 0}}
+.sk{height:96px;border-radius:16px;background:linear-gradient(90deg,#131d36,#1c2945,#131d36);background-size:200% 100%;animation:sk 1.2s infinite;margin-bottom:10px}@keyframes sk{to{background-position:-200% 0}}
 .hint{background:#1f2a1f;color:#bfe8c4;border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;display:none}
 </style></head><body>
 <header><div class="top"><h1>MOOT <b>News</b></h1><span class="when" id="when"></span></div><div class="tabs" id="tabs"></div></header>

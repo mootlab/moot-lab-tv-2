@@ -36,10 +36,10 @@ public class CamerasScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Telecamere di casa", "Solo rete di casa · credenziali cifrate · OK per ingrandire · tieni premuto per modificare", 0xFFE74C3C));
+        main.addView(header("Telecamere di casa", "Solo rete di casa · credenziali cifrate · OK per ingrandire · tieni premuto per modificare", 0xFFFF5D6C));
         body = Ui.col(a);
         main.addView(body, Ui.weightV(1));
         return root;

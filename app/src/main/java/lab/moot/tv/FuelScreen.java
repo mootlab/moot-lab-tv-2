@@ -19,7 +19,7 @@ import java.util.Locale;
  */
 public class FuelScreen extends Screen {
 
-    private static final int FUEL = 0xFF2ECC71;
+    private static final int FUEL = 0xFF3DDC97;
     private static final String[][] K = {{"benzina", "Benzina"}, {"diesel", "Diesel"}, {"gpl", "GPL"}, {"metano", "Metano"}};
     private String kind;
     private LinearLayout body, tabs;
@@ -31,7 +31,7 @@ public class FuelScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("⛽ Carburanti a Verona", "Prezzi MIMIT delle 8 di oggi · grafico dei giorni passati · distributori vicino a casa (37132)", FUEL));
@@ -106,7 +106,7 @@ public class FuelScreen extends Screen {
         if (n >= 2) {
             double[] w = java.util.Arrays.copyOf(v, n);
             Spark sp = new Spark(a);
-            sp.set(w, 0xFF2ECC71);
+            sp.set(w, 0xFF3DDC97);
             ch.addView(sp, new LinearLayout.LayoutParams(-1, dp(130)));
             double delta = (w[n - 1] - w[0]) * 100;
             double mn = w[0], mx = w[0];
@@ -140,7 +140,7 @@ public class FuelScreen extends Screen {
                 double[] w = new double[s.length()];
                 for (int i = 0; i < s.length(); i++) w[i] = s.optJSONArray(i).optDouble(1);
                 Spark sp = new Spark(a);
-                sp.set(w, 0xFFF39C12);
+                sp.set(w, 0xFFFFB454);
                 p.addView(sp, new LinearLayout.LayoutParams(-1, dp(90)));
             }
             p.addView(Ui.text(a, oil.optString("note"), 15, Ui.TEXT));

@@ -19,7 +19,7 @@ public class ChangesScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🎉 Novità", "Cosa è cambiato di recente e dove lo trovi", 0xFFC084FC));

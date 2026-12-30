@@ -23,10 +23,10 @@ public class TripsScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("🚗 Viaggi in auto", "Da Verona · consigli per oggi · traffico dalle notizie delle ultime 30 ore", 0xFF60A5FA));
+        main.addView(header("🚗 Viaggi in auto", "Da Verona · consigli per oggi · traffico dalle notizie delle ultime 30 ore", 0xFF7CC0FF));
         cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         main.addView(cols, Ui.weightV(1));

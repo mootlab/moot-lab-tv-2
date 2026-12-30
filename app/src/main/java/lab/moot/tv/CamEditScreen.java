@@ -28,10 +28,10 @@ public class CamEditScreen extends Screen {
         cam = index >= 0 && index < cams.size() ? cams.get(index) : new HomeCams.Cam();
 
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header(index < 0 ? "Nuova telecamera" : "Modifica telecamera", "I dati restano solo su questa TV, cifrati", 0xFFE74C3C));
+        main.addView(header(index < 0 ? "Nuova telecamera" : "Modifica telecamera", "I dati restano solo su questa TV, cifrati", 0xFFFF5D6C));
         ScrollView sv = new ScrollView(a);
         LinearLayout form = Ui.col(a);
         sv.addView(form);

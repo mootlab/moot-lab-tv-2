@@ -22,7 +22,7 @@ public class TopSitesScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🌐 Siti più visitati al mondo", "Classifica Tranco aggiornata ogni giorno · ▲▼ = posizioni guadagnate o perse in 7 giorni · esclusi i server tecnici", 0xFF8E7CFF));

@@ -76,7 +76,7 @@ public class RadarView extends View {
             c.drawText(labels[i], q[0], q[1], p);
             p.setFakeBoldText(false);
             p.setTextSize(10 * d);
-            p.setColor(0xFFFFD23F);
+            p.setColor(0xFFFFD43B);
             c.drawText(Math.round(now[i]) + "", q[0], q[1] + 12 * d, p);
         }
     }

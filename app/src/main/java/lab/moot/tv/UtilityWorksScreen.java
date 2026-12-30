@@ -38,7 +38,7 @@ public class UtilityWorksScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🚧 Lavori su acqua, luce e gas", "Acque Veronesi · Megareti · AGSM AIM · dal più vicino a casa (37132) al più lontano", 0xFF38BDF8));

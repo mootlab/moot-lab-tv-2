@@ -34,7 +34,7 @@ public class WineScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🍷 Vino", Config.GENITORI ? "Annate · vini da investimento · notizie" : "La mia cantina · annate · da investimento · vini del 2021 · notizie", WINE));

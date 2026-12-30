@@ -44,7 +44,7 @@ public class CityScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🧭 Utili in città", "Bus per il lavoro · antismog · pronto soccorso · rifiuti · autovelox · numeri con QR", TEAL));
@@ -295,7 +295,7 @@ public class CityScreen extends Screen {
 
         JSONObject tram = c.optJSONObject("tram");
         if (tram != null) {
-            LinearLayout k = card(0xFF1A1F2B);
+            LinearLayout k = card(0xFF15203A);
             LinearLayout top = Ui.row(a);
             top.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout tt = Ui.col(a);
@@ -382,7 +382,7 @@ public class CityScreen extends Screen {
             LinearLayout r = Ui.row(a);
             r.setGravity(Gravity.CENTER_VERTICAL);
             TextView chip = Ui.bold(a, " " + l[0] + " ", 16, 0xFF000000);
-            chip.setBackground(Ui.round(0xFF2ECC71, dp(6)));
+            chip.setBackground(Ui.round(0xFF3DDC97, dp(6)));
             r.addView(chip);
             r.addView(Ui.space(a, 8, 1));
             r.addView(Ui.text(a, l[1] + " · sali a Porta Vescovo A, scendi a Ospedale Maggiore A (11 fermate, ~" + ride + " min)", 12, Ui.MUTED), Ui.weightW(1));
@@ -447,7 +447,7 @@ public class CityScreen extends Screen {
         LinearLayout sl = card(Ui.SURFACE);
         for (int i = 0; i < PV_STOPS.length; i++) {
             boolean end = i == 0 || i == PV_STOPS.length - 1;
-            sl.addView(Ui.oneLine(end ? Ui.bold(a, (i == 0 ? "🟢 " : "🔴 SCENDI: ") + PV_STOPS[i], 13, i == 0 ? Ui.GREEN : 0xFFFF5A5A) : Ui.text(a, "   " + (i + 1) + ". " + PV_STOPS[i], 12, Ui.MUTED)));
+            sl.addView(Ui.oneLine(end ? Ui.bold(a, (i == 0 ? "🟢 " : "🔴 SCENDI: ") + PV_STOPS[i], 13, i == 0 ? Ui.GREEN : 0xFFFF5D6C) : Ui.text(a, "   " + (i + 1) + ". " + PV_STOPS[i], 12, Ui.MUTED)));
         }
         add(sl);
 
@@ -462,7 +462,7 @@ public class CityScreen extends Screen {
 
     // ---------- filovia: progetto del Comune, non ancora in servizio ----------
     private void tram() {
-        LinearLayout k = card(0xFF1A1F2B);
+        LinearLayout k = card(0xFF15203A);
         LinearLayout top = Ui.row(a);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.addView(Ui.bold(a, "🚎 Filovia di Verona", 18, Ui.TEXT), Ui.weightW(1));
@@ -480,7 +480,7 @@ public class CityScreen extends Screen {
             LinearLayout h = Ui.row(a);
             h.setGravity(Gravity.CENTER_VERTICAL);
             TextView chip = Ui.bold(a, " " + l[0] + " ", 16, 0xFF000000);
-            chip.setBackground(Ui.round(l[0].startsWith("1") ? 0xFF60A5FA : 0xFFFFD23F, dp(6)));
+            chip.setBackground(Ui.round(l[0].startsWith("1") ? 0xFF7CC0FF : 0xFFFFD43B, dp(6)));
             h.addView(chip);
             h.addView(Ui.space(a, 10, 1));
             h.addView(Ui.bold(a, l[1], 15, Ui.TEXT), Ui.weightW(1));
@@ -674,7 +674,7 @@ public class CityScreen extends Screen {
             JSONArray l = s.optJSONArray("red");
             for (int i = 0; l != null && i < l.length(); i++) {
                 JSONObject x = l.optJSONObject(i);
-                add(place(x.optString("name"), x.optString("sub") + " · attivo da " + x.optString("since"), x.optBoolean("isNew") ? "NUOVO" : "", x, 0xFFE74C3C));
+                add(place(x.optString("name"), x.optString("sub") + " · attivo da " + x.optString("since"), x.optBoolean("isNew") ? "NUOVO" : "", x, 0xFFFF5D6C));
             }
             return;
         }
@@ -698,7 +698,7 @@ public class CityScreen extends Screen {
         for (int i = 0; l != null && i < l.length(); i++) {
             JSONObject it = l.optJSONObject(i);
             String sub = it.optString("src") + " · " + f.format(new Date(it.optLong("at"))) + (it.optString("street").isEmpty() ? "" : " · " + it.optString("street"));
-            LinearLayout row = place("📸 " + it.optString("title"), sub, "", it.has("lat") ? it : null, 0xFFFFD23F);
+            LinearLayout row = place("📸 " + it.optString("title"), sub, "", it.has("lat") ? it : null, 0xFFFFD43B);
             final String link = it.optString("link");
             onFocus(row, () -> qr(link, "📱 Leggi sul telefono", "Inquadra per aprire l'articolo con l'elenco completo delle vie."));
             add(row);

@@ -29,7 +29,7 @@ public class RivalsScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🚀 The Singletracks e la concorrenza", "Classifica dei siti più visitati al mondo (Tranco), aggiornata ogni giorno · più basso il numero, più visite", Ui.GREEN));

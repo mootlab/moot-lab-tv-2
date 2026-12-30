@@ -25,7 +25,7 @@ public class WebcamScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Webcam", "Verona · Caorle · montagna · Garda · nel mondo — anteprime aggiornate ogni 2 minuti · OK per ingrandire", 0xFF22D3EE));

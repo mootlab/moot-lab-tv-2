@@ -43,10 +43,10 @@ public class WorldWeatherScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Meteo nel mondo", "Le nostre località, le città del mondo con l'ora locale, un capoluogo per regione", 0xFF4FA3FF));
+        main.addView(header("Meteo nel mondo", "Le nostre località, le città del mondo con l'ora locale, un capoluogo per regione", 0xFF7CC0FF));
         body = Ui.col(a);
         ScrollView sv = new ScrollView(a);
         sv.setFocusable(false);

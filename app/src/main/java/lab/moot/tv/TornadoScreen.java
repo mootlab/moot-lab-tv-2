@@ -32,7 +32,7 @@ public class TornadoScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🌪 Tornado e trombe d'aria", "Allerte USA in corso (NWS) · tornado segnalati oggi e ieri (NOAA) · Italia ed Europa dalle notizie · ogni 15 minuti", COLOR));
@@ -110,7 +110,7 @@ public class TornadoScreen extends Screen {
             for (int i = 0; arr != null && i < arr.length(); i++) {
                 JSONObject x = arr.optJSONObject(i);
                 boolean today = "today".equals(x.optString("day"));
-                dots.add(new WorldMapView.Dot(x.optDouble("lat"), x.optDouble("lon"), 4.5, today ? 0xFFE74C3C : 0xFFF39C12));
+                dots.add(new WorldMapView.Dot(x.optDouble("lat"), x.optDouble("lon"), 4.5, today ? 0xFFFF5D6C : 0xFFFFB454));
                 if (i >= 25) continue;
                 LinearLayout c = card(Ui.SURFACE);
                 String sc = x.optString("scale");

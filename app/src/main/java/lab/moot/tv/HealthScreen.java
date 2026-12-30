@@ -30,7 +30,7 @@ public class HealthScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header(g() ? "💜 Salute di Giulia" : "Salute", "HRV · battiti · sonno · stress · movimento (dati Garmin)", g() ? 0xFFB57EDC : Ui.RED));

@@ -32,7 +32,7 @@ public class FamilySportScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Il mio sport", "Camminate, bici, palestra · da Strava · e le notizie di sport", ORANGE));
@@ -149,7 +149,7 @@ public class FamilySportScreen extends Screen {
             lab.setGravity(Gravity.CENTER);
             c.addView(lab);
             View b = new View(a);
-            b.setBackground(Ui.round(i == w.length() - 1 ? ORANGE : v >= 150 ? Ui.GREEN : 0xFF3A4150, dp(3)));
+            b.setBackground(Ui.round(i == w.length() - 1 ? ORANGE : v >= 150 ? Ui.GREEN : 0xFF35466E, dp(3)));
             c.addView(b, new LinearLayout.LayoutParams(dp(22), Math.max(dp(2), dp(70) * v / max)));
             TextView wl = Ui.text(a, i == w.length() - 1 ? "ora" : "-" + (w.length() - 1 - i) + "s", 9, Ui.FAINT);
             wl.setGravity(Gravity.CENTER);

@@ -21,7 +21,7 @@ public class WineDetailScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         int y = w.optInt("year");
@@ -106,7 +106,7 @@ public class WineDetailScreen extends Screen {
                 p.setColor(0xFFFFFFFF);
                 c.drawCircle(x, y, dp(6), p);
                 p.setTextSize(dp(10));
-                p.setColor(0xFFB8BEC8);
+                p.setColor(0xFFC8D6F3);
                 p.setTextAlign(android.graphics.Paint.Align.LEFT);
                 c.drawText(String.valueOf(from), Math.max(0, W * (from - lo) / span), H - dp(2), p);
                 p.setTextAlign(android.graphics.Paint.Align.RIGHT);

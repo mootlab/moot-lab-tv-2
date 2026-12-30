@@ -51,7 +51,7 @@ public class BikeView extends View {
         for (float wx : new float[]{rearX, frontX}) {
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(30);
-            p.setColor(0xFF33373C);
+            p.setColor(0xFF2B3B5C);
             c.drawCircle(wx, wheelY, R, p);
             p.setStrokeWidth(5);
             p.setColor(st("tyres", 0xFF4A4A4A));
@@ -61,7 +61,7 @@ public class BikeView extends View {
                         wx + (float) Math.cos(a) * (R + 17), wheelY + (float) Math.sin(a) * (R + 17), p);
             }
             p.setStrokeWidth(10);
-            p.setColor(0xFF2A2F35);
+            p.setColor(0xFF2B3B5C);
             c.drawCircle(wx, wheelY, R - 20, p);
             p.setStrokeWidth(2.2f);
             p.setColor(0xFF7D8790);
@@ -74,7 +74,7 @@ public class BikeView extends View {
             p.setColor(st("pads", 0xFF9AA4AE));
             c.drawCircle(wx, wheelY, 44, p);
             p.setStyle(Paint.Style.FILL);
-            p.setColor(0xFF3A3F45);
+            p.setColor(0xFF35528F);
             c.drawCircle(wx, wheelY, 16, p);
         }
 
@@ -84,7 +84,7 @@ public class BikeView extends View {
         p.setColor(st("cassette", 0xFF9AA4AE));
         c.drawCircle(rearX, wheelY, 34, p);
         p.setStrokeWidth(10);
-        p.setColor(0xFF2E3338);
+        p.setColor(0xFF2B3B5C);
         c.drawCircle(bbX, bbY, 56, p);
         int chain = st("lube", st("chain", 0xFFB0B8C0));
         p.setStrokeWidth(6);
@@ -119,7 +119,7 @@ public class BikeView extends View {
         c.drawLine(bbX + (headBotX - bbX) * t1, bbY + (headBotY - bbY) * t1, bbX + (headBotX - bbX) * t2, bbY + (headBotY - bbY) * t2, p);
 
         // reggisella e sella
-        p.setColor(0xFF1E2226);
+        p.setColor(0xFF1A2745);
         p.setStrokeWidth(13);
         c.drawLine(seatTopX, seatTopY, seatTopX - 18, seatTopY - 62, p);
         p.setStyle(Paint.Style.FILL);
@@ -134,7 +134,7 @@ public class BikeView extends View {
         // attacco e manubrio drop (svasato, da gravel)
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(14);
-        p.setColor(0xFF1E2226);
+        p.setColor(0xFF1A2745);
         c.drawLine(headTopX, headTopY, headTopX + 70, headTopY - 18, p);
         Path bar = new Path();
         bar.moveTo(headTopX + 70, headTopY - 18);
@@ -143,7 +143,7 @@ public class BikeView extends View {
         c.drawPath(bar, p);
         // leve/comandi
         p.setStrokeWidth(10);
-        p.setColor(0xFF2E3338);
+        p.setColor(0xFF2B3B5C);
         c.drawLine(headTopX + 118, headTopY - 10, headTopX + 128, headTopY + 42, p);
         // cavi (colore = stato cavi/spurgo)
         p.setStrokeWidth(3.5f);
@@ -155,7 +155,7 @@ public class BikeView extends View {
 
         // pedivella e pedale
         p.setStrokeWidth(14);
-        p.setColor(0xFF2E3338);
+        p.setColor(0xFF2B3B5C);
         c.drawLine(bbX, bbY, bbX + 52, bbY + 82, p);
         p.setStrokeWidth(10);
         c.drawLine(bbX + 32, bbY + 86, bbX + 74, bbY + 80, p);

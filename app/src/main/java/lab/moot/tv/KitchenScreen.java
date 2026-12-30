@@ -21,7 +21,7 @@ import java.util.Locale;
  */
 public class KitchenScreen extends Screen {
 
-    static final int ORANGE = 0xFFE67E22, ALLERGY = 0xFFFF3B30, ALLERGY_BG = 0xFF3A1414;
+    static final int ORANGE = 0xFFFFB454, ALLERGY = 0xFFFF3B30, ALLERGY_BG = 0xFF3A1414;
     private LinearLayout grid;
     private TextView mineChip;
     private View first;
@@ -35,7 +35,7 @@ public class KitchenScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🍳 Cucina", Config.GENITORI ? "Ricette del giorno da GialloZafferano e Gambero Rosso · di stagione"
@@ -58,7 +58,7 @@ public class KitchenScreen extends Screen {
         bar.addView(Ui.space(a, 8, 1));
         bar.addView(Ui.chip(a, "🍷 Vino", v -> a.open(new WineScreen(a))));
         bar.addView(Ui.space(a, 8, 1));
-        bar.addView(Ui.chip(a, "📰 Notizie", v -> a.open(new TopicTabsScreen(a, "📰 Notizie di cucina", "Articoli, ricette e curiosità dai siti più famosi: da leggere per spunti e passatempo", 0xFFE67E22,
+        bar.addView(Ui.chip(a, "📰 Notizie", v -> a.open(new TopicTabsScreen(a, "📰 Notizie di cucina", "Articoli, ricette e curiosità dai siti più famosi: da leggere per spunti e passatempo", 0xFFFFB454,
                 new String[][]{{"🟡 GialloZafferano", "Cucina: GialloZafferano", "Le ricette e gli articoli più recenti del sito di ricette più famoso d'Italia."},
                         {"🦐 Gambero Rosso", "Cucina: Gambero Rosso", "Ristoranti, vino, chef, guide e tendenze dalla rivista storica della cucina italiana."},
                         {"📖 Altre riviste", "Cucina: riviste e spunti", "La Cucina Italiana, Il Cucchiaio d'Argento, Dissapore, Agrodolce, Scatti di Gusto, Identità Golose, Cookist e Benedetta."}}))));

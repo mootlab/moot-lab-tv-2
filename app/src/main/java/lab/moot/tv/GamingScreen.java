@@ -27,7 +27,7 @@ public class GamingScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Gaming", "GTA · Battlefield · CoD · Counter-Strike · ESL · World of Warcraft — notizie in italiano, server e offerte", 0xFF8E7CFF));

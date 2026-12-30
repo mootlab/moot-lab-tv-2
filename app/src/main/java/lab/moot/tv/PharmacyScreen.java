@@ -27,7 +27,7 @@ public class PharmacyScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("💊 Farmacie di turno", "Dalla più vicina a casa · turni Federfarma Verona (dalle 9 alle 9) · OK per chiamare col telefono", GREEN));

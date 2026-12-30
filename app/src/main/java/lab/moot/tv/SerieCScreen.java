@@ -27,7 +27,7 @@ public class SerieCScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🇮🇹 Serie C", "Classifiche dei tre gironi · in giallo le veronesi · notizie della categoria", C));

@@ -26,10 +26,10 @@ public class EnergyScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("💡 Luce, gas e acqua", "Le mie tariffe bloccate confrontate con il mercato di oggi", 0xFFF5C542));
+        main.addView(header("💡 Luce, gas e acqua", "Le mie tariffe bloccate confrontate con il mercato di oggi", 0xFFFFD43B));
         LinearLayout ebar = Ui.row(a);
         ebar.addView(Ui.chip(a, "🚧 Lavori e interruzioni vicino a casa (Acque Veronesi, Megareti, AGSM AIM)", v -> a.open(new UtilityWorksScreen(a))));
         main.addView(ebar);

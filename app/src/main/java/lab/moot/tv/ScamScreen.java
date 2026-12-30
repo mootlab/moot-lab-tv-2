@@ -67,7 +67,7 @@ public class ScamScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🛡 Truffe", "Le ultime truffe segnalate, per tipo · come difendersi · aggiornate ogni ora", 0xFFF59E0B));

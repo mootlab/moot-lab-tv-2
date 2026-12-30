@@ -32,11 +32,11 @@ public class WeatherScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Meteo · " + Config.CITY, Config.RIDE_NAME + ": andata " + Weather.hm(Config.GO_FROM) + "–" + Weather.hm(Config.GO_TO)
-                + " · ritorno " + Weather.hm(Config.BACK_FROM) + "–" + Weather.hm(Config.BACK_TO), 0xFF4FA3FF));
+                + " · ritorno " + Weather.hm(Config.BACK_FROM) + "–" + Weather.hm(Config.BACK_TO), 0xFF7CC0FF));
 
         LinearLayout top = Ui.row(a);
         top.setGravity(Gravity.TOP);
@@ -136,7 +136,7 @@ public class WeatherScreen extends Screen {
             c.addView(Ui.bold(a, String.format(Locale.ROOT, "%02d:00", hh), 10, Ui.MUTED));
             c.addView(Ui.text(a, Weather.icon(h.code, hh >= 7 && hh <= 17), 16, Ui.TEXT));
             c.addView(Ui.bold(a, Weather.fmt(h.t) + "°", 14, h.t <= 1 ? 0xFF7FD3FF : Ui.TEXT));
-            c.addView(Ui.text(a, "☔" + Math.round(h.prob) + "%  💨" + Math.round(h.gust), 9, h.prob >= 50 ? 0xFF4FA3FF : h.gust >= 35 ? Ui.ORANGE : Ui.FAINT));
+            c.addView(Ui.text(a, "☔" + Math.round(h.prob) + "%  💨" + Math.round(h.gust), 9, h.prob >= 50 ? 0xFF7CC0FF : h.gust >= 35 ? Ui.ORANGE : Ui.FAINT));
             LinearLayout.LayoutParams p = Ui.weight(1);
             p.setMargins(dp(2), 0, dp(2), 0);
             hourly.addView(c, p);
@@ -155,7 +155,7 @@ public class WeatherScreen extends Screen {
             WeatherIcon wi = new WeatherIcon(a);
             wi.set(d.code, true, d.max);
             c.addView(wi, new LinearLayout.LayoutParams(dp(46), dp(46)));
-            c.addView(Ui.oneLine(Ui.bold(a, Weather.desc(d.code), 10, d.code >= 95 ? 0xFFFFD43B : (d.code >= 71 && d.code <= 77) || d.code == 85 || d.code == 86 ? 0xFF9FD8FF : d.code >= 51 ? 0xFF4FA3FF : d.max >= 33 ? 0xFFFF6B6B : d.max >= 28 ? Ui.ORANGE : Ui.MUTED)));
+            c.addView(Ui.oneLine(Ui.bold(a, Weather.desc(d.code), 10, d.code >= 95 ? 0xFFFFD43B : (d.code >= 71 && d.code <= 77) || d.code == 85 || d.code == 86 ? 0xFF9FD8FF : d.code >= 51 ? 0xFF7CC0FF : d.max >= 33 ? 0xFFFF5D6C : d.max >= 28 ? Ui.ORANGE : Ui.MUTED)));
             // minima e massima sulla stessa riga
             LinearLayout mm = Ui.row(a);
             mm.setGravity(Gravity.CENTER);
@@ -163,7 +163,7 @@ public class WeatherScreen extends Screen {
             mm.addView(Ui.text(a, "  /  ", 11, Ui.FAINT));
             mm.addView(Ui.bold(a, Weather.fmt(d.max) + "°", 15, Ui.TEXT));
             c.addView(mm);
-            c.addView(Ui.oneLine(Ui.text(a, "☔ " + Math.round(d.prob) + "%  💨 " + Math.round(d.gust), 10, d.prob >= 50 ? 0xFF4FA3FF : d.gust >= 40 ? Ui.ORANGE : Ui.FAINT)));
+            c.addView(Ui.oneLine(Ui.text(a, "☔ " + Math.round(d.prob) + "%  💨 " + Math.round(d.gust), 10, d.prob >= 50 ? 0xFF7CC0FF : d.gust >= 40 ? Ui.ORANGE : Ui.FAINT)));
             if (d.snow > 0) c.addView(Ui.text(a, "❄ " + Weather.fmt(d.snow) + " cm", 10, 0xFF7FD3FF));
             LinearLayout.LayoutParams p = Ui.weight(1);
             p.setMargins(dp(2), 0, dp(2), 0);

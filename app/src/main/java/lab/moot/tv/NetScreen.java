@@ -31,7 +31,7 @@ public class NetScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🚀 Rete di casa", "Speed test (ultimi 20, anche dal PC) · Wi-Fi per gli ospiti", 0xFF8E7CFF));

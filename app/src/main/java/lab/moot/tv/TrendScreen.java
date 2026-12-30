@@ -21,7 +21,7 @@ public class TrendScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(0xFF0A1020);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header(t.optString("name"), "La tua media è la linea gialla", 0xFFFFD43B));

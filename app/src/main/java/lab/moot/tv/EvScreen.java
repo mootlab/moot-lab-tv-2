@@ -19,7 +19,7 @@ import java.util.Locale;
  */
 public class EvScreen extends Screen {
 
-    private static final int EV = 0xFF60A5FA;
+    private static final int EV = 0xFF7CC0FF;
     private LinearLayout body;
     private View first;
 
@@ -28,7 +28,7 @@ public class EvScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🔌 Auto elettrica: conviene?", "Diesel di oggi contro corrente di casa e colonnine · i numeri si cambiano dal PC (Benzina e auto elettrica)", EV));

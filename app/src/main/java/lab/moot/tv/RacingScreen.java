@@ -31,7 +31,7 @@ public class RacingScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         boolean tennis = tab.equals("atp") || tab.equals("wta");

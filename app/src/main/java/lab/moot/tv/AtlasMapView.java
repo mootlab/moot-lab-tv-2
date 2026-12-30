@@ -175,7 +175,7 @@ public class AtlasMapView extends View {
             if (!sel && (hits(used, rn) || (!cap.isEmpty() && hits(used, rc)))) continue;
             used.add(rn);
             if (!cap.isEmpty()) used.add(rc);
-            dot.setColor(sel ? 0xFFFFD23F : 0xFFE74C3C);
+            dot.setColor(sel ? 0xFFFFD43B : 0xFFFF5D6C);
             c.drawCircle(cx, cy, sel ? size * 0.32f : size * 0.2f, dot);
             if (!cap.isEmpty()) {
                 txt.setColor(sel ? 0xFFFFE9A0 : 0xFFB8C2D0);
@@ -185,7 +185,7 @@ public class AtlasMapView extends View {
             txt.setTextSize(size);
             txt.setColor(0xCC000000);
             c.drawText(ct.name, x + 1.5f, y + 1.5f, txt);
-            txt.setColor(sel ? 0xFFFFD23F : 0xFFFFFFFF);
+            txt.setColor(sel ? 0xFFFFD43B : 0xFFFFFFFF);
             c.drawText(ct.name, x, y, txt);
         }
     }

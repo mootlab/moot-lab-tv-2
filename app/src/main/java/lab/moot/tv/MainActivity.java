@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
         Prefs.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         stage = new FrameLayout(this);
-        stage.setBackgroundColor(Ui.BG);
+        stage.setBackground(Ui.page());
         setContentView(stage);
         home = new HomeScreen(this);
         open(home);

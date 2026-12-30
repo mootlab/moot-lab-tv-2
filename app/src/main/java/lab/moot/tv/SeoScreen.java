@@ -22,7 +22,7 @@ public class SeoScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Radar SEO · The Singletracks", "Google Search Console · " + seo.optString("period"), Ui.GREEN));

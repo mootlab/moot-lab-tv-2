@@ -22,20 +22,20 @@ import io.nayuki.qrcodegen.QrCode;
 public final class Ui {
     private Ui() {}
 
-    // Palette antracite
-    public static final int BG = 0xFF0E1013;
-    public static final int SURFACE = 0xFF171A1F;
-    public static final int SURFACE_2 = 0xFF1F232A;
-    public static final int LINE = 0xFF2A2F37;
+    // Palette della plancia: blu notte, uguale su TV, PC e telefono (si cambia qui)
+    public static final int BG = 0xFF0A1020;
+    public static final int SURFACE = 0xFF15203A;
+    public static final int SURFACE_2 = 0xFF1E2C4E;
+    public static final int LINE = 0xFF2B3B5C;
     public static final int TEXT = 0xFFF2F4F7;
-    public static final int MUTED = 0xFF9AA3AF;
-    public static final int FAINT = 0xFF636B76;
-    public static final int ACCENT = 0xFFFFD23F;     // giallo Hellas
+    public static final int MUTED = 0xFF9FB0CC;
+    public static final int FAINT = 0xFF7386A8;
+    public static final int ACCENT = 0xFFFFD43B;     // giallo Hellas
     public static final int BLUE = 0xFF2F6FED;       // blu Hellas
-    public static final int GREEN = 0xFF2ECC71;
-    public static final int YELLOW = 0xFFF5C542;
-    public static final int ORANGE = 0xFFF39C12;
-    public static final int RED = 0xFFE74C3C;
+    public static final int GREEN = 0xFF3DDC97;
+    public static final int YELLOW = 0xFFFFD43B;
+    public static final int ORANGE = 0xFFFFB454;
+    public static final int RED = 0xFFFF5D6C;
     public static final int FOCUS = 0xFFFFFFFF;
 
     // Margini "overscan-safe" consigliati da Google per la TV (5%)
@@ -96,9 +96,17 @@ public final class Ui {
 
     public static GradientDrawable round(int color, float radiusPx) {
         GradientDrawable g = new GradientDrawable();
-        g.setColor(color);
+        if (color == SURFACE) { // i riquadri hanno la stessa sfumatura della plancia
+            g.setOrientation(GradientDrawable.Orientation.TL_BR);
+            g.setColors(new int[]{0xFF1C2B52, SURFACE, 0xFF111A30});
+        } else g.setColor(color);
         g.setCornerRadius(radiusPx);
         return g;
+    }
+
+    /** Sfondo di tutte le schermate: luce blu in alto a destra, come nella plancia. */
+    public static GradientDrawable page() {
+        return new GradientDrawable(GradientDrawable.Orientation.TR_BL, new int[]{0xFF17306B, 0xFF0E1A38, BG, BG});
     }
 
     public static GradientDrawable roundStroke(int color, float radiusPx, int strokePx, int strokeColor) {

@@ -35,7 +35,7 @@ public class UpcomingScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🍿 Prossimamente in uscita", "Film e serie in arrivo per piattaforma · ⭐ i più attesi · 🔔 ti avviso il giorno dell'uscita", GOLD));
@@ -134,7 +134,7 @@ public class UpcomingScreen extends Screen {
         boolean hot = x.optBoolean("hot");
         JSONObject p = platform(x.optString("plat"));
         int pc;
-        try { pc = Color.parseColor(p.optString("color", "#4FA3FF")); } catch (Exception e) { pc = 0xFF4FA3FF; }
+        try { pc = Color.parseColor(p.optString("color", "#4FA3FF")); } catch (Exception e) { pc = 0xFF7CC0FF; }
         LinearLayout r = Ui.row(a);
         r.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout card = Ui.row(a);

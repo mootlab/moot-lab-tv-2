@@ -30,10 +30,10 @@ public class MarketsScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("Borsa", "Azioni con circa 15 minuti di ritardo · non è un consiglio d'investimento", 0xFF2ECC71));
+        main.addView(header("Borsa", "Azioni con circa 15 minuti di ritardo · non è un consiglio d'investimento", 0xFF3DDC97));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         LinearLayout left = Ui.panel(a);

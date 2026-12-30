@@ -772,12 +772,12 @@ const worker = {
       const gv = st.garmin?.vo2max;
       const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
       return new Response(`<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Impostazioni · MOOT LAB</title><style>body{font-family:-apple-system,system-ui,sans-serif;background:#0f1115;color:#eef;margin:0 auto;padding:18px;max-width:560px}
-.c{background:#1a1d23;border-radius:14px;padding:14px;margin:12px 0}h1{font-size:22px}h2{font-size:16px;margin:0 0 8px}p{color:#9aa;font-size:14px}
-input{background:#0f1115;color:#fff;border:1px solid #333;border-radius:8px;padding:10px;font-size:16px;width:100%;box-sizing:border-box}
-button{background:#ffd23f;color:#000;border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:700;margin-top:8px}#m{color:#2ecc71}</style></head><body>
+<title>Impostazioni · MOOT LAB</title><style>html{background:#0a1020}body{font-family:-apple-system,system-ui,sans-serif;background:#0a1020;color:#eef;margin:0 auto;padding:18px;max-width:560px}
+.c{background:#131d36;border-radius:14px;padding:14px;margin:12px 0}h1{font-size:22px}h2{font-size:16px;margin:0 0 8px}p{color:#9fb0cc;font-size:14px}
+input{background:#0a1020;color:#fff;border:1px solid #2b3b5c;border-radius:8px;padding:10px;font-size:16px;width:100%;box-sizing:border-box}
+button{background:#7cc0ff;color:#000;border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:700;margin-top:8px}#m{color:#3ddc97}</style></head><body>
 <h1>⚙️ Impostazioni MOOT LAB</h1><div id="m"></div>
-<div class="c"><h2>📲 Codice per installare l'app</h2><p>Crea un link valido <b>48 ore</b> (senza la tua chiave). Poi incollalo su <a style="color:#ffd23f" href="https://go.aftvnews.com/" target="_blank">go.aftvnews.com</a>: ti dà un codice di poche cifre da scrivere in Downloader.</p>
+<div class="c"><h2>📲 Codice per installare l'app</h2><p>Crea un link valido <b>48 ore</b> (senza la tua chiave). Poi incollalo su <a style="color:#7cc0ff" href="https://go.aftvnews.com/" target="_blank">go.aftvnews.com</a>: ti dà un codice di poche cifre da scrivere in Downloader.</p>
 <button onclick="cod('genitori')">Versione genitori</button> <button onclick="cod('casa')" style="background:#2a2f38;color:#eef">Versione nostra</button><p id="cd" style="word-break:break-all;color:#eef"></p></div>
 <script>let LU="";async function cod(p){const r=await fetch("/impostazioni/codice?key="+encodeURIComponent(${JSON.stringify(key)}),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({per:p})});const j=await r.json();LU=j.url;document.getElementById("cd").innerHTML="Link ("+j.per+", valido fino a "+new Date(j.exp).toLocaleString("it-IT")+"):<br><b>"+j.url+"</b>";document.getElementById("cp").style.display="inline-block"}
 function cpy(b){navigator.clipboard.writeText(LU);b.textContent="✓ Copiato"}</script><button id="cp" style="display:none" onclick="cpy(this)">Copia link</button>
@@ -1852,13 +1852,13 @@ function deadlinesPage(list) {
   <button class="del" onclick="if(confirm('Eliminare?'))act('del','${x.id}')">🗑</button></div></div>`).join("");
   return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Scadenze · MOOT LAB</title><style>
-body{font-family:-apple-system,system-ui,sans-serif;background:#0f1115;color:#eef;margin:0;padding:16px;max-width:640px;margin:auto}
-h1{font-size:22px}.it{background:#1a1d23;border-radius:12px;padding:12px;margin:10px 0}.g{color:#9aa;font-size:13px}
-.d{font-size:14px;margin-top:4px}.n{font-size:13px;color:#9aa;margin-top:4px}.b{margin-top:8px;display:flex;gap:6px}
+html{background:#0a1020}body{font-family:-apple-system,system-ui,sans-serif;background:#0a1020;color:#eef;margin:0;padding:16px;max-width:640px;margin:auto}
+h1{font-size:22px}.it{background:#131d36;border-radius:12px;padding:12px;margin:10px 0}.g{color:#9fb0cc;font-size:13px}
+.d{font-size:14px;margin-top:4px}.n{font-size:13px;color:#9fb0cc;margin-top:4px}.b{margin-top:8px;display:flex;gap:6px}
 button{background:#2a2f37;color:#fff;border:0;border-radius:8px;padding:8px 10px;font-size:14px}button.del{margin-left:auto}
-form{background:#1a1d23;border-radius:12px;padding:12px;margin-top:18px;display:grid;gap:8px}
-input,select{background:#0f1115;color:#fff;border:1px solid #333;border-radius:8px;padding:10px;font-size:16px}
-.add{background:#ffd23f;color:#000;font-weight:700}</style></head><body>
+form{background:#131d36;border-radius:12px;padding:12px;margin-top:18px;display:grid;gap:8px}
+input,select{background:#0a1020;color:#fff;border:1px solid #2b3b5c;border-radius:8px;padding:10px;font-size:16px}
+.add{background:#7cc0ff;color:#000;font-weight:700}</style></head><body>
 <h1>📅 Scadenze</h1>${rows || "<p>Nessuna scadenza.</p>"}
 <form onsubmit="add(event)"><b>Aggiungi</b>
 <input id="title" placeholder="Cosa (es. Bollo, Revisione, Tagliando)" required>
@@ -2133,12 +2133,12 @@ function buildGarage(g, bk) {
 function garageHtml(key, data) {
   const K = JSON.stringify(key), D = JSON.stringify(data).replace(/</g, "\\u003c");
   return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Garage · MOOT LAB</title><style>body{font-family:-apple-system,system-ui,sans-serif;background:#0f1115;color:#eef;margin:0 auto;padding:16px;max-width:620px}
-.c{background:#1a1d23;border-radius:14px;padding:14px;margin:12px 0}h1{font-size:22px}h2{font-size:17px;margin:0 0 6px}p,.mu{color:#9aa;font-size:13px}
-input,select,textarea{background:#0f1115;color:#fff;border:1px solid #333;border-radius:8px;padding:9px;font-size:16px;width:100%;box-sizing:border-box;margin:3px 0}
-label{font-size:12px;color:#9aa}button{background:#ffd23f;color:#000;border:0;border-radius:10px;padding:9px 12px;font-size:14px;font-weight:700;margin:6px 6px 0 0}
-button.s{background:#2a2f38;color:#eef}.it{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #252a33}.it .t{flex:1;font-size:14px}
-.bar{height:6px;border-radius:3px;background:#2a2f38;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%}#m{color:#2ecc71;position:sticky;top:0}</style></head><body>
+<title>Garage · MOOT LAB</title><style>html{background:#0a1020}body{font-family:-apple-system,system-ui,sans-serif;background:#0a1020;color:#eef;margin:0 auto;padding:16px;max-width:620px}
+.c{background:#131d36;border-radius:14px;padding:14px;margin:12px 0}h1{font-size:22px}h2{font-size:17px;margin:0 0 6px}p,.mu{color:#9fb0cc;font-size:13px}
+input,select,textarea{background:#0a1020;color:#fff;border:1px solid #2b3b5c;border-radius:8px;padding:9px;font-size:16px;width:100%;box-sizing:border-box;margin:3px 0}
+label{font-size:12px;color:#9fb0cc}button{background:#7cc0ff;color:#000;border:0;border-radius:10px;padding:9px 12px;font-size:14px;font-weight:700;margin:6px 6px 0 0}
+button.s{background:#22335c;color:#eef}.it{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #252a33}.it .t{flex:1;font-size:14px}
+.bar{height:6px;border-radius:3px;background:#22335c;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%}#m{color:#3ddc97;position:sticky;top:0}</style></head><body>
 <h1>🚲 Il mio garage</h1><div id="m"></div><div id="g"></div>
 <div class="c"><h2>➕ Aggiungi una bici</h2><div id="new"></div></div>
 <script>const K=${K};let D=${D};
@@ -2160,7 +2160,7 @@ async function done(id,k,what){const d=prompt("Fatto quando? (AAAA-MM-GG, vuoto 
 async function dellog(id,k,date,km){if(!confirm("Cancello questa voce?"))return;await api({action:"dellog",id,k,date,km});render()}
 async function del(id){if(!confirm("Elimino la bici dal garage?"))return;await api({action:"delete",id});location.reload()}
 function render(){document.getElementById("g").innerHTML=D.garage.map(b=>'<div class="c"><h2>'+e(b.name)+' <span class="mu">'+e(b.model)+'</span></h2>'+
-'<p><b style="color:#ffd23f;font-size:20px">'+b.km.toLocaleString("it-IT")+' km</b> '+(b.linked?"· da Strava ("+e(b.stravaName)+")":"· km a mano + uscite Strava")+'</p>'+
+'<p><b style="color:#ffd43b;font-size:20px">'+b.km.toLocaleString("it-IT")+' km</b> '+(b.linked?"· da Strava ("+e(b.stravaName)+")":"· km a mano + uscite Strava")+'</p>'+
 b.items.map(i=>{const col=i.status==="due"?"#ff5a5a":i.status==="soon"?"#ffa23f":"#2ecc71";const left=i.leftKm!=null?(i.leftKm>0?"tra "+i.leftKm+" km":"da fare ("+(-i.leftKm)+" km oltre)"):(i.leftDays!=null?(i.leftDays>0?"tra "+i.leftDays+" gg":"da fare"):"mai segnato");
 return '<div class="it"><div class="t">'+e(i.what)+'<div class="mu">'+(i.done?"ultima: "+e(i.lastDate)+" a "+i.lastKm+" km · ":"")+left+'</div><div class="bar"><i style="width:'+Math.min(100,i.pct)+'%;background:'+col+'"></i></div></div><button class="s" onclick="done(\\''+b.id+'\\',\\''+i.k+'\\',\\''+e(i.what).replace(/'/g,"")+'\\')">✓ Fatto</button></div>'}).join("")+
 (b.log.length?'<h2 style="margin-top:12px">📒 Registro</h2>'+b.log.map((l,ix)=>'<div class="it"><div class="t">'+e(l.what)+'<div class="mu">'+e(l.date)+' · '+l.km+' km</div></div><button class="s" onclick="dellog(\\''+b.id+'\\',\\''+l.k+'\\',\\''+l.date+'\\','+l.km+')">✕</button></div>').join(""):"")+
@@ -2299,10 +2299,10 @@ function phoneEditHtml(page, key, d, fam) {
   const J = (o) => JSON.stringify(o).replace(/</g, "\\u003c");
   const today = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
   const head = `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MOOT LAB · ${page}</title>
-<style>body{font-family:-apple-system,system-ui,sans-serif;background:#0f1115;color:#eef;margin:0 auto;padding:16px;max-width:560px}.c{background:#1a1d23;border-radius:14px;padding:14px;margin:12px 0}
-h1{font-size:22px}h2{font-size:16px;margin:0 0 8px}p,small{color:#9aa;font-size:14px}input,select{background:#0f1115;color:#fff;border:1px solid #333;border-radius:8px;padding:10px;font-size:16px;width:100%;box-sizing:border-box;margin:4px 0}
-button{background:#ffd23f;color:#000;border:0;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:700;margin-top:6px}.x{background:#2a2f38;color:#eef;padding:6px 10px;margin:0 0 0 6px}
-.r{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #262a31;padding:8px 0}.r b{font-weight:600}#m{position:sticky;top:0;color:#2ecc71;background:#0f1115;padding:4px 0}a{color:#ffd23f}</style></head><body>
+<style>html{background:#0a1020}body{font-family:-apple-system,system-ui,sans-serif;background:#0a1020;color:#eef;margin:0 auto;padding:16px;max-width:560px}.c{background:#131d36;border-radius:14px;padding:14px;margin:12px 0}
+h1{font-size:22px}h2{font-size:16px;margin:0 0 8px}p,small{color:#9fb0cc;font-size:14px}input,select{background:#0a1020;color:#fff;border:1px solid #2b3b5c;border-radius:8px;padding:10px;font-size:16px;width:100%;box-sizing:border-box;margin:4px 0}
+button{background:#7cc0ff;color:#000;border:0;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:700;margin-top:6px}.x{background:#22335c;color:#eef;padding:6px 10px;margin:0 0 0 6px}
+.r{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #2b3b5c;padding:8px 0}.r b{font-weight:600}#m{position:sticky;top:0;color:#3ddc97;background:#0a1020;padding:4px 0}a{color:#7cc0ff}</style></head><body>
 <a href="/impostazioni?key=${encodeURIComponent(key)}">‹ Impostazioni</a><div id="m"></div>`;
   const js = `<script>const K=${J(key)};const m=t=>document.getElementById("m").textContent=t;
 async function api(b){const r=await fetch(location.pathname.replace(/\\/$/,"")+"/api?key="+encodeURIComponent(K),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});if(!r.ok){m("Errore");return}m("✓ Salvato");setTimeout(()=>location.reload(),500)}
@@ -2416,10 +2416,10 @@ function albumHtml(key, idx) {
   const J = (o) => JSON.stringify(o).replace(/</g, "\\u003c");
   const thumbs = idx.slice().reverse().map((p) => `<div class="t"><img loading="lazy" src="/album/${p.id}?key=${encodeURIComponent(key)}"><button class="x" onclick='del(${J(p.id)})'>🗑</button></div>`).join("");
   return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MOOT LAB · Album</title>
-<style>body{font-family:-apple-system,system-ui,sans-serif;background:#0f1115;color:#eef;margin:0 auto;padding:16px;max-width:900px}.c{background:#1a1d23;border-radius:14px;padding:14px;margin:12px 0}
-h1{font-size:22px}p{color:#9aa;font-size:14px}button,label.b{background:#ffd23f;color:#000;border:0;border-radius:10px;padding:12px 16px;font-size:15px;font-weight:700;margin:6px 6px 0 0;display:inline-block;cursor:pointer}
+<style>html{background:#0a1020}body{font-family:-apple-system,system-ui,sans-serif;background:#0a1020;color:#eef;margin:0 auto;padding:16px;max-width:900px}.c{background:#131d36;border-radius:14px;padding:14px;margin:12px 0}
+h1{font-size:22px}p{color:#9fb0cc;font-size:14px}button,label.b{background:#7cc0ff;color:#000;border:0;border-radius:10px;padding:12px 16px;font-size:15px;font-weight:700;margin:6px 6px 0 0;display:inline-block;cursor:pointer}
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}.t{position:relative}.t img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:#222}
-.x{position:absolute;top:4px;right:4px;background:#000a;color:#fff;padding:4px 8px;margin:0}#m{color:#2ecc71;min-height:20px}progress{width:100%}input{display:none}a{color:#ffd23f}</style></head><body>
+.x{position:absolute;top:4px;right:4px;background:#000a;color:#fff;padding:4px 8px;margin:0}#m{color:#3ddc97;min-height:20px}progress{width:100%}input{display:none}a{color:#7cc0ff}</style></head><body>
 <a href="/impostazioni?key=${encodeURIComponent(key)}">‹ Impostazioni</a><h1>📷 Le nostre foto · salvaschermo</h1>
 <div class="c"><p>Dal <b>PC</b>: "Scegli una cartella" e carica tutte le foto dentro. Dal <b>telefono</b>: "Scegli le foto". Le rimpicciolisco per la TV (Full HD), quindi vanno su veloci. Sulla TV: ⚙️ Impostazioni → Salvaschermo → Sfondo "Le nostre foto".</p>
 <label class="b">📁 Scegli una cartella<input id="dir" type="file" webkitdirectory multiple accept="image/*"></label><label class="b">🖼 Scegli le foto<input id="files" type="file" multiple accept="image/*"></label>

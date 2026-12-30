@@ -42,7 +42,7 @@ public class ClimbView extends View {
     private void fill(int color) { p.reset(); p.setAntiAlias(true); p.setStyle(Paint.Style.FILL); p.setColor(color); }
     private void stroke(int color, float w) { p.reset(); p.setAntiAlias(true); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(w); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND); p.setColor(color); }
     private void label(Canvas c, String t, float x, float y, float size, int color) {
-        stroke(0xFF0A1120, 3); p.setTextSize(size); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextAlign(Paint.Align.CENTER); c.drawText(t, x, y, p);
+        stroke(0xFF0A1020, 3); p.setTextSize(size); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextAlign(Paint.Align.CENTER); c.drawText(t, x, y, p);
         p.setStyle(Paint.Style.FILL); p.setColor(color); c.drawText(t, x, y, p);
     }
 
@@ -62,7 +62,7 @@ public class ClimbView extends View {
         for (int i = 0; i < st.length; i++) { fill(i % 2 == 1 ? 0x80FFFFFF : 0xD9FFFFFF); c.drawCircle(st[i][0], st[i][1], i % 3 == 0 ? 1.7f : 1f, p); }
         fill(0x730F1D40); c.drawPath(hill(pts(geo.optJSONArray("far")), W, H), p);
         fill(0xB30D1833); c.drawPath(hill(pts(geo.optJSONArray("mid")), W, H), p);
-        fill(0xFFFFFFFF); p.setShader(new LinearGradient(0, 54, 0, H, 0xFF24365C, 0xFF0A1120, Shader.TileMode.CLAMP));
+        fill(0xFFFFFFFF); p.setShader(new LinearGradient(0, 54, 0, H, 0xFF24365C, 0xFF0A1020, Shader.TileMode.CLAMP));
         c.drawPath(hill(pts(geo.optJSONArray("ridge")), W, H), p);
         Path snow = line(pts(geo.optJSONArray("snow"))); snow.close();
         fill(0xE6FFFFFF); c.drawPath(snow, p);

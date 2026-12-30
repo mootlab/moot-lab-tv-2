@@ -33,7 +33,7 @@ public class UtmbScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("UTMB", "Il mio profilo e Chamonix 2027 · classifica mondiale UTMB Index · notizie", ORANGE));
@@ -204,7 +204,7 @@ public class UtmbScreen extends Screen {
         catBar.setPadding(0, dp(6), 0, dp(6));
         // etichette corte con un pallino colorato per categoria, padding ridotto: così i numeri si leggono tutti
         String[][] shortL = {{"general", "Tutte"}, {"20k", "● 20K"}, {"50k", "● 50K"}, {"100k", "● 100K"}, {"100m", "● 100M"}, {"it", "🇮🇹 ITA"}};
-        int[] colors = {0, 0xFF4CD964, 0xFF3FA9F5, 0xFFFF9F1C, 0xFFE74C3C, 0};
+        int[] colors = {0, 0xFF4CD964, 0xFF3FA9F5, 0xFFFF9F1C, 0xFFFF5D6C, 0};
         for (int i = 0; i < CATS.length; i++) {
             final String[] c = CATS[i];
             TextView t = chip(c[1], cat.equals(c[0]), () -> { cat = c[0]; renderCenter(); });

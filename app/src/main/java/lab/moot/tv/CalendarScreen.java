@@ -25,7 +25,7 @@ import java.util.Map;
  */
 public class CalendarScreen extends Screen {
 
-    private static final int VIOLET = 0xFF8E7CFF, PINK = 0xFFFF6FAE, HOLIDAY = 0xFFFF5A5A, SHIFT = 0xFF4FD1C5;
+    private static final int VIOLET = 0xFF8E7CFF, PINK = 0xFFFF6FAE, HOLIDAY = 0xFFFF5D6C, SHIFT = 0xFF4FD1C5;
     private static final String[] MONTHS = {"Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"};
     private static final String[] DOW = {"L", "M", "M", "G", "V", "S", "D"};
     private static final String[] DOW_LONG = {"", "Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"};
@@ -42,7 +42,7 @@ public class CalendarScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Calendario", Config.GENITORI ? "Feste, compleanni ed eventi · turni di Giulia a destra" : "Feste, compleanni, scadenze ed eventi · turni di Giulia a destra", VIOLET));

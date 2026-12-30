@@ -12,7 +12,7 @@ import org.json.JSONObject;
 /** 🔧 Il mio garage: auto e moto. Una scheda per mezzo (stato a colpo d'occhio), OK apre gomme, tagliando, scadenze e lavori. */
 public class VehicleScreen extends Screen implements MainActivity.Overlay {
 
-    private static final int COL = 0xFF4FA3FF;
+    private static final int COL = 0xFF7CC0FF;
     private LinearLayout body;
     private JSONArray data;
     private int open = -1;
@@ -24,7 +24,7 @@ public class VehicleScreen extends Screen implements MainActivity.Overlay {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🔧 Il mio garage", "Auto e moto: gomme, tagliando, scadenze e lavori fatti · si aggiorna dal PC", COL));

@@ -27,7 +27,7 @@ public class DownScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("È down?", "Pagine di stato ufficiali + test diretto dal server · ogni 3 minuti", Ui.ORANGE));

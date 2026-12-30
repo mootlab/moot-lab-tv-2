@@ -21,7 +21,7 @@ public class RacesScreen extends Screen implements MainActivity.Overlay {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🏁 Prossime gare", "Certificato e tessera: 🟢 coprono la gara · 🔴 da rinnovare prima · le gare si aggiungono dal PC", 0xFFFF9F1C));
@@ -165,6 +165,6 @@ public class RacesScreen extends Screen implements MainActivity.Overlay {
         boolean has = o != null && !o.isNull("ok") && o.has("ok");
         boolean ok = has && o.optBoolean("ok");
         String t = !has ? "🟡 " + label + ": " + unk : ok ? "🟢 " + label + ": " + yes : "🔴 " + label + ": " + no;
-        return Ui.bold(a, t, 14, !has ? Ui.YELLOW : ok ? Ui.GREEN : 0xFFFF6B6B);
+        return Ui.bold(a, t, 14, !has ? Ui.YELLOW : ok ? Ui.GREEN : 0xFFFF5D6C);
     }
 }

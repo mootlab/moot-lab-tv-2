@@ -29,7 +29,7 @@ public class SteamScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🎮 Il mio Steam", "Profilo · giocati nelle ultime 2 settimane · giochi con più ore", STEAM));

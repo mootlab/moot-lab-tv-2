@@ -52,7 +52,7 @@ public class HomeScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout outer = new FrameLayout(a);
-        outer.setBackgroundColor(Ui.BG);
+        outer.setBackground(Ui.page());
         wallpaper = new Wallpaper(a);
         outer.addView(wallpaper, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         fx = new WeatherFx(a);

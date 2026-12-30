@@ -28,7 +28,7 @@ public class RecipeScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         String meta = Ui.or(r.optString("source"), "Le mie ricette") + (r.optInt("time") > 0 ? " · " + r.optInt("time") + " min" : "")

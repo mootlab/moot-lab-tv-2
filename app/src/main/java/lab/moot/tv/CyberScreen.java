@@ -50,7 +50,7 @@ public class CyberScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🛡 Cyber sicurezza", "Rete di casa (disegno, segnale, firewall, ping, speed test) · i nostri siti · attacchi e notizie nel mondo", RED));
@@ -316,7 +316,7 @@ public class CyberScreen extends Screen {
         NetMap(Context c) { super(c); }
         void set(CyberScreen s) { this.s = s; invalidate(); }
 
-        private int latColor(double ms) { return ms == -1 ? 0xFF5A6478 : ms < 0 ? 0xFFEF4444 : ms < 20 ? 0xFF2ECC71 : ms < 60 ? 0xFFF5C542 : 0xFFF39C12; }
+        private int latColor(double ms) { return ms == -1 ? 0xFF5A6478 : ms < 0 ? 0xFFEF4444 : ms < 20 ? 0xFF3DDC97 : ms < 60 ? 0xFFFFD43B : 0xFFFFB454; }
 
         @Override
         protected void onDraw(android.graphics.Canvas c) {
@@ -328,14 +328,14 @@ public class CyberScreen extends Screen {
             p.setStrokeWidth(4 * d);
             p.setColor(latColor(s.latNet));
             c.drawLine(x[0] + r, y, x[1] - r, y, p);
-            p.setColor(s.nIsEth ? 0xFF2ECC71 : latColor(s.latRouter));
+            p.setColor(s.nIsEth ? 0xFF3DDC97 : latColor(s.latRouter));
             if (s.nIsWifi) p.setPathEffect(new android.graphics.DashPathEffect(new float[]{8 * d, 6 * d}, 0));
             c.drawLine(x[1] + r, y, x[2] - r, y, p);
             p.setPathEffect(null);
             // etichette sui collegamenti
             p.setTextAlign(android.graphics.Paint.Align.CENTER);
             p.setTextSize(11 * d);
-            p.setColor(0xFFB8BEC8);
+            p.setColor(0xFFC8D6F3);
             c.drawText(s.latNet > 0 ? String.format(Locale.ITALY, "ping %.0f ms", s.latNet) : s.latNet == -2 ? "internet giù!" : "…", (x[0] + x[1]) / 2, y - 8 * d, p);
             String l2 = s.nIsEth ? "cavo" : s.nIsWifi ? (s.nFreq > 4900 ? "Wi-Fi 5 GHz" : "Wi-Fi 2,4 GHz") : "";
             c.drawText(l2 + (s.latRouter > 0 ? String.format(Locale.ITALY, " · %.0f ms", s.latRouter) : ""), (x[1] + x[2]) / 2, y - 8 * d, p);
@@ -349,10 +349,10 @@ public class CyberScreen extends Screen {
                 int bars = s.nRssi >= -55 ? 4 : s.nRssi >= -67 ? 3 : s.nRssi >= -75 ? 2 : 1;
                 float bx = x[2] + r + 8 * d, by = y + r * 0.8f;
                 for (int i = 0; i < 4; i++) {
-                    p.setColor(i < bars ? (bars >= 3 ? 0xFF2ECC71 : bars == 2 ? 0xFFF5C542 : 0xFFEF4444) : 0xFF3A404A);
+                    p.setColor(i < bars ? (bars >= 3 ? 0xFF3DDC97 : bars == 2 ? 0xFFFFD43B : 0xFFEF4444) : 0xFF3A404A);
                     c.drawRect(bx + i * 6 * d, by - (i + 1) * 5 * d, bx + i * 6 * d + 4 * d, by, p);
                 }
-                p.setColor(0xFFB8BEC8);
+                p.setColor(0xFFC8D6F3);
                 p.setTextAlign(android.graphics.Paint.Align.CENTER);
                 c.drawText(s.nRssi + " dBm" + (s.nFreq > 0 ? " · canale " + channel(s.nFreq) : ""), x[2], y + r + 44 * d, p);
             }
@@ -362,7 +362,7 @@ public class CyberScreen extends Screen {
             String sec = (s.scan != null ? (s.scan.optInt("open") == 0 ? "🧱 Firewall ok" : "🧱 " + s.scan.optInt("open") + " porte aperte") : "🧱 firewall: controllo…")
                     + "   " + (s.nPrivDns == 1 ? "🔒 DNS cifrato" : s.nPrivDns == 0 ? "🔓 DNS non cifrato" : "")
                     + "   " + (s.nV6 ? "IPv6 attivo" : "solo IPv4");
-            p.setColor(0xFFB8BEC8);
+            p.setColor(0xFFC8D6F3);
             c.drawText(sec, 8 * d, H - 8 * d, p);
         }
 

@@ -75,7 +75,7 @@ public class LiveScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Live · " + Espn.date(Calendar.getInstance()) + " · oggi nello sport", "Tutte le partite di oggi · ogni 20 s se c'è una partita in corso · OK per la diretta", Ui.RED));

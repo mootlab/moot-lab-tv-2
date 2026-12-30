@@ -24,10 +24,10 @@ public class RunOpenScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(0xFF0A1020);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("🔎 La tua attività", "Numeri, percorso e grafici", 0xFF5AA9FF));
+        main.addView(header("🔎 La tua attività", "Numeri, percorso e grafici", 0xFF7CC0FF));
         ScrollView sc = new ScrollView(a);
         sc.setFocusable(false);
         body = Ui.col(a);

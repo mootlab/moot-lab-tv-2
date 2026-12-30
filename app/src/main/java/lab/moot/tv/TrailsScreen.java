@@ -23,7 +23,7 @@ import java.util.Locale;
  */
 public class TrailsScreen extends Screen {
 
-    static final int UTMB = 0xFF3BA3FF, MAJOR = 0xFFF5C542, LIVE = 0xFFFF4D4D, ACC = 0xFF2ECC71;
+    static final int UTMB = 0xFF3BA3FF, MAJOR = 0xFFFFD43B, LIVE = 0xFFFF4D4D, ACC = 0xFF3DDC97;
     private JSONObject data;
     private LinearLayout chips, list;
     private String filter = "all";
@@ -35,7 +35,7 @@ public class TrailsScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🏃 Calendario gare", "Trail di tutto il mondo · azzurro = UTMB World Series · grassetto = Veneto · 📺 in diretta", ACC));

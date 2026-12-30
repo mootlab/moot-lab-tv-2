@@ -20,11 +20,11 @@ public class PizzaMenuScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         JSONArray ph = p.optJSONArray("phones");
-        main.addView(header("🍕 " + p.optString("name"), (ph != null && ph.length() > 0 ? "📞 " + ph.optString(0) + " · " : "") + p.optString("hours"), 0xFFE74C3C));
+        main.addView(header("🍕 " + p.optString("name"), (ph != null && ph.length() > 0 ? "📞 " + ph.optString(0) + " · " : "") + p.optString("hours"), 0xFFFF5D6C));
         ScrollView sv = new ScrollView(a);
         sv.setFocusable(false);
         LinearLayout cols = Ui.row(a);

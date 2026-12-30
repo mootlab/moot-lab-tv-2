@@ -17,7 +17,7 @@ import java.util.Locale;
 /** Turni di Giulia di un mese intero: griglia con l'orario di ogni giorno e, a destra, il resoconto ore (CCNL sanità, 36 h/settimana). */
 public class ShiftsScreen extends Screen {
 
-    private static final int SHIFT = 0xFF4FD1C5, HOLIDAY = 0xFFFF5A5A;
+    private static final int SHIFT = 0xFF4FD1C5, HOLIDAY = 0xFFFF5D6C;
     private static final String[] MONTHS = {"Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"};
     private static final String[] DOW = {"Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"};
 
@@ -32,7 +32,7 @@ public class ShiftsScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         JSONObject sh = data.optJSONObject("shifts");

@@ -22,7 +22,7 @@ public class BikeRoutesScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(0xFF0A1020);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🗺 Percorsi in bici", "Premi OK per la mappa sul telefono. Prima di partire controlla meteo, neve e divieti", 0xFF3DDC97));

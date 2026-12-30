@@ -41,7 +41,7 @@ public class ExercisePlayScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(0xFF0A1020);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header(r.optString("icon") + " " + r.optString("name"), r.optInt("min") + " minuti · serve: " + r.optString("need").toLowerCase(java.util.Locale.ITALIAN), YEL));

@@ -74,10 +74,10 @@ public class FlightsScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("✈️ Voli su Verona", "Aerei ed elicotteri in diretta entro 60 km dal Catullo · emergenze nel mondo · si aggiorna ogni 20 secondi", 0xFF4FA3FF));
+        main.addView(header("✈️ Voli su Verona", "Aerei ed elicotteri in diretta entro 60 km dal Catullo · emergenze nel mondo · si aggiorna ogni 20 secondi", 0xFF7CC0FF));
         LinearLayout bar = Ui.row(a);
         TextView dep = Ui.chip(a, "🗓 Orari ufficiali (sito aeroporto)", v -> a.open(new WebScreen(a, "Aeroporto di Verona", "https://www.aeroportoverona.it/it_it/voli/partenze")));
         first = dep;
@@ -94,7 +94,7 @@ public class FlightsScreen extends Screen {
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         radar = new Radar(a);
-        radar.setBackground(Ui.round(0xFF0B1220, dp(14)));
+        radar.setBackground(Ui.round(0xFF0A1020, dp(14)));
         cols.addView(radar, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.05f));
         cols.addView(Ui.space(a, 12, 1));
         list = Ui.col(a);
@@ -291,7 +291,7 @@ public class FlightsScreen extends Screen {
             c.setGravity(Gravity.CENTER_HORIZONTAL);
             c.setPadding(dp(6), dp(6), dp(6), dp(6));
             Ui.focusable(c, 10, Ui.SURFACE);
-            c.addView(Ui.bold(a, String.valueOf(k[1]), 22, 0xFFFFD23F));
+            c.addView(Ui.bold(a, String.valueOf(k[1]), 22, 0xFFFFD43B));
             c.addView(Ui.text(a, (String) k[0], 11, Ui.MUTED));
             LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
             kl.setMargins(0, 0, dp(6), 0);
@@ -390,7 +390,7 @@ public class FlightsScreen extends Screen {
             float ts = Math.max(14, Math.min(w, h) / 34);
             // fondo: disco scuro con leggero alone al centro
             p.setStyle(Paint.Style.FILL);
-            p.setShader(new android.graphics.RadialGradient(cx, cy, R, 0xFF13243D, 0xFF0B1220, android.graphics.Shader.TileMode.CLAMP));
+            p.setShader(new android.graphics.RadialGradient(cx, cy, R, 0xFF13243D, 0xFF0A1020, android.graphics.Shader.TileMode.CLAMP));
             c.drawCircle(cx, cy, R, p);
             p.setShader(null);
             // anelli e assi
@@ -452,7 +452,7 @@ public class FlightsScreen extends Screen {
             c.drawText("⬆ davanti a te: " + compass(up), 8, ts, p);
             p.setTextSize(ts * 0.7f);
             float ly = h - 8;
-            int[] lc = {0xFFE6EEF8, 0xFFFFD23F, 0xFFE74C3C};
+            int[] lc = {0xFFE6EEF8, 0xFFFFD43B, 0xFFFF5D6C};
             String[] ll = {"aereo", "elicottero", "emergenza"};
             float lx = 8;
             for (int k = 0; k < 3; k++) { p.setColor(lc[k]); c.drawCircle(lx + 5, ly - ts * 0.25f, 5, p); p.setColor(0xFF8FA6C4); c.drawText(ll[k], lx + 14, ly, p); lx += p.measureText(ll[k]) + 34; }
@@ -465,7 +465,7 @@ public class FlightsScreen extends Screen {
                 String sq = x.optString("squawk");
                 boolean em = (sq.equals("7700") || sq.equals("7600") || sq.equals("7500")) && liveEmergency(x);
                 boolean hel = heli(x);
-                int col = em ? 0xFFE74C3C : hel ? 0xFFFFD23F : 0xFFE6EEF8;
+                int col = em ? 0xFFFF5D6C : hel ? 0xFFFFD43B : 0xFFE6EEF8;
                 float s = Math.max(8, Math.min(w, h) / 55);
                 double tr = Math.toRadians(x.optDouble("track", 0) - up);
                 p.setStyle(Paint.Style.STROKE);

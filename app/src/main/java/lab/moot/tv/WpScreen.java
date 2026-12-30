@@ -27,7 +27,7 @@ public class WpScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("📝 WordPress · thesingletracks.com", "Articoli programmati, bozze, in revisione e commenti da approvare · aggiornato ogni ora", Ui.GREEN));

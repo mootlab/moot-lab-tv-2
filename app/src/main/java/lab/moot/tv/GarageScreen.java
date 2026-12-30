@@ -16,7 +16,7 @@ import java.util.Locale;
 /** Il nostro garage: le bici con modello, km e stato della manutenzione. Si modifica dal telefono (QR). */
 public class GarageScreen extends Screen {
 
-    private static final int BLUE = 0xFF4FA3FF;
+    private static final int BLUE = 0xFF7CC0FF;
     private LinearLayout list;
     private long loadedAt;
     private View first;
@@ -26,7 +26,7 @@ public class GarageScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🚲 Garage bici", "La bici al centro, intorno la manutenzione · i km arrivano da Strava", BLUE));

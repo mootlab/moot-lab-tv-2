@@ -31,7 +31,7 @@ public class RunDetailScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Corsa · dettagli", "Previsioni, km a settimana, scarpe, ultime uscite", ORANGE));
@@ -265,7 +265,7 @@ public class RunDetailScreen extends Screen {
     private static int loadColor(JSONObject l) {
         if (l == null) return Ui.MUTED;
         double r = l.optDouble("ratio");
-        return r > 1.5 ? Ui.RED : r > 1.15 ? Ui.GREEN : r >= 0.8 ? Ui.ACCENT : 0xFF4FA3FF;
+        return r > 1.5 ? Ui.RED : r > 1.15 ? Ui.GREEN : r >= 0.8 ? Ui.ACCENT : 0xFF7CC0FF;
     }
 
     private View tile(String label, String value, String sub, int color) {

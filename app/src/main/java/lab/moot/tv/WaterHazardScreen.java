@@ -35,7 +35,7 @@ public class WaterHazardScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🌊 Tsunami e alluvioni", "Allarmi nel mondo (GDACS, NOAA, USGS) · fiumi in piena e alluvioni in Italia", SEA));
@@ -249,8 +249,8 @@ public class WaterHazardScreen extends Screen {
     private static int rank(String al) { return "red".equalsIgnoreCase(al) ? 3 : "orange".equalsIgnoreCase(al) ? 2 : 1; }
 
     private static int color(Ev e) {
-        if ("TS".equals(e.type)) return "Red".equalsIgnoreCase(e.alert) ? 0xFFE74C3C : SEA;
-        return "Red".equalsIgnoreCase(e.alert) ? 0xFFE74C3C : "Orange".equalsIgnoreCase(e.alert) ? 0xFFF39C12 : 0xFF2ECC71;
+        if ("TS".equals(e.type)) return "Red".equalsIgnoreCase(e.alert) ? 0xFFFF5D6C : SEA;
+        return "Red".equalsIgnoreCase(e.alert) ? 0xFFFF5D6C : "Orange".equalsIgnoreCase(e.alert) ? 0xFFFFB454 : 0xFF3DDC97;
     }
 
     private static String it(String al) { return "Red".equalsIgnoreCase(al) ? "rossa" : "Orange".equalsIgnoreCase(al) ? "arancione" : "verde"; }

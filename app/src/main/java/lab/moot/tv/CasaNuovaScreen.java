@@ -22,10 +22,10 @@ public class CasaNuovaScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("🏡 Casa nuova", "Trasloco, lavori, acquisti e garanzie · si aggiorna dal PC", 0xFFF39C12));
+        main.addView(header("🏡 Casa nuova", "Trasloco, lavori, acquisti e garanzie · si aggiorna dal PC", 0xFFFFB454));
         top = Ui.row(a);
         main.addView(top);
         main.addView(Ui.space(a, 1, 10));

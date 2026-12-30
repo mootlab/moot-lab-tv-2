@@ -32,7 +32,7 @@ public final class Hubs {
         if (cache != null) return cache;
         boolean G = Config.GENITORI;
         List<Hub> l = new ArrayList<>();
-        l.add(new Hub("verona", "📍", "Verona", "Strade, notizie, farmacie, aria", 0xFF2ECC71)
+        l.add(new Hub("verona", "📍", "Verona", "Strade, notizie, farmacie, aria", 0xFF3DDC97)
             .t("🚦", "Verona Live", "Strade chiuse, traffico e cosa succede adesso", TrafficScreen::new)
             .t("📰", "Notizie di Verona", "L'Arena e VeronaSera, le più recenti", a -> new TopicNewsScreen(a, "Arena e VeronaSera", "📰 Notizie di Verona · L'Arena e VeronaSera"))
             .t("💊", "Farmacie di turno", "Le più vicine aperte adesso", PharmacyScreen::new)
@@ -47,13 +47,13 @@ public final class Hubs {
             .theirs("🏃", "Il mio sport", "Le mie camminate e uscite in bici", FamilySportScreen::new)
             .theirs("🗺", "Percorsi in bici", "Verona, Montorio e Lessinia, dal più facile", BikeRoutesScreen::new)
             .theirs("🧘", "Esercizi", "Respiro, stretching e yoga facile, un passo alla volta", a -> new ExercisesScreen(a, "")));
-        if (G) l.add(new Hub("casa", "🏡", "Casa", "Prezzi di luce e gas, scadenze, garage", 0xFFF39C12)
+        if (G) l.add(new Hub("casa", "🏡", "Casa", "Prezzi di luce e gas, scadenze, garage", 0xFFFFB454)
             .t("💶", "Prezzi luce, gas e benzina", "Mercato dell'energia, carburanti vicini", PricesScreen::new)
             .t("💡", "Energia oggi", "Prezzo della luce ora per ora e del gas", EnergyScreen::new)
             .t("⏰", "Le nostre scadenze", "Assicurazione, bollo, revisione, visite", DeadlinesScreen::new)
             .t("🔧", "Il garage", "Qashqai: gomme, tagliando, lavori", VehicleScreen::new));
         if (!G) {
-            l.add(new Hub("casa", "🏡", "Casa", "Casa nuova, dispositivi, bollette, scadenze", 0xFFF39C12)
+            l.add(new Hub("casa", "🏡", "Casa", "Casa nuova, dispositivi, bollette, scadenze", 0xFFFFB454)
                 .t("🏡", "Casa nuova", "Trasloco, lavori, acquisti, garanzie", CasaNuovaScreen::new)
                 .t("🏠", "Casa e dispositivi", "Termostato, prese, sensori", HouseScreen::new)
                 .t("📹", "Telecamere", "Le cam di casa", CamerasScreen::new)
@@ -66,7 +66,7 @@ public final class Hubs {
                 .t("📜", "Storico lavoro e pensione", "Anni lavorati, contributi e pensione (stima) · Cri e Giulia", CareerScreen::new)
                 .mine("📲", "Studio palmare", "Il palmare del magazzino spiegato semplice: passi, parole, quiz", WorkStudyScreen::new)
                 .t("🚌", "Andare al lavoro", "Bus, bici, a piedi, scooter e auto", a -> new CityScreen(a, "work")));
-            l.add(new Hub("allenamento", "🏃", "Allenamento e salute", "Salute, corsa, bici, gare", 0xFFFF5A5A)
+            l.add(new Hub("allenamento", "🏃", "Allenamento e salute", "Salute, corsa, bici, gare", 0xFFFF5D6C)
                 .t("🧠", "Plancia", "Cosa faccio oggi e nei prossimi 7 giorni?", CoachHubScreen::new)
                 .t("❤️", "Corpo e salute", "Come sto? Muscoli, sonno, HRV, stress", BodyScreen::new)
                 .t("🏅", "Atleta", "Quanto valgo? Livello, forma, obiettivi", RunScreen::new)
@@ -81,14 +81,14 @@ public final class Hubs {
                 .t("🚴", "Bici", "Uscite in bici e gravel", BikeScreen::new)
                 .t("🚲", "Garage bici", "Canyon Grizzly: catena, gomme, lattice, pastiglie, km da Strava", GarageScreen::new));
         }
-        l.add(new Hub("sport", "⚽", "Sport", "Hellas, live, risultati, motori, tennis", 0xFFFFD23F)
+        l.add(new Hub("sport", "⚽", "Sport", "Hellas, live, risultati, motori, tennis", 0xFFFFD43B)
             .t("💛", "Hellas Verona", "Partite, classifica, notizie", HellasScreen::new)
             .t("🔴", "Live e risultati", "Partite adesso e risultati di ieri", LiveScreen::new)
             .t("🏆", "Tutto lo sport", "Campionati, classifiche, altri sport", SportScreen::new)
             .t("🏎", "Formula 1", "Gare, classifiche, orari", a -> new RacingScreen(a, "f1"))
             .t("🏍", "MotoGP", "Gare, classifiche, orari", a -> new RacingScreen(a, "motogp"))
             .t("🎾", "Tennis", "Tornei e classifica ATP", a -> new RacingScreen(a, "atp")));
-        l.add(new Hub("mondo", "🌍", "Mondo e viaggi", G ? "Notizie, meteo, voli, webcam, soldi" : "Notizie, meteo, viaggi, voli, webcam", 0xFF60A5FA)
+        l.add(new Hub("mondo", "🌍", "Mondo e viaggi", G ? "Notizie, meteo, voli, webcam, soldi" : "Notizie, meteo, viaggi, voli, webcam", 0xFF7CC0FF)
             .t("🔴", "Live", "Cosa succede nel mondo adesso, in italiano", a -> new TopicTabsScreen(a, "🔴 Live dal mondo", "Come un televideo: le ultime 24 ore, aggiornate ogni 5 minuti", 0xFFFF5D5D, new String[][]{
                     {"🌍 Mondo", "Mondo live", "ANSA, BBC, Al Jazeera, The Guardian, New York Times, France 24, Deutsche Welle e Sky News.\n\nLe notizie straniere sono tradotte in automatico: qualche parola può non essere perfetta."},
                     {"🇮🇹 Italia", "Italia", "Le ultime notizie dall'Italia."},

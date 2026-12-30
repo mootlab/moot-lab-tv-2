@@ -23,7 +23,7 @@ public class CareerScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("📜 Storico lavoro e pensione", "Anni lavorati, contributi anno per anno e quando si potrebbe andare in pensione (stima)", COL));
@@ -100,7 +100,7 @@ public class CareerScreen extends Screen {
         JSONObject ca = cc.optJSONObject(0), ga = gc.optJSONObject(0);
         boolean criFirst = ca.optString("date").compareTo(ga.optString("date")) <= 0;
         double gap = Math.abs(dayNo(ca.optString("date")) - dayNo(ga.optString("date"))) / 365.25;
-        box.addView(Ui.bold(a, "👫 Chi va prima in pensione: " + (criFirst ? c.optString("name") : g.optString("name")) + (gap >= 0.1 ? String.format(java.util.Locale.ITALY, ", circa %.1f anni prima", gap) : ""), 18, 0xFFF5C542));
+        box.addView(Ui.bold(a, "👫 Chi va prima in pensione: " + (criFirst ? c.optString("name") : g.optString("name")) + (gap >= 0.1 ? String.format(java.util.Locale.ITALY, ", circa %.1f anni prima", gap) : ""), 18, 0xFFFFD43B));
         LinearLayout row = Ui.row(a);
         StringBuilder big = new StringBuilder();
         for (JSONObject P : new JSONObject[]{c, g}) {
@@ -113,7 +113,7 @@ public class CareerScreen extends Screen {
             for (int i = 0; L != null && i < L.length(); i++) {
                 JSONObject x = L.optJSONObject(i);
                 col.addView(Ui.text(a, x.optString("label"), 13, Ui.MUTED));
-                col.addView(Ui.bold(a, "tra " + x.optString("leftTxt"), 19, i == 0 ? Ui.GREEN : 0xFFF5C542));
+                col.addView(Ui.bold(a, "tra " + x.optString("leftTxt"), 19, i == 0 ? Ui.GREEN : 0xFFFFD43B));
                 col.addView(Ui.text(a, "il " + it(x.optString("date")) + " a " + x.optInt("age") + " anni · " + x.optInt("pct") + "% fatto", 12, Ui.FAINT));
                 big.append(x.optString("label")).append(": tra ").append(x.optString("leftTxt")).append(", il ").append(it(x.optString("date"))).append(" a ").append(x.optInt("age")).append(" anni\n");
             }

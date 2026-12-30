@@ -17,7 +17,7 @@ import java.util.List;
 
 /** I miei turni: 🏭 cartiera fino al 30/1, poi 🏥 ospedale. Rosso = festa, arancione = a casa, ore per settimana. */
 public class MyShiftsScreen extends Screen {
-    static final int HOME = 0xFFFFA94D, RED = 0xFFFF5A5A, WORK = 0xFF4FD1C5;
+    static final int HOME = 0xFFFFA94D, RED = 0xFFFF5D6C, WORK = 0xFF4FD1C5;
     private final JSONObject mine;
     private View first;
 
@@ -38,7 +38,7 @@ public class MyShiftsScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header(mine.optString("icon", "🏭") + " I miei turni", mine.optString("place") + " · " + mine.optString("note"), WORK));

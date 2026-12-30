@@ -31,10 +31,10 @@ public class StudyScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("📚 Studio di Edo", "Prima indovina ad alta voce, poi premi OK per scoprire · ◀ ▶ per cambiare", 0xFFFFD23F));
+        main.addView(header("📚 Studio di Edo", "Prima indovina ad alta voce, poi premi OK per scoprire · ◀ ▶ per cambiare", 0xFFFFD43B));
         LinearLayout bar = Ui.row(a);
         for (String[] t : TABS) {
             TextView c = Ui.chip(a, t[1], v -> { if (t[0].equals("montagne")) { a.open(new CardsScreen(a, "montagne")); return; } tab = t[0]; i = 0; show = false; paint(); });

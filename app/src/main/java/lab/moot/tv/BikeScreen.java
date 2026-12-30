@@ -16,7 +16,7 @@ import java.util.Locale;
 /** Bici (gravel, strada, rulli): km e ore, fuori vs rulli, velocità, manutenzione per km e consigli da principiante. */
 public class BikeScreen extends Screen {
 
-    private static final int BLUE = 0xFF4FA3FF;
+    private static final int BLUE = 0xFF7CC0FF;
     private LinearLayout body;
     private long loadedAt;
     private View first;
@@ -37,7 +37,7 @@ public class BikeScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(0xFF0A1020);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Bici · " + Config.OWNER_NAME, "Gravel · strada · rulli — da Strava", BLUE));

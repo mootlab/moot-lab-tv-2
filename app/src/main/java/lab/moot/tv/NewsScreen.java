@@ -26,7 +26,7 @@ public class NewsScreen extends Screen {
             new Topic("Sport", 0xFFFC4C02,
                     Rss.googleNews("(\"Serie A\" OR \"Formula 1\" OR MotoGP OR Sinner OR ciclismo) when:1d"),
                     "https://www.ansa.it/sito/notizie/sport/sport_rss.xml"),
-            new Topic("Cucina", 0xFFE67E22,
+            new Topic("Cucina", 0xFFFFB454,
                     Rss.googleNews("(ricetta OR ricette) when:7d"),
                     Rss.googleNews("(cucina OR chef OR ristoranti) (Verona OR Veneto OR italiana) when:7d")),
             new Topic("Verona", Ui.ACCENT,
@@ -35,7 +35,7 @@ public class NewsScreen extends Screen {
                     Rss.googleNews("(site:daily.verona.network OR site:telenuovo.it OR site:veronaoggi.it OR site:verona-in.it) when:3d"),
                     Rss.googleNews("Verona (comune OR Tommasi OR traffico OR cantiere OR filobus OR quartiere) when:3d"),
                     "https://www.ansa.it/veneto/notizie/veneto_rss.xml"),
-            new Topic("Italia", 0xFF4FA3FF,
+            new Topic("Italia", 0xFF7CC0FF,
                     "https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml",
                     "https://news.google.com/rss?hl=it&gl=IT&ceid=IT:it"),
             new Topic("Mondo", 0xFF8E7CFF,
@@ -76,7 +76,7 @@ public class NewsScreen extends Screen {
                     "https://www.ansa.it/sito/notizie/tecnologia/tecnologia_rss.xml",
                     Rss.googleNews("(videogiochi OR gaming OR PlayStation OR Nintendo) when:2d"),
                     Rss.googleNews("(bitcoin OR ethereum OR crypto) when:1d")),
-            new Topic("Crypto & borsa", 0xFF2ECC71,
+            new Topic("Crypto & borsa", 0xFF3DDC97,
                     Rss.googleNews("(bitcoin OR ethereum OR crypto) when:1d"),
                     Rss.googleNews("(Borsa OR \"Wall Street\" OR \"Piazza Affari\" OR Nasdaq) when:1d")),
             new Topic("Lavoro AOUI", 0xFF4FD1C5,
@@ -85,7 +85,7 @@ public class NewsScreen extends Screen {
                     Rss.googleNews("sciopero (sanità OR ospedali OR \"personale sanitario\") (nazionale OR Veneto OR Verona) when:14d"),
                     Rss.googleNews("(\"operatore tecnico\" OR \"operatori tecnici\" OR magazziniere OR \"personale tecnico\") (sanità OR ospedale OR Ulss OR AOUI) when:60d"),
                     Rss.googleNews("(AOUI OR \"ospedale di Verona\") (sindacati OR Fials OR Nursind OR \"Fp Cgil\" OR \"Cisl Fp\" OR \"Uil Fpl\") when:30d")),
-            new Topic("Sanità", 0xFFFF6B6B,
+            new Topic("Sanità", 0xFFFF5D6C,
                     // prima l'Azienda Ospedaliera Universitaria Integrata di Verona (Borgo Trento / Borgo Roma)
                     Rss.googleNews("(\"AOUI Verona\" OR \"Azienda ospedaliera universitaria integrata\" OR \"Borgo Trento\" OR \"Borgo Roma\" OR \"ospedale di Verona\" OR \"Polo confortini\") when:14d"),
                     Rss.googleNews("(AOUI OR \"Borgo Trento\" OR \"ospedale di Verona\") (fondi OR investimenti OR PNRR OR milioni OR lavori OR assunzioni OR concorso OR personale) when:45d"),
@@ -123,7 +123,7 @@ public class NewsScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Notizie", "Aggiornate ogni 5 minuti · OK per leggere · QR per il telefono", Ui.ACCENT));

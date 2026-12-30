@@ -30,7 +30,7 @@ public class GrowthScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("📈 Quanto posso arrivare a prendere", "Netto al mese anno per anno, fino alla pensione · stima a soldi di oggi", C_STAY));

@@ -28,15 +28,15 @@ public class BodyScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("🧍 Corpo e andamenti", "Stima da allenamenti e Garmin: a colpo d'occhio cosa è stanco e cosa allenare", 0xFF5AA9FF));
+        main.addView(header("🧍 Corpo e andamenti", "Stima da allenamenti e Garmin: a colpo d'occhio cosa è stanco e cosa allenare", 0xFF7CC0FF));
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         LinearLayout l = Ui.col(a);
         l.setPadding(dp(14), dp(10), dp(14), dp(10));
-        l.setBackground(Ui.round(0xFF14203A, dp(18)));
+        l.setBackground(Ui.round(0xFF15203A, dp(18)));
         headline = Ui.bold(a, "Carico…", 17, 0xFFC8D6F3);
         l.addView(Ui.lines(headline, 2));
         LinearLayout figs = Ui.row(a);
@@ -120,7 +120,7 @@ public class BodyScreen extends Screen {
             String ex = "protect".equals(m.optString("state")) || B.optJSONObject("recovery") != null ? "" : "\nEsercizi: " + join(m.optJSONArray("ex"), ", ");
             ml.add(new String[]{m.optString("name") + " · " + m.optString("label"), "Recupero stimato " + m.optInt("recovered") + "%" + (m.optInt("free") > 0 ? ", pronto tra circa " + m.optInt("free") + " ore" : "") + (m.isNull("last") ? "" : "\nUltima volta: " + m.optString("last") + " · " + m.optString("from")) + (m.isNull("note") ? "" : "\nDolore: " + m.optString("note") + " (" + m.optInt("level") + "/10)") + ex});
         }
-        box("💪 Muscolo per muscolo", "Recupero, ultima volta e come allenarlo", 0xFF5AA9FF, ml);
+        box("💪 Muscolo per muscolo", "Recupero, ultima volta e come allenarlo", 0xFF7CC0FF, ml);
 
         JSONArray R = B.optJSONArray("radar");
         if (R != null && R.length() > 2) {
@@ -172,7 +172,7 @@ public class BodyScreen extends Screen {
             chart(p, "Battiti a riposo (120 giorni)", T.optJSONArray("rhr"), 1, 0xFFFF6FA8);
             chart(p, "Ore di sonno (120 notti)", T.optJSONArray("sleep"), 1, 0xFF7F8CFF);
             chart(p, "Stress medio (30 giorni)", T.optJSONArray("stress"), 1, 0xFFE8EEF7);
-            chart(p, "Energia ricaricata, Body Battery (30 giorni)", T.optJSONArray("stress"), 2, 0xFF5AA9FF);
+            chart(p, "Energia ricaricata, Body Battery (30 giorni)", T.optJSONArray("stress"), 2, 0xFF7CC0FF);
             add(p);
         }
         LinearLayout ch = Ui.row(a);

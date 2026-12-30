@@ -20,7 +20,7 @@ import java.util.Locale;
  */
 public class SalaryScreen extends Screen {
 
-    private static final int C = 0xFF4FD1C5, RED = 0xFFFF5A5A;
+    private static final int C = 0xFF4FD1C5, RED = 0xFFFF5D6C;
     private String tab;
     private LinearLayout body, tabs;
     private View first;
@@ -31,7 +31,7 @@ public class SalaryScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("💶 Stipendio, contratto e carriera", "Netto stimato · nuovo contratto · quanto posso crescere · che strade ci sono in ospedale", C));

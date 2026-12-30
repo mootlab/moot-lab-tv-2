@@ -13,7 +13,7 @@ import java.util.List;
 public class RouteView extends View {
     private final List<double[]> pts = new ArrayList<>();
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private int color = 0xFF4FA3FF;
+    private int color = 0xFF7CC0FF;
 
     public RouteView(Context c) { super(c); }
 

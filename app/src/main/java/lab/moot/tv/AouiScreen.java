@@ -26,7 +26,7 @@ public class AouiScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🏥 Lavoro AOUI", "Albo dell'azienda: quello che riguarda il magazzino e i dipendenti · notizie e contratto", 0xFF4FD1C5));
@@ -127,7 +127,7 @@ public class AouiScreen extends Screen {
             r.setPadding(dp(10), dp(6), dp(10), dp(6));
             Ui.focusable(r, 10, car ? 0xFF4A1414 : lv == 1 ? 0xFF16302C : 0xFF16243A);
             if (first == null) first = r;
-            if (car) r.addView(Ui.bold(a, "🎯 PUOI PARTECIPARE ANCHE TU · controlla requisiti e scadenza", 14, 0xFFFF6B6B));
+            if (car) r.addView(Ui.bold(a, "🎯 PUOI PARTECIPARE ANCHE TU · controlla requisiti e scadenza", 14, 0xFFFF5D6C));
             JSONArray tags = x.optJSONArray("tags");
             StringBuilder tg = new StringBuilder();
             for (int j = 0; tags != null && j < tags.length(); j++) tg.append(j > 0 ? "  " : "").append(tags.optString(j));

@@ -17,7 +17,7 @@ import org.json.JSONObject;
  */
 public class DocsScreen extends Screen {
 
-    private static final int RED = 0xFFFF5A5A;
+    private static final int RED = 0xFFFF5D6C;
     private LinearLayout body;
     private View first;
 
@@ -26,7 +26,7 @@ public class DocsScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("📁 Documenti", "Certificato, tessere, abbonamenti e i dati per iscriversi alle gare · si aggiornano dal PC", RED));

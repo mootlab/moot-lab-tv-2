@@ -36,7 +36,7 @@ public class WorkStudyScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("📲 Studio lavoro", "Le guide spiegate semplici · OK su una sezione per aprirla", ACC));

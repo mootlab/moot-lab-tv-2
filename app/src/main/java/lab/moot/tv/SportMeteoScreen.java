@@ -28,7 +28,7 @@ public class SportMeteoScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🌦 Meteo per allenarsi", "Oggi e la settimana · ora migliore per uscire, vento per la bici, luce, aria · Verona est", C));
@@ -60,7 +60,7 @@ public class SportMeteoScreen extends Screen {
     }
 
     private static String icon(int c) { return c == 0 ? "☀️" : c <= 2 ? "🌤" : c == 3 ? "☁️" : c <= 48 ? "🌫" : c <= 67 ? "🌧" : c <= 77 ? "🌨" : c <= 82 ? "🌦" : c <= 86 ? "🌨" : "⛈"; }
-    private static int scoreCol(int s) { return s >= 70 ? Ui.GREEN : s >= 45 ? Ui.ORANGE : 0xFFFF5A5A; }
+    private static int scoreCol(int s) { return s >= 70 ? Ui.GREEN : s >= 45 ? Ui.ORANGE : 0xFFFF5D6C; }
 
     private void render(JSONArray days) {
         body.removeAllViews();

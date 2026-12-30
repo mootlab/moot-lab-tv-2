@@ -72,7 +72,7 @@ public class GamesScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         // 🎮 sfondo tecnologico nostro (circuito animato); una foto mandata su Telegram con "sfondo giochi" va sopra
         tech = new FutureBgView(a);
         tech.setTheme("tech");
@@ -167,7 +167,7 @@ public class GamesScreen extends Screen {
         LinearLayout pk = Ui.col(a);
         pk.setPadding(dp(16), dp(12), dp(16), dp(12));
         Ui.focusable(pk, 14, Ui.SURFACE);
-        pk.addView(Ui.bold(a, "⚡ Pokémon", 20, 0xFFF5C542));
+        pk.addView(Ui.bold(a, "⚡ Pokémon", 20, 0xFFFFD43B));
         pk.addView(Ui.text(a, "grandi a tutto schermo col nome detto ad alta voce · preferiti · tutti i 151 · gioco \"Chi è?\"", 11, Ui.MUTED));
         pk.setOnClickListener(v -> a.open(new PokemonScreen(a)));
         LinearLayout.LayoutParams pkp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -242,7 +242,7 @@ public class GamesScreen extends Screen {
         r.addView(Ui.bold(a, medal, 14, Ui.TEXT), new LinearLayout.LayoutParams(Ui.dp(a, 40), ViewGroup.LayoutParams.WRAP_CONTENT));
         r.addView(Ui.oneLine(Ui.bold(a, x.optString("p"), 14, mine ? GAME : Ui.TEXT)), Ui.weightW(1));
         r.addView(Ui.text(a, new SimpleDateFormat("d MMM", Locale.ITALY).format(new Date(x.optLong("at"))), 10, Ui.FAINT), new LinearLayout.LayoutParams(Ui.dp(a, 56), ViewGroup.LayoutParams.WRAP_CONTENT));
-        r.addView(Ui.bold(a, String.valueOf(x.optInt("s")), 15, 0xFFF5C542));
+        r.addView(Ui.bold(a, String.valueOf(x.optInt("s")), 15, 0xFFFFD43B));
         return r;
     }
 }

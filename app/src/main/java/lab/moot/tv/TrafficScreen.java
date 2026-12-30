@@ -52,7 +52,7 @@ public class TrafficScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Verona Live", "Incidenti · code · strade chiuse · cantieri · autobus — ultime 48 ore, aggiornato ogni 4 minuti", Ui.RED));

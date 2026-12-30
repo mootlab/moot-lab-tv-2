@@ -32,7 +32,7 @@ public class SiteControlScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Centro di controllo · The Singletracks", "Salute tecnica · visitatori · redazione", Ui.GREEN));

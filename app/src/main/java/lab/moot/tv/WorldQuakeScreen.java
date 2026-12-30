@@ -31,7 +31,7 @@ public class WorldQuakeScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🌍 Terremoti nel mondo", "USGS · settimana sopra magnitudo 4.5 e i più importanti del mese · colore = danni stimati", 0xFFFF8A3D));
@@ -72,11 +72,11 @@ public class WorldQuakeScreen extends Screen {
 
     static int alertColor(String al, double m) {
         switch (al) {
-            case "red": return 0xFFE74C3C;
-            case "orange": return 0xFFF39C12;
-            case "yellow": return 0xFFF5C542;
-            case "green": return 0xFF2ECC71;
-            default: return m >= 7 ? 0xFFE74C3C : m >= 6 ? 0xFFF39C12 : m >= 5 ? 0xFFF5C542 : 0xFF8FA3B8;
+            case "red": return 0xFFFF5D6C;
+            case "orange": return 0xFFFFB454;
+            case "yellow": return 0xFFFFD43B;
+            case "green": return 0xFF3DDC97;
+            default: return m >= 7 ? 0xFFFF5D6C : m >= 6 ? 0xFFFFB454 : m >= 5 ? 0xFFFFD43B : 0xFF8FA3B8;
         }
     }
 

@@ -39,7 +39,7 @@ public class BodyView extends View {
             case "tired": return 0xFFFF9F45;
             case "good": return 0xFF3DDC97;
             case "todo": return 0xFFE8EEF7;
-            default: return 0xFF5AA9FF;
+            default: return 0xFF7CC0FF;
         }
     }
 

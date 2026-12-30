@@ -22,10 +22,10 @@ public class TrainScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("🎯 Obiettivi e piano", "Ritmi calcolati dai tuoi dati · si ricalcola ogni domenica", 0xFFFF5A5A));
+        main.addView(header("🎯 Obiettivi e piano", "Ritmi calcolati dai tuoi dati · si ricalcola ogni domenica", 0xFFFF5D6C));
         LinearLayout bar = Ui.row(a);
         bar.addView(Ui.chip(a, "🌦 Meteo di oggi e della settimana", v -> a.open(new SportMeteoScreen(a))));
         bar.addView(Ui.space(a, 8, 1));
@@ -73,14 +73,14 @@ public class TrainScreen extends Screen {
         }
         today.addView(Ui.space(a, 1, 6));
         boolean low = r != null && r.optBoolean("low");
-        today.addView(Ui.bold(a, "Recupero " + (r != null ? r.optString("level") : "–") + (low ? " · " + r.optString("why") : ""), 14, low ? 0xFFFF6B6B : Ui.GREEN));
+        today.addView(Ui.bold(a, "Recupero " + (r != null ? r.optString("level") : "–") + (low ? " · " + r.optString("why") : ""), 14, low ? 0xFFFF5D6C : Ui.GREEN));
         today.addView(Ui.text(a, ph.optString("name") + (ph.optInt("left", -1) >= 0 ? " · gara tra " + ph.optInt("left") + " giorni" : ""), 13, Ui.ACCENT));
         left.addView(today);
         left.addView(Ui.space(a, 1, 10));
         JSONObject fe = t.optJSONObject("feas");
         if (fe != null) {
             LinearLayout fb = box();
-            fb.addView(Ui.bold(a, "🚦 Mezza di febbraio: " + fe.optString("label"), 16, fe.optString("level").equals("green") ? Ui.GREEN : fe.optString("level").equals("red") ? 0xFFFF6B6B : Ui.YELLOW));
+            fb.addView(Ui.bold(a, "🚦 Mezza di febbraio: " + fe.optString("label"), 16, fe.optString("level").equals("green") ? Ui.GREEN : fe.optString("level").equals("red") ? 0xFFFF5D6C : Ui.YELLOW));
             fb.addView(Ui.lines(Ui.text(a, fe.optString("why"), 12, Ui.MUTED), 3));
             fb.addView(Ui.lines(Ui.text(a, fe.optString("tip"), 13, Ui.TEXT), 2));
             left.addView(fb);
@@ -161,7 +161,7 @@ public class TrainScreen extends Screen {
             for (int i = 0; i < docs.length(); i++) {
                 JSONObject d = docs.optJSONObject(i);
                 String st = d.optString("state");
-                int col = st.equals("scaduto") ? 0xFFFF6B6B : st.startsWith("scade") ? Ui.ORANGE : st.equals("da inserire") ? Ui.MUTED : Ui.GREEN;
+                int col = st.equals("scaduto") ? 0xFFFF5D6C : st.startsWith("scade") ? Ui.ORANGE : st.equals("da inserire") ? Ui.MUTED : Ui.GREEN;
                 db.addView(Ui.space(a, 1, 4));
                 db.addView(Ui.oneLine(Ui.bold(a, ic[Math.min(i, 3)] + " " + d.optString("name") + (d.optString("card").isEmpty() ? "" : " · n. " + d.optString("card")), 14, Ui.TEXT)));
                 String to = d.optString("to");

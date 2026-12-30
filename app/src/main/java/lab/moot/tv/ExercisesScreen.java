@@ -22,7 +22,7 @@ public class ExercisesScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(0xFF0A1020);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("giulia".equals(who) ? "🧘 Esercizi di Giulia" : "🧘 Esercizi", "Scegli e segui il disegno, una posizione alla volta", "giulia".equals(who) ? 0xFFFF9EC7 : 0xFF3DDC97));

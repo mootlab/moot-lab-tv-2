@@ -42,7 +42,7 @@ public class RouteScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header(title, sub, 0xFF1ABC9C));
@@ -91,7 +91,7 @@ public class RouteScreen extends Screen {
                 h.setGravity(Gravity.CENTER_VERTICAL);
                 for (String line : l.optString("line").split("\\s*·\\s*")) {
                     TextView chip = Ui.bold(a, " " + line.trim() + " ", 22, 0xFF000000);
-                    chip.setBackground(Ui.round(l.optBoolean("hosp") ? 0xFF2ECC71 : 0xFFFFD23F, dp(8)));
+                    chip.setBackground(Ui.round(l.optBoolean("hosp") ? 0xFF3DDC97 : 0xFFFFD43B, dp(8)));
                     chip.setPadding(dp(10), dp(2), dp(10), dp(2));
                     h.addView(chip);
                     h.addView(Ui.space(a, 8, 1));
@@ -102,7 +102,7 @@ public class RouteScreen extends Screen {
                 c.addView(Ui.lines(Ui.bold(a, "🟢 Sali a  " + l.optString("from"), 22, Ui.TEXT), 2));
                 String det = (l.optInt("stops") > 0 ? l.optInt("stops") + " fermate · " : "") + "~" + l.optInt("min") + " min di viaggio" + (l.optInt("every") > 0 ? " · passa ogni ~" + l.optInt("every") + " min" : "");
                 c.addView(Ui.text(a, "   " + det, 15, Ui.MUTED));
-                TextView off = Ui.bold(a, "🔴 SCENDI A  " + l.optString("to").toUpperCase(Locale.ITALY), 24, 0xFFFF5A5A);
+                TextView off = Ui.bold(a, "🔴 SCENDI A  " + l.optString("to").toUpperCase(Locale.ITALY), 24, 0xFFFF5D6C);
                 off.setPadding(0, dp(4), 0, 0);
                 c.addView(Ui.lines(off, 2));
                 c.addView(Ui.text(a, "   verso le " + hm(at[i] + dur(l, true)), 15, Ui.FAINT));

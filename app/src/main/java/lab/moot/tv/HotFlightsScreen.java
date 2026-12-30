@@ -27,7 +27,7 @@ public class HotFlightsScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🔥 Voli più seguiti", "I più guardati su Flightradar24 adesso · militari e voli di Stato vicino all'Italia · OK per capire perché", 0xFFFF7043));

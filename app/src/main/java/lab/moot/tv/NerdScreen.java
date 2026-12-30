@@ -26,7 +26,7 @@ public class NerdScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Nerd", "Giochi gratis · hardware, software e cybersecurity (ogni 10 minuti) · lanci spaziali", 0xFF8E7CFF));

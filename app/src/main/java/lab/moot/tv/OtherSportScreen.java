@@ -35,7 +35,7 @@ public class OtherSportScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         String[] h = kind.equals(FIGHT) ? new String[]{"🥊 MMA · Boxe · Kickboxing", "Prossimi eventi UFC e incontri annunciati · dove vederli"}

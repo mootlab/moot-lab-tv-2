@@ -36,7 +36,7 @@ public class FunScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("🍿 Film, serie e musica", "Più visti in Italia · al cinema e in uscita · stasera in TV · Spotify · idee per la famiglia", RED));

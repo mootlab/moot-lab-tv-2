@@ -97,7 +97,7 @@ public class TvGuideScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("Guida TV", "OK su un canale per la giornata · a destra OK su un programma per la scheda · 🍿 Prossimamente per le uscite", GOLD));
@@ -225,7 +225,7 @@ public class TvGuideScreen extends Screen {
         for (int i = 0; i < filterChips.size(); i++) {
             TextView t = filterChips.get(i);
             t.setTextColor(i == filter ? 0xFF000000 : Ui.TEXT);
-            Ui.focusable(t, 18, i == filter ? 0xFF4FA3FF : Ui.SURFACE_2);
+            Ui.focusable(t, 18, i == filter ? 0xFF7CC0FF : Ui.SURFACE_2);
         }
     }
 

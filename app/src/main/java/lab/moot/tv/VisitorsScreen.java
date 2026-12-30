@@ -29,7 +29,7 @@ public class VisitorsScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("📈 Visitatori · thesingletracks.com", "Ogni giorno salvato per sempre (Google Analytics) · visitatori unici e pagine viste", Ui.GREEN));
@@ -168,7 +168,7 @@ public class VisitorsScreen extends Screen {
             p.setTextAlign(Paint.Align.CENTER);
             for (int i = 0; i < v.length; i++) {
                 float h = H * v[i] / max;
-                p.setColor(i == v.length - 1 ? 0xFFF5C542 : v[i] == max ? 0xFF7CFC9A : 0xFF2ECC71);
+                p.setColor(i == v.length - 1 ? 0xFFFFD43B : v[i] == max ? 0xFF7CFC9A : 0xFF3DDC97);
                 c.drawRect(x0 + i * bw + bw * 0.15f, y0 + H - h, x0 + (i + 1) * bw - bw * 0.15f, y0 + H, p);
                 try {
                     java.util.Calendar cal = java.util.Calendar.getInstance();

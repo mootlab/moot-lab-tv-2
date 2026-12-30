@@ -28,7 +28,7 @@ public class PinScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         main.setGravity(Gravity.CENTER_HORIZONTAL);
         root.addView(main);

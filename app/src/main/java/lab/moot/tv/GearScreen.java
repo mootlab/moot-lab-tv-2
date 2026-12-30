@@ -20,7 +20,7 @@ public class GearScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
         main.addView(header("📦 La mia attrezzatura", "Firmware più recenti · la tua versione si scrive dal PC (Fotografia)", 0xFF5DADE2));
@@ -57,7 +57,7 @@ public class GearScreen extends Screen {
             if (!x.optString("fw").isEmpty()) p.addView(Ui.bold(a, "Ultimo firmware " + x.optString("fw") + " del " + it(x.optString("fwDate")), 14, Ui.GREEN));
             else p.addView(Ui.text(a, "Ultimo firmware: guarda nell'app", 14, Ui.MUTED));
             String st = x.optString("status");
-            p.addView(Ui.bold(a, st.equals("aggiornato") ? "🟢 Il tuo è aggiornato (" + x.optString("mine") + ")" : st.equals("da aggiornare") ? "🔴 Da aggiornare: hai la " + x.optString("mine") : "⚪ " + st, 13, st.equals("da aggiornare") ? 0xFFFF6B6B : Ui.TEXT));
+            p.addView(Ui.bold(a, st.equals("aggiornato") ? "🟢 Il tuo è aggiornato (" + x.optString("mine") + ")" : st.equals("da aggiornare") ? "🔴 Da aggiornare: hai la " + x.optString("mine") : "⚪ " + st, 13, st.equals("da aggiornare") ? 0xFFFF5D6C : Ui.TEXT));
             JSONArray tips = x.optJSONArray("tips");
             for (int j = 0; tips != null && j < tips.length(); j++) p.addView(Ui.lines(Ui.text(a, "💡 " + tips.optString(j), 12, Ui.MUTED), 2));
             left.addView(p);

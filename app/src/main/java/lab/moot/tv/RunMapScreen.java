@@ -34,10 +34,10 @@ public class RunMapScreen extends Screen {
     @Override
     protected View build() {
         FrameLayout root = Ui.safeRoot(a);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.page());
         LinearLayout main = Ui.col(a);
         root.addView(main);
-        main.addView(header("🗺 Dove ho corso", "Ogni puntino è un'uscita · il numero dice quante nello stesso posto · OK per vederle", 0xFFFF5A5A));
+        main.addView(header("🗺 Dove ho corso", "Ogni puntino è un'uscita · il numero dice quante nello stesso posto · OK per vederle", 0xFFFF5D6C));
         LinearLayout bar = Ui.row(a);
         for (int i = 0; i < VIEWS.length; i++) {
             final int k = i;
@@ -176,13 +176,13 @@ public class RunMapScreen extends Screen {
 
     private static int color(String t) {
         switch (t) {
-            case "Corsa": return 0xFFFF5A5A;
+            case "Corsa": return 0xFFFF5D6C;
             case "Trail": return 0xFFFF9F1C;
             case "Camminata": return 0xFF4FD1C5;
             case "Escursione": return 0xFFA3E635;
-            case "Bici": return 0xFF60A5FA;
+            case "Bici": return 0xFF7CC0FF;
             case "MTB": return 0xFF818CF8;
-            default: return 0xFFFFD23F;
+            default: return 0xFFFFD43B;
         }
     }
 
