@@ -1,6 +1,7 @@
 // 📋 Le ultime 2 attività Garmin, complete, in testo da copiare e incollare (coach Claude o ChatGPT).
 // I dati arrivano da GitHub (scripts/garmin.py → garmin_acts_ext / garmin2_acts_ext), solo nel database privato.
 
+import { wxLine } from "./actwx.js";
 const p2 = (n) => String(n).padStart(2, "0");
 export function dur(s) {
   if (s == null || isNaN(s)) return "";
@@ -128,6 +129,7 @@ export function activityText(a, who = "Cri", ctx = {}) {
   const WD = { fair: "sereno", clear: "sereno", sunny: "sole", "mostly sunny": "quasi sereno", "partly cloudy": "poco nuvoloso", "mostly cloudy": "molto nuvoloso", cloudy: "nuvoloso", overcast: "coperto", rain: "pioggia", "light rain": "pioggia debole", "heavy rain": "pioggia forte", showers: "rovesci", drizzle: "pioviggine", fog: "nebbia", haze: "foschia", mist: "foschia", snow: "neve", "light snow": "neve debole", thunderstorm: "temporale", windy: "ventoso" };
   if (w.desc) w.desc = WD[String(w.desc).toLowerCase()] || w.desc;
   if (Object.keys(w).length) L.push(`Meteo alla partenza: ${[w.desc, w.temp != null ? fc(w.temp) + " °C" : "", w.feels != null ? "percepiti " + fc(w.feels) + " °C" : "", w.hum != null ? "umidità " + w.hum + "%" : "", w.wind != null ? "vento " + Math.round(w.wind * 1.609) + " km/h" + (w.windDir ? " da " + w.windDir : "") : ""].filter(Boolean).join(" · ")}`);
+  if (ctx.wx) L.push(`Meteo nel punto e nell'ora dell'attività (Open-Meteo): ${ctx.wx}`);
   L.push(...beforeText(a, ctx));
   for (const [title, list] of F) {
     const rows = list.filter(([k]) => S[k] != null && S[k] !== "").map(([k, lab, fmt]) => `- ${lab}: ${fmt(S[k])}`).filter((r) => !/: $/.test(r));
@@ -183,6 +185,7 @@ export async function actsApi(env, who = "cri") {
   const d = (await env.KV.get(who === "giulia" ? "garmin2_acts_ext" : "garmin_acts_ext", "json")) || {};
   // "di solito": media delle ultime 10 corse prima di questa, per dare un senso ai numeri
   const G = await env.KV.get(who === "giulia" ? "garmin2_ext" : "garmin_ext", "json"), A = (G && G.activities) || [];
+  const WX = (await env.KV.get("act_weather", "json")) || {};
   const usual = (a) => { const v = A.filter((x) => x.type === a.type && x.id !== a.id && (x.start || "") < (a.start || "")).slice(-10); if (v.length < 3) return null; const m = (k, dec = 0) => { const q = v.map((x) => x[k]).filter(Boolean); return q.length >= 3 ? +(q.reduce((s, x) => s + x, 0) / q.length).toFixed(dec) : null; }; const sp = m("spd", 3); return { hr: m("hr"), cad: m("cad"), gct: m("gct"), vo: m("vo", 1), pow: m("pw"), pace: sp ? +(1000 / sp / 60).toFixed(2) : null, n: v.length }; };
   const list = (d.list || []).map((a) => {
     const S = a.summary || {};
@@ -190,7 +193,7 @@ export async function actsApi(env, who = "cri") {
       id: a.id, name: a.name, type: TYPES[a.type] || a.type, start: a.start, location: a.location || "",
       km: S.distance ? +(S.distance / 1000).toFixed(2) : null, time: dur(S.movingDuration || S.duration), pace: pace(S.averageMovingSpeed || S.averageSpeed),
       hr: S.averageHR || null, kcal: S.calories || null, up: S.elevationGain || null, laps: (a.laps || []).length,
-      chart: chartSeries(a.series), usual: usual(a), text: activityText(a, who === "giulia" ? "Giulia" : "Cri", { days: (G && G.days) || [], weights: who === "giulia" ? null : (G && G.weights) || [], vo2: G && G.profile && G.profile.vo2 }),
+      chart: chartSeries(a.series), usual: usual(a), text: activityText(a, who === "giulia" ? "Giulia" : "Cri", { days: (G && G.days) || [], weights: who === "giulia" ? null : (G && G.weights) || [], vo2: G && G.profile && G.profile.vo2, wx: wxLine(WX[a.id]) }),
     };
   });
   return { at: d.at || null, list };

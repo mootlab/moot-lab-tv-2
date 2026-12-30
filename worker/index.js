@@ -24,6 +24,7 @@ import { trainApi, trainWeekly, trueForm } from "./training.js";
 import { studyTick, coachHub, careHub, runsApi, runApi } from "./study.js";
 import { planApi, planEdit, planTick } from "./plan.js";
 import { relaxApi, relaxEdit } from "./relax.js";
+import { linkTick, linkSlow, garminWant, onTv } from "./link.js";
 import { guardTick, statusApi, dispatchTick } from "./guard.js";
 import { raceDetail } from "./extra2.js";
 import { gearApi, speedApi, wifiApi, fairsApi, racesApi } from "./extra2.js";
@@ -186,6 +187,7 @@ const worker = {
     // GitHub rilegge lo storico Garmin per aggiungere solo gli ultimi giorni (dati privati: solo con la chiave, mai nella versione genitori)
     if (url.pathname === "/api/ext" && req.method === "GET") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY || !["garmin_ext", "garmin2_ext", "garmin_acts_ext", "garmin2_acts_ext", "garmin_runs_ext", "garmin2_runs_ext", "garmin_push", "garmin_pushed"].includes(url.searchParams.get("name"))) return json({ error: "unauthorized" }, 401);
+      if (url.searchParams.get("name") === "garmin_push") return json(await garminWant(env)); // calcolato al momento dal programma
       return json((await env.KV.get(url.searchParams.get("name"), "json")) || {});
     }
     // studio di Edo (anche per i miei), viaggi, risultati, casa nuova (solo la nostra)
@@ -203,7 +205,7 @@ const worker = {
       if (url.pathname === "/api/siteweek") return json((await env.KV.get("site_week", "json")) || {});
       if (url.pathname === "/api/bikeroutes") return json((await env.KV.get("bike_routes", "json")) || { items: [] });
       if (url.pathname === "/api/runs") return json(await runsApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri", url.searchParams.get("k")));
-      if (url.pathname === "/api/run") return json(await runApi(env, url.searchParams.get("id"), url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));
+      if (url.pathname === "/api/run") return json(onTv(await runApi(env, url.searchParams.get("id"), url.searchParams.get("who") === "giulia" ? "giulia" : "cri")));
       if (url.pathname === "/api/plan") return req.method === "POST" ? json(await planEdit(env, await req.json().catch(() => ({})))) : json(await planApi(env, url.searchParams.get("from"), url.searchParams.get("n")));
       if (url.pathname === "/api/body") return env.FAMILY ? json({ error: "non disponibile" }, 404) : json(await bodyApi(env, await coachApi(env)));
       if (url.pathname === "/api/coach") return env.FAMILY ? json({ error: "non disponibile" }, 404) : json(await coachApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri"));
@@ -888,7 +890,7 @@ const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));const r=await fetch(
     env = withStore(env);
     if (event.cron === "* * * * *") {
       // ogni minuto: partita del Verona (gol in tempo reale) e notizie sempre fresche
-      ctx.waitUntil(Promise.all([reminderTick(env, tgSend).catch((e) => console.log("promemoria", e)), watchTick(env, tgSend).catch((e) => console.log("promemoria tv", e)), hellasLive(env).catch((e) => console.log("hellas", e)), warmNews(env).catch((e) => console.log("news", e)), airWatch(env).catch((e) => console.log("air", e))]));
+      ctx.waitUntil(Promise.all([linkTick(env, tgSend).catch((e) => console.log("coach", e)), reminderTick(env, tgSend).catch((e) => console.log("promemoria", e)), watchTick(env, tgSend).catch((e) => console.log("promemoria tv", e)), hellasLive(env).catch((e) => console.log("hellas", e)), warmNews(env).catch((e) => console.log("news", e)), airWatch(env).catch((e) => console.log("air", e))]));
       return;
     }
     ctx.waitUntil(run(env, false));
@@ -1038,6 +1040,7 @@ async function run(env, all) {
   await trainWeekly(env, tgSend).catch((e) => console.log("settimana allenamento", e));
   { const q = new Date(); if (q.getUTCHours() === 3 && q.getUTCMinutes() === 23 && env.KV.sweep) await env.KV.sweep().catch((e) => console.log("pulizia", e)); }
   if (!env.FAMILY) await planTick(env).catch((e) => console.log("calendario allenamenti", e));
+  if (!env.FAMILY) await linkSlow(env, tgSend).catch((e) => console.log("ponte coach", e));
   if (!env.FAMILY) await studyTick(env).catch((e) => console.log("studio del coach", e));
   await guardTick(env, tgSend).catch((e) => console.log("guardiano", e));
   await dispatchTick(env).catch((e) => console.log("giri GitHub", e));

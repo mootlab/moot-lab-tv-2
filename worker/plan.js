@@ -21,8 +21,9 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 // tipo: [icona, nome, famiglia, è duro?]
 export const KINDS = {
   easy: ["🏃", "Corsa facile", "run", 0], long: ["🛣", "Lungo", "run", 1], quality: ["⚡", "Ripetute / soglia", "run", 1], hills: ["⛰", "Salite", "run", 1], trail: ["🌲", "Trail", "run", 1],
-  walk: ["🚶", "Camminata", "walk", 0], bike: ["🚴", "Gravel / bici", "bike", 0], rollers: ["🚲", "Rulli", "bike", 0], gym: ["🏋️", "Palestra", "gym", 0], mobility: ["🧘", "Mobilità", "mob", 0], rest: ["😴", "Riposo", "rest", 0],
+  walk: ["🚶", "Camminata", "walk", 0], bike: ["🚴", "Gravel / bici", "bike", 0], rollers: ["🚲", "Rulli", "bike", 0], gym: ["🏋️", "Forza", "gym", 0], mobility: ["🧘", "Mobilità", "mob", 0], rest: ["😴", "Riposo", "rest", 0],
 };
+export const rawPlan = (env) => getPlan(env);
 const getPlan = async (env) => { const p = await env.KV.get("plan", "json"); return Array.isArray(p) ? p : []; };
 const putPlan = (env, p) => env.KV.put("plan", JSON.stringify(p.sort((a, b) => a.d.localeCompare(b.d)).filter((x) => x.d > add(romeDay(), -400)).slice(-1200)));
 
@@ -41,11 +42,19 @@ export function kindOf(sport, title) {
   return "easy";
 }
 /** Allinea il programma al calendario Garmin. Quello che Cri sposta da noi resta dove l'ha messo; se cambia data su Garmin, seguo Garmin. */
-export function syncGarmin(raw, cal, today, ours) {
+export function syncGarmin(raw, cal, today, ours, pushed, at) {
   if (!cal || !Array.isArray(cal.items)) return false;
+  let moved = false;
+  // una corsa nostra spostata a mano su Garmin: la seguo, ma solo se il calendario è stato letto dopo il nostro ultimo invio
+  for (const [id, o] of Object.entries(pushed || {})) {
+    const x = raw.find((p) => p.id === id); if (!x || x.done || x.off || !o.w || !o.seen || !(at > o.at) || x.d !== o.d || o.d < today) continue;
+    const c = cal.items.find((q) => String(q.w) === String(o.w));
+    if (c && ISO.test(c.d || "") && c.d !== o.d) { x.d = c.d; x.lock = true; moved = true; }
+    else if (!c && o.d >= cal.from && o.d <= cal.to && !x.nogar) { x.nogar = true; moved = true; } // tolta da Garmin: resta da noi, non la riscrivo
+  }
   // quelli scritti da noi sul calendario Garmin sono già nel programma: non li rileggo come se fossero di un'altra app
   if (ours) cal = { ...cal, items: cal.items.filter((x) => !ours.has(String(x.w))) };
-  let ch = false; const ids = new Set(cal.items.map((x) => x.id));
+  let ch = moved; const ids = new Set(cal.items.map((x) => x.id));
   for (const c of cal.items) {
     if (!c.id || !ISO.test(c.d || "")) continue;
     let x = raw.find((p) => p.gid === c.id);
@@ -65,7 +74,7 @@ async function context(env) {
   // RS: cosa è sbloccato e a che gradino della ripartenza siamo
   const [PU, CFG, G, all, races, rec, log] = await Promise.all([env.KV.get("garmin_pushed", "json"), env.KV.get("train_cfg", "json"), env.KV.get("garmin_ext", "json"), getPlan(env), env.KV.get("races", "json"), env.KV.get("recupero", "json"), env.KV.get("gym_log", "json")]);
   const today = romeDay();
-  if (syncGarmin(all, G && G.calendar, today, new Set(Object.values((PU && PU.items) || {}).map((x) => String(x.w))))) await putPlan(env, all);
+  if (syncGarmin(all, G && G.calendar, today, new Set(Object.values((PU && PU.items) || {}).map((x) => String(x.w))), (PU && PU.items) || {}, (G && G.at) || 0)) await putPlan(env, all);
   const plan = all.filter((p) => !p.off), hidden = all.filter((p) => p.off);
   const recEnd = rec && rec.date && !rec.cleared && add(rec.date, rec.fullDays || 42) > today ? add(rec.date, rec.fullDays || 42) : null;
   const RS = restart(rec, (G && G.activities) || [], today);
@@ -133,11 +142,46 @@ export async function planEdit(env, b) {
     return verdict(env, C, e);
   }
   if (!x && ["move", "del", "done"].includes(b.op)) return { ok: false, msg: "Allenamento non trovato" };
-  if (b.op === "move") { const d = ISO.test(b.d || "") ? b.d : add(x.d, Math.max(-60, Math.min(60, +b.n || 0))); x.d = d; x.lock = true; await putPlan(env, full(C)); const v = await verdict(env, C, x); return { ...v, msg: `${x.title || KINDS[x.kind][1]} spostato a ${it(d)}${v.warn.length ? "" : ": va bene così"}${x.gid ? ". Sull'orologio resta il giorno di Garmin" : ""}` }; }
+  if (b.op === "move") { const d = ISO.test(b.d || "") ? b.d : add(x.d, Math.max(-60, Math.min(60, +b.n || 0))); x.d = d; x.lock = true; delete x.nogar; await putPlan(env, full(C)); const v = await verdict(env, C, x); return { ...v, msg: `${x.title || KINDS[x.kind][1]} spostato a ${it(d)}${v.warn.length ? "" : ": va bene così"}${x.gid ? ". Sull'orologio resta il giorno di Garmin" : ""}` }; }
   if (b.op === "del") { if (x.gid) { x.off = true; await putPlan(env, full(C)); } else await putPlan(env, full(C).filter((p) => p !== x)); return { ok: true, warn: [], msg: "Tolto dal calendario" }; }
   if (b.op === "done") { x.done = !x.done; await putPlan(env, full(C)); return { ok: true, warn: [], msg: x.done ? "✅ Fatto!" : "Rimesso da fare" }; }
   if (b.op === "week") return proposeWeek(env, C, ISO.test(b.d || "") ? b.d : C.today);
   return { ok: false, msg: "Operazione non valida" };
+}
+
+/** 🔗 Modifiche chieste dal Coach (altro progetto): passano gli stessi controlli, e quelle rischiose si fermano qui. */
+export async function coachOps(env, ops) {
+  const C = await context(env), out = [], sh = await shiftsOf(env, add(C.today, -2), 125), num = (v, max) => { const n = parseFloat(String(v ?? "").replace(",", ".")); return n > 0 ? Math.min(n, max) : null; }, isR = (k) => (KINDS[k] || [])[2] === "run";
+  const steps = (s) => { const v = (Array.isArray(s) ? s : []).slice(0, 30).map((q) => ({ k: q && q.k, sec: Math.round(Math.max(10, Math.min(7200, +(q && q.sec) || 0))), ...(+(q && q.lo) >= 80 && +q.hi > +q.lo && +q.hi <= 200 ? { lo: Math.round(+q.lo), hi: Math.round(+q.hi) } : {}), t: String((q && q.t) || "").replace(/[<>]/g, "").slice(0, 80) })).filter((q) => ["warmup", "interval", "recovery", "cooldown"].includes(q.k)); return v.length ? v : null; };
+  let ch = false;
+  for (const o of ops.slice(0, 25)) {
+    const op = String((o && o.op) || ""), x = o && o.id ? C.plan.find((p) => p.id === String(o.id)) : null, no = (msg) => out.push({ op, id: x ? x.id : (o && o.id) || null, ok: false, msg: (x ? `${KINDS[x.kind] ? KINDS[x.kind][1] : "Allenamento"} del ${it(x.d)}: ` : "") + msg });
+    if (!["move", "add", "edit", "del"].includes(op)) { no("operazione non valida"); continue; }
+    if (op !== "add" && !x) { no("allenamento non trovato: rileggi coach_brief e usa l'ID scritto lì"); continue; }
+    if (op !== "add" && x.done) { no("è già fatto, non si cambia"); continue; }
+    if (op === "del") { if (x.gid) x.off = true; else C.plan = C.plan.filter((p) => p !== x); ch = true; out.push({ op, id: x.id, ok: true, msg: `tolto ${KINDS[x.kind][1]} del ${it(x.d)}` }); continue; }
+    const e = { ...(x || { id: newId(), src: "coach", km: null, min: null, dplus: null, note: "" }) };
+    if (o.d !== undefined) e.d = o.d; if (op !== "move") { if (o.kind !== undefined) e.kind = o.kind; if (o.min !== undefined) e.min = num(o.min, 600); if (o.km !== undefined) e.km = num(o.km, 100); if (o.dplus !== undefined) e.dplus = num(o.dplus, 6000); if (o.note !== undefined) e.note = String(o.note || "").replace(/[<>]/g, "").slice(0, 200); if (o.steps !== undefined) e.steps = steps(o.steps); if (!e.steps) delete e.steps; }
+    if (!KINDS[e.kind]) { no("tipo di allenamento non valido"); continue; }
+    if (!ISO.test(e.d || "") || isNaN(Date.parse(e.d)) || add(e.d, 0) !== e.d || e.d < C.today || e.d > add(C.today, 120)) { no("il giorno deve essere tra oggi e i prossimi 4 mesi"); continue; }
+    const rest = C.plan.filter((p) => p !== x), hard = (KINDS[e.kind] || [])[3];
+    if (C.recEnd && e.d < C.recEnd && e.kind !== "walk") { no("manca ancora il via del medico"); continue; }
+    if (C.RS.hold.includes("gym") && e.kind === "gym") { no("per i pesi manca ancora il via del medico"); continue; }
+    if (C.RS.active && (hard || e.kind === "trail") && gap(C.today, e.d) < 35) { no("sei in ripartenza: per ora solo corsa lenta e cammino, i lavori duri dopo 12 corse o 5 settimane"); continue; }
+    if (isR(e.kind) && rest.some((p) => p.d === e.d && isR(p.kind) && !p.done)) { no("quel giorno c'è già un'altra corsa: prima sposta o togli quella"); continue; }
+    if (isR(e.kind) && op !== "move") {
+      const w0 = add(e.d, -30), past = C.acts.filter((a) => isRun(a) && a.start.slice(0, 10) >= w0), pl = rest.filter((p) => isR(p.kind) && p.d >= w0 && p.d < e.d), M = Math.max(30, ...past.map((a) => a.min || 0), ...pl.map((p) => p.min || 0)), Q = Math.max(4, ...past.map((a) => a.km || 0), ...pl.map((p) => p.km || 0));
+      if (e.min && e.min > M * 1.35 + 1) { no(`${Math.round(e.min)} minuti sono troppi rispetto all'uscita più lunga degli ultimi 30 giorni (${Math.round(M)}): al massimo circa ${Math.round(M * 1.35)}`); continue; }
+      if (e.km && e.km > Q * 1.35 + 0.2) { no(`${r1(e.km)} km sono troppi rispetto all'uscita più lunga degli ultimi 30 giorni (${r1(Q)}): al massimo circa ${r1(Q * 1.35)}`); continue; }
+    }
+    if (isR(e.kind)) { const m0 = add(e.d, -wd(e.d)), wk = new Set([...rest.filter((p) => isR(p.kind) && p.d >= m0 && p.d <= add(m0, 6) && (p.done || p.d >= C.today)).map((p) => p.d), ...C.acts.filter(isRun).map((a) => a.start.slice(0, 10)).filter((d) => d >= m0 && d <= add(m0, 6))]).size; if (wk + 1 > C.runs + 1) { no(`sarebbero ${wk + 1} corse in una settimana: il massimo adesso è ${C.runs + 1}`); continue; } }
+    e.by = "coach"; e.lock = true; delete e.nogar; if (e.gid) e.mine = true;
+    if (x) { Object.assign(x, e); if (!e.steps) delete x.steps; } else C.plan.push(e);
+    ch = true; const w = check(C, x || e, sh);
+    out.push({ op, id: e.id, ok: true, msg: `${KINDS[e.kind][1]}${e.min ? " " + e.min + " min" : ""}${e.km ? " " + e.km + " km" : ""} ${it(e.d)}`, ...(w.length ? { warn: w } : {}) });
+  }
+  if (ch) await putPlan(env, full(C));
+  return out;
 }
 
 /** Mette le corse nei giorni migliori della settimana: niente giorni attaccati, turni di casa, gare. Il lungo è l'ultimo. */
@@ -221,7 +265,7 @@ export async function planTick(env) {
     // 2) corse fatte: segno ✅; corse saltate da poco: le tolgo dal giorno passato e risistemo la settimana
     const ran = C.acts.filter(isRun).map((a) => a.start.slice(0, 10));
     for (const p of C.plan) if (isR(p) && !p.done && p.d <= C.today && ran.includes(p.d)) p.done = true;
-    const mine = (p) => p.src === "coach" && isR(p) && !p.done && !p.lock, sh = await shiftsOf(env, add(mon, -2), 18);
+    const mine = (p) => p.src === "coach" && isR(p) && !p.done && (!p.lock || (p.by === "coach" && p.d < C.today)), sh = await shiftsOf(env, add(mon, -2), 18);
     for (const m0 of [mon, add(mon, 7)]) {
     const end = add(m0, 6);
     const miss = C.plan.filter((p) => mine(p) && p.d < C.today && p.d >= m0), next = C.plan.filter((p) => mine(p) && p.d >= C.today && p.d >= m0 && p.d <= end);
@@ -257,7 +301,7 @@ export async function planApi(env, from, n = 100) {
   const fam = {};
   for (const a of C.acts) { const d = a.start.slice(0, 10), f = isRun(a) ? "run" : /cycl|bik|ride|gravel/i.test(a.type || "") ? "bike" : /strength|fitness|hiit/i.test(a.type || "") ? "gym" : /walk|hik/i.test(a.type || "") ? "walk" : "mob"; (fam[d] = fam[d] || new Set()).add(f); if (d >= from && d < to) D(d).done.push({ f, id: a.id, t: `${{ run: "🏃", bike: "🚴", gym: "🏋️", walk: "🚶", mob: "🧘" }[f]} ${a.km ? r1(a.km) + " km" : Math.round(a.min || 0) + "'"}`, min: a.min || 0, km: a.km || 0 }); }
   for (const g of C.log) { const f = (fam[g.d] = fam[g.d] || new Set()); if (g.ex.length) f.add("gym"); for (const c of g.cardio) f.add({ run: "run", bike: "bike", walk: "walk" }[c.k] || "mob"); if (g.d >= from && g.d < to) D(g.d).done.push({ f: "log", t: "📝 " + [...g.ex.map(exLine), ...g.cardio.map(cardioLine)].join(", "), min: 0, km: 0 }); }
-  for (const x of joinRelax(await relaxLog(env, "cri"), C.acts)) if (!x.act) { (fam[x.d] = fam[x.d] || new Set()).add("mob"); if (x.d >= from && x.d < to) D(x.d).done.push({ f: "mob", t: "🧘 Esercizi " + Math.max(1, Math.round((x.e - x.s) / 60000)) + "'", min: 0, km: 0 }); }
+  for (const x of joinRelax(await relaxLog(env, "cri"), C.acts)) if (!x.act && !/^forza/.test(x.r)) { (fam[x.d] = fam[x.d] || new Set()).add("mob"); if (x.d >= from && x.d < to) D(x.d).done.push({ f: "mob", t: "🧘 Esercizi " + Math.max(1, Math.round((x.e - x.s) / 60000)) + "'", min: 0, km: 0 }); }
   for (const p of C.plan) if (p.d >= from && p.d < to) { const K = KINDS[p.kind] || KINDS.easy; D(p.d).plan.push({ ...p, icon: K[0], fam: K[3] ? "hard" : K[2], name: p.title || K[1], type: K[1], done: !!p.done || !!(fam[p.d] && fam[p.d].has(K[2])), warn: p.d >= C.today && !p.done ? check(C, p, sh) : [] }); }
   for (const [d, s] of Object.entries(sh)) if (s && (s.v || s.off) && d >= from && d < to) D(d).shift = String(s.v || s.off).slice(0, 14);
   for (const [d, s] of Object.entries(sh)) if (d >= from && d < to) { if (s.wife) D(d).wife = String(s.wife).slice(0, 24); if (d >= C.today) D(d).slot = s.slot; }

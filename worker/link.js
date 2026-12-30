@@ -1,0 +1,203 @@
+// 🔗 Il ponte col Coach (l'altro progetto su claude.ai), solo nel database:
+//  · "coach_in:…"   = richieste del Coach (una riga ciascuna, così non si sovrascrivono): qui le controllo e le applico
+//  · "coach_out"    = esito delle ultime richieste, che il Coach rilegge per sapere se sono passate
+//  · "coach_brief"  = il foglio riassuntivo che il Coach legge per primo · "coach_run" = ultima attività completa
+//  · "coach_notes"  = giudizi per attività · "act_weather" = meteo nel punto e nell'ora di ogni uscita
+//  · "garmin_pushed"= cosa abbiamo scritto sul calendario Garmin
+// Niente dati personali in questo file: il codice è pubblico.
+import { coachOps, planApi, KINDS, rawPlan } from "./plan.js";
+import { actsApi } from "./acts.js";
+import { dispatchNow } from "./guard.js";
+import { relaxLog } from "./relax.js";
+import { wxPick, wxLine } from "./actwx.js";
+
+const DAY = 864e5, r1 = (x) => Math.round(x * 10) / 10;
+const romeDay = (t = Date.now()) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+const romeTime = (t = Date.now()) => new Date(t).toLocaleString("sv-SE", { timeZone: "Europe/Rome" }).slice(0, 16);
+const add = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * DAY).toISOString().slice(0, 10);
+const it = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const avg = (v) => { v = v.filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+const str = (x, n) => (typeof x === "string" ? x.replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n) : "");
+const arr = (x, k, n) => (Array.isArray(x) ? x : typeof x === "string" ? [x] : []).map((s) => str(s, n)).filter(Boolean).slice(0, k);
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const n = (x) => String(x).replace(".", ",");
+const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
+const isRun = (a) => /running|trail|treadmill|track/i.test(a.type || "");
+
+// ---------- 📮 cassetta della posta ----------
+async function saveReview(env, r) {
+  const G = await env.KV.get("garmin_ext", "json"), A = ((G && G.activities) || []).filter((a) => a.start && a.id);
+  const a = (r.id && A.find((x) => String(x.id) === String(r.id))) || (r.d && A.filter((x) => x.start.slice(0, 10) === r.d).sort((x, y) => (isRun(y) ? 1 : 0) - (isRun(x) ? 1 : 0))[0]);
+  if (!a) return { op: "review", ok: false, msg: "attività non trovata: usa l'id scritto in coach_brief" };
+  const n = { at: Date.now(), id: String(a.id), d: a.start.slice(0, 10), sum: str(r.sum, 400), good: arr(r.good, 5, 260), fix: arr(r.fix, 5, 260), next: str(r.next, 300), wx: str(r.wx, 300), titles: arr(r.titles, 3, 80), flex: str(r.flex, 80), strava: str(r.strava, 700), rpe: +r.rpe >= 1 && +r.rpe <= 10 ? Math.round(+r.rpe) : null, pain: str(r.pain, 200) };
+  if (!n.sum && !n.good.length && !n.fix.length && !n.titles.length) return { op: "review", ok: false, msg: "giudizio vuoto: serve almeno sum" };
+  const N = (await env.KV.get("coach_notes", "json")) || {};
+  N[n.id] = n;
+  const keep = Object.values(N).sort((x, y) => y.d.localeCompare(x.d)).slice(0, 150);
+  await env.KV.put("coach_notes", JSON.stringify(Object.fromEntries(keep.map((x) => [x.id, x]))));
+  return { op: "review", id: n.id, ok: true, msg: "giudizio salvato sulla scheda dell'attività" };
+}
+/** Ogni minuto: di solito trova zero righe e finisce subito. */
+export async function linkTick(env, send) {
+  if (env.FAMILY || !env.DB) return 0;
+  const q = await env.DB.prepare("SELECT k, v FROM kv WHERE k >= 'coach_in:' AND k < 'coach_in;' ORDER BY k LIMIT 10").all(), rows = (q && q.results) || [];
+  if (!rows.length) return 0;
+  const log = (await env.KV.get("coach_out", "json")) || [], bad = [];
+  for (const row of rows) {
+    // prima tolgo la richiesta: se qualcosa va storto non si ripete all'infinito. Se la toglie un altro giro, non la rifaccio
+    const del = await env.DB.prepare("DELETE FROM kv WHERE k = ?").bind(row.k).run();
+    if (del && del.meta && del.meta.changes === 0) continue;
+    let res = [];
+    try {
+      if (String(row.v).length > 20000) throw new Error("richiesta troppo lunga");
+      let m; try { m = JSON.parse(row.v); } catch (e) { throw new Error("il testo non è JSON valido"); }
+      if (!m || typeof m !== "object" || Array.isArray(m)) throw new Error("serve un oggetto JSON");
+      if (Array.isArray(m.ops) && m.ops.length) res.push(...(await coachOps(env, m.ops)));
+      if (m.review && typeof m.review === "object") res.push(await saveReview(env, m.review));
+      if (m.todo) { const T = (await env.KV.get("coach_todo", "json")) || []; for (const t of arr(m.todo, 5, 400)) T.unshift({ d: romeDay(), t }); await env.KV.put("coach_todo", JSON.stringify(T.slice(0, 40))); res.push({ op: "todo", ok: true, msg: "segnato per MOOT LAB" }); }
+      if (!res.length) throw new Error("dentro non c'è niente da fare: servono ops, review o todo");
+    } catch (e) { res = [...res, { op: "?", ok: false, msg: String(e.message || e).slice(0, 200) }]; }
+    log.unshift({ k: String(row.k).slice(0, 80), at: romeTime(), res });
+    for (const x of res) if (!x.ok) bad.push(x);
+  }
+  await env.KV.put("coach_out", JSON.stringify(log.slice(0, 15)));
+  await briefTick(env, true).catch((e) => console.log("foglio coach", e));
+  if (bad.length) await send(env, `🟠 <b>Coach: ${bad.length === 1 ? "una richiesta non è passata" : bad.length + " richieste non sono passate"}</b>\n${bad.slice(0, 5).map((x) => "• " + esc(x.msg)).join("\n")}\n\n👉 Scrivi al Coach: "rileggi coach_out e sistema". Il resto del programma non è stato toccato.`);
+  return rows.length;
+}
+
+// ---------- ⌚ calendario Garmin: cosa scrivere, spostare o togliere ----------
+const STEPK = ["warmup", "interval", "recovery", "cooldown"], ascii = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7e]/g, "").replace(/\s+/g, " ").trim();
+function garminItem(x, hi) {
+  const K = KINDS[x.kind], m = x.min ? Math.round(x.min) : 0, soft = ["easy", "long", "trail"].includes(x.kind); let steps;
+  if (Array.isArray(x.steps) && x.steps.length) steps = x.steps.filter((s) => STEPK.includes(s.k) && s.sec);
+  else if (m) steps = soft && m >= 20 ? [{ k: "warmup", sec: 300, t: "Parti pianissimo" }, { k: "interval", sec: m * 60 - 600, ...(hi ? { lo: 100, hi } : {}), t: "Lenta, devi riuscire a parlare" }, { k: "cooldown", sec: 300, t: "Rallenta fino a camminare" }] : [{ k: "interval", sec: m * 60, ...(soft && hi ? { lo: 100, hi } : {}), t: ascii(x.note).slice(0, 100) }];
+  else if (x.km) steps = [{ k: "interval", m: Math.round(x.km * 1000), ...(soft && hi ? { lo: 100, hi } : {}), t: ascii(x.note).slice(0, 100) }];
+  if (!steps || !steps.length) return null;
+  const o = { id: x.id, d: x.d, title: `MOOT LAB - ${ascii(K[1])} ${m ? m + " min" : r1(x.km) + " km"}`, desc: ascii(x.note).slice(0, 400), steps };
+  return { ...o, sig: hash(JSON.stringify([o.title, o.desc, o.steps])) };
+}
+/** want = corse dei prossimi 14 giorni; drop = nostre corse tolte o finite fuori. Solo ids nostri: gli altri allenamenti non si toccano. */
+export async function garminWant(env) {
+  const [P, PU, CFG] = await Promise.all([rawPlan(env), env.KV.get("garmin_pushed", "json"), env.KV.get("train_cfg", "json")]), today = romeDay(), end = add(today, 14), done = (PU && PU.items) || {};
+  const run = (x) => (KINDS[x.kind] || [])[2] === "run", hi = +((CFG && CFG.easyHi) || 0) || null;
+  const items = P.filter((x) => run(x) && !x.gid && !x.off && !x.done && !x.nogar && x.d >= today && x.d <= end).map((x) => garminItem(x, hi)).filter(Boolean);
+  const drop = Object.keys(done).filter((id) => { const o = done[id]; if (!o.w || o.d < today || items.some((x) => x.id === id)) return false; const x = P.find((p) => p.id === id); return !x || !!x.off || !run(x) || (!x.done && x.d > end); });
+  const todo = items.filter((x) => { const o = done[x.id]; return !o || o.d !== x.d || o.sig !== x.sig; });
+  return { ok: true, items, drop, todo: todo.length + drop.length, sig: hash(JSON.stringify([todo.map((x) => [x.id, x.d, x.sig]), drop])) };
+}
+/** Se il calendario Garmin non è allineato faccio partire l'invio; dopo 3 tentativi a vuoto avviso una volta sola. */
+export async function garminTick(env, send) {
+  const h = +romeTime().slice(11, 13); if (env.FAMILY || !env.GH_DISPATCH_TOKEN || h < 6 || h >= 23) return;
+  const W = await garminWant(env), S = (await env.KV.get("garmin_sync", "json")) || {};
+  if (!W.todo) { if (S.n || S.warned) { await env.KV.put("garmin_sync", JSON.stringify({ at: Date.now() })); if (S.warned) await send(env, "🟢 <b>Allenamenti di nuovo allineati con Garmin</b>"); } return; }
+  const n = S.sig === W.sig ? S.n || 0 : 0, wait = [0, 15, 30, 120][Math.min(3, n)] * 60000;
+  if (n && Date.now() - (S.at || 0) < wait) return;
+  const nu = { sig: W.sig, n: n + 1, at: Date.now(), warned: S.sig === W.sig ? S.warned : false };
+  if (n === 3 && !nu.warned) { nu.warned = true; await send(env, "🔴 <b>Gli allenamenti non arrivano sul Garmin</b>\nHo provato tre volte. Il programma su TV, PC e telefono è giusto: è l'orologio che non è aggiornato.\n\n👉 Apri Garmin Connect sul telefono e guarda se ti chiede di rifare l'accesso. Io intanto riprovo ogni due ore."); }
+  const r = await dispatchNow(env, "garmin_push.yml"); if (r.wait) return;
+  await env.KV.put("garmin_sync", JSON.stringify(nu));
+}
+
+// ---------- 🌦 meteo nel punto e nell'ora dell'attività ----------
+async function weatherTick(env, max = 5) {
+  const W = (await env.KV.get("act_weather", "json")) || {}, from = add(romeDay(), -85), todo = [];
+  for (const [g, r, x] of [["garmin_ext", "garmin_runs_ext", "garmin_acts_ext"], ["garmin2_ext", "garmin2_runs_ext", "garmin2_acts_ext"]]) {
+    const G = await env.KV.get(g, "json"), A = ((G && G.activities) || []).filter((a) => a.id && a.start && a.start.slice(0, 10) >= from && !/indoor|treadmill|virtual|strength|breath|yoga|pilates|fitness|swim/i.test(a.type || "") && !(W[a.id] && (W[a.id].t != null || W[a.id].no >= 3)));
+    if (!A.length) continue;
+    const [RX, AX] = await Promise.all([env.KV.get(r, "json"), env.KV.get(x, "json")]);
+    for (const a of A.reverse()) { const X = ((RX && RX.list) || {})[a.id], F = ((AX && AX.list) || []).find((q) => q.id === a.id), S = (F && F.summary) || {}, p = S.startLatitude ? [S.startLatitude, S.startLongitude] : X && X.path && X.path[0]; if (p && p[0]) todo.push([a, p]); }
+  }
+  let ch = 0;
+  for (const [a, p] of todo.slice(0, max)) {
+    const d = a.start.slice(0, 10), o = W[a.id] || {};
+    try {
+      // coordinate arrotondate a circa 1 km: bastano per il meteo
+      const j = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${(+p[0]).toFixed(2)}&longitude=${(+p[1]).toFixed(2)}&start_date=${d}&end_date=${add(d, 1)}&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day&timezone=auto`, { signal: AbortSignal.timeout(10000) })).json();
+      const w = wxPick(j.hourly, a.start, a.min); if (!w) throw new Error("vuoto"); W[a.id] = { d, ...w };
+    } catch (e) { W[a.id] = { d, no: (o.no || 0) + 1 }; }
+    ch++;
+  }
+  if (ch) { for (const k of Object.keys(W)) if (W[k].d < add(romeDay(), -730)) delete W[k]; await env.KV.put("act_weather", JSON.stringify(W)); }
+  return ch;
+}
+
+// ---------- 📄 il foglio per il Coach ----------
+const HOW = `## Come scrivere a MOOT LAB
+Non toccare mai altre chiavi e non modificare "plan" a mano. Inserisci UNA riga nuova (solo INSERT, con parametri):
+INSERT INTO kv (k, v) VALUES (?1, ?2)
+?1 = "coach_in:" + data e ora, per esempio coach_in:2027-01-02T16:30:05
+?2 = un JSON con una o più di queste parti:
+{"ops":[
+ {"op":"move","id":"ID","d":"2027-01-03"},
+ {"op":"add","d":"2027-01-12","kind":"easy","min":35,"note":"Lenta, devi riuscire a parlare"},
+ {"op":"edit","id":"ID","min":30,"note":"..."},
+ {"op":"del","id":"ID"}],
+ "review":{"id":"ID ATTIVITÀ","sum":"giudizio in una frase","good":["..."],"fix":["..."],"wx":"quanto ha pesato il meteo","next":"prossimo allenamento","titles":["...","...","..."],"flex":"solo se meritato","strava":"nota per Strava","rpe":3,"pain":"nessuno"},
+ "todo":["idea o problema da passare a chi cura MOOT LAB"]}
+Tipi (kind): easy, long, quality, hills, trail, walk, bike, rollers, gym, mobility, rest. Per ripetute e salite puoi aggiungere "steps":[{"k":"warmup|interval|recovery|cooldown","sec":600,"lo":120,"hi":145,"t":"testo breve"}].
+Dopo circa un minuto rileggi "coach_out": dice se è passata. Se una parte è rifiutata, spiega il motivo a Cri e proponi un'alternativa, senza aggirare il blocco. Le corse dei prossimi 14 giorni arrivano da sole sull'orologio.
+Scrivi gli spostamenti solo dopo che Cri ha detto sì; il giudizio di un'attività salvalo sempre.`;
+
+export async function briefTick(env, force) {
+  if (env.FAMILY) return;
+  const [G, acts, P, OUT, NOTES, TODO, NEWS, W, VH0, GL, log] = await Promise.all([env.KV.get("garmin_ext", "json"), actsApi(env, "cri"), planApi(env, romeDay(), 28), env.KV.get("coach_out", "json"), env.KV.get("coach_notes", "json"), env.KV.get("coach_todo", "json"), env.KV.get("lab_news", "json"), env.KV.get("act_weather", "json"), env.KV.get("vo2_hist", "json"), env.KV.get("gym_log", "json"), relaxLog(env, "cri")]);
+  if (!G) return;
+  const today = romeDay(), D = (G.days || []).filter((x) => x.date), A = (G.activities || []).filter((a) => a.start), pr = G.profile || {}, V = Array.isArray(VH0) ? VH0 : [], L = [], wx = W || {}, h = (s) => `${Math.floor(s / 3600)}h${String(Math.round((s % 3600) / 60)).padStart(2, "0")}`;
+  // VO2max: un valore al giorno, così si vede l'andamento
+  if (pr.vo2 && (!V.length || V[V.length - 1][0] !== today || V[V.length - 1][1] !== pr.vo2)) { const v = V.filter((x) => x[0] !== today); v.push([today, pr.vo2]); V.splice(0, V.length, ...v.slice(-800)); await env.KV.put("vo2_hist", JSON.stringify(V)); }
+  const last = (acts.list || [])[0], pace = (a) => { const s = Math.round((a.min * 60) / a.km); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  L.push(`# Foglio per il Coach · oggi è ${it(today)} ${today}`, `Dati Garmin letti: ${G.at ? romeTime(G.at) : "?"} (si aggiornano circa ogni ora dalle 6 alle 23)`, "");
+  L.push("## Ultime uscite (la prima è la più recente)", ...A.filter((a) => a.min >= 8).slice(-10).reverse().map((a) => `- id ${a.id} · ${a.start.slice(0, 16)} · ${a.type} · ${a.km ? n(r1(a.km)) + " km in " : ""}${Math.round(a.min)} min${isRun(a) && a.km ? " · " + pace(a) + "/km" : ""}${a.hr ? " · FC " + Math.round(a.hr) + "/" + Math.round(a.hrMax || 0) : ""}${a.elev ? " · D+ " + Math.round(a.elev) : ""}${a.load ? " · carico " + Math.round(a.load) : ""}${wx[a.id] && wx[a.id].t != null ? " · " + wxLine(wx[a.id]) : ""}${NOTES && NOTES[a.id] ? " · giudizio già salvato" : isRun(a) ? " · GIUDIZIO DA FARE" : ""}`));
+  L.push(last ? `Dettaglio completo dell'ultima (${last.start}): chiave "coach_run".` : "", "");
+  L.push("## Come sta (ultimi 7 giorni)", ...D.slice(-7).map((x) => `- ${x.date}: sonno ${x.sleepSec ? h(x.sleepSec) + " (" + (x.sleepScore || "–") + ")" : "–"} · HRV ${x.hrv || "–"} · riposo ${x.rhr || "–"} bpm · prontezza ${x.ready ?? "–"} · stress ${x.stress ?? "–"} · Body Battery max ${x.bbHigh || "–"}`));
+  const m = (k, a, b) => { const v = avg(D.slice(a, b).map((x) => x[k])); return v == null ? "–" : Math.round(v); };
+  L.push(`Medie 7 giorni contro le 4 settimane prima: HRV ${m("hrv", -7)} / ${m("hrv", -35, -7)} · riposo ${m("rhr", -7)} / ${m("rhr", -35, -7)} bpm`);
+  L.push(`VO2max Garmin: ${pr.vo2 ? n(r1(pr.vo2)) : "–"} · andamento: ${V.filter((_, i) => i % 7 === (V.length - 1) % 7).slice(-8).map((x) => x[0].slice(5) + " " + n(r1(x[1]))).join(", ")}`);
+  L.push(`Stato ${pr.trainStatus || "–"} · carico acuto ${pr.acute ?? "–"}, cronico ${pr.chronic ?? "–"}, rapporto ${pr.acwr ?? "–"} · soglia ${pr.lthr || "–"} bpm`);
+  { const w = (G.weights || []).slice(-1)[0], w0 = w && (G.weights || []).filter((x) => x.date <= add(w.date, -25)).slice(-1)[0]; if (w) L.push(`Peso ${n(r1(w.kg))} kg (${w.date})${w0 ? `, un mese prima ${n(r1(w0.kg))} (${w0.date})` : ""}. L'obiettivo è NON perderlo.`); }
+  L.push("", "## Ultime 6 settimane di corsa");
+  { const mon = add(today, -((new Date(today + "T12:00:00Z").getUTCDay() + 6) % 7)); for (let i = 0; i < 6; i++) { const a = add(mon, -7 * i), b = add(a, 6), R = A.filter((x) => isRun(x) && x.start.slice(0, 10) >= a && x.start.slice(0, 10) <= b), f = (GL || []).filter((e) => e.d >= a && e.d <= b && (e.ex || []).length).length; L.push(`- dal ${a}: ${R.length} corse, ${n(r1(R.reduce((s, x) => s + (x.km || 0), 0)))} km, ${Math.round(R.reduce((s, x) => s + (x.min || 0), 0))} min, D+ ${Math.round(R.reduce((s, x) => s + (x.elev || 0), 0))} · forza ${f}`); } }
+  if (log.length) L.push(`Ultimi esercizi a casa: ${log.slice(-5).map((x) => romeDay(x.s) + " " + x.r).join(", ")}`);
+  L.push("", "## Programma e giorni buoni (28 giorni). ID tra parentesi quadre");
+  for (let i = 0; i < 28; i++) {
+    const d = add(today, i), x = P.days[d] || {}, s = x.slot || null, pl = x.plan || [];
+    const when = !s ? "" : !s.known ? "turni di Giulia non ancora scritti" + (s.ok ? ", io libero dalle " + s.t : "") : !s.ok ? "NO, difficile uscire" : `${s.best && !s.late ? "buono" : s.late ? "solo tardi" : "possibile"} dalle ${s.t}`;
+    L.push(`- ${it(d)} ${d}: ${when}${(x.races || []).map((r) => " · 🏁 " + r.name).join("")}${pl.map((p) => ` · [${p.id}] ${p.kind}${p.min ? " " + p.min + " min" : ""}${p.km ? " " + n(p.km) + " km" : ""}${p.done ? " FATTO" : ""}${p.note ? " (" + p.note + ")" : ""}${p.warn && p.warn.length ? " ⚠️ " + p.warn.join("; ") : ""}`).join("")}`);
+  }
+  if ((P.auto || []).length) L.push("", "## Sistemato in automatico", ...P.auto.slice(0, 5).map((x) => `- ${x.d}: ${x.t}`));
+  if (OUT && OUT.length) L.push("", "## Esito delle tue ultime richieste (anche in coach_out)", ...OUT.slice(0, 5).map((x) => `- ${x.at} ${x.k}: ${x.res.map((r) => (r.ok ? "OK " : "RIFIUTATA ") + r.op + " " + r.msg).join(" | ")}`));
+  { const N = Object.values(NOTES || {}).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 4); if (N.length) L.push("", "## I tuoi ultimi giudizi", ...N.map((x) => `- ${x.d}: ${x.sum}${x.rpe ? " · fatica " + x.rpe + "/10" : ""}${x.pain ? " · dolori: " + x.pain : ""}`)); }
+  if (TODO && TODO.length) L.push("", "## Già segnalato a MOOT LAB", ...TODO.slice(0, 6).map((x) => `- ${x.d}: ${x.t}`));
+  if (NEWS && NEWS.length) L.push("", "## Novità da MOOT LAB", ...NEWS.slice(0, 8).map((x) => `- ${x.d}: ${x.t}`));
+  L.push("", HOW);
+  const t = L.join("\n"), sig = hash(t + ((last && last.text) || ""));
+  const S = (await env.KV.get("coach_brief_sig")) || ""; if (!force && S === sig) return;
+  await env.KV.put("coach_brief", t); if (last) await env.KV.put("coach_run", `id ${last.id}\n${last.text}`);
+  await env.KV.put("coach_brief_sig", sig);
+}
+
+/** Ogni 5 minuti, dopo che il programma si è messo in ordine da solo. */
+export async function linkSlow(env, send) {
+  if (env.FAMILY) return;
+  const m = new Date().getUTCMinutes(), h = +romeTime().slice(11, 13); if (h < 6) return; // di notte non cambia niente
+  // foglio e meteo ogni quarto d'ora (il foglio si rifà subito quando il Coach scrive); l'invio al Garmin parte solo se serve
+  if (m % 15 >= 5) return garminTick(env, send).catch((e) => console.log("invio garmin", e));
+  await weatherTick(env).catch((e) => console.log("meteo attività", e));
+  await garminTick(env, send).catch((e) => console.log("invio garmin", e));
+  await briefTick(env).catch((e) => console.log("foglio coach", e));
+}
+/** Giudizio del Coach e meteo di un'attività. */
+export async function extraOf(env, id) {
+  const [N, W] = await Promise.all([env.KV.get("coach_notes", "json"), env.KV.get("act_weather", "json")]), w = W && W[id];
+  return { coach: (N && N[id]) || null, wx: wxLine(w) || null };
+}
+/** L'ultimo giudizio, per plancia e scheda Atleta. */
+export async function lastNote(env) { const N = await env.KV.get("coach_notes", "json"); return Object.values(N || {}).sort((a, b) => b.d.localeCompare(a.d) || b.at - a.at)[0] || null; }
+/** Per la TV: il giudizio entra nelle righe che la schermata mostra già. */
+export function onTv(r) {
+  if (!r) return r;
+  if (r.wx) r.type = `${r.type || ""} · ${r.wx}`;
+  const c = r.coach; if (c) { r.good = [...(c.sum ? ["Coach: " + c.sum] : []), ...c.good]; r.fix = [...c.fix, ...(c.next ? ["Prossimo: " + c.next] : [])]; }
+  return r;
+}

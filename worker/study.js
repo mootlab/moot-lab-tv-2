@@ -4,6 +4,7 @@
 //   I consigli cambiano solo con le fonti verificate a mano (D1 "coach_sources", controllo settimanale e mensile).
 // - coachHub: tutto in una schermata (oggi, settimana, tendenze, obiettivi, studi), uguale su PC, iPhone e TV.
 import { bodyApi } from "./body.js";
+import { extraOf, lastNote } from "./link.js";
 import { coachApi } from "./coach.js";
 import { planApi, planToday } from "./plan.js";
 import { restart } from "./restart.js";
@@ -141,6 +142,7 @@ export async function runsApi(env, who, k) {
   return { items: (k ? A.filter((a) => a.f === k) : A).slice(0, 150) };
 }
 export async function runApi(env, id, who) {
+  const EX = await extraOf(env, id);
   const [g, r] = extOf(who), [G, RX, REC] = await Promise.all([env.KV.get(g, "json"), env.KV.get(r, "json"), who === "cri" ? env.KV.get("recupero", "json") : null]);
   const A = (G && G.activities) || [], a = A.find((x) => String(x.id) === String(id)); if (!a) return { empty: true };
   const X = ((RX && RX.list) || {})[a.id] || {}, l = light(a, X.chart), c = X.chart ? { ...X.chart } : null, today = romeDay();
@@ -152,7 +154,7 @@ export async function runApi(env, id, who) {
   return { ...l, hrMax: Math.round(a.hrMax) || null, down: Math.round(a.loss || 0), altMax: a.altMax ? Math.round(a.altMax) : null, load: a.load ? Math.round(a.load) : null, cad: a.cad || null, stride: a.stride || null, gct: a.gct || null, vo: a.vo || null, vr: a.vr || null, pw: a.pw || null, np: a.np || null, sets: a.sets || null,
     z: zt ? z.map((x) => Math.round((x / zt) * 100)) : null, zmin: zt ? z.map((x) => Math.round(x)) : null, chart: c, path: X.path || null, laps: (X.laps || []).filter((q) => q.distance >= 200).map((q) => ({ km: Math.round(q.distance / 10) / 100, pace: pace({ km: q.distance / 1000, min: q.duration / 60 }), kmh: r1((q.distance / q.duration) * 3.6), hr: Math.round(q.averageHR || 0) || null, up: Math.round(q.elevationGain || 0), cad: Math.round(q.averageRunCadence || 0) || null })),
     weather: X.weather && X.weather.temp != null ? { t: Math.round(((X.weather.temp - 32) * 5) / 9), hum: X.weather.hum || null, wind: X.weather.wind || null } : null, gear: (X.gear || [])[0] || null, more: X.more || {},
-    usual: same.length >= 3 ? { hr: m("hr"), cad: m("cad"), gct: m("gct"), vo: m("vo", 1), pow: m("pw"), pace: sp && l.f !== "bike" ? Math.round((1000 / sp / 60) * 100) / 100 : null, kmh: sp && l.f === "bike" ? r1(sp * 3.6) : null, n: same.length } : null, good, fix, who };
+    usual: same.length >= 3 ? { hr: m("hr"), cad: m("cad"), gct: m("gct"), vo: m("vo", 1), pow: m("pw"), pace: sp && l.f !== "bike" ? Math.round((1000 / sp / 60) * 100) / 100 : null, kmh: sp && l.f === "bike" ? r1(sp * 3.6) : null, n: same.length } : null, good, fix, who, coach: who === "cri" ? EX.coach : null, wx: EX.wx };
 }
 
 // ---------- 🎓 consigli dentro ogni grafico: giorni alti e bassi, cosa li accompagna, cosa fare ----------
@@ -236,7 +238,8 @@ export async function coachHub(env) {
   const good = trends.filter((t) => t.good === true).map((t) => t.name.toLowerCase()), bad = trends.filter((t) => t.good === false).map((t) => t.name.toLowerCase());
   const how = `${good.length ? "Meglio del solito: " + good.join(", ") + ". " : ""}${bad.length ? "Da tenere d'occhio: " + bad.join(", ") + "." : ""}`.trim() || "Tutto nella tua norma rispetto al mese scorso.";
   const okW = W && W.at && Date.now() - Date.parse(W.at) < 16 * DAY ? W : null;
-  return {
+  const note = await lastNote(env);
+  return { note,
     today, at: B.at, say, sub, auto: (P.auto || []).slice(0, 6), runs: P.runs, compare: compareBox(JC, G, today), recovery: rec, restart: RS, held: B.held, ready: { label: R.label || null, score: rec ? null : R.score ?? null, level: R.level || null, why: (R.why || []).slice(0, 3) }, run: lastRun(G, ACTS, RS), week: strip7, kept: P.kept, next: P.next, trends, hrvBand: B.hrv && B.hrv.lo ? [B.hrv.lo, B.hrv.hi] : null, how, body: B.line, radar: B.radar, radarNote: B.radarNote, goals: B.goals.map((g) => ({ ...g, pos: climbPos(g) })), climb: CLIMB, badges: badges(G, Array.isArray(LOG) ? LOG : [], B, today), spirit: SPIRIT[Math.floor(Date.parse(today) / DAY) % SPIRIT.length],
     review: okW ? { at: okW.at, sum: okW.sum || "", good: okW.good || [], better: okW.better || [], next: okW.next || [], learned: (okW.learned || []).slice(0, 3) } : null,
     study: { days: (S && S.days) || 0, at: (S && S.at) || null, next: TOPICS[((S && S.n) || 0) % TOPICS.length][1], read: ((S && S.seen) || []).length, items: ((S && S.items) || []).slice(0, 12), verified: B.sources.length, verifiedAt: (LIB && LIB.at) || B.sourcesAt },
