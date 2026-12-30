@@ -7,7 +7,6 @@ const h = (t) => String(t || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": 
 const rome = () => new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Rome" }));
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const hm = (ms) => new Date(ms).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" });
-const DAYS = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
 
 export async function watchTick(env, send) {
   if (new Date().getUTCMinutes() % 5) return;

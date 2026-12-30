@@ -5,7 +5,6 @@ import { benefitsData } from "./benefits.js";
 // - Il contratto CCNL Comparto Sanità: a che punto è, quanto cambia il netto, benefit; notizie molto filtrate.
 // Le cifre vere della busta paga (quando arriva) stanno solo in D1 ("salary_cfg"), mai nel codice.
 
-const romeISO = (d = new Date()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(d);
 const r0 = (v) => Math.round(v);
 
 // valori di partenza (pubblici: tabelle CCNL); sovrascrivibili da D1 "salary_cfg"

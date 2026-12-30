@@ -6,6 +6,7 @@
 //  · "garmin_pushed"= cosa abbiamo scritto sul calendario Garmin
 // Niente dati personali in questo file: il codice è pubblico.
 import { coachOps, planApi, KINDS, rawPlan } from "./plan.js";
+import { coachHealth, pauseGet } from "./pausa.js";
 import { actsApi } from "./acts.js";
 import { dispatchNow } from "./guard.js";
 import { relaxLog } from "./relax.js";
@@ -52,10 +53,11 @@ export async function linkTick(env, send) {
       if (String(row.v).length > 20000) throw new Error("richiesta troppo lunga");
       let m; try { m = JSON.parse(row.v); } catch (e) { throw new Error("il testo non è JSON valido"); }
       if (!m || typeof m !== "object" || Array.isArray(m)) throw new Error("serve un oggetto JSON");
+      if (m.health && typeof m.health === "object") res.push(...(await coachHealth(env, m.health)));
       if (Array.isArray(m.ops) && m.ops.length) res.push(...(await coachOps(env, m.ops)));
       if (m.review && typeof m.review === "object") res.push(await saveReview(env, m.review));
       if (m.todo) { const T = (await env.KV.get("coach_todo", "json")) || []; for (const t of arr(m.todo, 5, 400)) T.unshift({ d: romeDay(), t }); await env.KV.put("coach_todo", JSON.stringify(T.slice(0, 40))); res.push({ op: "todo", ok: true, msg: "segnato per MOOT LAB" }); }
-      if (!res.length) throw new Error("dentro non c'è niente da fare: servono ops, review o todo");
+      if (!res.length) throw new Error("dentro non c'è niente da fare: servono ops, health, review o todo");
     } catch (e) { res = [...res, { op: "?", ok: false, msg: String(e.message || e).slice(0, 200) }]; }
     log.unshift({ k: String(row.k).slice(0, 80), at: romeTime(), res });
     for (const x of res) if (!x.ok) bad.push(x);
@@ -134,14 +136,16 @@ INSERT INTO kv (k, v) VALUES (?1, ?2)
  {"op":"edit","id":"ID","min":30,"note":"..."},
  {"op":"del","id":"ID"}],
  "review":{"id":"ID ATTIVITÀ","sum":"giudizio in una frase","good":["..."],"fix":["..."],"wx":"quanto ha pesato il meteo","next":"prossimo allenamento","titles":["...","...","..."],"flex":"solo se meritato","strava":"nota per Strava","rpe":3,"pain":"nessuno"},
+ "health":{"pain":[{"where":"ginocchio destro","level":4}],"healed":["ginocchio"],"pause":{"why":"malato|via|dolore|altro","from":"2027-01-10","to":"2027-01-14","note":"influenza"},"resume":true},
  "todo":["idea o problema da passare a chi cura MOOT LAB"]}
 Tipi (kind): easy, long, quality, hills, trail, walk, bike, rollers, gym, mobility, rest. Per ripetute e salite puoi aggiungere "steps":[{"k":"warmup|interval|recovery|cooldown","sec":600,"lo":120,"hi":145,"t":"testo breve"}].
+In "health" metti solo quello che serve. Un dolore lo segni SUBITO, senza chiedere conferma: MOOT LAB aggiorna Corpo e salute e, se serve, ferma le corse da solo. "pause" senza "to" resta aperta finché non mandi "resume". Con la pausa il programma scorre e riparte per gradi: non spostare tu le corse una per una. Per un dolore forte, che dura o peggiora, per la febbre e per dolori al petto o alla pancia digli di sentire il medico.
 Dopo circa un minuto rileggi "coach_out": dice se è passata. Se una parte è rifiutata, spiega il motivo a Cri e proponi un'alternativa, senza aggirare il blocco. Le corse dei prossimi 14 giorni arrivano da sole sull'orologio.
 Scrivi gli spostamenti solo dopo che Cri ha detto sì; il giudizio di un'attività salvalo sempre.`;
 
 export async function briefTick(env, force) {
   if (env.FAMILY) return;
-  const [G, acts, P, OUT, NOTES, TODO, NEWS, W, VH0, GL, log] = await Promise.all([env.KV.get("garmin_ext", "json"), actsApi(env, "cri"), planApi(env, romeDay(), 28), env.KV.get("coach_out", "json"), env.KV.get("coach_notes", "json"), env.KV.get("coach_todo", "json"), env.KV.get("lab_news", "json"), env.KV.get("act_weather", "json"), env.KV.get("vo2_hist", "json"), env.KV.get("gym_log", "json"), relaxLog(env, "cri")]);
+  const [G, acts, P, OUT, NOTES, TODO, NEWS, W, VH0, GL, log, PZ, MK, ROAD] = await Promise.all([env.KV.get("garmin_ext", "json"), actsApi(env, "cri"), planApi(env, romeDay(), 28), env.KV.get("coach_out", "json"), env.KV.get("coach_notes", "json"), env.KV.get("coach_todo", "json"), env.KV.get("lab_news", "json"), env.KV.get("act_weather", "json"), env.KV.get("vo2_hist", "json"), env.KV.get("gym_log", "json"), relaxLog(env, "cri"), pauseGet(env), env.KV.get("body_marks", "json"), env.KV.get("coach_road", "json")]);
   if (!G) return;
   const today = romeDay(), D = (G.days || []).filter((x) => x.date), A = (G.activities || []).filter((a) => a.start), pr = G.profile || {}, V = Array.isArray(VH0) ? VH0 : [], L = [], wx = W || {}, h = (s) => `${Math.floor(s / 3600)}h${String(Math.round((s % 3600) / 60)).padStart(2, "0")}`;
   // VO2max: un valore al giorno, così si vede l'andamento
@@ -156,6 +160,8 @@ export async function briefTick(env, force) {
   L.push(`VO2max Garmin: ${pr.vo2 ? n(r1(pr.vo2)) : "–"} · andamento: ${V.filter((_, i) => i % 7 === (V.length - 1) % 7).slice(-8).map((x) => x[0].slice(5) + " " + n(r1(x[1]))).join(", ")}`);
   L.push(`Stato ${pr.trainStatus || "–"} · carico acuto ${pr.acute ?? "–"}, cronico ${pr.chronic ?? "–"}, rapporto ${pr.acwr ?? "–"} · soglia ${pr.lthr || "–"} bpm`);
   { const w = (G.weights || []).slice(-1)[0], w0 = w && (G.weights || []).filter((x) => x.date <= add(w.date, -25)).slice(-1)[0]; if (w) L.push(`Peso ${n(r1(w.kg))} kg (${w.date})${w0 ? `, un mese prima ${n(r1(w0.kg))} (${w0.date})` : ""}. L'obiettivo è NON perderlo.`); }
+  L.push(PZ ? `⏸ IN PAUSA (${PZ.name}${PZ.note ? ": " + PZ.note : ""}) dal ${PZ.from} ${PZ.to ? "al " + PZ.to : "senza data di fine: chiedigli come sta"}` : "Nessuna pausa attiva.", (MK || []).length ? "🩹 Dolori segnati: " + MK.map((x) => `${x.note} ${x.level}/10 dal ${x.d}`).join(", ") + ". Chiedi se ci sono ancora." : "Nessun dolore segnato.");
+  if (ROAD && ROAD.steps) L.push("", "## " + ROAD.title, ...ROAD.steps.map((x) => `- ${x[0]}: ${x[1]}`), ...(ROAD.note ? [ROAD.note] : []));
   L.push("", "## Ultime 6 settimane di corsa");
   { const mon = add(today, -((new Date(today + "T12:00:00Z").getUTCDay() + 6) % 7)); for (let i = 0; i < 6; i++) { const a = add(mon, -7 * i), b = add(a, 6), R = A.filter((x) => isRun(x) && x.start.slice(0, 10) >= a && x.start.slice(0, 10) <= b), f = (GL || []).filter((e) => e.d >= a && e.d <= b && (e.ex || []).length).length; L.push(`- dal ${a}: ${R.length} corse, ${n(r1(R.reduce((s, x) => s + (x.km || 0), 0)))} km, ${Math.round(R.reduce((s, x) => s + (x.min || 0), 0))} min, D+ ${Math.round(R.reduce((s, x) => s + (x.elev || 0), 0))} · forza ${f}`); } }
   if (log.length) L.push(`Ultimi esercizi a casa: ${log.slice(-5).map((x) => romeDay(x.s) + " " + x.r).join(", ")}`);

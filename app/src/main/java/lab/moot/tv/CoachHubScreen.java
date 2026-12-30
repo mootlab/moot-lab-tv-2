@@ -22,6 +22,7 @@ public class CoachHubScreen extends Screen {
     private View first;
     private long loadedAt;
     private String openDay;
+    private boolean paused;
 
     private final boolean her;
     public CoachHubScreen(MainActivity a) { this(a, ""); }
@@ -121,6 +122,7 @@ public class CoachHubScreen extends Screen {
         add(hero);
 
         // prossimi 7 giorni
+        paused = !H.isNull("pause");
         JSONArray W = H.optJSONArray("week");
         LinearLayout days = Ui.row(a);
         days.setGravity(Gravity.TOP);
@@ -310,6 +312,25 @@ public class CoachHubScreen extends Screen {
     }
 
     /** Sotto la settimana: gli allenamenti del giorno scelto, con i tasti per spostarli. */
+    /** ⏸ Pausa dal divano: il programma e l'orologio si sistemano da soli. */
+    private void pauseRow() {
+        LinearLayout r = Ui.row(a);
+        r.setPadding(0, dp(4), 0, 0);
+        if (paused) r.addView(Ui.chip(a, "▶ Riprendo gli allenamenti", x -> pause("resume", null)));
+        else {
+            r.addView(Ui.text(a, "⏸ Pausa:", 14, Ui.MUTED));
+            String[][] w = {{"malato", "😷 Sono malato"}, {"via", "✈️ Sono via"}, {"altro", "🧳 Altro"}};
+            for (String[] k : w) { r.addView(Ui.space(a, 8, 1)); r.addView(Ui.chip(a, k[1], x -> pause("pause", k[0]))); }
+        }
+        actions.addView(r);
+    }
+
+    private void pause(String op, String why) {
+        JSONObject b = new JSONObject();
+        try { b.put("op", op); if (why != null) { b.put("why", why); b.put("from", openDay); } } catch (Exception ignored) { }
+        Backend.post("/api/plan", b, (o, t) -> { a.toast(o == null ? "Non riesco a salvare adesso, riprova" : o.optString("msg")); load(0); });
+    }
+
     private void showDay(JSONObject d) {
         openDay = d.optString("d");
         actions.removeAllViews();
@@ -320,6 +341,7 @@ public class CoachHubScreen extends Screen {
             r.addView(Ui.space(a, 12, 1));
             r.addView(Ui.chip(a, "🧠 Proponi questa settimana", x -> send("week", null, 0)));
             actions.addView(r);
+            pauseRow();
             return;
         }
         for (int i = 0; i < plan.length(); i++) {
@@ -345,6 +367,7 @@ public class CoachHubScreen extends Screen {
             lp.setMargins(0, 0, 0, dp(8));
             actions.addView(box, lp);
         }
+        pauseRow();
     }
 
     private void send(String op, String id, int n) {

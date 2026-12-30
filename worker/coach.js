@@ -9,8 +9,8 @@
 // Dati personali solo nel database: qui nessun valore, solo i calcoli.
 
 import { restart } from "./restart.js";
-import { exOf, EXER } from "./body.js";
-import { vdotFrom, raceTime, fmtPace, fmtTime, paces, currentVdot, isRun } from "./training.js";
+import { EXER } from "./body.js";
+import { raceTime, fmtPace, fmtTime, paces, currentVdot, isRun } from "./training.js";
 
 const DAY = 86400000;
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
@@ -264,9 +264,3 @@ export async function coachApi(env, who = "cri") {
 
 const isRunCadence = (t) => t.cad > 120; // la cadenza in bici (giri) è molto più bassa: non la confondo
 
-/** Una riga per Telegram / TV: prontezza e consiglio principale. */
-export function coachLine(X) {
-  if (!X || X.empty) return "";
-  const a = X.advice[0];
-  return `${X.readiness.label}${X.readiness.score != null ? ` (${X.readiness.score}/100)` : ""}${a ? ` · ${a.icon} ${a.title}` : ""}`;
-}

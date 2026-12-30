@@ -1,5 +1,6 @@
 import { fillFromTelegram } from "./fuel.js";
-import { guestGet, guestSet, pinUnlock } from "./privacy.js";
+import { bodyEdit, pauseSet, pauseEnd } from "./pausa.js";
+import { guestSet, pinUnlock } from "./privacy.js";
 import { careerLine } from "./career.js";
 import { trailsLines } from "./trails.js";
 import { legoAdd, legoCaption, legoIndex } from "./lego.js";
@@ -58,6 +59,8 @@ export const BOT_COMMANDS = [
   { command: "giulia", description: "Collega Giulia al suo buongiorno delle 7:10" },
   { command: "tv", description: "Programmi da non perdere (es. /tv masterchef)" },
   { command: "salute", description: "Come sto: HRV, battiti, sonno, recupero, consigli" },
+  { command: "pausa", description: "Ferma gli allenamenti: /pausa influenza, /pausa viaggio 5 giorni" },
+  { command: "riprendo", description: "Fine della pausa: si riparte per gradi" },
   { command: "recupero", description: "Segna un fermo (intervento, infortunio): /recupero 03/12" },
   { command: "scuola", description: "Scuola: menù di oggi e domani, chiusure" },
   { command: "voto", description: "Data elezioni: /voto 24/05/2027 comunali Verona" },
@@ -210,10 +213,10 @@ async function gymSave(env, t, send) {
   return send(env, await gymDone(env, r), GYM_KB);
 }
 async function painSave(env, t, send) {
-  const r = await gymEdit(env, { op: "pain", text: t });
+  const r = await bodyEdit(env, { op: "pain", text: t });
   if (!r.ok) return send(env, "❓ " + h(r.msg));
   await env.KV.delete("gym_wait").catch(() => {});
-  return send(env, `🩹 Segnato: <b>${h(r.name)}</b>, ${r.level}/10. Lo vedi in rosso sulla figura.\n${r.level >= 6 ? "È forte: fermati e senti il medico." : "Vai leggero. Se non passa in qualche giorno, o peggiora, senti il medico."}`, { inline_keyboard: [[{ text: "✅ È passato", callback_data: "gy:h:" + r.m }]] });
+  return send(env, `🩹 Segnato: <b>${h(r.name)}</b>, ${r.level}/10. Lo vedi in rosso sulla figura.\n${h(r.msg.replace(/^Segnato: [^.]*\. /, ""))}`, { inline_keyboard: [[{ text: "✅ È passato", callback_data: "gy:h:" + r.m }]] });
 }
 async function bodyText(env) {
   const B = await bodyApi(env, await coachApi(env));
@@ -227,7 +230,7 @@ export async function gymText(env, raw, send) {
   if (/^(palestra|cardio)\b\s*:?\s*\S/i.test(raw) && /\d/.test(raw)) { await gymSave(env, raw.replace(/^\S+\s*:?\s*/, ""), send); return true; }
   const w = await env.KV.get("gym_wait").catch(() => null);
   if (!w) return false;
-  if (w === "pain") { const r = await gymEdit(env, { op: "pain", text: raw }); if (!r.ok) return false; await painSave(env, raw, send); return true; }
+  if (w === "pain") { const r = await bodyEdit(env, { op: "pain", text: raw }); if (!r.ok) return false; await painSave(env, raw, send); return true; }
   const ex = String(w).startsWith("kg:") ? w.slice(3) : null, m = raw.match(/^(\d{1,3}(?:[.,]\d+)?)\s*(?:kg)?$/i);
   if (ex && m) { await gymEdit(env, { op: "undo" }); await gymSave(env, ex + " " + m[1] + "kg", send); return true; }
   if (!/\d\s*x\s*\d|\d\s*(min|km|serie|')/i.test(raw.replace(/×/g, "x"))) return false; // non sembra un allenamento
@@ -393,7 +396,6 @@ async function hourly() {
 
 /** Dal cron: alle 6:30 il punto della giornata, una volta al giorno. */
 // ---------- buongiorno di Giulia (7:10) ----------
-const VB = { lat: 43.927, lon: 10.661 }; // Villa Basilica (LU)
 const ROUTE_RE = /torricell|valdonega|santa giuliana|ponte pietra|lungadige|porta vescovo|san michele|corso venezia|borgo venezia|veronetta|ponte navi|ponte garibaldi|via mameli|borgo trento|ponte nuovo|via unit[aà] d'italia/i;
 export async function giuliaBriefing(env, deps = {}) {
   const p = romeParts();
@@ -557,6 +559,12 @@ export async function botCommand(env, cmd, raw, send, deps = {}) {
     const H = await healthApi(env);
     if (H.empty) return send(env, "❤️ Non ho ancora dati Garmin: servono i secrets GARMIN_EMAIL e GARMIN_PASSWORD su GitHub, poi al primo giro scarico 3 mesi di storico."), true;
     return send(env, `❤️ <b>Salute</b> · ${h(H.verdict.title)}\n${h(H.verdict.text)}\n<i>${h(H.verdict.why.join(" · "))}</i>\n\n${healthLine(H)}\n\n` + H.tips.slice(0, 4).map((t) => `${t.icon} <b>${h(t.title)}</b>\n${h(t.text)}`).join("\n\n") + "\n\nGrafici e storico: pannello → ❤️ Salute."), true;
+  }
+  if (cmd === "riprendo") return send(env, h((await pauseEnd(env)).msg)), true;
+  if (cmd === "pausa") {
+    const q = arg.toLowerCase(), g = (q.match(/(\d{1,3})\s*(?:giorn|gg)/) || [])[1], d = g ? null : parseDate((q.match(/\d{1,2}\/\d{1,2}(?:\/\d{2,4})?/) || [""])[0], today);
+    const r = await pauseSet(env, { why: /influ|febb|malat|raffr|tosse|gola|virus/.test(q) ? "malato" : /viag|vacan|ferie|\bvia\b|trasfert/.test(q) ? "via" : /dolor/.test(q) ? "dolore" : "altro", days: g, to: d && d.iso, note: arg });
+    return send(env, `${h(r.msg)}\n\n<i>Quando torni: /riprendo</i>`), true;
   }
   if (cmd === "recupero") {
     if (/^(fine|stop|off|-)$/i.test(arg)) { await env.KV.delete("recupero"); return send(env, "✅ Modalità recupero chiusa."), true; }
@@ -827,7 +835,7 @@ export async function botCallback(env, cq, send, deps = {}) {
     } else if (k === "t") { const r = await gymAdd(env, v, "bot"); await env.KV.put("gym_wait", "add", { expirationTtl: 1800 }); if (r.ok) await edit(await gymDone(env, r), GYM_KB); toast = r.ok ? "Segnato" : r.msg.slice(0, 180); }
     else if (k === "undo") { const r = await gymEdit(env, { op: "undo" }); toast = r.msg; if (r.ok) await edit("↩️ " + h(r.msg) + "\n\n" + GYM_HELP, GYM_KB); }
     else if (k === "back") await edit(GYM_HELP, GYM_KB);
-    else if (k === "h" && MUS[v]) { const r = await gymEdit(env, { op: "heal", m: v }); toast = r.msg; await edit(`✅ ${MUS[v][0]}: dolore passato, tolto dalla figura.`); }
+    else if (k === "h" && MUS[v]) { const r = await bodyEdit(env, { op: "heal", m: v }); toast = r.msg; await edit(`✅ ${MUS[v][0]}: dolore passato, tolto dalla figura.`); }
   } else if (data.startsWith("c:")) {
     const line = data.slice(2);
     const cmd = line.split(" ")[0];

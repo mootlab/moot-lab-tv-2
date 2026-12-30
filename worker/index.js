@@ -17,7 +17,7 @@ import { MENUS } from "./pizzemenu.js";
 import { urgentAlerts } from "./urgent.js";
 import { pcHandle, pcWarm } from "./pc.js";
 import { alboTick, alboApi } from "./aovr.js";
-import { watchTick, igStatus } from "./reminders.js";
+import { watchTick } from "./reminders.js";
 import { casaNuovaApi, tripsApi, scoresApi } from "./extra.js";
 import { studioApi } from "./studio.js";
 import { trainApi, trainWeekly, trueForm } from "./training.js";
@@ -25,7 +25,7 @@ import { studyTick, coachHub, careHub, runsApi, runApi } from "./study.js";
 import { planApi, planEdit, planTick } from "./plan.js";
 import { relaxApi, relaxEdit } from "./relax.js";
 import { linkTick, linkSlow, garminWant, onTv } from "./link.js";
-import { guardTick, statusApi, dispatchTick } from "./guard.js";
+import { guardTick, dispatchTick } from "./guard.js";
 import { raceDetail } from "./extra2.js";
 import { gearApi, speedApi, wifiApi, fairsApi, racesApi } from "./extra2.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
@@ -45,7 +45,7 @@ import { saverList, saverEdit, saverTick } from "./saver.js";
 import { athleteApi } from "./athlete.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { newsApi, appHtml, manifest, ICON_PNG, warmNews, trafficApi, gamingApi, utmbApi, sportsApi } from "./news.js";
-import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia, tgUrgent, tgUrgentGiulia, nightDigest, quietNow, tgKeyboardRefresh } from "./mobile.js";
+import { appPage, swScript, readArticle, pushPublicKey, pushSubscribe, pushTest, ensureWebhook, isHook, telegramUpdate, newsAlerts, hellasLive, tgChat, tgInfo, tgSend, tgGiulia, tgUrgent, tgUrgentGiulia, nightDigest, tgKeyboardRefresh } from "./mobile.js";
 /**
  * MOOT LAB TV — Worker Cloudflare (piano gratuito)
  *
@@ -2213,7 +2213,6 @@ async function steamApi(env) {
 
 
 // ------------------------------------------------------------------ stato dei dati e backup
-const BACKUP_KEYS = ["album_index", "albumg_index", "visits_log", "calendar", "cellar", "garage", "deadlines", "games", "manual", "recipes", "energy", "extmeta"];
 
 /** {nome, dove si legge il momento dell'aggiornamento, ore oltre le quali è "fermo", solo mio} */
 const SOURCES = [

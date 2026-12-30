@@ -9,14 +9,12 @@ const romeDay = (t = Date.now()) => new Date(t).toLocaleDateString("sv-SE", { ti
 const add = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * DAY).toISOString().slice(0, 10);
 const gap = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / DAY);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const avg = (v) => { v = v.filter((x) => x != null && !isNaN(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 const r1 = (x) => (x == null ? null : Math.round(x * 10) / 10);
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 const plain = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const isBike = (a) => /cycl|bik|ride|gravel/i.test(a.type || "");
 const isGym = (a) => /strength|fitness_equipment|hiit/i.test(a.type || "");
 const isWalk = (a) => /walk|hik/i.test(a.type || "");
-export const GYM_KEYS = ["gym_log", "body_marks", "body_learn", "athlete_goals"];
 
 // half = ore perché la fatica si dimezzi (indicativo, poi si adatta a Cri) · goal = serie "piene" indicative a settimana
 export const MUS = {

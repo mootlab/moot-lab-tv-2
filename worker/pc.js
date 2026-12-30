@@ -37,9 +37,10 @@ import { legoIndex, legoAdd, legoEdit, legoImage } from "./lego.js";
 import { saverList, saverAdd, saverEdit, saverImage, saverIndex } from "./saver.js";
 import { coachApi } from "./coach.js";
 import { planApi, planEdit } from "./plan.js";
+import { bodyEdit } from "./pausa.js";
 import { relaxApi, relaxEdit } from "./relax.js";
 import { coachHub, compareEdit, careHub, runsApi, runApi } from "./study.js";
-import { bodyApi, gymEdit } from "./body.js";
+import { bodyApi } from "./body.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { athleteApi, athleteEdit } from "./athlete.js";
 import { salaryApi, salaryEdit } from "./salary.js";
@@ -295,7 +296,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
     return json(await legoEdit(env, await req.json().catch(() => ({}))));
   }
   if (p === "/pc/api/lego") return json(await legoIndex(env));
-  if (p === "/pc/api/body" && req.method === "POST") return json(await gymEdit(env, await req.json().catch(() => ({}))));
+  if (p === "/pc/api/body" && req.method === "POST") return json(await bodyEdit(env, await req.json().catch(() => ({}))));
   if (p === "/pc/api/body") return json(await bodyApi(env, await coachApi(env)));
   if (p === "/pc/api/plan" && req.method === "POST") return json(await planEdit(env, await req.json().catch(() => ({}))));
   if (p === "/pc/api/plan") return json(await planApi(env, url.searchParams.get("from"), url.searchParams.get("n")));
@@ -461,13 +462,6 @@ export async function pcHandle(req, env, ctx, inner, send) {
     return json({ items: l });
   }
   return json({ error: "non trovato" }, 404);
-}
-
-/** Dal bot: /escipc butta fuori tutti i PC collegati. */
-export async function pcLogoutAll(env) {
-  const g = (+(await env.KV.get("pc_gen")) || 0) + 1;
-  await env.KV.put("pc_gen", String(g));
-  return g;
 }
 
 /** Dal cron: tengo pronti Hellas e albo, così il pannello si apre subito. */
