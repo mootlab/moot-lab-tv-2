@@ -138,8 +138,8 @@ export function activityText(a, who = "Cri", ctx = {}) {
     L.push("", "## Tempo nelle zone di frequenza cardiaca", ...a.zones.map((z) => `- Z${z.z} (da ${z.from} bpm): ${dur(z.sec)} (${Math.round(((z.sec || 0) / tot) * 100)}%)`));
   }
   if ((a.pzones || []).some((z) => z.sec)) {
-    const tot = a.pzones.reduce((s, z) => s + (z.sec || 0), 0) || 1;
-    L.push("", "## Tempo nelle zone di potenza", ...a.pzones.map((z) => `- Z${z.z} (da ${int(z.from)} W): ${dur(z.sec || 0)} (${Math.round(((z.sec || 0) / tot) * 100)}%)`));
+    const sum = a.pzones.reduce((s, z) => s + (z.sec || 0), 0), tot = Math.max(sum, S.movingDuration || S.duration || 0) || 1, under = tot - sum;
+    L.push("", "## Tempo nelle zone di potenza", ...(under > 5 ? [`- Sotto la Z1 (meno di ${int(a.pzones[0].from)} W): ${dur(under)} (${Math.round((under / tot) * 100)}%)`] : []), ...a.pzones.map((z) => `- Z${z.z} (da ${int(z.from)} W): ${dur(z.sec || 0)} (${Math.round(((z.sec || 0) / tot) * 100)}%)`));
   }
   {
     const PC = (SS.pc || []).filter((v) => v != null), BL = (SS.bal || []).filter((v) => v), sg = (v) => (v > 0 ? "+" : "") + Math.round(v), rec = (a.after || {}).recMin, bal = S.groundContactBalanceLeft || (BL.length ? BL.reduce((s, v) => s + v, 0) / BL.length : null);
