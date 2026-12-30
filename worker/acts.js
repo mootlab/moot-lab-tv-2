@@ -77,13 +77,35 @@ function fromSeries(S) {
     const t = S.t[i];
     if (t == null || t - lastT < 30) continue;
     lastT = t;
-    samples.push({ t, d: S.dist[i], hr: S.hr && S.hr[i], sp: S.speed && S.speed[i], alt: S.alt && S.alt[i], cad: cad && cad[i], vo: S.vo && S.vo[i], gct: S.gct && S.gct[i], pow: S.pow && S.pow[i] });
+    samples.push({ t, d: S.dist[i], hr: S.hr && S.hr[i], sp: S.speed && S.speed[i], alt: S.alt && S.alt[i], cad: cad && cad[i], vo: S.vo && S.vo[i], gct: S.gct && S.gct[i], pow: S.pow && S.pow[i], sta: S.sta && S.sta[i], pot: S.pot && S.pot[i], pc: S.pc && S.pc[i], bal: S.bal && S.bal[i] });
   }
   return { km, samples };
 }
 
+const STATUS = { PRODUCTIVE: "produttivo", MAINTAINING: "mantenimento", PEAKING: "picco di forma", RECOVERY: "recupero", UNPRODUCTIVE: "improduttivo", DETRAINING: "in calo di forma", OVERREACHING: "sovraccarico", STRAINED: "affaticato", NO_STATUS: "nessuno stato", PAUSED: "in pausa" };
+const LEV = { PRIME: "ottima", HIGH: "alta", MODERATE: "moderata", LOW: "bassa", POOR: "scarsa" }, HRVS = { BALANCED: "equilibrata", UNBALANCED: "squilibrata", LOW: "bassa", POOR: "scarsa", NONE: "ancora senza stato" };
+/** 🧍 I dati dell'atleta prima dell'allenamento; quelli che mancano sono scritti come "non disponibile", così il coach lo sa. */
+function beforeText(a, { days = [], weights = null, vo2 = null } = {}) {
+  const d = String(a.start || "").slice(0, 10), D = days.find((x) => x.date === d) || {}, B = a.before || {}, no = "non disponibile", bb = ((a.series || {}).bb || []).find((v) => v != null), it = (x) => x.slice(8, 10) + "/" + x.slice(5, 7);
+  if (!d || (!Object.keys(D).length && !Object.keys(B).length)) return [];
+  const st = B.status != null ? STATUS[String(B.status).replace(/_\d+$/, "")] || String(B.status).replace(/_\d+$/, "").toLowerCase().replace(/_/g, " ") : null, day = B.statusDay ? ` (al ${it(B.statusDay)}, prima di questa attività)` : "";
+  const w = weights ? weights.filter((x) => x.date <= d && x.kg).slice(-1)[0] : null, wOld = w ? Math.round((Date.parse(d) - Date.parse(w.date)) / 864e5) : 0, v = B.vo2 || vo2;
+  const out = ["", "## Atleta prima dell'allenamento",
+    `- VO2max: ${v ? n1(v) + " ml/kg/min" + (B.vo2 ? "" : " (valore attuale)") : no}`,
+    `- HRV: ${D.hrv ? "notte " + int(D.hrv) + " ms" : "notte " + no}${D.hrvWeek ? `, media settimanale ${int(D.hrvWeek)} ms` : ""}${D.hrvLow && D.hrvHigh ? `, fascia abituale ${int(D.hrvLow)}-${int(D.hrvHigh)} ms` : ""}${D.hrvStatus ? `, stato ${HRVS[D.hrvStatus] || String(D.hrvStatus).toLowerCase()}` : ""}`,
+    `- Frequenza cardiaca a riposo: ${D.rhr ? int(D.rhr) + " bpm" : no}`,
+    `- Training Readiness: ${B.ready != null ? `${int(B.ready)}/100${B.readyLevel ? ", " + (LEV[B.readyLevel] || String(B.readyLevel).toLowerCase()) : ""}${B.readyAt ? ` (letta alle ${B.readyAt})` : ""}` : no}`,
+    `- Training Status: ${st ? st + day : no}`,
+    `- Carico: ${B.acute != null ? "acuto " + int(B.acute) : "acuto " + no}, ${B.chronic != null ? "cronico " + int(B.chronic) : "cronico " + no}${B.acwr != null ? ", rapporto " + n1(B.acwr) : ""}${B.acute != null ? day : ""}`,
+    ...(B.recMin ? [`- Recupero ancora da smaltire: ${Math.round(B.recMin / 60)} ore`] : []),
+    `- Body Battery: ${bb != null ? "alla partenza " + int(bb) : "alla partenza " + no}${D.bbHigh ? `, massimo del giorno ${int(D.bbHigh)}` : ""}`,
+    `- Sonno: ${D.sleepSec ? `${Math.floor(D.sleepSec / 3600)}h${p2(Math.round((D.sleepSec % 3600) / 60))}${D.sleepScore ? `, punteggio ${int(D.sleepScore)}/100` : ""} (profondo ${Math.round((D.deep || 0) / 60)} min, REM ${Math.round((D.rem || 0) / 60)} min, sveglio ${Math.round((D.awake || 0) / 60)} min)${D.bed && D.wake ? `, dalle ${D.bed} alle ${D.wake}` : ""}` : no}`];
+  if (weights) out.push(`- Peso corporeo: ${w ? `${n1(w.kg)} kg${wOld > 1 ? ` (pesata del ${it(w.date)}/${w.date.slice(0, 4)}, ${wOld} giorni prima)` : ""}` : no}`);
+  return out;
+}
+
 /** Il testo completo di un'attività, pronto da incollare. */
-export function activityText(a, who = "Cri") {
+export function activityText(a, who = "Cri", ctx = {}) {
   const S = a.summary || {}, L = [];
   const type = TYPES[a.type] || a.type || "Attività";
   const when = (a.start || "").replace("T", " ").slice(0, 16);
@@ -106,6 +128,7 @@ export function activityText(a, who = "Cri") {
   const WD = { fair: "sereno", clear: "sereno", sunny: "sole", "mostly sunny": "quasi sereno", "partly cloudy": "poco nuvoloso", "mostly cloudy": "molto nuvoloso", cloudy: "nuvoloso", overcast: "coperto", rain: "pioggia", "light rain": "pioggia debole", "heavy rain": "pioggia forte", showers: "rovesci", drizzle: "pioviggine", fog: "nebbia", haze: "foschia", mist: "foschia", snow: "neve", "light snow": "neve debole", thunderstorm: "temporale", windy: "ventoso" };
   if (w.desc) w.desc = WD[String(w.desc).toLowerCase()] || w.desc;
   if (Object.keys(w).length) L.push(`Meteo alla partenza: ${[w.desc, w.temp != null ? fc(w.temp) + " °C" : "", w.feels != null ? "percepiti " + fc(w.feels) + " °C" : "", w.hum != null ? "umidità " + w.hum + "%" : "", w.wind != null ? "vento " + Math.round(w.wind * 1.609) + " km/h" + (w.windDir ? " da " + w.windDir : "") : ""].filter(Boolean).join(" · ")}`);
+  L.push(...beforeText(a, ctx));
   for (const [title, list] of F) {
     const rows = list.filter(([k]) => S[k] != null && S[k] !== "").map(([k, lab, fmt]) => `- ${lab}: ${fmt(S[k])}`).filter((r) => !/: $/.test(r));
     if (rows.length) { L.push("", `## ${title}`, ...rows); }
@@ -113,6 +136,18 @@ export function activityText(a, who = "Cri") {
   if ((a.zones || []).length) {
     const tot = a.zones.reduce((s, z) => s + (z.sec || 0), 0) || 1;
     L.push("", "## Tempo nelle zone di frequenza cardiaca", ...a.zones.map((z) => `- Z${z.z} (da ${z.from} bpm): ${dur(z.sec)} (${Math.round(((z.sec || 0) / tot) * 100)}%)`));
+  }
+  if ((a.pzones || []).some((z) => z.sec)) {
+    const tot = a.pzones.reduce((s, z) => s + (z.sec || 0), 0) || 1;
+    L.push("", "## Tempo nelle zone di potenza", ...a.pzones.map((z) => `- Z${z.z} (da ${int(z.from)} W): ${dur(z.sec || 0)} (${Math.round(((z.sec || 0) / tot) * 100)}%)`));
+  }
+  {
+    const PC = (SS.pc || []).filter((v) => v != null), BL = (SS.bal || []).filter((v) => v), sg = (v) => (v > 0 ? "+" : "") + Math.round(v), rec = (a.after || {}).recMin, bal = S.groundContactBalanceLeft || (BL.length ? BL.reduce((s, v) => s + v, 0) / BL.length : null);
+    const run = /run|trail/i.test(a.type || "");
+    if (run || PC.length || rec != null) L.push("", "## Condizione e recupero",
+      PC.length ? `- Performance Condition: iniziale ${sg(PC[0])}, finale ${sg(PC[PC.length - 1])} (minimo ${sg(PC.reduce((x, y) => Math.min(x, y)))}, massimo ${sg(PC.reduce((x, y) => Math.max(x, y)))})` : "- Performance Condition: non disponibile per questa attività",
+      rec != null ? `- Tempo di recupero consigliato da Garmin: ${rec > 0 ? Math.round(rec / 60) + " ore" : "nessuno, già recuperato"}` : "- Tempo di recupero consigliato da Garmin: non ancora arrivato",
+      ...(run ? [bal ? `- Bilanciamento del contatto al suolo: ${n1(bal)}% sinistro / ${n1(100 - bal)}% destro` : "- Bilanciamento del contatto al suolo: non disponibile (serve una fascia o un sensore compatibile)"] : []));
   }
   if ((a.gear || []).length) L.push("", "## Attrezzatura", ...a.gear.map((g) => `- ${g.name}${g.model && g.model !== g.name ? " (" + g.model + ")" : ""}${g.totalKm ? ` · ${n1(g.totalKm)} km totali` : ""}${g.acts ? ` in ${g.acts} attività` : ""}${g.maxKm ? ` · limite impostato ${g.maxKm} km` : ""}`));
   const laps = a.laps || [];
@@ -126,8 +161,8 @@ export function activityText(a, who = "Cri") {
     for (const x of km) L.push([String(x.k).replace(".", ","), dur(x.time), dur(x.pace) + "/km", int(x.hr), int(x.cad), int(x.alt) + " m", x.up != null ? "+" + int(x.up) + " m" : "", x.vo != null ? n1(x.vo) + " cm" : "", x.gct != null ? int(x.gct) + " ms" : "", x.pow != null ? int(x.pow) + " W" : ""].join(" | "));
   }
   if (samples.length) {
-    L.push("", "## Grafici: un punto ogni 30 secondi", "Tempo | Km | FC | Passo | Quota | Cadenza | Oscill. vert. | Contatto suolo | Potenza");
-    for (const x of samples) L.push([dur(x.t), x.d != null ? n1(x.d / 1000, 2) : "", int(x.hr), pace(x.sp), x.alt != null ? int(x.alt) : "", int(x.cad), x.vo != null ? n1(x.vo) : "", x.gct != null ? int(x.gct) : "", x.pow != null ? int(x.pow) : ""].join(" | "));
+    L.push("", "## Grafici: un punto ogni 30 secondi", "Tempo | Km | FC | Passo | Quota | Cadenza | Oscill. vert. | Contatto suolo | Potenza | Stamina % | Stamina potenziale % | Perf. Condition");
+    for (const x of samples) L.push([dur(x.t), x.d != null ? n1(x.d / 1000, 2) : "", int(x.hr), pace(x.sp), x.alt != null ? int(x.alt) : "", int(x.cad), x.vo != null ? n1(x.vo) : "", x.gct != null ? int(x.gct) : "", x.pow != null ? int(x.pow) : "", x.sta != null ? int(x.sta) : "", x.pot != null ? int(x.pot) : "", x.pc != null ? int(x.pc) : ""].join(" | "));
   }
   const other = Object.entries(S).filter(([k, v]) => !KNOWN.has(k) && typeof v !== "boolean" && !/id$|Id$|uuid|Pk$/i.test(k));
   if (other.length) L.push("", "## Altri dati Garmin (nomi originali)", ...other.map(([k, v]) => `- ${k}: ${typeof v === "number" ? +v.toFixed(3) : v}`));
@@ -155,7 +190,7 @@ export async function actsApi(env, who = "cri") {
       id: a.id, name: a.name, type: TYPES[a.type] || a.type, start: a.start, location: a.location || "",
       km: S.distance ? +(S.distance / 1000).toFixed(2) : null, time: dur(S.movingDuration || S.duration), pace: pace(S.averageMovingSpeed || S.averageSpeed),
       hr: S.averageHR || null, kcal: S.calories || null, up: S.elevationGain || null, laps: (a.laps || []).length,
-      chart: chartSeries(a.series), usual: usual(a), text: activityText(a, who === "giulia" ? "Giulia" : "Cri"),
+      chart: chartSeries(a.series), usual: usual(a), text: activityText(a, who === "giulia" ? "Giulia" : "Cri", { days: (G && G.days) || [], weights: who === "giulia" ? null : (G && G.weights) || [], vo2: G && G.profile && G.profile.vo2 }),
     };
   });
   return { at: d.at || null, list };

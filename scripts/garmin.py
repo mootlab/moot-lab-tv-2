@@ -119,7 +119,33 @@ SERIES = {"directHeartRate": "hr", "directSpeed": "speed", "directElevation": "a
           "directPower": "pow", "directVerticalOscillation": "vo", "directGroundContactTime": "gct", "directStrideLength": "stride",
           "directVerticalRatio": "vr", "sumDistance": "dist", "sumDuration": "t", "sumElapsedDuration": "te", "directAirTemperature": "temp",
           "directGradeAdjustedSpeed": "gap", "directRespirationRate": "resp", "directBodyBattery": "bb", "directPerformanceCondition": "pc",
-          "directLatitude": "lat", "directLongitude": "lon"}
+          "directLatitude": "lat", "directLongitude": "lon",
+          "directAvailableStamina": "sta", "directPotentialStamina": "pot", "directGroundContactBalanceLeft": "bal"}
+FULL_V = 2  # aumenta quando si aggiungono dati: le attività già salvate vengono riscaricate
+
+
+def athlete_before(api, start):
+    """🧍 Com'era l'atleta prima dell'attività e cosa consiglia Garmin dopo (letture del giorno, non di oggi)."""
+    d = start[:10]
+    ts0 = start.replace(" ", "T")[:19]
+    prev = (datetime.date.fromisoformat(d) - datetime.timedelta(days=1)).isoformat()
+    b, after = {}, {}
+    tr = safe(api.get_training_readiness, d)
+    tr = sorted([x for x in (tr if isinstance(tr, list) else [tr]) if isinstance(x, dict) and x.get("timestampLocal")], key=lambda x: x["timestampLocal"])
+    pre = [x for x in tr if x["timestampLocal"][:19] <= ts0]
+    post = [x for x in tr if x["timestampLocal"][:19] > ts0]
+    if pre:
+        p = pre[-1]
+        b.update({"ready": p.get("score"), "readyLevel": p.get("level"), "readyAt": p["timestampLocal"][11:16], "recMin": p.get("recoveryTime")})
+    if post:
+        after = {"recMin": post[0].get("recoveryTime"), "ready": post[0].get("score")}
+    ts = safe(api.get_training_status, prev) or {}
+    st = next(iter((g(ts, "mostRecentTrainingStatus", "latestTrainingStatusData") or {}).values()), {}) or {}
+    b.update({"status": st.get("trainingStatusFeedbackPhrase") or st.get("trainingStatus"), "statusDay": prev, "acute": g(st, "acuteTrainingLoadDTO", "dailyTrainingLoadAcute"),
+              "chronic": g(st, "acuteTrainingLoadDTO", "dailyTrainingLoadChronic"), "acwr": g(st, "acuteTrainingLoadDTO", "dailyAcuteChronicWorkloadRatio")})
+    b["vo2"] = g(ts, "mostRecentVO2Max", "generic", "vo2MaxPreciseValue") or g(ts, "mostRecentVO2Max", "generic", "vo2MaxValue")
+    clean = lambda o: {k: v for k, v in o.items() if v is not None}
+    return clean(b), clean(after)
 
 
 def activity_full(api, a):
@@ -134,6 +160,8 @@ def activity_full(api, a):
     out["laps"] = [num_fields(l) for l in (sp.get("lapDTOs") or [])][:120]
     tz = safe(api.get_activity_hr_in_timezones, aid) or []
     out["zones"] = [{"z": z.get("zoneNumber"), "sec": z.get("secsInZone"), "from": z.get("zoneLowBoundary")} for z in tz if isinstance(z, dict)]
+    pz = safe(api.get_activity_power_in_timezones, aid) or []
+    out["pzones"] = [{"z": z.get("zoneNumber"), "sec": z.get("secsInZone"), "from": z.get("zoneLowBoundary")} for z in pz if isinstance(z, dict)]
     w = safe(api.get_activity_weather, aid) or {}
     out["weather"] = {k: v for k, v in {"temp": w.get("temp"), "feels": w.get("apparentTemp"), "hum": w.get("relativeHumidity"), "wind": w.get("windSpeed"),
                                        "windDir": w.get("windDirectionCompassPoint"), "desc": g(w, "weatherTypeDTO", "desc")}.items() if v not in (None, "")}
@@ -353,12 +381,22 @@ def main():
         last = sorted(safe(api.get_activities, 0, 2) or [], key=lambda x: x.get("startTimeLocal") or "", reverse=True)[:2]
         prev = prev_history(URL_ACTS)
         have = {x.get("id"): x for x in (prev.get("list") or [])}
-        lst = []
+        lst, changed = [], False
         for a in last:
             aid = a.get("activityId")
-            lst.append(have[aid] if aid in have and have[aid].get("summary") else activity_full(api, a))
+            x = have.get(aid)
+            if not (x and x.get("summary") and x.get("v") == FULL_V):
+                x = {**activity_full(api, a), "v": FULL_V}
+                changed = True
+            # il recupero consigliato può arrivare più tardi: riprovo per un giorno
+            if "before" not in x or ("recMin" not in (x.get("after") or {}) and (x.get("start") or "") > (datetime.datetime.now() - datetime.timedelta(hours=26)).isoformat(" ")):
+                bf, af = athlete_before(api, x.get("start") or a.get("startTimeLocal"))
+                if bf != x.get("before") or af != (x.get("after") or {}):
+                    x = {**x, "before": bf, "after": af}
+                    changed = True
+            lst.append(x)
             time.sleep(0.5)
-        if lst and [x.get("id") for x in lst] != [x.get("id") for x in (prev.get("list") or [])] or any(x.get("id") not in have for x in lst):
+        if lst and [x.get("id") for x in lst] != [x.get("id") for x in (prev.get("list") or [])] or (lst and changed):
             json.dump({"at": int(time.time() * 1000), "list": lst}, open(OUT_ACTS, "w"))
             note("Garmin", f"dettaglio attività aggiornato ({len(lst)})")
 
