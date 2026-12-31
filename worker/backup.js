@@ -6,7 +6,7 @@
 const DENY = new Set(["state", "epg_ext", "sports_ext", "esports_ext", "prices_ext", "fun_ext", "wp_ext", "seriec_ext", "cyber_ext", "topsites_ext", "speed_ext", "apkver_ext", "backup_ext", "utmbme_ext",
   "aovr", "aovr_seen", "cyber_seen", "cyber_pending", "down", "dlNotified", "status_check_at", "status_stale", "guard_hist", "guard_state", "gh_runs", "ig_watch_state", "tv_watch_sent", "rem_morn",
   "alerts_seeded", "pharm_cache", "steam_cache", "cs_servers", "markets", "osm_speedcams", "world_atlas", "vapid", "tg_hook", "tg_cmds", "tg_user", "pc_hellas_err", "recupero_src", "extmeta",
-  "backup_safety", "backup_manual", "tg_gcode", "gaming", "fedi"]);
+  "backup_safety", "backup_manual", "tg_gcode", "gaming", "fedi", "lab", "lab_sig"]);
 const DENY_RE = /^(airlog|feed|news|tr|read|og|fast|utmb|portscan|pcsess|tmpdl|hl|gh_dispatch|gh_now|sent|bad|pcbad|actlink|race_clim|brief|waste_sent|aovr_run|scores_|siteweek|geo_|trains_|city_cache|pc_)/;
 
 export const SECTIONS = [
@@ -20,7 +20,7 @@ export const SECTIONS = [
   ["famiglia", "👨‍👩‍👦", "Edo, scuola e giochi", ["scuola", "games", "kids_pokemon", "lego_index"]],
   ["svago", "📺", "TV, social e foto", ["tv_watch", "tv_shows", "tv_upcoming", "tv_bells", "bus_times", "ig_watch", "social", "album_index", "albumg_index", "visits_log", "manual"]],
   ["impostazioni", "⚙️", "Impostazioni e collegamenti", ["tg_chat", "tg_chat_g", "sleep_habits"]],
-  ["salute", "❤️", "Salute (Cri, Giulia)", ["garmin_ext", "garmin2_ext", "garmin_hist", "garmin_acts_ext", "garmin2_acts_ext", "salute_prefs", "salute_prefs_g", "recupero", "diary_g", "health_notes", "gym_log", "pausa", "pausa_log", "coach_road", "coach_notes", "act_weather", "vo2_hist", "garmin_pushed", "body_marks", "body_learn", "athlete_goals", "plan", "plan_auto", "job_compare", "care_tips", "bike_routes", "site_week", "relax_log", "garmin_push", "garmin_pushed", "coach_week", "coach_study", "coach_sources"]],
+  ["salute", "❤️", "Salute (Cri, Giulia)", ["garmin_ext", "garmin2_ext", "garmin_hist", "garmin_acts_ext", "garmin2_acts_ext", "salute_prefs", "salute_prefs_g", "recupero", "diary_g", "health_notes", "gym_log", "pausa", "pausa_log", "coach_road", "coach_notes", "lab_runs", "garmin_life_ext", "coach_mem", "dna_hist", "fuel_run", "tests_man", "month_rep", "routes", "act_weather", "vo2_hist", "garmin_pushed", "body_marks", "body_learn", "athlete_goals", "plan", "plan_auto", "job_compare", "care_tips", "bike_routes", "site_week", "relax_log", "garmin_push", "garmin_pushed", "coach_week", "coach_study", "coach_sources"]],
 ];
 const SEC_OF = Object.fromEntries(SECTIONS.flatMap(([id, , , keys]) => keys.map((k) => [k, id])));
 

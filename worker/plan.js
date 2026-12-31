@@ -7,7 +7,7 @@ import { restart, step, STOP } from "./restart.js";
 import { isRun } from "./training.js";
 import { myShifts } from "./myshifts.js";
 import { pauseGet, pauseSet, pauseEnd, pauseTick } from "./pausa.js";
-import { SES, pick, sheet } from "./sessions.js";
+import { SES, pick, sheet, isTest } from "./sessions.js";
 import { cardioLine, exLine } from "./body.js";
 
 const DAY = 864e5;
@@ -142,7 +142,9 @@ export async function planEdit(env, b) {
   if (b.op === "add" || (b.op === "save" && x)) {
     if (!KINDS[b.kind] || !ISO.test(b.d || "")) return { ok: false, msg: "Scegli tipo e giorno" };
     if (x && x.kind !== b.kind) { delete x.ses; delete x.steps; delete x.title; } else if (x && +b.min && +b.min !== x.min) delete x.steps;
-    const e = { ...(x || { id: newId(), src: "io" }), d: b.d, kind: b.kind, min: num(b.min, 1500), km: num(b.km, 400), dplus: num(b.dplus, 20000), note: String(b.note || "").slice(0, 200) };
+    const T = b.ses && SES[b.ses] && SES[b.ses][0] === b.kind ? b.ses : null;
+    if (isTest(T) && C.RS.active && (KINDS[b.kind] || [])[3]) return { ok: false, msg: "Questo test è al massimo: si sblocca finita la ripartenza. Adesso va bene il test aerobico" };
+    const e = { ...(x || { id: newId(), src: "io" }), ...(T ? { ses: T } : {}), d: b.d, kind: b.kind, min: num(b.min, 1500) || (T && SES[T][2]) || null, km: num(b.km, 400), dplus: num(b.dplus, 20000), note: String(b.note || "").slice(0, 200) };
     if (x) Object.assign(x, e); else C.plan.push(e);
     if (e.gid) (x || e).mine = true;
     if (x) x.lock = true; (x || e).touch = Date.now();
@@ -157,6 +159,7 @@ export async function planEdit(env, b) {
     await putPlan(env, full(C)); return { ok: true, id: x.id, warn: [], msg: "Fatto: 20 minuti facili. Meglio corta che saltata" };
   }
   if (b.op === "del") { if (x.gid) { x.off = true; await putPlan(env, full(C)); } else await putPlan(env, full(C).filter((p) => p !== x)); return { ok: true, warn: [], msg: "Tolto dal calendario" }; }
+  if (b.op === "route" && x) { x.route = /^[a-z0-9]{4,20}$/.test(b.route || "") ? b.route : null; await putPlan(env, full(C)); return { ok: true, id: x.id, warn: [], msg: x.route ? "Percorso collegato all'allenamento" : "Percorso tolto" }; }
   if (b.op === "done") { x.done = !x.done; await putPlan(env, full(C)); return { ok: true, warn: [], msg: x.done ? "✅ Fatto!" : "Rimesso da fare" }; }
   if (b.op === "week") return proposeWeek(env, C, ISO.test(b.d || "") ? b.d : C.today);
   return { ok: false, msg: "Operazione non valida" };
@@ -190,10 +193,12 @@ export async function coachOps(env, ops) {
       if (e.km && e.km > mQ) { no(`${r1(e.km)} km sono troppi rispetto all'uscita più lunga degli ultimi 30 giorni (${r1(Q)}): al massimo ${mQ}`); continue; }
     }
     if (isR(e.kind)) { const m0 = add(e.d, -wd(e.d)), wk = new Set([...rest.filter((p) => isR(p.kind) && p.d >= m0 && p.d <= add(m0, 6) && (p.done || p.d >= C.today)).map((p) => p.d), ...C.acts.filter(isRun).map((a) => a.start.slice(0, 10)).filter((d) => d >= m0 && d <= add(m0, 6))]).size; if (wk + 1 > C.runs + 1) { no(`sarebbero ${wk + 1} corse in una settimana: il massimo adesso è ${C.runs + 1}`); continue; } }
+    if (o.why !== undefined) e.why = String(o.why || "").replace(/[<>]/g, "").slice(0, 240);
+    if (o.route !== undefined) e.route = /^[a-z0-9]{4,20}$/.test(o.route || "") ? o.route : null;
     e.by = "coach"; e.lock = true; e.touch = Date.now(); delete e.nogar; if (e.gid) e.mine = true;
     if (x) { Object.assign(x, e); if (!e.steps) delete x.steps; if (!e.ses) delete x.ses; } else C.plan.push(e);
     ch = true; const w = check(C, x || e, sh);
-    out.push({ op, id: e.id, ok: true, msg: `${KINDS[e.kind][1]}${e.min ? " " + e.min + " min" : ""}${e.km ? " " + e.km + " km" : ""} ${it(e.d)}`, ...(w.length ? { warn: w } : {}) });
+    out.push({ op, id: e.id, ok: true, ...(e.why ? { why: e.why } : {}), msg: `${KINDS[e.kind][1]}${e.min ? " " + e.min + " min" : ""}${e.km ? " " + e.km + " km" : ""} ${it(e.d)}`, ...(w.length ? { warn: w } : {}) });
   }
   if (ch) await putPlan(env, full(C));
   return out;

@@ -24,6 +24,7 @@ import { trainApi, trainWeekly, trueForm } from "./training.js";
 import { studyTick, coachHub, careHub, runsApi, runApi } from "./study.js";
 import { planApi, planEdit, planTick } from "./plan.js";
 import { relaxApi, relaxEdit } from "./relax.js";
+import { monthTick } from "./labtick.js";
 import { linkTick, linkSlow, garminWant, onTv, hubTv } from "./link.js";
 import { guardTick, dispatchTick } from "./guard.js";
 import { raceDetail } from "./extra2.js";
@@ -188,7 +189,7 @@ const worker = {
     // ---- dati calcolati da GitHub (classifiche F1/MotoGP, velocità del sito): li salva il backend su D1
     // GitHub rilegge lo storico Garmin per aggiungere solo gli ultimi giorni (dati privati: solo con la chiave, mai nella versione genitori)
     if (url.pathname === "/api/ext" && req.method === "GET") {
-      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY || !["garmin_ext", "garmin2_ext", "garmin_acts_ext", "garmin2_acts_ext", "garmin_runs_ext", "garmin2_runs_ext", "garmin_push", "garmin_pushed"].includes(url.searchParams.get("name"))) return json({ error: "unauthorized" }, 401);
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY || !["garmin_ext", "garmin2_ext", "garmin_acts_ext", "garmin2_acts_ext", "garmin_runs_ext", "garmin2_runs_ext", "garmin_life_ext", "garmin_push", "garmin_pushed"].includes(url.searchParams.get("name"))) return json({ error: "unauthorized" }, 401);
       if (url.searchParams.get("name") === "garmin_push") return json(await garminWant(env)); // calcolato al momento dal programma
       return json((await env.KV.get(url.searchParams.get("name"), "json")) || {});
     }
@@ -353,7 +354,7 @@ const worker = {
     if (url.pathname === "/api/ext" && req.method === "POST") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
       const name = url.searchParams.get("name") || "";
-      if (!["sports_ext", "speed_ext", "epg_ext", "topsites_ext", "prices_ext", "fun_ext", "esports_ext", "wp_ext", "seriec_ext", "cyber_ext", "utmbme_ext", "apkver_ext", "backup_ext", "garmin_ext", "garmin2_ext", "garmin_acts_ext", "garmin2_acts_ext", "garmin_runs_ext", "garmin2_runs_ext", "garmin_pushed"].includes(name)) return json({ error: "nome non valido" }, 400);
+      if (!["sports_ext", "speed_ext", "epg_ext", "topsites_ext", "prices_ext", "fun_ext", "esports_ext", "wp_ext", "seriec_ext", "cyber_ext", "utmbme_ext", "apkver_ext", "backup_ext", "garmin_ext", "garmin2_ext", "garmin_acts_ext", "garmin2_acts_ext", "garmin_runs_ext", "garmin2_runs_ext", "garmin_life_ext", "garmin_pushed"].includes(name)) return json({ error: "nome non valido" }, 400);
       const body = await req.text();
       try { JSON.parse(body); } catch (e) { return json({ error: "JSON non valido" }, 400); }
       let save = body;
@@ -1040,6 +1041,7 @@ async function run(env, all) {
   await statusAlerts(env).catch((e) => console.log("stato", e));
   await nightDigest(env).catch((e) => console.log("notte", e));
   await trainWeekly(env, tgSend).catch((e) => console.log("settimana allenamento", e));
+  await monthTick(env, tgSend).catch((e) => console.log("rapporto del mese", e));
   { const q = new Date(); if (q.getUTCHours() === 3 && q.getUTCMinutes() === 23 && env.KV.sweep) await env.KV.sweep().catch((e) => console.log("pulizia", e)); }
   if (!env.FAMILY) await planTick(env).catch((e) => console.log("calendario allenamenti", e));
   if (!env.FAMILY) await linkSlow(env, tgSend).catch((e) => console.log("ponte coach", e));

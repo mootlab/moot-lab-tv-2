@@ -13,6 +13,9 @@ KEY = os.environ.get("GARMIN_KEY", "garmin_ext")  # garmin_ext = Cri, garmin2_ex
 URL = "https://mootlab-tv.mootlab.workers.dev/api/ext?name=" + KEY
 URL_RUNS = "https://mootlab-tv.mootlab.workers.dev/api/ext?name=" + KEY.replace("_ext", "_runs_ext")
 URL_ACTS = "https://mootlab-tv.mootlab.workers.dev/api/ext?name=" + KEY.replace("_ext", "_acts_ext")
+OUT_LIFE = sys.argv[4] if len(sys.argv) > 4 else None  # tutta la storia delle attività, solo righe riassuntive
+URL_LIFE = "https://mootlab-tv.mootlab.workers.dev/api/ext?name=" + KEY.replace("_ext", "_life_ext")
+RUN_V = 2  # aumenta quando cambia il formato dei dettagli: le attività già salvate vengono riscaricate poche alla volta
 KEEP = 400  # giorni di storico
 
 
@@ -148,6 +151,46 @@ def athlete_before(api, start):
     return clean(b), clean(after)
 
 
+def best_efforts(rows, idx, kind):
+    """⚡ Migliori sforzi continui dai dati pieni: velocità e potenza per durata, tempo migliore per distanza."""
+    it, idd, ip = idx.get("sumDuration"), idx.get("sumDistance"), idx.get("directPower")
+    if it is None or idd is None or "run" not in (kind or ""):
+        return None
+    P = [(r[it], r[idd], r[ip] if ip is not None and ip < len(r) else None) for r in rows if max(it, idd) < len(r) and isinstance(r[it], (int, float)) and isinstance(r[idd], (int, float))]
+    P = [p for i, p in enumerate(P) if i == 0 or p[0] > P[i - 1][0]]
+    if len(P) < 60:
+        return None
+    E = [0.0]  # lavoro accumulato, per la potenza media
+    for a, b in zip(P, P[1:]):
+        E.append(E[-1] + (b[2] or 0) * (b[0] - a[0]))
+    v, w, d = {}, {}, {}
+    for D in (30, 60, 180, 300, 600, 1200, 1800, 3600):
+        j, bv, bw = 0, 0, 0
+        for i in range(len(P)):
+            while P[i][0] - P[j + 1][0] >= D if j + 1 < i else False:
+                j += 1
+            t = P[i][0] - P[j][0]
+            if D <= t <= D * 1.15 + 4:
+                s = (P[i][1] - P[j][1]) / t
+                bv, bw = max(bv, s if s < 7.5 else 0), max(bw, (E[i] - E[j]) / t)
+        if bv:
+            v[str(D)] = round(bv, 3)
+        if bw > 50:
+            w[str(D)] = round(bw)
+    for M in (400, 1000, 1609, 3000, 5000, 10000):
+        j, bt = 0, None
+        for i in range(len(P)):
+            while j + 1 < i and P[i][1] - P[j + 1][1] >= M:
+                j += 1
+            m = P[i][1] - P[j][1]
+            if M <= m <= M * 1.1 + 20:
+                t = (P[i][0] - P[j][0]) * M / m
+                bt = t if bt is None or t < bt else bt
+        if bt and M / bt < 7.5:
+            d[str(M)] = round(bt)
+    return {k: x for k, x in (("v", v), ("w", w), ("d", d)) if x} or None
+
+
 def activity_full(api, a):
     aid = a.get("activityId")
     out = {"id": aid, "name": a.get("activityName"), "type": g(a, "activityType", "typeKey"), "start": a.get("startTimeLocal"),
@@ -177,6 +220,7 @@ def activity_full(api, a):
     idx = {m.get("key"): m.get("metricsIndex") for m in (d.get("metricDescriptors") or [])}
     rows = [r.get("metrics") or [] for r in (d.get("activityDetailMetrics") or [])]
     if rows:
+        out["best"] = best_efforts(rows, idx, out.get("type"))
         step = max(1, len(rows) // 900)
         rows = rows[::step]
         ser = {}
@@ -209,7 +253,7 @@ def compact(x):
     laps = [{k: round(l[k], 2) if isinstance(l[k], float) else l[k] for k in ("distance", "duration", "averageHR", "elevationGain", "averageRunCadence", "averagePower") if l.get(k) is not None} for l in (x.get("laps") or [])[:60]]
     su = x.get("summary") or {}
     more = {k: su.get(j) for k, j in (("vo2", "vO2MaxValue"), ("sweat", "waterEstimated"), ("bbDiff", "differenceBodyBattery"), ("stamina0", "beginPotentialStamina"), ("stamina1", "endPotentialStamina"), ("maxSpd", "maxSpeed"), ("steps", "steps"), ("tempAvg", "averageTemperature"), ("st0", "startStress"), ("st1", "endStress"), ("respAvg", "avgRespirationRate")) if su.get(j) is not None}
-    return {k: v for k, v in {"chart": c, "path": path, "laps": laps, "zones": x.get("zones"), "weather": x.get("weather"), "gear": x.get("gear"), "more": more}.items() if v}
+    return {k: v for k, v in {"chart": c, "path": path, "laps": laps, "zones": x.get("zones"), "weather": x.get("weather"), "gear": x.get("gear"), "more": more, "best": x.get("best"), "rv": RUN_V}.items() if v}
 
 
 def plan_calendar(api, old, today):
@@ -404,10 +448,16 @@ def main():
     if OUT_RUNS:
         pr = (prev_history(URL_RUNS).get("list")) or {}
         want = [a for a in sorted(acts.values(), key=lambda q: q.get("start") or "", reverse=True) if (a.get("min") or 0) >= (3 if any(k in (a.get("type") or "") for k in ("breath", "yoga", "medit", "pilates")) else 6)][:50]
+        # prima le nuove, poi (poche alla volta) le corse salvate con un formato vecchio
         todo = [a for a in want if str(a["id"]) not in pr][:6]
+        if len(todo) < 6 and KEY == "garmin_ext":
+            todo += [a for a in want if str(a["id"]) in pr and "run" in (a.get("type") or "") and (pr[str(a["id"])] or {}).get("rv") != RUN_V][:8 - len(todo)]
         for a in todo:
             try:
-                pr[str(a["id"])] = compact(activity_full(api, {"activityId": a["id"], "activityName": a.get("name"), "activityType": {"typeKey": a.get("type")}, "startTimeLocal": a.get("start")}))
+                nu = compact(activity_full(api, {"activityId": a["id"], "activityName": a.get("name"), "activityType": {"typeKey": a.get("type")}, "startTimeLocal": a.get("start")}))
+                old_ = pr.get(str(a["id"])) or {}
+                if nu.get("chart") or not old_.get("chart"):  # se Garmin risponde a metà tengo quello che c'era
+                    pr[str(a["id"])] = nu
             except Exception as e:
                 note("Garmin", "dettaglio non riuscito (" + type(e).__name__ + ")")
             time.sleep(0.8)
@@ -415,6 +465,29 @@ def main():
             keep = {str(a["id"]) for a in want}
             json.dump({"at": int(time.time() * 1000), "list": {k: v for k, v in pr.items() if k in keep}}, open(OUT_RUNS, "w"))
             note("Garmin", f"attività apribili: {len(pr)} (nuove {len(todo)})")
+
+    # 📜 tutta la storia: una riga per attività, riletta una volta a settimana (cento alla volta, poche richieste)
+    if OUT_LIFE:
+        lf = prev_history(URL_LIFE)
+        if time.time() * 1000 - (lf.get("at") or 0) > 7 * 864e5:
+            life, ok = {}, True
+            for st_ in range(0, 6000, 100):
+                page = safe(api.get_activities, st_, 100)
+                if not isinstance(page, list):
+                    ok = False
+                    break
+                for a in page:
+                    if not a.get("activityId") or not a.get("startTimeLocal"):
+                        continue
+                    r = lambda k, n=0: (round(a[k], n) if n else round(a[k])) if isinstance(a.get(k), (int, float)) else None
+                    life[a["activityId"]] = {k: v for k, v in {"id": a["activityId"], "start": a["startTimeLocal"], "type": g(a, "activityType", "typeKey"), "name": (a.get("activityName") or "")[:60], "km": round((a.get("distance") or 0) / 1000, 2) or None, "min": round((a.get("duration") or 0) / 60, 1),
+                        "hr": r("averageHR"), "hrMax": r("maxHR"), "elev": r("elevationGain"), "loss": r("elevationLoss"), "load": r("activityTrainingLoad"), "pw": r("avgPower"), "cad": r("averageRunningCadenceInStepsPerMinute"), "gct": r("avgGroundContactTime"), "vo": r("avgVerticalOscillation", 1), "stride": r("avgStrideLength"), "vo2a": a.get("vO2MaxValue")}.items() if v not in (None, "", 0)}
+                if len(page) < 100:
+                    break
+                time.sleep(0.8)
+            if ok and len(life) >= len(lf.get("list") or []) * 0.9:
+                json.dump({"at": int(time.time() * 1000), "list": sorted(life.values(), key=lambda x: x["start"])}, open(OUT_LIFE, "w"))
+                note("Garmin", f"storia attività: {len(life)}")
 
     cut = (today - datetime.timedelta(days=KEEP)).isoformat()
     cal = plan_calendar(api, old.get("calendar"), today)

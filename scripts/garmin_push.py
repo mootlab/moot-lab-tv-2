@@ -129,8 +129,63 @@ def sync(api, want, done, now=lambda: int(time.time() * 1000)):
     return n
 
 
+def courses(api, want, C, now=lambda: int(time.time() * 1000)):
+    """🧭 Percorsi: crea solo quelli chiesti col pulsante e toglie solo i nostri. Un tentativo per richiesta, l'esito si vede nella pagina."""
+    n = {"percorsi": 0, "errori": 0}
+    for i in want.get("dropCourses") or []:
+        try:
+            api.delete_course((C.get(i) or {}).get("c"))
+            C.pop(i, None)
+        except Exception as e:
+            if "404" in str(e):
+                C.pop(i, None)
+            else:
+                n["errori"] += 1
+                note(f"percorso non tolto ({type(e).__name__})", "warning")
+    for x in want.get("courses") or []:
+        step, cid = "lettura del file", None
+        path = "percorso.gpx"
+        try:
+            pts = "".join(f'<trkpt lat="{p[0]}" lon="{p[1]}">' + (f"<ele>{p[2]}</ele>" if p[2] is not None else "") + "</trkpt>" for p in x["pts"])
+            name = x["name"].replace("&", "e").replace("<", " ").replace(">", " ")[:80]
+            open(path, "w").write(f'<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="MOOT LAB" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>{name}</name><trkseg>{pts}</trkseg></trk></gpx>')
+            d = api.import_course(path)
+            d = d if isinstance(d, dict) else d.json()
+            if not d.get("geoPoints"):
+                raise RuntimeError("vuoto")
+            step = "salvataggio"
+            P0 = d["geoPoints"][0]
+            d.update({"courseName": name, "rulePK": 2, "coordinateSystem": d.get("coordinateSystem") or "WGS84", "sourceTypeId": d.get("sourceTypeId") or 3,
+                      "activityTypePk": 1, "startPoint": d.get("startPoint") or P0, "openStreetMap": bool(d.get("openStreetMap")), "coursePoints": d.get("coursePoints") or []})
+            r = api.create_course(d)
+            r = r if isinstance(r, dict) else r.json()
+            cid = r.get("courseId")
+            if not cid:
+                raise RuntimeError("senza id")
+            step = "rilettura"
+            api.get_course(cid)
+            if x.get("old"):
+                try:
+                    api.delete_course(x["old"])
+                except Exception:
+                    pass
+            C[x["id"]] = {"c": cid, "at": now()}
+            n["percorsi"] += 1
+        except Exception as e:
+            C[x["id"]] = {"c": cid, "at": now(), "err": step}
+            n["errori"] += 1
+            code = getattr(getattr(e, "response", None), "status_code", "")
+            note(f"percorso non riuscito ({step}, {type(e).__name__} {code})", "error")
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+    return n
+
+
 def main():
-    want, done = load("garmin_push"), load("garmin_pushed").get("items") or {}
+    pushed = load("garmin_pushed")
+    C = pushed.get("courses") or {}
+    want, done = load("garmin_push"), pushed.get("items") or {}
     if want.get("ok") is not True:
         note("programma non letto: non tocco niente", "error")
         return 1
@@ -145,8 +200,11 @@ def main():
         note("accesso non riuscito (" + type(e).__name__ + ")", "error")
         return 1
     n = sync(api, want, done)
-    json.dump({"at": int(time.time() * 1000), "items": done}, open(sys.argv[1], "w"))
+    n2 = courses(api, want, C)
+    json.dump({"at": int(time.time() * 1000), "items": done, "courses": C}, open(sys.argv[1], "w"))
     note(" · ".join(f"{k} {v}" for k, v in n.items()), "warning" if n["errori"] else "notice")
+    if n2["percorsi"] or n2["errori"]:
+        note(" · ".join(f"{k} {v}" for k, v in n2.items()))
     return 1 if n["errori"] else 0
 
 

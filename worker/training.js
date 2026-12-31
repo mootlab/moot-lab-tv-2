@@ -23,6 +23,7 @@ const vo2At = (v) => -4.6 + 0.182258 * v + 0.000104 * v * v; // v in m/min
 const pctMax = (t) => 0.8 + 0.1894393 * Math.exp(-0.012778 * t) + 0.2989558 * Math.exp(-0.1932605 * t); // t in minuti
 import { restart, step, STOP } from "./restart.js";
 import { planToday } from "./plan.js";
+import { weekLines } from "./labtick.js";
 export const vdotFrom = (meters, sec) => { const t = sec / 60, v = meters / t; return vo2At(v) / pctMax(t); };
 const speedFor = (vo2) => (-0.182258 + Math.sqrt(0.182258 ** 2 + 4 * 0.000104 * (4.6 + vo2))) / (2 * 0.000104); // m/min
 const paceAt = (vdot, frac) => 1000 / speedFor(vdot * frac) * 60; // sec/km
@@ -302,7 +303,8 @@ export async function trainWeekly(env, send) {
   H.push({ date: today, vdot: t.vdot, vo2: t.vo2, km: t.weekKm, pred10: t.goals.find((g) => g.id === "10k")?.now, predHalf: t.goals.find((g) => g.id === "half")?.now });
   await env.KV.put("train_hist", JSON.stringify(H.slice(-104)));
   const next = t.week.slice(1).filter((x) => x.kind !== "riposo").map((x) => `• ${["dom", "lun", "mar", "mer", "gio", "ven", "sab"][dow(x.date)]}: <b>${x.title}</b>`).join("\n");
-  await send(env, `🎯 <b>La tua settimana</b>\n🏃 ${t.weekKm} km di corsa (media 4 settimane ${t.avgKm4})\n🫀 VO2max <b>${t.vo2 ?? "–"}</b> · livello ${t.vdot}\n\n<b>Obiettivi</b>\n` +
+  const more = env.FAMILY ? [] : await weekLines(env).catch(() => []);
+  await send(env, `🎯 <b>La tua settimana</b>\n🏃 ${t.weekKm} km di corsa (media 4 settimane ${t.avgKm4})\n🫀 VO2max <b>${t.vo2 ?? "–"}</b> · livello ${t.vdot}\n${more.map((x) => x + "\n").join("")}\n<b>Obiettivi</b>\n` +
     t.goals.map((g) => `${g.trend} ${g.label}: oggi <b>${g.nowTxt}</b> · ${g.gapTxt}`).join("\n") +
     `\n\n<b>Fase</b>: ${t.phase.name}\n<b>Prossimi giorni</b>\n${next}`);
 }

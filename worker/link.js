@@ -13,6 +13,8 @@ import { metricsApi, driftTxt } from "./metrics.js";
 import { dispatchNow } from "./guard.js";
 import { relaxLog } from "./relax.js";
 import { wxPick, wxLine } from "./actwx.js";
+import { labTick, labLines, memAdd, fuelSet } from "./labtick.js";
+import { courseWant } from "./routes.js";
 
 const DAY = 864e5, r1 = (x) => Math.round(x * 10) / 10;
 const romeDay = (t = Date.now()) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
@@ -56,10 +58,11 @@ export async function linkTick(env, send) {
       let m; try { m = JSON.parse(row.v); } catch (e) { throw new Error("il testo non è JSON valido"); }
       if (!m || typeof m !== "object" || Array.isArray(m)) throw new Error("serve un oggetto JSON");
       if (m.health && typeof m.health === "object") res.push(...(await coachHealth(env, m.health)));
-      if (Array.isArray(m.ops) && m.ops.length) res.push(...(await coachOps(env, m.ops)));
+      if (Array.isArray(m.ops) && m.ops.length) { const z = await coachOps(env, m.ops); res.push(...z); await memAdd(env, z).catch((e) => console.log("memoria", e)); }
       if (m.review && typeof m.review === "object") res.push(await saveReview(env, m.review));
+      if (m.fuel && typeof m.fuel === "object") { const z = await fuelSet(env, m.fuel); res.push({ op: "fuel", ok: z.ok, msg: z.msg }); }
       if (m.todo) { const T = (await env.KV.get("coach_todo", "json")) || []; for (const t of arr(m.todo, 5, 400)) T.unshift({ d: romeDay(), t }); await env.KV.put("coach_todo", JSON.stringify(T.slice(0, 40))); res.push({ op: "todo", ok: true, msg: "segnato per MOOT LAB" }); }
-      if (!res.length) throw new Error("dentro non c'è niente da fare: servono ops, health, review o todo");
+      if (!res.length) throw new Error("dentro non c'è niente da fare: servono ops, health, review, fuel o todo");
     } catch (e) { res = [...res, { op: "?", ok: false, msg: String(e.message || e).slice(0, 200) }]; }
     log.unshift({ k: String(row.k).slice(0, 80), at: romeTime(), res });
     for (const x of res) if (!x.ok) bad.push(x);
@@ -88,7 +91,8 @@ export async function garminWant(env) {
   const items = P.filter((x) => run(x) && !x.gid && !x.off && !x.done && !x.nogar && x.d >= today && x.d <= end).map((x) => garminItem(x, hi)).filter(Boolean);
   const drop = Object.keys(done).filter((id) => { const o = done[id]; if (!o.w || o.d < today || items.some((x) => x.id === id)) return false; const x = P.find((p) => p.id === id); return !x || !!x.off || !run(x) || (!x.done && x.d > end); });
   const todo = items.filter((x) => { const o = done[x.id]; return !o || o.d !== x.d || o.sig !== x.sig; });
-  return { ok: true, items, drop, todo: todo.length + drop.length, sig: hash(JSON.stringify([todo.map((x) => [x.id, x.d, x.sig]), drop])) };
+  const CO = await courseWant(env, PU).catch(() => ({ add: [], drop: [] })), cn = CO.add.length + CO.drop.length;
+  return { ok: true, items, drop, courses: CO.add, dropCourses: CO.drop, todo: todo.length + drop.length + cn, sig: hash(JSON.stringify([todo.map((x) => [x.id, x.d, x.sig]), drop, ...(cn ? [CO.add.map((x) => x.id + x.gw), CO.drop] : [])])) };
 }
 /** Se il calendario Garmin non è allineato faccio partire l'invio; dopo 3 tentativi a vuoto avviso una volta sola. */
 export async function garminTick(env, send) {
@@ -105,7 +109,7 @@ export async function garminTick(env, send) {
 
 // ---------- 🌦 meteo nel punto e nell'ora dell'attività ----------
 async function weatherTick(env, max = 5) {
-  const W = (await env.KV.get("act_weather", "json")) || {}, from = add(romeDay(), -85), todo = [];
+  const W = (await env.KV.get("act_weather", "json")) || {}, from = add(romeDay(), -390), todo = [];
   for (const [g, r, x] of [["garmin_ext", "garmin_runs_ext", "garmin_acts_ext"], ["garmin2_ext", "garmin2_runs_ext", "garmin2_acts_ext"]]) {
     const G = await env.KV.get(g, "json"), A = ((G && G.activities) || []).filter((a) => a.id && a.start && a.start.slice(0, 10) >= from && !/indoor|treadmill|virtual|strength|breath|yoga|pilates|fitness|swim/i.test(a.type || "") && !(W[a.id] && (W[a.id].t != null || W[a.id].no >= 3)));
     if (!A.length) continue;
@@ -117,7 +121,8 @@ async function weatherTick(env, max = 5) {
     const d = a.start.slice(0, 10), o = W[a.id] || {};
     try {
       // coordinate arrotondate a circa 1 km: bastano per il meteo
-      const j = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${(+p[0]).toFixed(2)}&longitude=${(+p[1]).toFixed(2)}&start_date=${d}&end_date=${add(d, 1)}&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day&timezone=auto`, { signal: AbortSignal.timeout(10000) })).json();
+      const host = d < add(romeDay(), -80) ? "archive-api.open-meteo.com/v1/archive" : "api.open-meteo.com/v1/forecast"; // le corse vecchie stanno nell'archivio storico
+      const j = await (await fetch(`https://${host}?latitude=${(+p[0]).toFixed(2)}&longitude=${(+p[1]).toFixed(2)}&start_date=${d}&end_date=${add(d, 1)}&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day&timezone=auto`, { signal: AbortSignal.timeout(10000) })).json();
       const w = wxPick(j.hourly, a.start, a.min); if (!w) throw new Error("vuoto"); W[a.id] = { d, ...w };
     } catch (e) { W[a.id] = { d, no: (o.no || 0) + 1 }; }
     ch++;
@@ -134,14 +139,16 @@ INSERT INTO kv (k, v) VALUES (?1, ?2)
 ?2 = un JSON con una o più di queste parti:
 {"ops":[
  {"op":"move","id":"ID","d":"2027-01-03"},
- {"op":"add","d":"2027-01-12","kind":"easy","min":35,"note":"Lenta, devi riuscire a parlare"},
+ {"op":"add","d":"2027-01-12","kind":"easy","min":35,"note":"Lenta, devi riuscire a parlare","why":"perché questa scelta, in una frase"},
  {"op":"edit","id":"ID","min":30,"note":"..."},
  {"op":"del","id":"ID"}],
  "review":{"id":"ID ATTIVITÀ","sum":"giudizio in una frase","good":["..."],"fix":["..."],"wx":"quanto ha pesato il meteo","next":"prossimo allenamento","titles":["...","...","..."],"flex":"solo se meritato","strava":"nota per Strava","rpe":3,"pain":"nessuno"},
  "health":{"pain":[{"where":"ginocchio destro","level":4}],"healed":["ginocchio"],"pause":{"why":"malato|via|dolore|altro","from":"2027-01-10","to":"2027-01-14","note":"influenza"},"resume":true},
+ "fuel":{"id":"ID ATTIVITÀ","carbs":60,"ml":750,"gut":5,"note":"cosa ha mangiato e com'è andato lo stomaco (gut da 1 male a 5 bene)"},
  "todo":["idea o problema da passare a chi cura MOOT LAB"]}
 Schede pronte (campo "ses", va col suo kind): ${Object.entries(SES).map(([k, v]) => `${k} [${v[0]}] ${v[1]}`).join(", ")}. Usa queste prima di scrivere "steps" tue: hanno già fasi, recuperi e istruzioni. Limite: nessuna uscita oltre il 10% della più lunga degli ultimi 30 giorni.
 Tipi (kind): easy, long, quality, hills, trail, walk, bike, rollers, gym, mobility, rest. Per ripetute e salite puoi aggiungere "steps":[{"k":"warmup|interval|recovery|cooldown","sec":600,"lo":120,"hi":145,"t":"testo breve"}].
+In ogni op aggiungi sempre "why": Cri lo legge nella scheda, resta nella memoria delle decisioni e dopo 4 settimane MOOT LAB scrive com'è andata. I test (ses che iniziano per t_) si fanno ogni 6-8 settimane, mai due vicini; in ripartenza solo t_aer. Dopo le uscite oltre 75 minuti chiedi cosa ha mangiato e bevuto e salvalo con "fuel".
 In "health" metti solo quello che serve. Un dolore lo segni SUBITO, senza chiedere conferma: MOOT LAB aggiorna Corpo e salute e, se serve, ferma le corse da solo. "pause" senza "to" resta aperta finché non mandi "resume". Con la pausa il programma scorre e riparte per gradi: non spostare tu le corse una per una. Per un dolore forte, che dura o peggiora, per la febbre e per dolori al petto o alla pancia digli di sentire il medico.
 Dopo circa un minuto rileggi "coach_out": dice se è passata. Se una parte è rifiutata, spiega il motivo a Cri e proponi un'alternativa, senza aggirare il blocco. Le corse dei prossimi 14 giorni arrivano da sole sull'orologio.
 Scrivi gli spostamenti solo dopo che Cri ha detto sì; il giudizio di un'attività salvalo sempre.`;
@@ -165,10 +172,11 @@ export async function briefTick(env, force) {
   { const w = (G.weights || []).slice(-1)[0], w0 = w && (G.weights || []).filter((x) => x.date <= add(w.date, -25)).slice(-1)[0]; if (w) L.push(`Peso ${n(r1(w.kg))} kg (${w.date})${w0 ? `, un mese prima ${n(r1(w0.kg))} (${w0.date})` : ""}. L'obiettivo è NON perderlo.`); }
   L.push(PZ ? `⏸ IN PAUSA (${PZ.name}${PZ.note ? ": " + PZ.note : ""}) dal ${PZ.from} ${PZ.to ? "al " + PZ.to : "senza data di fine: chiedigli come sta"}` : "Nessuna pausa attiva.", (MK || []).length ? "🩹 Dolori segnati: " + MK.map((x) => `${x.note} ${x.level}/10 dal ${x.d}`).join(", ") + ". Chiedi se ci sono ancora." : "Nessun dolore segnato.");
   if (ROAD && ROAD.steps) L.push("", "## " + ROAD.title, ...ROAD.steps.map((x) => `- ${x[0]}: ${x[1]}`), ...(ROAD.note ? [ROAD.note] : []));
-  { const Mx = await metricsApi(env).catch(() => null), nn = (x) => String(x).replace(".", ","); if (Mx) {
+  { const LB = (await env.KV.get("lab", "json").catch(() => null)) || {}, Mx = LB.mx || (await metricsApi(env).catch(() => null)), nn = (x) => String(x).replace(".", ","); if (Mx) {
     L.push("", "## Lettura fine (stime nostre: contano nel tempo, non al secondo)", ...Mx.runs.slice(-6).reverse().map((r) => `- ${r.d} (id ${r.id}): passo ${r.eq.pace}, equivalente in piano, al fresco e senza vento ${r.eq.eq} [salite ${r.eq.up}", vento ${r.eq.wind}", caldo ${r.eq.heat}" al km${r.eq.wx ? "" : ", meteo non disponibile"}]${r.drift != null ? ` · deriva del cuore ${nn(r.drift)}% (${driftTxt(r.drift)})` : ""}${r.ef ? ` · ${nn(r.ef)} m a battito` : ""}`));
     if (Mx.eff) L.push(`Efficienza corse facili: ${nn(Mx.eff.now)} m a battito nelle ultime ${Mx.eff.n}${Mx.eff.before ? `, prima ${nn(Mx.eff.before)} (${Mx.eff.pct > 0 ? "+" : ""}${nn(Mx.eff.pct)}%)` : ""}. Più alto = stesso cuore, più strada.`);
     L.push(`Tenuta (media 8 settimane ${nn(Mx.stamina.wk)} km, lungo ${nn(Mx.stamina.long)} km): ${Mx.stamina.list.map((x) => `${x.n} ${x.pct}%`).join(", ")}. Riferimenti indicativi.`, `Pendenze: ${Mx.grades.map((g) => `${g.n} ${g.few ? "pochi dati" : g.pace + "/km" + (g.vam ? ", " + g.vam + " m/h" : "")}`).join(" · ")}`); } }
+  L.push(...(await labLines(env).catch(() => [])));
   L.push("", "## Ultime 6 settimane di corsa");
   { const mon = add(today, -((new Date(today + "T12:00:00Z").getUTCDay() + 6) % 7)); for (let i = 0; i < 6; i++) { const a = add(mon, -7 * i), b = add(a, 6), R = A.filter((x) => isRun(x) && x.start.slice(0, 10) >= a && x.start.slice(0, 10) <= b), f = (GL || []).filter((e) => e.d >= a && e.d <= b && (e.ex || []).length).length; L.push(`- dal ${a}: ${R.length} corse, ${n(r1(R.reduce((s, x) => s + (x.km || 0), 0)))} km, ${Math.round(R.reduce((s, x) => s + (x.min || 0), 0))} min, D+ ${Math.round(R.reduce((s, x) => s + (x.elev || 0), 0))} · forza ${f}`); } }
   if (log.length) L.push(`Ultimi esercizi a casa: ${log.slice(-5).map((x) => romeDay(x.s) + " " + x.r).join(", ")}`);
@@ -198,6 +206,7 @@ export async function linkSlow(env, send) {
   if (m % 15 >= 5) return garminTick(env, send).catch((e) => console.log("invio garmin", e));
   await weatherTick(env).catch((e) => console.log("meteo attività", e));
   await garminTick(env, send).catch((e) => console.log("invio garmin", e));
+  await labTick(env, send).catch((e) => console.log("laboratorio", e));
   await briefTick(env).catch((e) => console.log("foglio coach", e));
 }
 /** Giudizio del Coach e meteo di un'attività. */
@@ -217,6 +226,7 @@ export function hubTv(H) {
 export function onTv(r) {
   if (!r) return r;
   if (r.wx) r.type = `${r.type || ""} · ${r.wx}`;
+  if (r.lab) { r.good = [...(r.lab.route && r.lab.route.last ? ["Stesso giro: " + r.lab.route.last.txt] : []), ...(r.lab.plan && r.lab.plan.txt ? ["Rispetto al programma: " + r.lab.plan.txt] : []), ...(r.good || [])]; if (r.lab.q && r.lab.q.length) r.fix = [...(r.fix || []), "Dati: " + r.lab.q[0]]; delete r.lab; }
   const c = r.coach; if (c) { r.good = [...(c.sum ? ["Coach: " + c.sum] : []), ...c.good]; r.fix = [...c.fix, ...(c.next ? ["Prossimo: " + c.next] : [])]; }
   return r;
 }

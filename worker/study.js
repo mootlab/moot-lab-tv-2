@@ -6,6 +6,7 @@
 import { bodyApi } from "./body.js";
 import { runMetrics, driftTxt } from "./metrics.js";
 import { extraOf, lastNote } from "./link.js";
+import { labRun } from "./labtick.js";
 import { coachApi } from "./coach.js";
 import { planApi, planToday } from "./plan.js";
 import { restart } from "./restart.js";
@@ -156,7 +157,7 @@ export async function runApi(env, id, who) {
   return { ...l, hrMax: Math.round(a.hrMax) || null, down: Math.round(a.loss || 0), altMax: a.altMax ? Math.round(a.altMax) : null, load: a.load ? Math.round(a.load) : null, cad: a.cad || null, stride: a.stride || null, gct: a.gct || null, vo: a.vo || null, vr: a.vr || null, pw: a.pw || null, np: a.np || null, sets: a.sets || null,
     z: zt ? z.map((x) => Math.round((x / zt) * 100)) : null, zmin: zt ? z.map((x) => Math.round(x)) : null, chart: c, path: X.path || null, laps: (X.laps || []).filter((q) => q.distance >= 200).map((q) => ({ km: Math.round(q.distance / 10) / 100, pace: pace({ km: q.distance / 1000, min: q.duration / 60 }), kmh: r1((q.distance / q.duration) * 3.6), hr: Math.round(q.averageHR || 0) || null, up: Math.round(q.elevationGain || 0), cad: Math.round(q.averageRunCadence || 0) || null })),
     weather: X.weather && X.weather.temp != null ? { t: Math.round(((X.weather.temp - 32) * 5) / 9), hum: X.weather.hum || null, wind: X.weather.wind || null } : null, gear: (X.gear || [])[0] || null, more: X.more || {},
-    usual: same.length >= 3 ? { hr: m("hr"), cad: m("cad"), gct: m("gct"), vo: m("vo", 1), pow: m("pw"), pace: sp && l.f !== "bike" ? Math.round((1000 / sp / 60) * 100) / 100 : null, kmh: sp && l.f === "bike" ? r1(sp * 3.6) : null, n: same.length } : null, good, fix, fine, who, coach: who === "cri" ? EX.coach : null, wx: EX.wx };
+    usual: same.length >= 3 ? { hr: m("hr"), cad: m("cad"), gct: m("gct"), vo: m("vo", 1), pow: m("pw"), pace: sp && l.f !== "bike" ? Math.round((1000 / sp / 60) * 100) / 100 : null, kmh: sp && l.f === "bike" ? r1(sp * 3.6) : null, n: same.length } : null, good, fix, fine, lab: who === "cri" && l.f === "run" ? await labRun(env, a.id).catch(() => null) : null, who, coach: who === "cri" ? EX.coach : null, wx: EX.wx };
 }
 
 // ---------- 🎓 consigli dentro ogni grafico: giorni alti e bassi, cosa li accompagna, cosa fare ----------

@@ -20,12 +20,19 @@ export const SES = {
   salite4: ["hills", "Salite lunghe 4 × 4'", 53, () => [W(15), X(4, I(240, 7, "Salita lunga: corri o cammina forte"), P(180, "Discesa facile e sciolta")), D(10)], "La salita vera del trail: motore e gambe insieme.", "Camminare forte con le mani sulle cosce vale come correre. La discesa di recupero è tecnica: passi corti e leggeri."],
   discese: ["hills", "Tecnica di discesa 6 × 45\"", 40, () => [W(15), X(6, I(45, 5, "Discesa sciolta: passi corti, sguardo avanti"), P(105, "Risali camminando")), D(10)], "Abitua le cosce alle discese, che in gara fanno più danni delle salite.", "Leggero, non veloce. Terreno facile e asciutto. Nei due giorni dopo è normale sentire le cosce."],
   trail: ["trail", "Trail facile", null, (m) => [W(10), I(Math.max(10, m - 15) * 60, 4, "A sensazione: in salita cammina quando serve", true), D(5)], "Tempo sulle gambe e piede sicuro.", "Guarda il tempo, non i chilometri. Acqua, telefono carico e qualcuno che sa dove vai."],
+  // 🧪 test: si ripetono uguali ogni 6-8 settimane e il risultato va in archivio da solo (lab.js). Il programma automatico non li propone mai.
+  t_aer: ["easy", "Test aerobico", 33, () => [W(8), { k: "interval", sec: 1200, e: 3, lo: 135, hi: 145, t: "Cuore fermo tra 135 e 145: il passo venga da solo" }, D(5)], "Dice se la base cresce: stesso cuore, passo diverso. È il test più sicuro, va bene anche in ripartenza.", "Percorso piatto, sempre lo stesso, stesse scarpe e orario simile. Se i battiti salgono, rallenta."],
+  t_1k: ["quality", "Test 1 km", 38, () => [W(18, "Lenta, poi 4 allunghi brevi"), I(300, 9, "1 km forte ma regolare: parti trattenuto"), D(15)], "Misura la velocità.", "Solo riposato e senza dolori. Se le gambe non girano, trasformalo in corsa facile."],
+  t_5k: ["quality", "Test 5 km", 55, () => [W(17, "Lenta, poi 3 allunghi brevi"), I(1680, 9, "5 km regolari: il primo è il più lento"), D(10)], "Misura il motore e aggiorna i ritmi di allenamento.", "Solo riposato. Due giorni prima e due dopo, solo corsa facile."],
+  t_soglia: ["quality", "Test soglia 30'", 52, () => [W(14, "Lenta, poi 3 allunghi brevi"), I(1800, 8, "Il ritmo più alto che riesci a tenere regolare"), D(8)], "Trova il ritmo e i battiti di soglia.", "Regolare dal primo minuto: se parti forte il test non vale. Si guardano gli ultimi 20 minuti."],
+  t_salita: ["hills", "Test salita 10'", 40, () => [W(20), I(600, 8, "Salita regolare: corri o cammina forte, senza fermarti"), D(10, "Torna giù molto piano")], "Misura quanta salita fai in un'ora e la potenza per chilo.", "Sempre la stessa salita, abbastanza lunga e regolare."],
 };
+export const isTest = (s) => /^t_/.test(s || "");
 const DEF = { easy: "base", long: "lungo", quality: "fartlek", hills: "salite30", trail: "trail" };
 export const sesOf = (x) => (SES[x.ses] && SES[x.ses][0] === x.kind ? x.ses : DEF[x.kind] || null);
 /** La prossima seduta di quel tipo: si va avanti nella lista contando quante ne sono state fatte davvero. */
 export function pick(kind, done, hill) {
-  const L = Object.keys(SES).filter((k) => SES[k][0] === kind); if (!L.length) return null;
+  const L = Object.keys(SES).filter((k) => SES[k][0] === kind && !isTest(k)); if (!L.length) return null;
   if (kind === "easy") return done >= 3 && done % 3 === 0 ? "allunghi" : "base";
   if (kind === "long") return done >= 4 && done % 3 === 2 ? "lungoprog" : "lungo";
   if (kind === "hills") return ["salite30", "salite1", "discese", "salite1", hill ? "salite4" : "salite1", "discese"][done % 6 + 0] || "salite30";
