@@ -17,7 +17,7 @@ import { dispatchNow } from "./guard.js";
 import { relaxLog } from "./relax.js";
 import { wxPick, wxLine } from "./actwx.js";
 import { labTick, labLines, memAdd, fuelSet } from "./labtick.js";
-import { courseWant } from "./routes.js";
+import { courseWant, routesEdit, routesApi } from "./routes.js";
 import { raceSave, raceLines } from "./debrief.js";
 import { gymAdd, exLine, cardioLine } from "./body.js";
 import { gateOf, GV } from "./gate.js";
