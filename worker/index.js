@@ -24,7 +24,7 @@ import { trainApi, trainWeekly, trueForm } from "./training.js";
 import { studyTick, coachHub, careHub, runsApi, runApi } from "./study.js";
 import { planApi, planEdit, planTick } from "./plan.js";
 import { relaxApi, relaxEdit } from "./relax.js";
-import { linkTick, linkSlow, garminWant, onTv } from "./link.js";
+import { linkTick, linkSlow, garminWant, onTv, hubTv } from "./link.js";
 import { guardTick, dispatchTick } from "./guard.js";
 import { raceDetail } from "./extra2.js";
 import { gearApi, speedApi, wifiApi, fairsApi, racesApi } from "./extra2.js";
@@ -180,6 +180,8 @@ const worker = {
       return json(fresh);
     }
     // ---- MOOT LAB News per iPhone (web app da aggiungere alla schermata Home)
+    // 🏃 indirizzo corto dell'app della corsa
+    if (url.pathname === "/corsa" || url.pathname === "/coach") return Response.redirect(url.origin + "/pc/coach", 302);
     if (url.pathname === "/app/icon.png") {
       return new Response(Uint8Array.from(atob(ICON_PNG), (c) => c.charCodeAt(0)), { headers: { "content-type": "image/png", "cache-control": "public, max-age=604800" } });
     }
@@ -201,7 +203,7 @@ const worker = {
       if (url.pathname === "/api/bikeroutes" && env.FAMILY) { const B = (await env.KV.get("bike_routes", "json")) || {}; return json({ at: B.at, intro: "Si comincia dai verdi: corti, piatti e facili.", items: (B.items || []).filter((x) => /verona|montorio|lessinia/i.test(x.area)) }); }
       if (env.FAMILY) return json({ error: "non disponibile" }, 404);
       if (url.pathname === "/api/train") return json(await trainApi(env));
-      if (url.pathname === "/api/hub") return json(url.searchParams.get("who") === "giulia" ? await careHub(env) : await coachHub(env));
+      if (url.pathname === "/api/hub") return json(url.searchParams.get("who") === "giulia" ? await careHub(env) : hubTv(await coachHub(env)));
       if (url.pathname === "/api/siteweek") return json((await env.KV.get("site_week", "json")) || {});
       if (url.pathname === "/api/bikeroutes") return json((await env.KV.get("bike_routes", "json")) || { items: [] });
       if (url.pathname === "/api/runs") return json(await runsApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri", url.searchParams.get("k")));

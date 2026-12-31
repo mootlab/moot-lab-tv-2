@@ -10,7 +10,7 @@ const add = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * DAY).toISOStri
 const gap = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / DAY);
 const it = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 export const WHY = { malato: ["😷", "Malattia"], via: ["✈️", "Via da casa"], dolore: ["🩹", "Dolore"], altro: ["🧳", "Impegni"] };
-const run = (x) => (KINDS[x.kind] || [])[2] === "run", CONT = ["kind", "min", "km", "dplus", "note", "steps", "title"];
+const run = (x) => (KINDS[x.kind] || [])[2] === "run", CONT = ["kind", "min", "km", "dplus", "note", "steps", "title", "ses"];
 /** Quanto fare nelle prime corse dopo la pausa (1 = come previsto). */
 export function ramp(why, n) {
   if (why === "malato" || why === "dolore") return n <= 3 ? [0.8] : n <= 7 ? [0.6, 0.8] : n <= 14 ? [0.5, 0.65, 0.8] : [0.4, 0.5, 0.6, 0.75, 0.9];
@@ -28,7 +28,7 @@ export function lay(plan, P, eff) {
     if (cut) { for (const k of CONT) delete x[k]; Object.assign(x, C[i]); }
     const f = F[i]; if (!f) return;
     if (x.min) x.min = Math.max(20, Math.round((x.min * f) / 5) * 5); if (x.km) x.km = Math.max(2.5, Math.round(x.km * f * 2) / 2);
-    x.kind = "easy"; delete x.steps; delete x.title; x.note = "Ripartenza dopo la pausa: lenta e facile. Se non stai bene, torna a casa.";
+    x.kind = "easy"; delete x.steps; delete x.title; delete x.ses; x.note = "Ripartenza dopo la pausa: lenta e facile. Se non stai bene, torna a casa.";
   });
   for (const x of A) if (x.d <= eff || (sick && !run(x) && x.kind === "gym" && gap(eff, x.d) <= 2)) { x.off = true; x.paused = true; }
   return plan;

@@ -218,12 +218,12 @@ export async function bodyApi(env, coach) {
   const V = G ? currentVdot(G) : null, vd = V ? V.vdot : null;
   const okW = (X.weeks || []).filter((w) => w.min >= 120).length, longMax = Math.max(0, ...A.filter((a) => isRun(a) && dayOf(a) > add(today, -90)).map((a) => a.km || 0));
   const radar = [
-    { k: "Resistenza", v: mix([sc(P.endurance, 3000, 8600), 3], [sc(km8, 0, 60), 1]), how: `punteggio resistenza Garmin ${P.endurance || "–"} e ${r1(km8)} km a settimana (8 settimane)` },
-    { k: "Salita", v: mix([sc(P.hill, 0, 100), 1], [sc(up8, 0, 1000), 1]), how: `punteggio salita Garmin ${P.hill || "–"} e ${Math.round(up8)} m D+ a settimana` },
-    { k: "Discesa", v: mix([sc(dn8, 0, 1000), 1]), how: `quanta discesa fai: ${Math.round(dn8)} m a settimana (Garmin non dà un voto alla discesa)` },
-    { k: "Velocità", v: mix([sc(vd, 30, 65), 1]), how: vd ? `10 km previsti in ${fmtTime(raceTime(vd, 10000))}` : "manca una previsione di gara" },
-    { k: "Tenuta", v: mix([sc(okW, 0, 12), 2], [sc(longMax, 0, 35), 1]), how: `${okW} settimane su 12 con almeno 2 ore di movimento; uscita più lunga in 90 giorni ${r1(longMax)} km` },
-    { k: "Fisiologia", v: mix([sc(P.vo2, 30, 70), 2], [X.rhr && X.rhr.base != null ? sc(75 - X.rhr.base, 0, 37) : null, 1]), how: `VO2max ${P.vo2 || "–"} e battiti a riposo ${(X.rhr && X.rhr.base) ?? "–"}` },
+    { k: "Resistenza", up: "Tanti chilometri lenti, tre volte a settimana, senza saltare.", v: mix([sc(P.endurance, 3000, 8600), 3], [sc(km8, 0, 60), 1]), how: `punteggio resistenza Garmin ${P.endurance || "–"} e ${r1(km8)} km a settimana (8 settimane)` },
+    { k: "Salita", few: up8 < 60 && !P.hill, up: "Torricelle a passo tranquillo, poi le sedute in salita.", v: mix([sc(P.hill, 0, 100), 1], [sc(up8, 0, 1000), 1]), how: `punteggio salita Garmin ${P.hill || "–"} e ${Math.round(up8)} m D+ a settimana` },
+    { k: "Discesa", few: dn8 < 60, up: "Percorsi ondulati e la seduta Tecnica di discesa, quando si sblocca.", v: mix([sc(dn8, 0, 1000), 1]), how: `quanta discesa fai: ${Math.round(dn8)} m a settimana (Garmin non dà un voto alla discesa)` },
+    { k: "Velocità", up: "Prima la base; poi fartlek e soglia, una volta a settimana.", v: mix([sc(vd, 30, 65), 1]), how: vd ? `10 km previsti in ${fmtTime(raceTime(vd, 10000))}` : "manca una previsione di gara" },
+    { k: "Tenuta", up: "Settimane una uguale all'altra e un lungo che cresce al massimo del 10%.", v: mix([sc(okW, 0, 12), 2], [sc(longMax, 0, 35), 1]), how: `${okW} settimane su 12 con almeno 2 ore di movimento; uscita più lunga in 90 giorni ${r1(longMax)} km` },
+    { k: "Fisiologia", up: "Sonno regolare, corsa facile e pazienza: cambia in mesi.", v: mix([sc(P.vo2, 30, 70), 2], [X.rhr && X.rhr.base != null ? sc(75 - X.rhr.base, 0, 37) : null, 1]), how: `VO2max ${P.vo2 || "–"} e battiti a riposo ${(X.rhr && X.rhr.base) ?? "–"}` },
   ].map((x) => ({ ...x, v: x.v ?? 0 }));
 
   const lastRun = [...A].reverse().find(isRun), idle = lastRun ? gap(dayOf(lastRun), today) : null;

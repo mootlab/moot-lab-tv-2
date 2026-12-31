@@ -8,6 +8,8 @@
 import { coachOps, planApi, KINDS, rawPlan } from "./plan.js";
 import { coachHealth, pauseGet } from "./pausa.js";
 import { actsApi } from "./acts.js";
+import { SES, phases, flat } from "./sessions.js";
+import { metricsApi, driftTxt } from "./metrics.js";
 import { dispatchNow } from "./guard.js";
 import { relaxLog } from "./relax.js";
 import { wxPick, wxLine } from "./actwx.js";
@@ -72,11 +74,11 @@ export async function linkTick(env, send) {
 const STEPK = ["warmup", "interval", "recovery", "cooldown"], ascii = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7e]/g, "").replace(/\s+/g, " ").trim();
 function garminItem(x, hi) {
   const K = KINDS[x.kind], m = x.min ? Math.round(x.min) : 0, soft = ["easy", "long", "trail"].includes(x.kind); let steps;
-  if (Array.isArray(x.steps) && x.steps.length) steps = x.steps.filter((s) => STEPK.includes(s.k) && s.sec);
-  else if (m) steps = soft && m >= 20 ? [{ k: "warmup", sec: 300, t: "Parti pianissimo" }, { k: "interval", sec: m * 60 - 600, ...(hi ? { lo: 100, hi } : {}), t: "Lenta, devi riuscire a parlare" }, { k: "cooldown", sec: 300, t: "Rallenta fino a camminare" }] : [{ k: "interval", sec: m * 60, ...(soft && hi ? { lo: 100, hi } : {}), t: ascii(x.note).slice(0, 100) }];
-  else if (x.km) steps = [{ k: "interval", m: Math.round(x.km * 1000), ...(soft && hi ? { lo: 100, hi } : {}), t: ascii(x.note).slice(0, 100) }];
+  const F = flat(phases(x)); // le stesse fasi che si vedono nel calendario, recuperi compresi
+  steps = F.filter((s) => STEPK.includes(s.k) && s.sec).slice(0, 45).map((s) => ({ k: s.k, sec: s.sec, ...(s.lo && s.hi ? { lo: s.lo, hi: s.hi } : s.cap && s.k === "interval" && soft && hi ? { lo: 100, hi } : {}), t: ascii(s.t).slice(0, 100) }));
   if (!steps || !steps.length) return null;
-  const o = { id: x.id, d: x.d, title: `MOOT LAB - ${ascii(K[1])} ${m ? m + " min" : r1(x.km) + " km"}`, desc: ascii(x.note).slice(0, 400), steps };
+  const S = !x.steps && x.ses && SES[x.ses];
+  const o = { id: x.id, d: x.d, title: S && S[2] ? `MOOT LAB - ${ascii(S[1])}` : `MOOT LAB - ${ascii(S ? S[1] : K[1])} ${m ? m + " min" : r1(x.km) + " km"}`, desc: ascii(x.note).slice(0, 400), steps };
   return { ...o, sig: hash(JSON.stringify([o.title, o.desc, o.steps])) };
 }
 /** want = corse dei prossimi 14 giorni; drop = nostre corse tolte o finite fuori. Solo ids nostri: gli altri allenamenti non si toccano. */
@@ -138,6 +140,7 @@ INSERT INTO kv (k, v) VALUES (?1, ?2)
  "review":{"id":"ID ATTIVITÀ","sum":"giudizio in una frase","good":["..."],"fix":["..."],"wx":"quanto ha pesato il meteo","next":"prossimo allenamento","titles":["...","...","..."],"flex":"solo se meritato","strava":"nota per Strava","rpe":3,"pain":"nessuno"},
  "health":{"pain":[{"where":"ginocchio destro","level":4}],"healed":["ginocchio"],"pause":{"why":"malato|via|dolore|altro","from":"2027-01-10","to":"2027-01-14","note":"influenza"},"resume":true},
  "todo":["idea o problema da passare a chi cura MOOT LAB"]}
+Schede pronte (campo "ses", va col suo kind): ${Object.entries(SES).map(([k, v]) => `${k} [${v[0]}] ${v[1]}`).join(", ")}. Usa queste prima di scrivere "steps" tue: hanno già fasi, recuperi e istruzioni. Limite: nessuna uscita oltre il 10% della più lunga degli ultimi 30 giorni.
 Tipi (kind): easy, long, quality, hills, trail, walk, bike, rollers, gym, mobility, rest. Per ripetute e salite puoi aggiungere "steps":[{"k":"warmup|interval|recovery|cooldown","sec":600,"lo":120,"hi":145,"t":"testo breve"}].
 In "health" metti solo quello che serve. Un dolore lo segni SUBITO, senza chiedere conferma: MOOT LAB aggiorna Corpo e salute e, se serve, ferma le corse da solo. "pause" senza "to" resta aperta finché non mandi "resume". Con la pausa il programma scorre e riparte per gradi: non spostare tu le corse una per una. Per un dolore forte, che dura o peggiora, per la febbre e per dolori al petto o alla pancia digli di sentire il medico.
 Dopo circa un minuto rileggi "coach_out": dice se è passata. Se una parte è rifiutata, spiega il motivo a Cri e proponi un'alternativa, senza aggirare il blocco. Le corse dei prossimi 14 giorni arrivano da sole sull'orologio.
@@ -162,6 +165,10 @@ export async function briefTick(env, force) {
   { const w = (G.weights || []).slice(-1)[0], w0 = w && (G.weights || []).filter((x) => x.date <= add(w.date, -25)).slice(-1)[0]; if (w) L.push(`Peso ${n(r1(w.kg))} kg (${w.date})${w0 ? `, un mese prima ${n(r1(w0.kg))} (${w0.date})` : ""}. L'obiettivo è NON perderlo.`); }
   L.push(PZ ? `⏸ IN PAUSA (${PZ.name}${PZ.note ? ": " + PZ.note : ""}) dal ${PZ.from} ${PZ.to ? "al " + PZ.to : "senza data di fine: chiedigli come sta"}` : "Nessuna pausa attiva.", (MK || []).length ? "🩹 Dolori segnati: " + MK.map((x) => `${x.note} ${x.level}/10 dal ${x.d}`).join(", ") + ". Chiedi se ci sono ancora." : "Nessun dolore segnato.");
   if (ROAD && ROAD.steps) L.push("", "## " + ROAD.title, ...ROAD.steps.map((x) => `- ${x[0]}: ${x[1]}`), ...(ROAD.note ? [ROAD.note] : []));
+  { const Mx = await metricsApi(env).catch(() => null), nn = (x) => String(x).replace(".", ","); if (Mx) {
+    L.push("", "## Lettura fine (stime nostre: contano nel tempo, non al secondo)", ...Mx.runs.slice(-6).reverse().map((r) => `- ${r.d} (id ${r.id}): passo ${r.eq.pace}, equivalente in piano, al fresco e senza vento ${r.eq.eq} [salite ${r.eq.up}", vento ${r.eq.wind}", caldo ${r.eq.heat}" al km${r.eq.wx ? "" : ", meteo non disponibile"}]${r.drift != null ? ` · deriva del cuore ${nn(r.drift)}% (${driftTxt(r.drift)})` : ""}${r.ef ? ` · ${nn(r.ef)} m a battito` : ""}`));
+    if (Mx.eff) L.push(`Efficienza corse facili: ${nn(Mx.eff.now)} m a battito nelle ultime ${Mx.eff.n}${Mx.eff.before ? `, prima ${nn(Mx.eff.before)} (${Mx.eff.pct > 0 ? "+" : ""}${nn(Mx.eff.pct)}%)` : ""}. Più alto = stesso cuore, più strada.`);
+    L.push(`Tenuta (media 8 settimane ${nn(Mx.stamina.wk)} km, lungo ${nn(Mx.stamina.long)} km): ${Mx.stamina.list.map((x) => `${x.n} ${x.pct}%`).join(", ")}. Riferimenti indicativi.`, `Pendenze: ${Mx.grades.map((g) => `${g.n} ${g.few ? "pochi dati" : g.pace + "/km" + (g.vam ? ", " + g.vam + " m/h" : "")}`).join(" · ")}`); } }
   L.push("", "## Ultime 6 settimane di corsa");
   { const mon = add(today, -((new Date(today + "T12:00:00Z").getUTCDay() + 6) % 7)); for (let i = 0; i < 6; i++) { const a = add(mon, -7 * i), b = add(a, 6), R = A.filter((x) => isRun(x) && x.start.slice(0, 10) >= a && x.start.slice(0, 10) <= b), f = (GL || []).filter((e) => e.d >= a && e.d <= b && (e.ex || []).length).length; L.push(`- dal ${a}: ${R.length} corse, ${n(r1(R.reduce((s, x) => s + (x.km || 0), 0)))} km, ${Math.round(R.reduce((s, x) => s + (x.min || 0), 0))} min, D+ ${Math.round(R.reduce((s, x) => s + (x.elev || 0), 0))} · forza ${f}`); } }
   if (log.length) L.push(`Ultimi esercizi a casa: ${log.slice(-5).map((x) => romeDay(x.s) + " " + x.r).join(", ")}`);
@@ -169,7 +176,7 @@ export async function briefTick(env, force) {
   for (let i = 0; i < 28; i++) {
     const d = add(today, i), x = P.days[d] || {}, s = x.slot || null, pl = x.plan || [];
     const when = !s ? "" : !s.known ? "turni di Giulia non ancora scritti" + (s.ok ? ", io libero dalle " + s.t : "") : !s.ok ? "NO, difficile uscire" : `${s.best && !s.late ? "buono" : s.late ? "solo tardi" : "possibile"} dalle ${s.t}`;
-    L.push(`- ${it(d)} ${d}: ${when}${(x.races || []).map((r) => " · 🏁 " + r.name).join("")}${pl.map((p) => ` · [${p.id}] ${p.kind}${p.min ? " " + p.min + " min" : ""}${p.km ? " " + n(p.km) + " km" : ""}${p.done ? " FATTO" : ""}${p.note ? " (" + p.note + ")" : ""}${p.warn && p.warn.length ? " ⚠️ " + p.warn.join("; ") : ""}`).join("")}`);
+    L.push(`- ${it(d)} ${d}: ${when}${(x.races || []).map((r) => " · 🏁 " + r.name).join("")}${pl.map((p) => ` · [${p.id}] ${p.kind}${p.min ? " " + p.min + " min" : ""}${p.km ? " " + n(p.km) + " km" : ""}${p.done ? " FATTO" : ""}${p.sheet && p.sheet.name ? " «" + p.sheet.name + "»" : ""}${p.note ? " (" + p.note + ")" : ""}${p.warn && p.warn.length ? " ⚠️ " + p.warn.join("; ") : ""}`).join("")}`);
   }
   if ((P.auto || []).length) L.push("", "## Sistemato in automatico", ...P.auto.slice(0, 5).map((x) => `- ${x.d}: ${x.t}`));
   if (OUT && OUT.length) L.push("", "## Esito delle tue ultime richieste (anche in coach_out)", ...OUT.slice(0, 5).map((x) => `- ${x.at} ${x.k}: ${x.res.map((r) => (r.ok ? "OK " : "RIFIUTATA ") + r.op + " " + r.msg).join(" | ")}`));
@@ -200,6 +207,12 @@ export async function extraOf(env, id) {
 }
 /** L'ultimo giudizio, per plancia e scheda Atleta. */
 export async function lastNote(env) { const N = await env.KV.get("coach_notes", "json"); return Object.values(N || {}).sort((a, b) => b.d.localeCompare(a.d) || b.at - a.at)[0] || null; }
+/** Per la TV: dentro il giorno si leggono le fasi dell'allenamento, senza aggiornare l'app. */
+export function hubTv(H) {
+  const m = (s) => (s < 60 ? s + '"' : s % 60 ? Math.floor(s / 60) + "'" + String(s % 60).padStart(2, "0") + '"' : s / 60 + "'"), one = (p) => `${m(p.sec)} ${p.t}${p.hr ? ` (${p.hr} battiti)` : ""}`;
+  for (const d of (H && H.week) || []) for (const p of d.plan) if (p.sheet) { p.note = [...p.sheet.ph.map((q) => (q.n ? `${q.n} volte: ${q.items.map(one).join(" + ")}` : one(q))), p.sheet.how].filter(Boolean).join("\n"); if (p.sheet.id !== "coach" && p.sheet.name) p.name = p.sheet.name; delete p.sheet; }
+  return H;
+}
 /** Per la TV: il giudizio entra nelle righe che la schermata mostra già. */
 export function onTv(r) {
   if (!r) return r;

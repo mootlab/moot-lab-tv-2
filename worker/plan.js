@@ -7,6 +7,7 @@ import { restart, step, STOP } from "./restart.js";
 import { isRun } from "./training.js";
 import { myShifts } from "./myshifts.js";
 import { pauseGet, pauseSet, pauseEnd, pauseTick } from "./pausa.js";
+import { SES, pick, sheet } from "./sessions.js";
 import { cardioLine, exLine } from "./body.js";
 
 const DAY = 864e5;
@@ -80,7 +81,7 @@ async function context(env) {
   const plan = all.filter((p) => !p.off), hidden = all.filter((p) => p.off);
   const recEnd = rec && rec.date && !rec.cleared && add(rec.date, rec.fullDays || 42) > today ? add(rec.date, rec.fullDays || 42) : null;
   const RS = restart(rec, (G && G.activities) || [], today);
-  return { runs: Math.max(1, Math.min(7, (CFG && CFG.runs) || 3)), gat: (G && G.at) || 0, pause, RS, today, plan, hidden, acts: ((G && G.activities) || []).filter((a) => a.start), races: (Array.isArray(races) ? races : []).filter((r) => ISO.test(r.date || "")), recEnd, log: Array.isArray(log) ? log : [] };
+  return { runs: Math.max(1, Math.min(7, (CFG && CFG.runs) || 3)), gat: (G && G.at) || 0, pause, hi: +((CFG && CFG.easyHi) || 0) || null, rollers: !!(CFG && CFG.rollers), RS, today, plan, hidden, acts: ((G && G.activities) || []).filter((a) => a.start), races: (Array.isArray(races) ? races : []).filter((r) => ISO.test(r.date || "")), recEnd, log: Array.isArray(log) ? log : [] };
 }
 /** Turni miei e di casa: { giorno: { v, off, red, wife, slot } }. slot = quando si riesce ad allenarsi. */
 const shiftsOf = async (env, from, n) => {
@@ -140,6 +141,7 @@ export async function planEdit(env, b) {
   const x = C.plan.find((p) => p.id === b.id);
   if (b.op === "add" || (b.op === "save" && x)) {
     if (!KINDS[b.kind] || !ISO.test(b.d || "")) return { ok: false, msg: "Scegli tipo e giorno" };
+    if (x && x.kind !== b.kind) { delete x.ses; delete x.steps; delete x.title; } else if (x && +b.min && +b.min !== x.min) delete x.steps;
     const e = { ...(x || { id: newId(), src: "io" }), d: b.d, kind: b.kind, min: num(b.min, 1500), km: num(b.km, 400), dplus: num(b.dplus, 20000), note: String(b.note || "").slice(0, 200) };
     if (x) Object.assign(x, e); else C.plan.push(e);
     if (e.gid) (x || e).mine = true;
@@ -149,6 +151,11 @@ export async function planEdit(env, b) {
   }
   if (!x && ["move", "del", "done"].includes(b.op)) return { ok: false, msg: "Allenamento non trovato" };
   if (b.op === "move") { const d = ISO.test(b.d || "") ? b.d : add(x.d, Math.max(-60, Math.min(60, +b.n || 0))); x.d = d; x.lock = true; x.touch = Date.now(); delete x.nogar; await putPlan(env, full(C)); const v = await verdict(env, C, x); return { ...v, msg: `${x.title || KINDS[x.kind][1]} spostato a ${it(d)}${v.warn.length ? "" : ": va bene così"}${x.gid ? ". Sull'orologio resta il giorno di Garmin" : ""}` }; }
+  if (b.op === "short") { // versione corta: 20 minuti facili, il resto non si recupera
+    if (!x || x.done || (KINDS[x.kind] || [])[2] !== "run") return { ok: false, msg: "Questa seduta non ha una versione corta" };
+    Object.assign(x, { kind: "easy", min: 20, km: null, dplus: null, note: "Versione corta: 20 minuti lenti. Vale come una seduta fatta.", lock: true, touch: Date.now() }); delete x.ses; delete x.steps; delete x.title;
+    await putPlan(env, full(C)); return { ok: true, id: x.id, warn: [], msg: "Fatto: 20 minuti facili. Meglio corta che saltata" };
+  }
   if (b.op === "del") { if (x.gid) { x.off = true; await putPlan(env, full(C)); } else await putPlan(env, full(C).filter((p) => p !== x)); return { ok: true, warn: [], msg: "Tolto dal calendario" }; }
   if (b.op === "done") { x.done = !x.done; await putPlan(env, full(C)); return { ok: true, warn: [], msg: x.done ? "✅ Fatto!" : "Rimesso da fare" }; }
   if (b.op === "week") return proposeWeek(env, C, ISO.test(b.d || "") ? b.d : C.today);
@@ -167,7 +174,7 @@ export async function coachOps(env, ops) {
     if (op !== "add" && x.done) { no("è già fatto, non si cambia"); continue; }
     if (op === "del") { if (x.gid) x.off = true; else C.plan = C.plan.filter((p) => p !== x); ch = true; out.push({ op, id: x.id, ok: true, msg: `tolto ${KINDS[x.kind][1]} del ${it(x.d)}` }); continue; }
     const e = { ...(x || { id: newId(), src: "coach", km: null, min: null, dplus: null, note: "" }) };
-    if (o.d !== undefined) e.d = o.d; if (op !== "move") { if (o.kind !== undefined) e.kind = o.kind; if (o.min !== undefined) e.min = num(o.min, 600); if (o.km !== undefined) e.km = num(o.km, 100); if (o.dplus !== undefined) e.dplus = num(o.dplus, 6000); if (o.note !== undefined) e.note = String(o.note || "").replace(/[<>]/g, "").slice(0, 200); if (o.steps !== undefined) e.steps = steps(o.steps); if (!e.steps) delete e.steps; }
+    if (o.d !== undefined) e.d = o.d; if (op !== "move") { if (o.kind !== undefined && o.kind !== e.kind) { e.kind = o.kind; delete e.ses; delete e.steps; } if (o.ses !== undefined) { if (SES[o.ses] && SES[o.ses][0] === e.kind) { e.ses = o.ses; delete e.steps; if (SES[o.ses][2] && o.min === undefined) e.min = SES[o.ses][2]; } else { no("scheda (ses) non valida per questo tipo"); continue; } } if (o.min !== undefined) e.min = num(o.min, 600); if (o.km !== undefined) e.km = num(o.km, 100); if (o.dplus !== undefined) e.dplus = num(o.dplus, 6000); if (o.note !== undefined) e.note = String(o.note || "").replace(/[<>]/g, "").slice(0, 200); if (o.steps !== undefined) e.steps = steps(o.steps); if (!e.steps) delete e.steps; }
     if (!KINDS[e.kind]) { no("tipo di allenamento non valido"); continue; }
     if (!ISO.test(e.d || "") || isNaN(Date.parse(e.d)) || add(e.d, 0) !== e.d || e.d < C.today || e.d > add(C.today, 120)) { no("il giorno deve essere tra oggi e i prossimi 4 mesi"); continue; }
     const rest = C.plan.filter((p) => p !== x), hard = (KINDS[e.kind] || [])[3];
@@ -178,12 +185,13 @@ export async function coachOps(env, ops) {
     if (isR(e.kind) && rest.some((p) => p.d === e.d && isR(p.kind) && !p.done)) { no("quel giorno c'è già un'altra corsa: prima sposta o togli quella"); continue; }
     if (isR(e.kind) && op !== "move") {
       const w0 = add(e.d, -30), past = C.acts.filter((a) => isRun(a) && a.start.slice(0, 10) >= w0), pl = rest.filter((p) => isR(p.kind) && p.d >= w0 && p.d < e.d), M = Math.max(30, ...past.map((a) => a.min || 0), ...pl.map((p) => p.min || 0)), Q = Math.max(4, ...past.map((a) => a.km || 0), ...pl.map((p) => p.km || 0));
-      if (e.min && e.min > M * 1.35 + 1) { no(`${Math.round(e.min)} minuti sono troppi rispetto all'uscita più lunga degli ultimi 30 giorni (${Math.round(M)}): al massimo circa ${Math.round(M * 1.35)}`); continue; }
-      if (e.km && e.km > Q * 1.35 + 0.2) { no(`${r1(e.km)} km sono troppi rispetto all'uscita più lunga degli ultimi 30 giorni (${r1(Q)}): al massimo circa ${r1(Q * 1.35)}`); continue; }
+      const mM = Math.ceil((M * 1.1) / 5) * 5, mQ = r1(Q * 1.1 + 0.05); // oltre il 10% della più lunga gli infortuni crescono (BJSM 2025, 5205 persone)
+      if (e.min && e.min > mM) { no(`${Math.round(e.min)} minuti sono troppi rispetto all'uscita più lunga degli ultimi 30 giorni (${Math.round(M)}): al massimo ${mM}`); continue; }
+      if (e.km && e.km > mQ) { no(`${r1(e.km)} km sono troppi rispetto all'uscita più lunga degli ultimi 30 giorni (${r1(Q)}): al massimo ${mQ}`); continue; }
     }
     if (isR(e.kind)) { const m0 = add(e.d, -wd(e.d)), wk = new Set([...rest.filter((p) => isR(p.kind) && p.d >= m0 && p.d <= add(m0, 6) && (p.done || p.d >= C.today)).map((p) => p.d), ...C.acts.filter(isRun).map((a) => a.start.slice(0, 10)).filter((d) => d >= m0 && d <= add(m0, 6))]).size; if (wk + 1 > C.runs + 1) { no(`sarebbero ${wk + 1} corse in una settimana: il massimo adesso è ${C.runs + 1}`); continue; } }
     e.by = "coach"; e.lock = true; e.touch = Date.now(); delete e.nogar; if (e.gid) e.mine = true;
-    if (x) { Object.assign(x, e); if (!e.steps) delete x.steps; } else C.plan.push(e);
+    if (x) { Object.assign(x, e); if (!e.steps) delete x.steps; if (!e.ses) delete x.ses; } else C.plan.push(e);
     ch = true; const w = check(C, x || e, sh);
     out.push({ op, id: e.id, ok: true, msg: `${KINDS[e.kind][1]}${e.min ? " " + e.min + " min" : ""}${e.km ? " " + e.km + " km" : ""} ${it(e.d)}`, ...(w.length ? { warn: w } : {}) });
   }
@@ -238,14 +246,21 @@ async function proposeWeek(env, C, day) {
     if (taper) { S = [["easy", null, e, "Tranquillo, con 4 allunghi da 20\"."], ["easy", null, r1(e * 0.8), "Tranquillo."], ["mobility", 15, null, "Sciolto."]]; why = `Scarico: tra ${toRace} giorni c'è ${race.name}.`; }
     else { S = [["long", null, L, "Facile: devi riuscire a parlare."], hill || gap("2027-01-04", mon) % 14 < 7 ? ["hills", 45, null, "15' facili, 6 × 1' in salita col ritorno di passo, 10' facili."] : ["quality", 45, null, "15' facili, 3 × 8' al ritmo soglia con 2' piano, 10' facili."], ["easy", null, e, "Sotto la zona 2."], ["gym", 40, null, "Gambe e core: squat, stacchi rumeni, affondi, polpacci, plank. Carichi impegnativi ma puliti."], ["rollers", 40, null, "Rulli o gravel facile: fondo senza impatto."]]; why = `Lungo fino a ${L} km (al massimo il 10% in più della tua uscita più lunga), un solo altro lavoro duro e almeno un giorno libero.`; }
   }
+  // schede: si avanza contando le sedute di quel tipo fatte o già in programma
+  { const n = {}; for (const p of C.plan) if (p.d < mon && !p.off && (p.done || p.d >= C.today)) n[p.kind] = (n[p.kind] || 0) + 1;
+    S = S.map(([k, m, q, t]) => { if ((KINDS[k] || [])[2] !== "run") return [k, m, q, t]; const s = C.RS.active ? null : pick(k, n[k] || 0, race && race.dplus >= 200); n[k] = (n[k] || 0) + 1; return s && s !== "base" && s !== "lungo" ? [k, SES[s][2] || m, SES[s][2] ? null : q, SES[s][5], s] : [k, m, q, t]; }); }
+  // ogni quarta settimana di fila si alleggerisce: un quinto in meno e niente lavori duri
+  { let k = 0; for (let w = 1; w <= 12; w++) { const a = add(mon, -7 * w), b = add(a, 6), d = new Set([...runs.map((x) => x.start.slice(0, 10)), ...C.plan.filter((p) => (KINDS[p.kind] || [])[2] === "run" && p.d >= C.today).map((p) => p.d)].filter((x) => x >= a && x <= b)); if (d.size < 2) break; k++; }
+    if (k % 4 === 3) { S = S.map(([q, m, km, t, s]) => (["quality", "hills"].includes(q) ? ["easy", 35, null, "Settimana leggera: facile e basta."] : (KINDS[q] || [])[2] === "run" ? [q === "long" ? "easy" : q, m && Math.max(20, Math.round((m * 0.8) / 5) * 5), km && r1(km * 0.8), t, q === "long" ? undefined : s] : [q, m, km, t])); why = "Settimana leggera: dopo tre settimane di lavoro il corpo assorbe e diventa più forte."; } }
   const ext = C.plan.filter((p) => p.gid && p.d >= mon && p.d <= add(mon, 6) && (KINDS[p.kind] || [])[2] === "run").length;
   if (ext >= 2) { S = S.filter((x) => KINDS[x[0]][2] !== "run"); why = "Le corse di questa settimana arrivano già dal tuo piano su Garmin: aggiungo solo forza, mobilità e rulli."; }
   if (C.RS.hold.includes("gym")) S = S.filter((x) => x[0] !== "gym");
+  if (!C.rollers) S = S.filter((x) => x[0] !== "rollers"); // finché i rulli non ci sono
   const put = [], C2 = { ...C, plan: [...C.plan] };
   // prima le corse, tutte insieme (il lungo per ultimo), poi il resto nei giorni che restano
   { const R = S.filter((x) => KINDS[x[0]][2] === "run"), L = R.findIndex((x) => x[0] === "long"); if (L >= 0) R.push(R.splice(L, 1)[0]); S = S.filter((x) => KINDS[x[0]][2] !== "run");
     const doneR = C.acts.filter((a) => isRun(a) && a.start.slice(0, 10) >= mon && a.start.slice(0, 10) <= add(mon, 6)).length + C.plan.filter((p) => (KINDS[p.kind] || [])[2] === "run" && p.d >= C.today && p.d >= mon && p.d <= add(mon, 6)).length;
-    for (const p of placeRuns(C, sh, free, R.slice(0, Math.max(0, C.runs - doneR)).map(([kind, min, km, note]) => ({ id: newId(), src: "coach", kind, min, km, dplus: null, note })))) { p.id = newId(); put.push(p); C2.plan.push(p); } }
+    for (const p of placeRuns(C, sh, free, R.slice(0, Math.max(0, C.runs - doneR)).map(([kind, min, km, note, ses]) => ({ id: newId(), src: "coach", kind, min, km, dplus: null, note, ...(ses ? { ses } : {}) })))) { p.id = newId(); put.push(p); C2.plan.push(p); } }
   for (const [kind, min, km, note] of S) {
     const left = free.filter((d) => !put.some((p) => p.d === d));
     if (left.length <= (free.length >= 6 ? 1 : 0)) break; // tengo un giorno libero
@@ -311,7 +326,7 @@ export async function planApi(env, from, n = 100) {
   for (const a of C.acts) { const d = a.start.slice(0, 10), f = isRun(a) ? "run" : /cycl|bik|ride|gravel/i.test(a.type || "") ? "bike" : /strength|fitness|hiit/i.test(a.type || "") ? "gym" : /walk|hik/i.test(a.type || "") ? "walk" : "mob"; (fam[d] = fam[d] || new Set()).add(f); if (d >= from && d < to) D(d).done.push({ f, id: a.id, t: `${{ run: "🏃", bike: "🚴", gym: "🏋️", walk: "🚶", mob: "🧘" }[f]} ${a.km ? r1(a.km) + " km" : Math.round(a.min || 0) + "'"}`, min: a.min || 0, km: a.km || 0 }); }
   for (const g of C.log) { const f = (fam[g.d] = fam[g.d] || new Set()); if (g.ex.length) f.add("gym"); for (const c of g.cardio) f.add({ run: "run", bike: "bike", walk: "walk" }[c.k] || "mob"); if (g.d >= from && g.d < to) D(g.d).done.push({ f: "log", t: "📝 " + [...g.ex.map(exLine), ...g.cardio.map(cardioLine)].join(", "), min: 0, km: 0 }); }
   for (const x of joinRelax(await relaxLog(env, "cri"), C.acts)) if (!x.act && !/^forza/.test(x.r)) { (fam[x.d] = fam[x.d] || new Set()).add("mob"); if (x.d >= from && x.d < to) D(x.d).done.push({ f: "mob", t: "🧘 Esercizi " + Math.max(1, Math.round((x.e - x.s) / 60000)) + "'", min: 0, km: 0 }); }
-  for (const p of C.plan) if (p.d >= from && p.d < to) { const K = KINDS[p.kind] || KINDS.easy; D(p.d).plan.push({ ...p, icon: K[0], fam: K[3] ? "hard" : K[2], name: p.title || K[1], type: K[1], done: !!p.done || !!(fam[p.d] && fam[p.d].has(K[2])), warn: p.d >= C.today && !p.done ? check(C, p, sh) : [] }); }
+  for (const p of C.plan) if (p.d >= from && p.d < to) { const K = KINDS[p.kind] || KINDS.easy; D(p.d).plan.push({ ...p, icon: K[0], fam: K[3] ? "hard" : K[2], name: p.title || K[1], type: K[1], done: !!p.done || !!(fam[p.d] && fam[p.d].has(K[2])), warn: p.d >= C.today && !p.done ? check(C, p, sh) : [], sheet: K[2] === "run" ? sheet(p, C.hi) : null }); }
   for (const [d, s] of Object.entries(sh)) if (s && (s.v || s.off) && d >= from && d < to) D(d).shift = String(s.v || s.off).slice(0, 14);
   for (const [d, s] of Object.entries(sh)) if (d >= from && d < to) { if (s.wife) D(d).wife = String(s.wife).slice(0, 24); if (d >= C.today) D(d).slot = s.slot; }
   // come sta andando: programma degli ultimi 28 giorni

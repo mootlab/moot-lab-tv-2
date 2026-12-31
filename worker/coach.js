@@ -68,6 +68,13 @@ export async function coachApi(env, who = "cri") {
     atl += (L - atl) / 7;
     series.push({ d, load: Math.round(L), ctl: r1(ctl), atl: r1(atl), tsb: r1(tsb) });
   }
+  // 🔮 forma futura: come cambiano forma e fatica se fai quello che c'è in programma (carico al minuto preso dalle tue corse)
+  const future = [];
+  if (me) {
+    const RR = A.filter((a) => isRun(a) && a.load && a.min >= 20).slice(-15), lpm = RR.length ? RR.reduce((s, a) => s + a.load / a.min, 0) / RR.length : 1.8, KF = { easy: 0.9, long: 1, trail: 1, quality: 1.5, hills: 1.4, gym: 0.4, bike: 0.7, rollers: 0.7, walk: 0.25 };
+    const PL = ((await env.KV.get("plan", "json")) || []).filter((p) => !p.off && !p.done && p.d > today), end = PL.map((p) => p.d).sort().pop(); let c = ctl, f = atl;
+    if (end) for (let d = add(today, 1), i = 0; d <= end && i < 42; d = add(d, 1), i++) { const l = PL.filter((p) => p.d === d).reduce((s, p) => s + (p.min || (p.km || 0) * 7) * lpm * (KF[p.kind] || 0), 0); c += (l - c) / 42; f += (l - f) / 7; future.push([d, r1(c), r1(f), r1(c - f), Math.round(l)]); }
+  }
   const S = series.slice(-90);
   const cur = S[S.length - 1] || { ctl: 0, atl: 0, tsb: 0 };
   const wk = S.slice(-8)[0] || cur;
@@ -78,7 +85,7 @@ export async function coachApi(env, who = "cri") {
   const acwr = P.acwr != null ? r1(P.acwr) : cur.ctl ? r1(cur.atl / cur.ctl) : null;
   const tsbNow = r1(cur.ctl - cur.atl);
   const formLabel = tsbNow == null ? "–" : tsbNow < -25 ? "🔴 Molto affaticato" : tsbNow < -10 ? "🟠 Stai caricando (fatica produttiva)" : tsbNow <= 5 ? "🟢 Equilibrio" : tsbNow <= 20 ? "🔵 Fresco: pronto per dare il massimo" : "⚪ Molto riposato (la forma cala se dura)";
-  const load = { ctl: cur.ctl, atl: cur.atl, tsb: tsbNow, ramp, acwr, monotony, strain, label: formLabel, series: S.map((x) => [x.d, x.ctl, x.atl, x.tsb, x.load]), days: series.length };
+  const load = { ctl: cur.ctl, atl: cur.atl, tsb: tsbNow, ramp, acwr, monotony, strain, label: formLabel, future, series: S.map((x) => [x.d, x.ctl, x.atl, x.tsb, x.load]), days: series.length };
 
   // ---------- 🎚 intensità: quanto vai piano e quanto forte (ultime 4 settimane, corsa + bici) ----------
   const zsum = [0, 0, 0, 0, 0];

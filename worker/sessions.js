@@ -1,0 +1,47 @@
+// 📚 Le nostre sedute: ogni allenamento ha fasi chiare (riscaldamento, lavoro, recuperi, defaticamento), a cosa serve e come comportarsi.
+// Le usano il calendario (PC, telefono, TV), il foglio del Coach e l'orologio. Testi e strutture nostri, metodi di uso comune nell'allenamento.
+// Fase: { k: warmup|interval|recovery|cooldown, sec, e: sforzo 1-10, cap: true = sotto il limite di battiti della corsa facile, t }
+const W = (min, t) => ({ k: "warmup", sec: min * 60, e: 3, cap: true, t: t || "Parti pianissimo" }), D = (min, t) => ({ k: "cooldown", sec: min * 60, e: 2, cap: true, t: t || "Rallenta fino a camminare" });
+const I = (sec, e, t, cap) => ({ k: "interval", sec, e, t, ...(cap ? { cap: true } : {}) }), P = (sec, t) => ({ k: "recovery", sec, e: 2, t: t || "Recupero lento, fai scendere il fiato" });
+const X = (n, ...items) => ({ n, items });
+const easy = (m) => (m >= 20 ? [W(5), I((m - 10) * 60, 3, "Lenta, devi riuscire a parlare", true), D(5)] : [I(m * 60, 3, "Lenta, devi riuscire a parlare", true)]);
+/** id: [tipo, nome, minuti fissi o null, fasi(min), a cosa serve, come comportarsi] · nell'ordine in cui si sbloccano dentro ogni tipo */
+export const SES = {
+  base: ["easy", "Corsa facile", null, easy, "Costruisce la base: è il motore di tutto il resto.", "Deve sembrarti quasi troppo lenta. Se il cuore sale oltre il limite, cammina un minuto e riparti. Il passo non conta."],
+  allunghi: ["easy", "Facile con allunghi", null, (m) => [W(5), I(Math.max(10, m - 17) * 60, 3, "Lenta, devi riuscire a parlare", true), X(5, I(20, 7, "Allungo sciolto: veloce ma rilassato, mai al massimo"), P(70, "Cammina e respira")), D(5)], "Insegna alle gambe a correre bene, senza stancarti.", "Gli allunghi non sono scatti: accelera piano, resta alto e sciolto. Se tira qualcosa, saltali."],
+  lungo: ["long", "Lungo facile", null, (m) => [W(10), I(Math.max(10, m - 15) * 60, 3, "Sempre facile, anche alla fine", true), D(5)], "Allena resistenza, tendini e testa. È la seduta chiave per il trail.", "Parti più piano di quanto vorresti. Sopra i 75 minuti porta acqua e qualcosa da mangiare. Finisci con la sensazione di poter continuare."],
+  lungoprog: ["long", "Lungo in crescendo", null, (m) => [W(10), I(Math.max(10, m - 30) * 60, 3, "Facile", true), I(15 * 60, 5, "Un filo più svelto, ancora controllato"), D(5)], "Insegna a correre bene quando sei già stanco.", "Il finale è svelto, non forte: frasi corte sì, fiatone no. Se le gambe non rispondono, resta facile."],
+  fartlek: ["quality", "Fartlek 8 × 1'", 41, () => [W(12, "Lenta, poi 3 allunghi brevi"), X(8, I(60, 7, "Svelto ma controllato: 3-4 parole alla volta"), P(60)), I(5 * 60, 3, "Lenta", true), D(8)], "Il primo passo verso i ritmi veloci, senza ossessione per il passo.", "Le ultime devono uscire come le prime. Se rallenti, chiudi prima: è un buon allenamento lo stesso."],
+  soglia1: ["quality", "Soglia 3 × 6'", 45, () => [W(12), X(3, I(6 * 60, 7, "Duro ma controllato: 3-4 parole alla volta"), P(120)), D(9)], "Alza il ritmo che riesci a tenere a lungo.", "Trova un ritmo che potresti tenere per un'ora in gara. Regolare dall'inizio alla fine, niente volata."],
+  soglia2: ["quality", "Soglia 3 × 8'", 52, () => [W(12), X(3, I(8 * 60, 7, "Duro ma controllato: 3-4 parole alla volta"), P(120)), D(10)], "Alza il ritmo che riesci a tenere a lungo.", "Come la 3 × 6', solo più lunga. Conta la regolarità, non il passo."],
+  vo2: ["quality", "Ripetute 5 × 3'", 47, () => [W(14, "Lenta, poi 3 allunghi brevi"), X(5, I(180, 8, "Forte: riesci a dire una o due parole"), P(120, "Corsa lentissima o cammino")), D(8)], "Lavora sul VO2max, la cilindrata del motore.", "Forte ma ripetibile: la quinta come la prima. Una sola seduta così a settimana."],
+  salite30: ["hills", "Salite corte 6 × 30\"", 37, () => [W(15), X(6, I(30, 7, "Salita: passi corti, busto alto, spingi"), P(90, "Torna giù camminando")), D(10)], "Forza e tecnica con poco impatto.", "Cerca una salita regolare. Il ritorno è sempre lento: è lì che recuperi."],
+  salite1: ["hills", "Salite 6 × 1'", 43, () => [W(15), X(6, I(60, 7, "Salita: passi corti, sforzo costante"), P(120, "Torna giù piano")), D(10)], "Potenza in salita e corsa più economica.", "Sforzo costante, non velocità costante: se la salita diventa più dura, rallenta."],
+  salite4: ["hills", "Salite lunghe 4 × 4'", 53, () => [W(15), X(4, I(240, 7, "Salita lunga: corri o cammina forte"), P(180, "Discesa facile e sciolta")), D(10)], "La salita vera del trail: motore e gambe insieme.", "Camminare forte con le mani sulle cosce vale come correre. La discesa di recupero è tecnica: passi corti e leggeri."],
+  discese: ["hills", "Tecnica di discesa 6 × 45\"", 40, () => [W(15), X(6, I(45, 5, "Discesa sciolta: passi corti, sguardo avanti"), P(105, "Risali camminando")), D(10)], "Abitua le cosce alle discese, che in gara fanno più danni delle salite.", "Leggero, non veloce. Terreno facile e asciutto. Nei due giorni dopo è normale sentire le cosce."],
+  trail: ["trail", "Trail facile", null, (m) => [W(10), I(Math.max(10, m - 15) * 60, 4, "A sensazione: in salita cammina quando serve", true), D(5)], "Tempo sulle gambe e piede sicuro.", "Guarda il tempo, non i chilometri. Acqua, telefono carico e qualcuno che sa dove vai."],
+};
+const DEF = { easy: "base", long: "lungo", quality: "fartlek", hills: "salite30", trail: "trail" };
+export const sesOf = (x) => (SES[x.ses] && SES[x.ses][0] === x.kind ? x.ses : DEF[x.kind] || null);
+/** La prossima seduta di quel tipo: si va avanti nella lista contando quante ne sono state fatte davvero. */
+export function pick(kind, done, hill) {
+  const L = Object.keys(SES).filter((k) => SES[k][0] === kind); if (!L.length) return null;
+  if (kind === "easy") return done >= 3 && done % 3 === 0 ? "allunghi" : "base";
+  if (kind === "long") return done >= 4 && done % 3 === 2 ? "lungoprog" : "lungo";
+  if (kind === "hills") return ["salite30", "salite1", "discese", "salite1", hill ? "salite4" : "salite1", "discese"][done % 6 + 0] || "salite30";
+  return L[Math.min(done, L.length - 1)] && (done < L.length ? L[done] : L[1 + (done % (L.length - 1))]);
+}
+/** Le fasi di un allenamento del programma. Se il Coach ha scritto le sue, valgono quelle. */
+export function phases(x, paceMin = 7.2) {
+  if (Array.isArray(x.steps) && x.steps.length) return x.steps.map((s) => ({ ...s, e: s.e || { warmup: 3, interval: 6, recovery: 2, cooldown: 2 }[s.k] || 3 }));
+  const id = sesOf(x); if (!id) return [];
+  const min = SES[id][2] || Math.round(x.min || (x.km ? x.km * paceMin : 0)); return min ? SES[id][3](min) : [];
+}
+export const flat = (ph) => ph.flatMap((p) => (p.n ? Array(p.n).fill(p.items).flat() : [p]));
+/** Scheda completa per gli schermi e per il Coach. cap = limite di battiti della corsa facile. */
+export function sheet(x, cap) {
+  const id = sesOf(x), S = id && SES[id], ph = phases(x); if (!ph.length) return null;
+  const one = (p) => ({ k: p.k, sec: p.sec, e: p.e, t: p.t || "", hr: p.lo && p.hi ? `${p.lo}-${p.hi}` : p.cap && cap ? `sotto ${cap}` : null });
+  const F = flat(ph);
+  return { id: x.steps ? "coach" : id, name: S ? S[1] : null, why: S ? S[4] : "", how: S ? S[5] : "", total: F.reduce((s, p) => s + p.sec, 0), ph: ph.map((p) => (p.n ? { n: p.n, items: p.items.map(one) } : one(p))), bar: F.map((p) => [p.sec, p.e]) };
+}

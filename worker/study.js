@@ -4,6 +4,7 @@
 //   I consigli cambiano solo con le fonti verificate a mano (D1 "coach_sources", controllo settimanale e mensile).
 // - coachHub: tutto in una schermata (oggi, settimana, tendenze, obiettivi, studi), uguale su PC, iPhone e TV.
 import { bodyApi } from "./body.js";
+import { runMetrics, driftTxt } from "./metrics.js";
 import { extraOf, lastNote } from "./link.js";
 import { coachApi } from "./coach.js";
 import { planApi, planToday } from "./plan.js";
@@ -150,11 +151,12 @@ export async function runApi(env, id, who) {
   const same = A.filter((x) => x.type === a.type && x.start < a.start).slice(-10), m = (k, d = 0) => { const v = same.map((x) => x[k]).filter(Boolean); return v.length >= 3 ? +(v.reduce((s, x) => s + x, 0) / v.length).toFixed(d) : null; }, sp = m("spd", 3);
   const RS = who === "cri" ? restart(REC, A, today) : null, on = RS && RS.active && a.start.slice(0, 10) >= RS.at;
   const an = l.f === "run" ? lastRun(G, { list: [{ id: a.id, laps: X.laps, zones: X.zones }] }, on ? RS : null, a.id) : null, z = (a.z || []).slice(0, 5), zt = z.reduce((s, x) => s + x, 0);
-  const good = an ? an.good : [], fix = an ? an.fix : [];
+  const good = an ? an.good : [], fix = an ? an.fix : [], W = (await env.KV.get("act_weather", "json")) || {}, mx = runMetrics(a, X, W[a.id]);
+  const fine = mx ? { eq: mx.eq, drift: mx.drift ?? null, driftTxt: driftTxt(mx.drift), ef: mx.ef || null, g: mx.g } : null;
   return { ...l, hrMax: Math.round(a.hrMax) || null, down: Math.round(a.loss || 0), altMax: a.altMax ? Math.round(a.altMax) : null, load: a.load ? Math.round(a.load) : null, cad: a.cad || null, stride: a.stride || null, gct: a.gct || null, vo: a.vo || null, vr: a.vr || null, pw: a.pw || null, np: a.np || null, sets: a.sets || null,
     z: zt ? z.map((x) => Math.round((x / zt) * 100)) : null, zmin: zt ? z.map((x) => Math.round(x)) : null, chart: c, path: X.path || null, laps: (X.laps || []).filter((q) => q.distance >= 200).map((q) => ({ km: Math.round(q.distance / 10) / 100, pace: pace({ km: q.distance / 1000, min: q.duration / 60 }), kmh: r1((q.distance / q.duration) * 3.6), hr: Math.round(q.averageHR || 0) || null, up: Math.round(q.elevationGain || 0), cad: Math.round(q.averageRunCadence || 0) || null })),
     weather: X.weather && X.weather.temp != null ? { t: Math.round(((X.weather.temp - 32) * 5) / 9), hum: X.weather.hum || null, wind: X.weather.wind || null } : null, gear: (X.gear || [])[0] || null, more: X.more || {},
-    usual: same.length >= 3 ? { hr: m("hr"), cad: m("cad"), gct: m("gct"), vo: m("vo", 1), pow: m("pw"), pace: sp && l.f !== "bike" ? Math.round((1000 / sp / 60) * 100) / 100 : null, kmh: sp && l.f === "bike" ? r1(sp * 3.6) : null, n: same.length } : null, good, fix, who, coach: who === "cri" ? EX.coach : null, wx: EX.wx };
+    usual: same.length >= 3 ? { hr: m("hr"), cad: m("cad"), gct: m("gct"), vo: m("vo", 1), pow: m("pw"), pace: sp && l.f !== "bike" ? Math.round((1000 / sp / 60) * 100) / 100 : null, kmh: sp && l.f === "bike" ? r1(sp * 3.6) : null, n: same.length } : null, good, fix, fine, who, coach: who === "cri" ? EX.coach : null, wx: EX.wx };
 }
 
 // ---------- 🎓 consigli dentro ogni grafico: giorni alti e bassi, cosa li accompagna, cosa fare ----------
@@ -228,7 +230,7 @@ export async function coachHub(env) {
   if (RS && D(today).done.some((q) => q.f === "run")) { say = "Corsa fatta! 💪"; sub = "Adesso mangia, bevi e dormi: è lì che diventi più forte. Domani niente corsa."; }
   if (P.pause && P.pause.from <= today) { say = `${P.pause.icon} In pausa.`; sub = (P.pause.to ? `Fino a ${new Date(P.pause.to + "T12:00:00Z").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}. ` : "Quando stai bene tocca Riprendo. ") + "Il programma ti aspetta e ripartirà per gradi."; }
   // settimana (oggi + 6) e movimento degli ultimi 7 giorni
-  const strip7 = [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = add(today, i), x = D(d); return { d, shift: x.shift || null, wife: x.wife || null, slot: x.slot || null, races: x.races.map((r) => r.name), plan: x.plan.map((p) => ({ id: p.id, icon: p.icon, name: p.name, fam: p.fam, src: p.src, km: p.km, min: p.min, note: p.note || "", done: p.done, warn: p.warn })) }; });
+  const strip7 = [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = add(today, i), x = D(d); return { d, shift: x.shift || null, wife: x.wife || null, slot: x.slot || null, races: x.races.map((r) => r.name), plan: x.plan.map((p) => ({ id: p.id, icon: p.icon, name: p.name, fam: p.fam, src: p.src, km: p.km, min: p.min, note: p.note || "", sheet: p.sheet || null, done: p.done, warn: p.warn })) }; });
   const mv = []; for (let i = -89; i <= 0; i++) { const d = add(today, i), dn = D(d).done.filter((q) => q.f !== "log"); mv.push([d, Math.round(dn.reduce((s, q) => s + q.min, 0))]); }
   const trends = [
     trend("sleep", "Sonno", "ore", T.sleep, 1, 1, true, 0.3), trend("hrv", "HRV", "ms", T.hrv, 1, 1, false, 3), trend("rhr", "Battiti a riposo", "bpm", T.rhr, 1, -1, false, 2),
