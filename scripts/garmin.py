@@ -3,6 +3,7 @@ Repo PUBBLICO: nei log solo conteggi ed esiti, MAI valori, nomi o errori con det
 Serve: GARMIN_EMAIL, GARMIN_PASSWORD, APP_KEY (secrets GitHub).
 Uso: python3 scripts/garmin.py <file.json>"""
 import datetime, json, logging, os, sys, time, urllib.request
+from track import track
 
 logging.disable(logging.CRITICAL)  # niente log della libreria nei log pubblici
 
@@ -15,7 +16,8 @@ URL_RUNS = "https://mootlab-tv.mootlab.workers.dev/api/ext?name=" + KEY.replace(
 URL_ACTS = "https://mootlab-tv.mootlab.workers.dev/api/ext?name=" + KEY.replace("_ext", "_acts_ext")
 OUT_LIFE = sys.argv[4] if len(sys.argv) > 4 else None  # tutta la storia delle attività, solo righe riassuntive
 URL_LIFE = "https://mootlab-tv.mootlab.workers.dev/api/ext?name=" + KEY.replace("_ext", "_life_ext")
-RUN_V = 2  # aumenta quando cambia il formato dei dettagli: le attività già salvate vengono riscaricate poche alla volta
+TRACKS = []  # piste già riconosciute: centro e orientamento
+RUN_V = 3  # aumenta quando cambia il formato dei dettagli: le attività già salvate vengono riscaricate poche alla volta
 KEEP = 400  # giorni di storico
 
 
@@ -221,6 +223,12 @@ def activity_full(api, a):
     rows = [r.get("metrics") or [] for r in (d.get("activityDetailMetrics") or [])]
     if rows:
         out["best"] = best_efforts(rows, idx, out.get("type"))
+        it, ia, io = idx.get("sumDuration"), idx.get("directLatitude"), idx.get("directLongitude")
+        if "run" in (out.get("type") or "") and None not in (it, ia, io):
+            try:
+                out["trk"] = track([(r[it], r[ia], r[io]) for r in rows if max(it, ia, io) < len(r) and r[it] is not None], [l.get("duration") or 0 for l in out["laps"]], TRACKS)
+            except Exception as e:
+                note("Garmin", "conteggio giri di pista non riuscito (" + type(e).__name__ + ")")
         step = max(1, len(rows) // 900)
         rows = rows[::step]
         ser = {}
@@ -253,7 +261,7 @@ def compact(x):
     laps = [{k: round(l[k], 2) if isinstance(l[k], float) else l[k] for k in ("distance", "duration", "averageHR", "elevationGain", "averageRunCadence", "averagePower") if l.get(k) is not None} for l in (x.get("laps") or [])[:60]]
     su = x.get("summary") or {}
     more = {k: su.get(j) for k, j in (("vo2", "vO2MaxValue"), ("sweat", "waterEstimated"), ("bbDiff", "differenceBodyBattery"), ("stamina0", "beginPotentialStamina"), ("stamina1", "endPotentialStamina"), ("maxSpd", "maxSpeed"), ("steps", "steps"), ("tempAvg", "averageTemperature"), ("st0", "startStress"), ("st1", "endStress"), ("respAvg", "avgRespirationRate")) if su.get(j) is not None}
-    return {k: v for k, v in {"chart": c, "path": path, "laps": laps, "zones": x.get("zones"), "weather": x.get("weather"), "gear": x.get("gear"), "more": more, "best": x.get("best"), "rv": RUN_V}.items() if v}
+    return {k: v for k, v in {"chart": c, "path": path, "laps": laps, "zones": x.get("zones"), "weather": x.get("weather"), "gear": x.get("gear"), "more": more, "best": x.get("best"), "trk": x.get("trk"), "rv": RUN_V}.items() if v}
 
 
 def plan_calendar(api, old, today):
@@ -460,6 +468,7 @@ def main():
     # 🔎 dettagli delle ultime 50 attività: pochi alla volta, per non stressare Garmin
     if OUT_RUNS:
         pr = (prev_history(URL_RUNS).get("list")) or {}
+        TRACKS[:] = [x["trk"]["c"] for x in sorted((v for v in pr.values() if (v or {}).get("trk")), key=lambda v: -v["trk"]["n"])][:6]
         want = [a for a in sorted(acts.values(), key=lambda q: q.get("start") or "", reverse=True) if (a.get("min") or 0) >= (3 if any(k in (a.get("type") or "") for k in ("breath", "yoga", "medit", "pilates")) else 6)][:50]
         # prima le nuove, poi (poche alla volta) le corse salvate con un formato vecchio
         todo = [a for a in want if str(a["id"]) not in pr][:6]

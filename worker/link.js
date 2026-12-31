@@ -5,6 +5,7 @@
 //  · "coach_reviews"  = giudizi per attività · "act_weather" = meteo nel punto e nell'ora di ogni uscita
 //  · "garmin_pushed"= cosa abbiamo scritto sul calendario Garmin
 // Niente dati personali in questo file: il codice è pubblico.
+import { trackView, trackLines, trackPaces } from "./track.js";
 import { sportMeteoApi } from "./sportmeteo.js";
 import { gymLines } from "./machines.js";
 import { progressLines } from "./progress.js";
@@ -66,7 +67,7 @@ export async function linkTick(env, send) {
       if (m.health && typeof m.health === "object") res.push(...(await coachHealth(env, m.health)));
       if (Array.isArray(m.ops) && m.ops.length) { const z = await coachOps(env, m.ops); res.push(...z); await memAdd(env, z).catch((e) => console.log("memoria", e)); }
       if (m.review && typeof m.review === "object") res.push(await saveReview(env, m.review));
-      if (m.giro) { const z = await routesEdit(env, { op: "make", idea: str(m.giro.idea, 20), via: str(m.giro.via, 200), prof: m.giro.prof === "hill" ? "hill" : "city", name: str(m.giro.name, 60) }).catch(() => ({ ok: false, msg: "non riuscito" })), q = z.ok ? await routesApi(env, z.id).catch(() => null) : null; res.push({ op: "giro", ok: z.ok, id: z.id, msg: q && q.km ? `${q.name}: ${q.km} km, ${q.up ?? "?"} m di salita, id ${z.id}` : z.msg }); }
+      if (m.giro) { const z = await routesEdit(env, { op: "make", idea: str(m.giro.idea, 20), via: str(m.giro.via, 200), km: m.giro.km, prof: m.giro.prof === "hill" ? "hill" : "city", name: str(m.giro.name, 60) }).catch(() => ({ ok: false, msg: "non riuscito" })), q = z.ok ? await routesApi(env, z.id).catch(() => null) : null; res.push({ op: "giro", ok: z.ok, id: z.id, msg: q && q.km ? `${q.name}: ${q.km} km, ${q.up ?? "?"} m di salita, id ${z.id}` : z.msg }); }
       if (m.log) { const z = await gymAdd(env, str(m.log, 600), "coach"); if (z.ok) { const L = await rawPlan(env), p = L.find((q) => q.d === z.d && q.kind === "gym" && !q.done && !q.off); if (p) { p.done = true; await savePlan(env, L); } } res.push({ op: "log", ok: z.ok, msg: z.ok ? `segnato il ${z.d}: ${[...z.added.ex.map(exLine), ...z.added.cardio.map(cardioLine)].join(", ")}${z.added.unknown.length ? ". Non riconosciuti: " + z.added.unknown.join(", ") : ""}` : z.msg }); }
       if (m.prep && typeof m.prep === "object") { const z = await raceSave(env, "prep", m.prep); res.push({ op: "prep", ...z }); }
       if (m.race && typeof m.race === "object") { const z = await raceSave(env, "race", m.race); res.push({ op: "race", ...z }); }
@@ -85,10 +86,10 @@ export async function linkTick(env, send) {
 
 // ---------- ⌚ calendario Garmin: cosa scrivere, spostare o togliere ----------
 const STEPK = ["warmup", "interval", "recovery", "cooldown"], ascii = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7e]/g, "").replace(/\s+/g, " ").trim();
-function garminItem(x, hi) {
+function garminItem(x, hi, P) {
   const K = KINDS[x.kind], m = x.min ? Math.round(x.min) : 0, soft = ["easy", "long", "trail"].includes(x.kind); let steps;
-  const F = flat(phases(x)); // le stesse fasi che si vedono nel calendario, recuperi compresi
-  steps = F.filter((s) => STEPK.includes(s.k) && s.sec).slice(0, 45).map((s) => ({ k: s.k, sec: s.sec, ...(s.lo && s.hi ? { lo: s.lo, hi: s.hi } : s.cap && s.k === "interval" && soft && hi ? { lo: 100, hi } : {}), t: ascii(s.t).slice(0, 100) }));
+  const F = flat(phases(x, 7.2, P)); // le stesse fasi che si vedono nel calendario, recuperi compresi
+  steps = F.filter((s) => STEPK.includes(s.k) && s.sec).slice(0, 45).map((s) => ({ k: s.k, sec: s.sec, ...(s.m ? { m: s.m } : {}), ...(s.lo && s.hi ? { lo: s.lo, hi: s.hi } : s.cap && s.k === "interval" && soft && hi ? { lo: 100, hi } : {}), t: ascii(s.t).slice(0, 100) }));
   if (!steps || !steps.length) return null;
   const S = !x.steps && x.ses && SES[x.ses];
   const o = { id: x.id, d: x.d, title: S && S[2] ? `MOOT LAB - ${ascii(S[1])}` : `MOOT LAB - ${ascii(S ? S[1] : K[1])} ${m ? m + " min" : r1(x.km) + " km"}`, desc: ascii(x.note).slice(0, 400), steps };
@@ -98,7 +99,8 @@ function garminItem(x, hi) {
 export async function garminWant(env) {
   const [P, PU, CFG] = await Promise.all([rawPlan(env), env.KV.get("garmin_pushed", "json"), env.KV.get("train_cfg", "json")]), today = romeDay(), end = add(today, 14), done = (PU && PU.items) || {};
   const run = (x) => (KINDS[x.kind] || [])[2] === "run", hi = +((CFG && CFG.easyHi) || 0) || null;
-  const items = P.filter((x) => run(x) && !x.gid && !x.off && !x.done && !x.nogar && x.d >= today && x.d <= end).map((x) => garminItem(x, hi)).filter(Boolean);
+  const TP = trackPaces(await env.KV.get("garmin_ext", "json"));
+  const items = P.filter((x) => run(x) && !x.gid && !x.off && !x.done && !x.nogar && x.d >= today && x.d <= end).map((x) => garminItem(x, hi, TP)).filter(Boolean);
   const drop = Object.keys(done).filter((id) => { const o = done[id]; if (!o.w || o.d < today || items.some((x) => x.id === id)) return false; const x = P.find((p) => p.id === id); return !x || !!x.off || !run(x) || (!x.done && x.d > end); });
   const todo = items.filter((x) => { const o = done[x.id]; return !o || o.d !== x.d || o.sig !== x.sig; });
   const CO = await courseWant(env, PU).catch(() => ({ add: [], drop: [] })), cn = CO.add.length + CO.drop.length;
@@ -149,6 +151,7 @@ DOPO un allenamento: 1) com'è andata in una frase; 2) perché l'abbiamo fatto e
 PALESTRA: è alle prime armi e usa SOLO macchine guidate (elenco sotto, con nome e "come la descrive lui"): niente bilanciere, manubri o corpo libero finché non lo chiede lui. Basta che scriva "vado in palestra, ho 45 minuti": guarda muscoli stanchi, ultime sedute e corse vicine, poi dagli la scheda. Per ogni macchina: nome, come riconoscerla, serie x ripetizioni, peso di partenza dall'ultima volta, un solo consiglio. Se descrive una macchina senza sapere il nome, digli qual è e chiedi conferma. Per il peso usa la regola: alla fine te ne restano 3? giusto. Quando è d'accordo mettila in programma (kind gym con "gy" a, b o c, oppure title ed ex). Quando scrive "fatto", se mancano chiedi in UN messaggio solo: pesi, fatica da 1 a 10, qualche fastidio; poi registra con log tutto quello che ha fatto, anche cyclette, tapis roulant, stretching, sauna e bagno turco, e accanto a ogni macchina facile, giusto o duro. Spiegagli cosa è cambiato rispetto all'ultima volta e a cosa serve per correre. Si sale di una tacca solo dopo "facile" o con 3 ripetizioni in più pulite. Gambe pesanti mai il giorno prima di lunga, salite o ripetute. Sauna e bagno turco: 8-10 minuti, mai prima dell'allenamento, bere prima e dopo, uscire se gira la testa, non dopo un'uscita lunga e calda.
 METEO, sempre: in ogni giudizio guarda gradi percepiti, umidità, vento, quota e acclimatazione prima di dire se è andata bene o male, e dì quanto hanno pesato (campo wx). Confronta la fatica che sente lui con le condizioni: ti serve per capire quando rende meglio. Se mancano i dati dillo, non inventare. Con caldo o quota nuovi l'adattamento richiede circa 1-2 settimane: si regola sul cuore, non sul passo.
 VO2MAX: farlo salire è un obiettivo suo. In ripartenza lo alza la costanza, solo corsa lenta. Quando l'esame sblocca i lavori duri: una seduta a settimana con tratti da 3-4 minuti forti e almeno 15 minuti di lavoro in tutto (scheda vo2 o salite4), alternata alla soglia, per 6-10 settimane; mai due sedute dure vicine, mai con recupero basso, dolori, caldo forte o pollini alti. Digli ogni 2-3 settimane se è in crescita, stabile o in calo e perché. È una stima dell'orologio: caldo, salite e sentieri la sporcano, quindi conta la tendenza e mai il singolo giorno. Non si insegue a scapito della salute.
+PISTA: è il posto dove si misura meglio. Se in coach_run c'è la parte "In pista", usa QUEI metri e quei tempi al giro, non i chilometri del GPS. Parla sempre in giri: tempo ogni 400, scarto tra il giro più svelto e il più lento, finale contro inizio, recuperi. Riferimenti: corsia 1 = 400 m, rettilineo 84 m, curva 116 m, 100 m = un quarto, 200 = mezzo giro, 1000 = 2 giri e mezzo, 1600 = 4 giri; ogni corsia più larga aggiunge circa 7,7 m a giro. Per programmarla usa le schede ses che iniziano per p_ (in metri, con obiettivo al giro già calcolato) e digli da quale riga parte. Prima e dopo si corre fuori dalla pista, piano. La stessa seduta rifatta dopo 4-6 settimane è il confronto più onesto che abbiamo.
 IL SENSO: ogni allenamento e ogni gara è un mattone. Di' sempre cosa ha costruito e dove ci porta. Complimenti veri quando li merita, e allora falli bene.
 CRESCERE: segui l'esame di passaggio scritto sotto. Se vuoi fare diverso, spiega perché. Mai due novità nella stessa settimana (o più lungo, o più intenso, o più salita).
 IMPREVISTI: casa, turni, notti storte. Offri sempre il piano B: 15 minuti a casa, 20 minuti facili, o spostare. Niente recuperi e niente sensi di colpa. Più giorni: pausa con why casa.
@@ -173,13 +176,13 @@ INSERT INTO kv (k, v) VALUES (?1, ?2)
  "health":{"pain":[{"where":"ginocchio destro","level":4}],"healed":["ginocchio"],"pause":{"why":"malato|via|casa|dolore|altro","from":"2027-01-10","to":"2027-01-14","note":"influenza"},"resume":true},
  "fuel":{"id":"ID ATTIVITÀ","carbs":60,"ml":750,"gut":5,"note":"cosa ha mangiato e com'è andato lo stomaco (gut da 1 male a 5 bene)"},
  "log":"oggi: cyclette 10 min, leg press 3x12 40kg facile, lat machine 3x12 25kg giusto, chest press 3x10 20kg duro, stretching 5 min, sauna 10 min, fatica 6",
- "giro":{"via":"posto da raggiungere, altro posto","prof":"city|hill","name":"nome del giro"},
+ "giro":{"via":"posto da raggiungere, altro posto","km":6,"prof":"city|hill","name":"nome del giro"},
  "prep":{"id":"ID GARA","a":"...","b":"...","c":"...","plan":["tratto per tratto"],"eat":"cibo e acqua","cues":["parola chiave"]},
  "race":{"id":"ID GARA","sum":"com'è andata","was":"cosa doveva succedere","good":["..."],"bad":["..."],"why":"perché","built":"cosa abbiamo costruito","body":"come si è comportato il corpo","next":"direzione e prossimo obiettivo","prize":"solo se meritato","keep":"una cosa da tenere","change":["al massimo due"],"work":["come ci lavoriamo, allenamenti precisi"]},
  "todo":["idea o problema da passare a chi cura MOOT LAB"]}
 Schede pronte (campo "ses", va col suo kind): ${Object.entries(SES).map(([k, v]) => `${k} [${v[0]}] ${v[1]}`).join(", ")}. Usa queste prima di scrivere "steps" tue: hanno già fasi, recuperi e istruzioni. Limite: nessuna uscita oltre il 10% della più lunga degli ultimi 30 giorni.
 Tipi (kind): easy, long, quality, hills, trail, walk, bike, rollers, gym, mobility, rest. Per ripetute e salite puoi aggiungere "steps":[{"k":"warmup|interval|recovery|cooldown","sec":600,"lo":120,"hi":145,"t":"testo breve"}].
-"giro" disegna un anello da casa sua passando per i posti scritti: in coach_out trovi km, salita e id; l'id si può mettere in "route" di un allenamento, e lui lo vede sulla mappa in Percorsi. In ogni op aggiungi sempre "why": Cri lo legge nella scheda, resta nella memoria delle decisioni e dopo 4 settimane MOOT LAB scrive com'è andata. I test (ses che iniziano per t_) si fanno ogni 6-8 settimane, mai due vicini; in ripartenza solo t_aer. Dopo le uscite oltre 75 minuti chiedi cosa ha mangiato e bevuto e salvalo con "fuel".
+"giro" disegna un anello da casa sua passando per i posti scritti; con km va verso il primo posto e torna indietro a metà: in coach_out trovi km, salita e id; l'id si può mettere in "route" di un allenamento, e lui lo vede sulla mappa in Percorsi. In ogni op aggiungi sempre "why": Cri lo legge nella scheda, resta nella memoria delle decisioni e dopo 4 settimane MOOT LAB scrive com'è andata. I test (ses che iniziano per t_) si fanno ogni 6-8 settimane, mai due vicini; in ripartenza solo t_aer. Dopo le uscite oltre 75 minuti chiedi cosa ha mangiato e bevuto e salvalo con "fuel".
 In "health" metti solo quello che serve. Un dolore lo segni SUBITO, senza chiedere conferma: MOOT LAB aggiorna Corpo e salute e, se serve, ferma le corse da solo. "pause" senza "to" resta aperta finché non mandi "resume". Con la pausa il programma scorre e riparte per gradi: non spostare tu le corse una per una. Per un dolore forte, che dura o peggiora, per la febbre e per dolori al petto o alla pancia digli di sentire il medico.
 Dopo circa un minuto rileggi "coach_out": dice se è passata. Se una parte è rifiutata, spiega il motivo a Cri e proponi un'alternativa, senza aggirare il blocco. Le corse dei prossimi 14 giorni arrivano da sole sull'orologio.
 Scrivi gli spostamenti solo dopo che Cri ha detto sì; il giudizio di un'attività salvalo sempre.`;
@@ -229,9 +232,9 @@ export async function briefTick(env, force) {
   if (TODO && TODO.length) L.push("", "## Già segnalato a MOOT LAB", ...TODO.slice(0, 6).map((x) => `- ${x.d}: ${x.t}`));
   if (NEWS && NEWS.length) L.push("", "## Novità da MOOT LAB", ...NEWS.slice(0, 8).map((x) => `- ${x.d}: ${x.t}`));
   { const WHO = await env.KV.get("coach_who"); L.push("", METHOD, ...(WHO ? ["Chi è: " + WHO] : []), "", HOW); }
-  const t = L.join("\n"), sig = hash(t + ((last && last.text) || ""));
+  const t = L.join("\n"), TK = last ? await (async () => { const [RX, LN] = await Promise.all([env.KV.get("garmin_runs_ext", "json"), env.KV.get("track_lane", "json")]), a = A.find((q) => String(q.id) === String(last.id)), v = a && isRun(a) ? trackView(a, ((RX && RX.list) || {})[a.id], +(LN || {})[a.id] || 1) : null; return v ? "\n" + trackLines(v).join("\n") : ""; })().catch(() => "") : "", sig = hash(t + ((last && last.text) || "") + TK);
   const S = (await env.KV.get("coach_brief_sig")) || ""; if (!force && S === sig) return;
-  await env.KV.put("coach_brief", t); if (last) await env.KV.put("coach_run", `id ${last.id}\n${last.text}`);
+  await env.KV.put("coach_brief", t); if (last) await env.KV.put("coach_run", `id ${last.id}\n${last.text}${TK}`);
   await env.KV.put("coach_brief_sig", sig);
 }
 
@@ -255,7 +258,7 @@ export async function extraOf(env, id) {
 export async function lastNote(env) { const N = await env.KV.get("coach_reviews", "json"); return Object.values(N || {}).sort((a, b) => b.d.localeCompare(a.d) || b.at - a.at)[0] || null; }
 /** Per la TV: dentro il giorno si leggono le fasi dell'allenamento, senza aggiornare l'app. */
 export function hubTv(H) {
-  const m = (s) => (s < 60 ? s + '"' : s % 60 ? Math.floor(s / 60) + "'" + String(s % 60).padStart(2, "0") + '"' : s / 60 + "'"), one = (p) => `${m(p.sec)} ${p.t}${p.hr ? ` (${p.hr} battiti)` : ""}`;
+  const m = (s) => (s < 60 ? s + '"' : s % 60 ? Math.floor(s / 60) + "'" + String(s % 60).padStart(2, "0") + '"' : s / 60 + "'"), one = (p) => `${p.m ? p.m + " m" : m(p.sec)} ${p.t}${p.hr ? ` (${p.hr} battiti)` : ""}`;
   if (H && H.streak) { H.how = `${H.how || ""} ${H.streak}${H.exam ? " " + H.exam : ""}`.trim(); delete H.streak; delete H.exam; }
   for (const d of (H && H.week) || []) for (const p of d.plan) { if (p.ex && p.ex.length) p.note = p.ex.join("\n") + (p.note ? "\n" + p.note : ""); if (p.sheet) { p.note = [...p.sheet.ph.map((q) => (q.n ? `${q.n} volte: ${q.items.map(one).join(" + ")}` : one(q))), p.sheet.how].filter(Boolean).join("\n"); if (p.sheet.id !== "coach" && p.sheet.name) p.name = p.sheet.name; delete p.sheet; } }
   return H;

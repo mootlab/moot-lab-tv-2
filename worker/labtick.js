@@ -62,6 +62,7 @@ export async function fuelSet(env, b) {
 // ---------- 🏋️ test di forza a mano ----------
 export async function labEdit(env, b) {
   if (b.op === "fuel") return fuelSet(env, b);
+  if (b.op === "lane") { const M = (await env.KV.get("track_lane", "json")) || {}, n = Math.round(+b.lane); if (!/^\d{5,20}$/.test(String(b.id)) || !(n >= 1 && n <= 8)) return { ok: false, msg: "Corsia non valida" }; M[b.id] = n; await env.KV.put("track_lane", JSON.stringify(Object.fromEntries(Object.entries(M).slice(-80)))); return { ok: true, msg: `Corsia ${n}: tempi ricalcolati` }; }
   if (b.op === "feel") { // sforzo percepito con un tocco: lo legge il Coach e serve a capire se le facili sono davvero facili
     const G = await env.KV.get("garmin_ext", "json"), a = ((G && G.activities) || []).find((x) => String(x.id) === String(b.id)), r = Math.round(+b.r); if (!a || !(r >= 1 && r <= 10)) return { ok: false, msg: "Corsa non trovata" };
     const R = (await env.KV.get("rpe_run", "json")) || {}, d = a.start.slice(0, 10), p = (await rawPlan(env)).find((q) => q.d === d && ["easy", "long"].includes(q.kind)); R[a.id] = { r, d }; await env.KV.put("rpe_run", JSON.stringify(R));
