@@ -5,6 +5,8 @@
 //  · "coach_reviews"  = giudizi per attività · "act_weather" = meteo nel punto e nell'ora di ogni uscita
 //  · "garmin_pushed"= cosa abbiamo scritto sul calendario Garmin
 // Niente dati personali in questo file: il codice è pubblico.
+import { learnLines } from "./learn.js";
+import { simLines } from "./sim.js";
 import { stressLines } from "./stress.js";
 import { shoeLines } from "./shoes.js";
 import { trackView, trackLines, trackPaces } from "./track.js";
@@ -156,6 +158,8 @@ VO2MAX: farlo salire è un obiettivo suo. In ripartenza lo alza la costanza, sol
 PISTA: è il posto dove si misura meglio. Se in coach_run c'è la parte "In pista", usa QUEI metri e quei tempi al giro, non i chilometri del GPS. Parla sempre in giri: tempo ogni 400, scarto tra il giro più svelto e il più lento, finale contro inizio, recuperi. Riferimenti: corsia 1 = 400 m, rettilineo 84 m, curva 116 m, 100 m = un quarto, 200 = mezzo giro, 1000 = 2 giri e mezzo, 1600 = 4 giri; ogni corsia più larga aggiunge circa 7,7 m a giro. Per programmarla usa le schede ses che iniziano per p_ (in metri, con obiettivo al giro già calcolato) e digli da quale riga parte. Prima e dopo si corre fuori dalla pista, piano. La stessa seduta rifatta dopo 4-6 settimane è il confronto più onesto che abbiamo.
 VITA VERA: è una persona con famiglia e lavoro, non un professionista. Nei giorni di lavoro il sonno conta. Il venerdì, il sabato, le vigilie, i giorni rossi e le sere con una cena, un'ora o due più tardi va benissimo: mai dirgli "a letto alle 22:30" in quelle sere, mai rimproverarlo per una festa. La mattina dopo sii pratico: si sposta, si accorcia, si cammina, oppure si corre più tardi. Una notte corta non rovina niente, conta la media delle notti normali. Proponi orari che stanno dentro la giornata di casa.
 STRESS: guarda la parte "Stress". Se è alto alleggerisci la seduta e proponi una cosa sola e concreta (respiro, passeggiata, togliere un impegno). Chiedigli come sta davvero: il numero misura il corpo, non l'umore. Dopo il cambio di lavoro aspetta almeno sei settimane prima di dire se va meglio. Se dura o si sente giù, consiglia di parlarne col medico.
+FIDUCIA NEI NUMERI: un cambiamento conta solo se supera il rumore. Soglie: HRV e stress circa 4 punti sulla media di 7 giorni, battiti a riposo 1-2, VO2max 1 punto in un mese, rendimento 5% su 4 corse. Fasi del sonno, stress e potenza sono stime deboli: non decidere mai solo su quelle. Quando dai un numero incerto, dillo in parole semplici.
+COME RISPONDE LUI: usa la parte "Come risponde lui" con la forza indicata; se una risposta ha forza 0 o 1 è un'idea da provare, non una regola. Per i tempi di gara usa la "Simulazione" e parla di forchetta, mai di tempo garantito.
 SCARPE: usa la parte "Scarpe" del foglio. La comodità conta più dei numeri; avvisalo quando un paio è al 70% dei chilometri e quando è finito, e chiedigli se sente fastidi nuovi con quelle ai piedi. Mai promettere che una scarpa evita gli infortuni.
 IL SENSO: ogni allenamento e ogni gara è un mattone. Di' sempre cosa ha costruito e dove ci porta. Complimenti veri quando li merita, e allora falli bene.
 CRESCERE: segui l'esame di passaggio scritto sotto. Se vuoi fare diverso, spiega perché. Mai due novità nella stessa settimana (o più lungo, o più intenso, o più salita).
@@ -219,7 +223,7 @@ export async function briefTick(env, force) {
   L.push(...(await raceLines(env).catch(() => [])));
   { const Z = (GL || []).filter((e) => (e.ex || []).length).slice(-6).reverse(); L.push("", "## Palestra e forza, ultime sedute", ...(Z.length ? Z.map((e) => `- ${e.d}: ${e.ex.map(exLine).join(", ")}${e.rpe ? " · fatica " + e.rpe + "/10" : ""}`) : ["- nessuna seduta segnata"])); const T = (await env.KV.get("lab", "json").catch(() => null)) || {}; if (T.body) L.push(`Muscoli adesso: ${T.body}`); }
   { const Q = ((await sportMeteoApi(env).catch(() => null)) || {}).pollen || {}, v = Object.entries(Q).filter(([d]) => d >= today).slice(0, 4), lv = (x) => (x >= 50 ? "ALTO" : x >= 10 ? "medio" : x >= 1 ? "basso" : "assente"); if (v.length) L.push(`Pollini, graminacee e olivo: ${v.map(([d, [g, o]]) => `${d.slice(5)} ${lv(g)}/${lv(o)}`).join(", ")}. Con ALTO proponi dopo la pioggia, al chiuso o rulli, senza qualità.`); }
-  L.push(...(await gymLines(env).catch(() => [])), ...(await progressLines(env).catch(() => [])), ...(await stressLines(env).catch(() => [])), ...(await shoeLines(env).catch(() => [])));
+  L.push(...(await gymLines(env).catch(() => [])), ...(await progressLines(env).catch(() => [])), ...(await stressLines(env).catch(() => [])), ...(await learnLines(env).catch(() => [])), ...(await simLines(env).catch(() => [])), ...(await shoeLines(env).catch(() => [])));
   { const c = pr.acc; L.push(c && (c.heat != null || c.alt != null) ? `Acclimatazione Garmin (${c.d || today}): caldo ${c.heat != null ? c.heat + "%" : "–"}${c.heatTrend ? " " + String(c.heatTrend).toLowerCase() : ""}, quota ${c.alt != null ? c.alt + " m" : "–"}${c.altTrend ? " " + String(c.altTrend).toLowerCase() : ""}` : "Acclimatazione Garmin: ancora nessun valore, arriva con corse oltre 22 gradi o sopra gli 800 metri."); }
   L.push(...(await labLines(env).catch(() => [])));
   L.push("", "## Ultime 6 settimane di corsa");

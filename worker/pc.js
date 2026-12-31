@@ -1,3 +1,5 @@
+import { simApi } from "./sim.js";
+import { archiveApi, archiveDone } from "./archive.js";
 import { voiceApi, voiceAudio } from "./voice.js";
 import { shoesApi, shoeEdit } from "./shoes.js";
 import { gymApi, gymDone } from "./machines.js";
@@ -325,6 +327,8 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/gym") return json(await gymApi(env));
   if (p === "/pc/api/shoes" && req.method === "POST") return json(await shoeEdit(env, await req.json().catch(() => ({}))));
   if (p === "/pc/api/shoes") return json(await shoesApi(env));
+  if (p === "/pc/api/sim") return json(await simApi(env, url.searchParams));
+  if (p === "/pc/api/archive") return json(req.method === "POST" ? await archiveDone(env) : await archiveApi(env));
   if (p === "/pc/api/voice") return json(await voiceApi(env));
   if (p === "/pc/api/progress") return json(await progress(env));
   if (p === "/pc/api/season") return json(await seasonApi(env));

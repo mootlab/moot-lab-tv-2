@@ -2,6 +2,9 @@
 //  · "lab"      = letture pronte per pagine e Coach        · "lab_runs"  = archivio permanente, una riga per corsa
 //  · "dna_hist" = il profilo dell'atleta mese per mese     · "coach_mem" = decisioni del Coach, con motivo e verifica dopo 4 settimane
 //  · "fuel_run" = cosa ho mangiato e bevuto nei lunghi     · "tests_man" = test di forza segnati a mano · "month_rep" = rapporti mensili
+import { learnTick } from "./learn.js";
+import { simCal } from "./sim.js";
+import { relApi } from "./rel.js";
 import { build, add, gap, avg, r1, TESTS } from "./lab.js";
 import { metricsApi } from "./metrics.js";
 import { rawPlan, planApi } from "./plan.js";
@@ -14,7 +17,7 @@ const romeHour = () => +new Date().toLocaleString("en-GB", { timeZone: "Europe/R
 const n = (x) => String(x).replace(".", ","), sg = (x, u = "") => (x > 0 ? "+" : "") + n(x) + u, esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const txt = (x, k) => String(x || "").replace(/[<>\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, k);
 const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
-const VER = 5; // cambia quando cambiano i calcoli
+const VER = 6; // cambia quando cambiano i calcoli
 const head = async (env, k) => { const r = await env.DB.prepare("SELECT substr(v,1,40) h, length(v) n FROM kv WHERE k = ?").bind(k).first().catch(() => null); return r ? r.h + r.n : ""; };
 
 export async function labTick(env, send, force) {
@@ -29,6 +32,8 @@ export async function labTick(env, send, force) {
   // 🧬 il profilo di questo mese: una fotografia sola, aggiornata finché il mese non finisce
   const H = (await g("dna_hist")) || {}; try { const B = await bodyApi(env, await coachApi(env)); if (B && B.radar) { out.body = B.line; H[today.slice(0, 7)] = Object.fromEntries(B.radar.map((x) => [x.k, x.few ? null : x.v])); await env.KV.put("dna_hist", JSON.stringify(Object.fromEntries(Object.entries(H).sort().slice(-60)))); } } catch (e) { console.log("profilo", e); }
   await memCheck(env, out, mx, G, today).catch((e) => console.log("verifica", e));
+  await learnTick(env, { LIFE: [...((LIFE && LIFE.list) || []).filter((a) => a.start && !(G.activities || []).some((x) => String(x.id) === String(a.id))), ...(G.activities || []).filter((a) => a.start)], DAYS: G.days, REC, today }).catch((e) => console.log("impara", String(e).slice(0, 120)));
+  await simCal(env, today).catch((e) => console.log("taratura", String(e).slice(0, 120)));
   const L = { at: Date.now(), ...out, mx, dna: H, manual: (Array.isArray(MAN) ? MAN : []).slice(-40) };
   await env.KV.put("lab_runs", JSON.stringify(arch)); await env.KV.put("lab", JSON.stringify(L)); await env.KV.put("lab_sig", sig);
   return L;
@@ -36,7 +41,8 @@ export async function labTick(env, send, force) {
 export async function labApi(env) {
   const [L, MEM, REP, F] = await Promise.all([env.KV.get("lab", "json"), env.KV.get("coach_mem", "json"), env.KV.get("month_rep", "json"), env.KV.get("fuel_run", "json")]);
   if (!L) return { empty: true };
-  return { ...L, mem: (MEM || []).slice(0, 25), reports: (REP || []).slice(0, 12), fuel: Object.values(F || {}).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 12), tests0: Object.entries(TESTS).map(([k, v]) => [k, v[0], v[1], v[2]]) };
+  const [LN, RL, LG] = await Promise.all([env.KV.get("learn", "json"), relApi(env).catch(() => null), env.KV.get("learn_log", "json")]);
+  return { ...L, learn: LN && LN.list ? { ...LN, log: (LG || []).slice(0, 8) } : null, rel: RL && RL.list ? RL : null, mem: (MEM || []).slice(0, 25), reports: (REP || []).slice(0, 12), fuel: Object.values(F || {}).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 12), tests0: Object.entries(TESTS).map(([k, v]) => [k, v[0], v[1], v[2]]) };
 }
 /** Dentro un'attività: stesso giro, qualità, programma, durata, salite. Dall'archivio: niente ricalcoli. */
 export async function labRun(env, id) {

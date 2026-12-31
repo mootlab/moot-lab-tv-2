@@ -6,8 +6,8 @@
 const DENY = new Set(["state", "epg_ext", "sports_ext", "esports_ext", "prices_ext", "fun_ext", "wp_ext", "seriec_ext", "cyber_ext", "topsites_ext", "speed_ext", "apkver_ext", "backup_ext", "utmbme_ext",
   "aovr", "aovr_seen", "cyber_seen", "cyber_pending", "down", "dlNotified", "status_check_at", "status_stale", "guard_hist", "guard_state", "gh_runs", "ig_watch_state", "tv_watch_sent", "rem_morn",
   "alerts_seeded", "pharm_cache", "steam_cache", "cs_servers", "markets", "osm_speedcams", "world_atlas", "vapid", "tg_hook", "tg_cmds", "tg_user", "pc_hellas_err", "recupero_src", "extmeta",
-  "backup_safety", "backup_manual", "tg_gcode", "gaming", "fedi", "voice_mp3_sara", "voice_mp3_nicola", "voice_meta", "lab", "lab_sig"]);
-const DENY_RE = /^(airlog|feed|news|tr|read|og|fast|utmb|portscan|pcsess|tmpdl|hl|gh_dispatch|gh_now|sent|bad|pcbad|actlink|race_clim|brief|waste_sent|aovr_run|scores_|siteweek|geo_|trains_|city_cache|pc_)/;
+  "backup_safety", "backup_manual", "tg_gcode", "gaming", "fedi", "voice_mp3_sara", "voice_mp3_nicola", "voice_meta", "utmbme_ext", "news_watch", "traffic", "train_week_sent", "learn", "sim_cal", "lab", "lab_sig"]);
+const DENY_RE = /^(airlog|portscan|pcsess|tmpdl|hl|gh_dispatch|gh_now|sent|bad|pcbad|actlink|race_clim|brief|waste_sent|aovr_run|scores_|siteweek|geo_|trains_|city_cache|pc_)/;
 
 export const SECTIONS = [
   ["mezzi", "🔧", "Mezzi, garage e pieni", ["vehicles", "vehicles_fam", "veicoli", "garage", "fuel_log", "ev_cfg", "fuel_hist"]],
@@ -100,7 +100,7 @@ export async function autoListApi(env) {
     if (r.ok) assets = ((await r.json()).assets || []).map((a) => ({ name: a.name, size: a.size, at: a.updated_at })).sort((a, b) => b.name.localeCompare(a.name));
   } catch (e) { /* GitHub non risponde */ }
   const manual = await env.KV.get("backup_manual", "json");
-  return { info, assets, manual, safetyAt: safety ? (JSON.parse(safety).at || null) : null };
+  return { info, assets, manual, archive: await env.KV.get("archive_at", "json").catch(() => null), safetyAt: safety ? (JSON.parse(safety).at || null) : null };
 }
 
 const b64 = (buf) => { let s = ""; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
