@@ -13,7 +13,7 @@ const romeHour = () => +new Date().toLocaleString("en-GB", { timeZone: "Europe/R
 const n = (x) => String(x).replace(".", ","), sg = (x, u = "") => (x > 0 ? "+" : "") + n(x) + u, esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const txt = (x, k) => String(x || "").replace(/[<>\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, k);
 const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
-const VER = 1; // cambia quando cambiano i calcoli
+const VER = 2; // cambia quando cambiano i calcoli
 const head = async (env, k) => { const r = await env.DB.prepare("SELECT substr(v,1,40) h, length(v) n FROM kv WHERE k = ?").bind(k).first().catch(() => null); return r ? r.h + r.n : ""; };
 
 export async function labTick(env, send, force) {
@@ -86,7 +86,7 @@ export async function labLines(env) {
   if (L.tech && L.tech.now && L.tech.was) o.push(`Tecnica a ${L.tech.vref}/km, ultime ${L.tech.nNow} corse contro le ${L.tech.nWas} prima: cadenza ${n(L.tech.now.cad)} (${n(L.tech.was.cad)}), contatto ${n(L.tech.now.gct)} ms (${n(L.tech.was.gct)}), oscillazione ${n(L.tech.now.vo)} cm (${n(L.tech.was.vo)}), passo ${n(L.tech.now.st)} cm (${n(L.tech.was.st)})`);
   if (L.dur && L.dur.med) o.push(`Durata: nelle uscite oltre i 45 minuti il rendimento tiene fino a circa ${L.dur.med} minuti (mediana), massimo visto ${L.dur.max}`);
   if (L.climb && L.climb.mi != null) o.push(`Salita: ${L.climb.mi} metri per km nelle ultime 4 settimane${L.climb.race ? `, la prossima gara trail ne ha ${L.climb.race.mi}` : ""}`);
-  if (L.resp && L.resp.top) o.push(`Blocchi di 4 settimane (${L.resp.blocks}): prima dei miglioramenti in media ${n(L.resp.top.wk)} km e ${n(L.resp.top.per)} corse a settimana; prima dei cali ${n(L.resp.low.wk)} km e ${n(L.resp.low.per)} corse. Associazione, non causa.`);
+  if (L.resp && L.resp.top) o.push(`Blocchi di 4 settimane (${L.resp.blocks}): prima dei miglioramenti in media ${n(L.resp.top.wk)} km, ${n(L.resp.top.per)} corse e ${n(L.resp.top.up)} m di salita a settimana; prima dei cali ${n(L.resp.low.wk)} km, ${n(L.resp.low.per)} corse e ${n(L.resp.low.up)} m. Indizio debole, è un'associazione e non una causa: non usarlo per forzare i carichi.`);
   if (L.story && L.story.streaks) o.push(`Costanza: i periodi senza uno stop di 3 settimane durano di solito ${n(L.story.streaks.med)} settimane, il più lungo ${n(L.story.streaks.max)}. Superare la durata solita è un traguardo.`);
   if (L.comply && L.comply.list.length) o.push("Programmato contro fatto:", ...L.comply.list.slice(0, 5).map((x) => `- ${x.d}: ${x.txt || "fatto"}`));
   if (L.tests && L.tests.length) o.push("Test:", ...L.tests.slice(-4).map((x) => `- ${x.d} ${(TESTS[x.ses] || [""])[0]}: ${x.txt}`)); else o.push("Test: ancora nessuno. Quando la base è regolare proponi t_aer.");
