@@ -1,3 +1,4 @@
+import { voiceWant, voiceSave } from "./voice.js";
 import { eveningEvents } from "./eve.js";
 import { careerApi, careerEvening , privateContractTick } from "./career.js";
 import { collectAll, autoListApi } from "./backup.js";
@@ -189,8 +190,9 @@ const worker = {
     // ---- dati calcolati da GitHub (classifiche F1/MotoGP, velocità del sito): li salva il backend su D1
     // GitHub rilegge lo storico Garmin per aggiungere solo gli ultimi giorni (dati privati: solo con la chiave, mai nella versione genitori)
     if (url.pathname === "/api/ext" && req.method === "GET") {
-      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY || !["garmin_ext", "garmin2_ext", "garmin_acts_ext", "garmin2_acts_ext", "garmin_runs_ext", "garmin2_runs_ext", "garmin_life_ext", "garmin_push", "garmin_pushed"].includes(url.searchParams.get("name"))) return json({ error: "unauthorized" }, 401);
+      if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY || !["garmin_ext", "garmin2_ext", "garmin_acts_ext", "garmin2_acts_ext", "garmin_runs_ext", "garmin2_runs_ext", "garmin_life_ext", "garmin_push", "garmin_pushed", "voice_text"].includes(url.searchParams.get("name"))) return json({ error: "unauthorized" }, 401);
       if (url.searchParams.get("name") === "garmin_push") return json(await garminWant(env)); // calcolato al momento dal programma
+      if (url.searchParams.get("name") === "voice_text") return json(await voiceWant(env)); // il discorso del coach, scritto adesso
       return json((await env.KV.get(url.searchParams.get("name"), "json")) || {});
     }
     // studio di Edo (anche per i miei), viaggi, risultati, casa nuova (solo la nostra)
@@ -354,6 +356,7 @@ const worker = {
     if (url.pathname === "/api/ext" && req.method === "POST") {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
       const name = url.searchParams.get("name") || "";
+      if (name === "voice_audio") { const r = await voiceSave(env, await req.json().catch(() => ({}))); return json(r, r.ok ? 200 : 400); }
       if (!["sports_ext", "speed_ext", "epg_ext", "topsites_ext", "prices_ext", "fun_ext", "esports_ext", "wp_ext", "seriec_ext", "cyber_ext", "utmbme_ext", "apkver_ext", "backup_ext", "garmin_ext", "garmin2_ext", "garmin_acts_ext", "garmin2_acts_ext", "garmin_runs_ext", "garmin2_runs_ext", "garmin_life_ext", "garmin_pushed"].includes(name)) return json({ error: "nome non valido" }, 400);
       const body = await req.text();
       try { JSON.parse(body); } catch (e) { return json({ error: "JSON non valido" }, 400); }

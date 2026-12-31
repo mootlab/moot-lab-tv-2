@@ -1,3 +1,4 @@
+import { voiceApi, voiceAudio } from "./voice.js";
 import { shoesApi, shoeEdit } from "./shoes.js";
 import { gymApi, gymDone } from "./machines.js";
 import { progress } from "./progress.js";
@@ -265,6 +266,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
     if (p === "/pc/api/run") return json(await runApi(env, url.searchParams.get("id"), "giulia"));
     if (p === "/pc/api/salute") url.search = "?chi=giulia"; else return json({ error: "non disponibile qui" }, 403);
   }
+  if (p === "/pc/api/voice.mp3" && req.method === "GET") return voiceAudio(env, req, url.searchParams.get("v")); // il lettore audio non manda x-pc
   if (p.startsWith("/pc/api/legoimg/") && req.method === "GET") return legoImage(env, p.slice(16));
   if (p.startsWith("/pc/api/saverimg/") && req.method === "GET") return saverImage(env, p.slice(17));
   if (req.method === "GET" && req.headers.get("x-pc") !== "1") return json({ error: "richiesta non valida" }, 403);
@@ -323,6 +325,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/gym") return json(await gymApi(env));
   if (p === "/pc/api/shoes" && req.method === "POST") return json(await shoeEdit(env, await req.json().catch(() => ({}))));
   if (p === "/pc/api/shoes") return json(await shoesApi(env));
+  if (p === "/pc/api/voice") return json(await voiceApi(env));
   if (p === "/pc/api/progress") return json(await progress(env));
   if (p === "/pc/api/season") return json(await seasonApi(env));
   if (p === "/pc/api/compare") return json(await compareApi(env, url.searchParams.get("ids")));

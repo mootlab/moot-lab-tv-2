@@ -1,0 +1,48 @@
+name: Il coach a voce
+
+on:
+  schedule:
+    # dopo la lettura del Garmin: se non è cambiato niente si ferma subito
+    - cron: "27 5-20 * * *"
+  workflow_dispatch:
+
+concurrency: voice
+
+permissions:
+  contents: read
+
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: t
+        name: Testo di adesso (mai nei log)
+        env:
+          APP_KEY: ${{ secrets.APP_KEY }}
+        run: python3 scripts/voice.py text "$RUNNER_TEMP/voce.json"
+      - if: steps.t.outputs.need
+        uses: actions/cache@v4
+        with:
+          path: |
+            kokoro-v1.0.onnx
+            voices-v1.0.bin
+          key: kokoro-v1.0
+      - if: steps.t.outputs.need
+        name: Registrazione
+        run: |
+          pip install -q kokoro-onnx==0.7.0 soundfile > /dev/null 2>&1
+          which ffmpeg > /dev/null || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg) > /dev/null
+          for f in kokoro-v1.0.onnx voices-v1.0.bin; do [ -s $f ] || curl -sfLO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/$f; done
+          python3 scripts/voice.py speak "$RUNNER_TEMP/voce.json" "$RUNNER_TEMP/voce"
+      - if: steps.t.outputs.need
+        name: Salvataggio privato
+        env:
+          APP_KEY: ${{ secrets.APP_KEY }}
+        run: |
+          python3 scripts/voice.py send "$RUNNER_TEMP/voce.json" "$RUNNER_TEMP/voce"
+          rm -rf "$RUNNER_TEMP/voce" "$RUNNER_TEMP/voce.json"
