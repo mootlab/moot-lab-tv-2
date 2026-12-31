@@ -8,6 +8,7 @@ import { runMetrics, driftTxt } from "./metrics.js";
 import { extraOf, lastNote } from "./link.js";
 import { labRun } from "./labtick.js";
 import { streak, streakTxt } from "./season.js";
+import { gateOf, GV } from "./gate.js";
 import { coachApi } from "./coach.js";
 import { planApi, planToday } from "./plan.js";
 import { restart } from "./restart.js";
@@ -232,7 +233,7 @@ export async function coachHub(env) {
   if (RS && D(today).done.some((q) => q.f === "run")) { say = "Corsa fatta! 💪"; sub = "Adesso mangia, bevi e dormi: è lì che diventi più forte. Domani niente corsa."; }
   if (P.pause && P.pause.from <= today) { say = `${P.pause.icon} In pausa.`; sub = (P.pause.to ? `Fino a ${new Date(P.pause.to + "T12:00:00Z").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}. ` : "Quando stai bene tocca Riprendo. ") + "Il programma ti aspetta e ripartirà per gradi."; }
   // settimana (oggi + 6) e movimento degli ultimi 7 giorni
-  const strip7 = [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = add(today, i), x = D(d); return { d, shift: x.shift || null, wife: x.wife || null, slot: x.slot || null, races: x.races.map((r) => r.name), plan: x.plan.map((p) => ({ id: p.id, icon: p.icon, name: p.name, fam: p.fam, src: p.src, km: p.km, min: p.min, note: p.note || "", sheet: p.sheet || null, done: p.done, warn: p.warn })) }; });
+  const strip7 = [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = add(today, i), x = D(d); return { d, shift: x.shift || null, wife: x.wife || null, slot: x.slot || null, races: x.races.map((r) => r.name), plan: x.plan.map((p) => ({ id: p.id, icon: p.icon, name: p.name, fam: p.fam, src: p.src, km: p.km, min: p.min, note: p.note || "", ex: p.ex || null, sheet: p.sheet || null, done: p.done, warn: p.warn })) }; });
   const mv = []; for (let i = -89; i <= 0; i++) { const d = add(today, i), dn = D(d).done.filter((q) => q.f !== "log"); mv.push([d, Math.round(dn.reduce((s, q) => s + q.min, 0))]); }
   const trends = [
     trend("sleep", "Sonno", "ore", T.sleep, 1, 1, true, 0.3), trend("hrv", "HRV", "ms", T.hrv, 1, 1, false, 3), trend("rhr", "Battiti a riposo", "bpm", T.rhr, 1, -1, false, 2),
@@ -246,6 +247,7 @@ export async function coachHub(env) {
   const note = await lastNote(env);
   return { note, hurt: (B.muscles || []).filter((m) => m.state === "hurt").map((m) => ({ n: m.note || m.name, l: m.level })), pause: P.pause, road: (await env.KV.get("coach_road", "json")) || null,
     streak: streakTxt(streak((G && G.activities) || [], today, ((await env.KV.get("lab", "json").catch(() => null)) || { story: {} }).story?.streaks || null)),
+    exam: await gateOf(env).then((x) => (x ? `Esame di passaggio: ${GV[x.v][1].toLowerCase()}, ${x.why}.` : "")).catch(() => ""),
     today, at: B.at, say, sub, auto: (P.auto || []).slice(0, 6), runs: P.runs, compare: compareBox(JC, G, today), recovery: rec, restart: RS, held: B.held, ready: { label: R.label || null, score: rec ? null : R.score ?? null, level: R.level || null, why: (R.why || []).slice(0, 3) }, run: lastRun(G, ACTS, RS), week: strip7, kept: P.kept, next: P.next, trends, hrvBand: B.hrv && B.hrv.lo ? [B.hrv.lo, B.hrv.hi] : null, how, body: B.line, radar: B.radar, radarNote: B.radarNote, goals: B.goals.map((g) => ({ ...g, pos: climbPos(g) })), climb: CLIMB, badges: badges(G, Array.isArray(LOG) ? LOG : [], B, today), spirit: SPIRIT[Math.floor(Date.parse(today) / DAY) % SPIRIT.length],
     review: okW ? { at: okW.at, sum: okW.sum || "", good: okW.good || [], better: okW.better || [], next: okW.next || [], learned: (okW.learned || []).slice(0, 3) } : null,
     study: { days: (S && S.days) || 0, at: (S && S.at) || null, next: TOPICS[((S && S.n) || 0) % TOPICS.length][1], read: ((S && S.seen) || []).length, items: ((S && S.items) || []).slice(0, 12), verified: B.sources.length, verifiedAt: (LIB && LIB.at) || B.sourcesAt },

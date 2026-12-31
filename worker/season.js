@@ -2,6 +2,7 @@
 // il programma vero lo fa plan.js una settimana alla volta, in base a com'è andata. Crescita circa 8% a settimana, una leggera ogni quattro, scarico finale.
 import { isRun } from "./metrics.js";
 import { planApi, KINDS } from "./plan.js";
+import { gateOf, ladder } from "./gate.js";
 
 const DAY = 864e5, r1 = (x) => Math.round(x * 10) / 10, romeDay = (t = Date.now()) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const add = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * DAY).toISOString().slice(0, 10), gap = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / DAY), mon = (d) => add(d, -((new Date(d + "T12:00:00Z").getUTCDay() + 6) % 7));
@@ -37,6 +38,7 @@ export async function seasonApi(env) {
   const A = ((G && G.activities) || []).filter((a) => a.start), races = (Array.isArray(RC) ? RC : []).filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date)), race = races.find((r) => !r.easy && r.date > add(today, 13)) || races.find((r) => !r.easy) || null, back = REC && REC.cleared && REC.clearedAt ? add(REC.clearedAt, 35) : null;
   const S = season({ today, race, acts: A, plan: Array.isArray(P) ? P : [], back }), pa = await planApi(env, M0, 7), I = Object.values(pa.days || {}).flatMap((x) => x.plan), ring = (f) => { const v = I.filter(f); return [v.filter((p) => p.done).length, v.length]; };
   const runs = A.filter(isRun), last = runs[runs.length - 1], ask = last && gap(last.start.slice(0, 10), today) <= 2 && !(F && F[last.id]) ? { id: String(last.id), d: last.start.slice(0, 10), name: last.name || "Corsa", km: last.km } : null;
-  return { today, ...S, week: { runs: ring((p) => p.fam === "run" || p.fam === "hard"), gym: ring((p) => p.fam === "gym"), km: S.weeks[0].real, kmGoal: S.weeks[0].km }, streak: streak(runs, today, L && L.story ? L.story.streaks : null), ask, easy: races.filter((r) => r.easy).map((r) => ({ name: r.name.split(" · ")[0], d: r.date })) };
+  const GT = await gateOf(env).catch(() => null), SK = streak(runs, today, L && L.story ? L.story.streaks : null), XL = (await env.KV.get("exam_log", "json")) || [];
+  return { today, gate: GT, exams: XL.slice(0, 8), steps: ladder({ today, acts: A, back: REC && REC.cleared ? REC.clearedAt : null, weeks: S.weeks, streakW: SK.w, runsWk: pa.runs }), ...S, week: { runs: ring((p) => p.fam === "run" || p.fam === "hard"), gym: ring((p) => p.fam === "gym"), km: S.weeks[0].real, kmGoal: S.weeks[0].km }, streak: SK, ask, easy: races.filter((r) => r.easy).map((r) => ({ name: r.name.split(" · ")[0], d: r.date })) };
 }
 export const streakTxt = (s) => (!s || !s.w ? "" : `Costanza: settimana ${s.w}${s.usual ? (s.w <= s.usual ? `, di solito ti fermi dopo ${s.usual}` : s.best && s.w >= s.best ? ", è il tuo record" : `, hai già superato le tue solite ${s.usual}`) : ""}.`);

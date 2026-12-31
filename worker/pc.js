@@ -41,6 +41,7 @@ import { metricsApi } from "./metrics.js";
 import { labApi, labEdit, compareApi, labCsv } from "./labtick.js";
 import { routesApi, routesEdit } from "./routes.js";
 import { seasonApi } from "./season.js";
+import { debriefOf } from "./debrief.js";
 import { bodyEdit } from "./pausa.js";
 import { relaxApi, relaxEdit } from "./relax.js";
 import { coachHub, compareEdit, careHub, runsApi, runApi } from "./study.js";
@@ -400,7 +401,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/wifi") return json(await wifiApi(env));
   if (p === "/pc/api/fiere") return json({ list: fairsApi() });
   if (p === "/pc/api/annunci") return json(homesApi());
-  if (p === "/pc/api/gara") return json(await raceDetail(env, url.searchParams.get("id") || ""));
+  if (p === "/pc/api/gara") { const id = url.searchParams.get("id") || "", z = await raceDetail(env, id); return json(z.error ? z : { ...z, talk: await debriefOf(env, id).catch(() => ({})) }); }
   if (p === "/pc/api/gare") {
     if (req.method === "POST") { const b = await req.json().catch(() => ({})); let L = (await env.KV.get("races", "json")) || [];
       if (b.result && b.id) { const r = L.find((x) => x.id === b.id); if (r) r.result = { time: String(b.result.time || "").slice(0, 10), pos: String(b.result.pos || "").slice(0, 20), cat: String(b.result.cat || "").slice(0, 60) }; }

@@ -9,8 +9,8 @@ const romeDay = (t = Date.now()) => new Date(t).toLocaleDateString("sv-SE", { ti
 const add = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * DAY).toISOString().slice(0, 10);
 const gap = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / DAY);
 const it = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-export const WHY = { malato: ["😷", "Malattia"], via: ["✈️", "Via da casa"], dolore: ["🩹", "Dolore"], altro: ["🧳", "Impegni"] };
-const run = (x) => (KINDS[x.kind] || [])[2] === "run", CONT = ["kind", "min", "km", "dplus", "note", "steps", "title", "ses"];
+export const WHY = { malato: ["😷", "Malattia"], via: ["✈️", "Via da casa"], dolore: ["🩹", "Dolore"], casa: ["🏠", "Cose di casa"], altro: ["🧳", "Impegni"] };
+const run = (x) => (KINDS[x.kind] || [])[2] === "run", CONT = ["kind", "min", "km", "dplus", "note", "steps", "title", "ses", "ex", "why", "route"];
 /** Quanto fare nelle prime corse dopo la pausa (1 = come previsto). */
 export function ramp(why, n) {
   if (why === "malato" || why === "dolore") return n <= 3 ? [0.8] : n <= 7 ? [0.6, 0.8] : n <= 14 ? [0.5, 0.65, 0.8] : [0.4, 0.5, 0.6, 0.75, 0.9];

@@ -10,6 +10,7 @@ import { pauseGet, pauseSet, pauseEnd, pauseTick } from "./pausa.js";
 import { SES, pick, sheet, isTest } from "./sessions.js";
 import { cardioLine, exLine } from "./body.js";
 import { goalOf } from "./season.js";
+import { gateOf, GV } from "./gate.js";
 
 const DAY = 864e5;
 const romeDay = (t = Date.now()) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
@@ -165,6 +166,10 @@ export async function planEdit(env, b) {
     else Object.assign(x, { kind: "mobility", min: 15, km: null, title: undefined, note: "Al posto della seduta di oggi: solo mobilità leggera." });
     x.lock = true; x.touch = Date.now(); if (x.gid) x.mine = true; await putPlan(env, full(C)); return { ok: true, id: x.id, warn: [], msg: "Alleggerito. Ascoltarsi è parte dell'allenamento" };
   }
+  if (b.op === "home") { // giornata in casa: un quarto d'ora di forza tiene viva l'abitudine
+    if (!x || x.done) return { ok: false, msg: "Allenamento non trovato" }; if (C.RS.hold.includes("gym")) return { ok: false, msg: "La forza è ancora ferma: oggi riposo, va bene così" };
+    Object.assign(x, { kind: "gym", title: "Forza a casa", min: 15, km: null, dplus: null, note: "Giornata in casa: apri Esercizi e scegli una scheda di forza. Un quarto d'ora vale, la corsa non si recupera.", lock: true, touch: Date.now() }); delete x.ses; delete x.steps; delete x.route; if (x.gid) x.mine = true; await putPlan(env, full(C)); return { ok: true, id: x.id, warn: [], msg: "Fatto: 15 minuti di forza a casa. L'abitudine resta viva" };
+  }
   if (b.op === "del") { if (x.gid) { x.off = true; await putPlan(env, full(C)); } else await putPlan(env, full(C).filter((p) => p !== x)); return { ok: true, warn: [], msg: "Tolto dal calendario" }; }
   if (b.op === "route" && x) { x.route = /^[a-z0-9]{4,20}$/.test(b.route || "") ? b.route : null; await putPlan(env, full(C)); return { ok: true, id: x.id, warn: [], msg: x.route ? "Percorso collegato all'allenamento" : "Percorso tolto" }; }
   if (b.op === "done") { x.done = !x.done; await putPlan(env, full(C)); return { ok: true, warn: [], msg: x.done ? "✅ Fatto!" : "Rimesso da fare" }; }
@@ -179,9 +184,10 @@ export async function coachOps(env, ops) {
   let ch = false;
   for (const o of ops.slice(0, 25)) {
     const op = String((o && o.op) || ""), x = o && o.id ? C.plan.find((p) => p.id === String(o.id)) : null, no = (msg) => out.push({ op, id: x ? x.id : (o && o.id) || null, ok: false, msg: (x ? `${KINDS[x.kind] ? KINDS[x.kind][1] : "Allenamento"} del ${it(x.d)}: ` : "") + msg });
-    if (!["move", "add", "edit", "del"].includes(op)) { no("operazione non valida"); continue; }
+    if (!["move", "add", "edit", "del", "done"].includes(op)) { no("operazione non valida"); continue; }
     if (op !== "add" && !x) { no("allenamento non trovato: rileggi coach_brief e usa l'ID scritto lì"); continue; }
     if (op !== "add" && x.done) { no("è già fatto, non si cambia"); continue; }
+    if (op === "done") { if (x.d > C.today) { no("è nel futuro: si segna quando è fatto"); continue; } x.done = true; ch = true; out.push({ op, id: x.id, ok: true, msg: `segnato fatto: ${x.title || KINDS[x.kind][1]} del ${it(x.d)}` }); continue; }
     if (op === "del") { if (x.gid) x.off = true; else C.plan = C.plan.filter((p) => p !== x); ch = true; out.push({ op, id: x.id, ok: true, msg: `tolto ${KINDS[x.kind][1]} del ${it(x.d)}` }); continue; }
     const e = { ...(x || { id: newId(), src: "coach", km: null, min: null, dplus: null, note: "" }) };
     if (o.d !== undefined) e.d = o.d; if (op !== "move") { if (o.kind !== undefined && o.kind !== e.kind) { e.kind = o.kind; delete e.ses; delete e.steps; } if (o.ses !== undefined) { if (SES[o.ses] && SES[o.ses][0] === e.kind) { e.ses = o.ses; delete e.steps; if (SES[o.ses][2] && o.min === undefined) e.min = SES[o.ses][2]; } else { no("scheda (ses) non valida per questo tipo"); continue; } } if (o.min !== undefined) e.min = num(o.min, 600); if (o.km !== undefined) e.km = num(o.km, 100); if (o.dplus !== undefined) e.dplus = num(o.dplus, 6000); if (o.note !== undefined) e.note = String(o.note || "").replace(/[<>]/g, "").slice(0, 200); if (o.steps !== undefined) e.steps = steps(o.steps); if (!e.steps) delete e.steps; }
@@ -201,6 +207,7 @@ export async function coachOps(env, ops) {
     }
     if (isR(e.kind)) { const m0 = add(e.d, -wd(e.d)), wk = new Set([...rest.filter((p) => isR(p.kind) && p.d >= m0 && p.d <= add(m0, 6) && (p.done || p.d >= C.today)).map((p) => p.d), ...C.acts.filter(isRun).map((a) => a.start.slice(0, 10)).filter((d) => d >= m0 && d <= add(m0, 6))]).size; if (wk + 1 > C.runs + 1) { no(`sarebbero ${wk + 1} corse in una settimana: il massimo adesso è ${C.runs + 1}`); continue; } }
     if (o.why !== undefined) e.why = String(o.why || "").replace(/[<>]/g, "").slice(0, 240);
+    if (e.kind === "gym" && op !== "move") { if (o.title !== undefined) e.title = String(o.title || "").replace(/[<>]/g, "").slice(0, 60) || undefined; if (o.ex !== undefined) e.ex = (Array.isArray(o.ex) ? o.ex : []).map((q) => String(q || "").replace(/[<>]/g, "").slice(0, 110)).filter(Boolean).slice(0, 12); } else if (op !== "move") delete e.ex;
     if (o.route !== undefined) e.route = /^[a-z0-9]{4,20}$/.test(o.route || "") ? o.route : null;
     e.by = "coach"; e.lock = true; e.touch = Date.now(); delete e.nogar; if (e.gid) e.mine = true;
     if (x) { Object.assign(x, e); if (!e.steps) delete x.steps; if (!e.ses) delete x.ses; } else C.plan.push(e);
@@ -247,16 +254,18 @@ async function proposeWeek(env, C, day) {
   const plannedRuns = C.plan.filter((p) => (KINDS[p.kind] || [])[2] === "run" && p.km && p.d < mon && p.d >= add(mon, -30) && p.d >= C.today);
   const longest = Math.max(0, ...runs.filter((a) => a.start.slice(0, 10) >= add(mon, -30)).map((a) => a.km), ...plannedRuns.map((p) => p.km));
   const race = C.races.filter((r) => r.date >= mon && !r.easy).sort((a, b) => a.date.localeCompare(b.date))[0], toRace = race ? gap(mon, race.date) : 999;
+  // 🚦 esame di passaggio: decide se si sale, si resta o si scende
+  const GT = await gateOf(env).catch(() => null), gv = GT ? GT.v : "hold", mx = Math.max(20, ...C.acts.filter((a) => isRun(a) && a.start.slice(0, 10) >= add(C.today, -14)).map((a) => Math.round((a.min || 0) / 5) * 5));
   let S, why;
   if (C.RS.active) {
     const n0 = C.RS.lvl + C.plan.filter((p) => (KINDS[p.kind] || [])[2] === "run" && p.d >= C.today && p.d < mon && !p.done).length;
-    S = [0, 1, 2].map((i) => { const [m, t] = step(n0 + i); return ["easy", m, null, t + STOP]; });
+    S = [0, 1, 2].map((i) => { const [m, t] = step(n0 + i); const q = gv === "up" ? m : gv === "hold" ? Math.min(m, mx) : Math.max(20, Math.round((Math.min(m, mx) * GV.down[2]) / 5) * 5); return ["easy", q, null, (q === m ? t : `${q}' di corsa lenta.`) + STOP]; });
     S.push(C.RS.hold.includes("gym") ? ["mobility", 15, null, "Caviglie, anche e schiena, senza forzare."] : ["gym", 30, null, "Leggero, a corpo libero: squat, affondi, ponte, polpacci."]); why = "Ripartenza dolce: tre uscite lente, un gradino alla volta.";
   } else if (recent < 4) { S = [["easy", 25, 3, "Alterna 2' di corsa lenta e 1' di cammino. Deve sembrarti facile."], ["easy", 25, 3, "Come la prima: 2' corsa, 1' cammino."], ["easy", 30, 4, "3' corsa, 1' cammino se stai bene."], ["gym", 30, null, "Leggero, a corpo libero: squat, affondi, ponte, polpacci. "], ["mobility", 15, null, "Anche, caviglie e schiena."]]; why = "Riparti dopo uno stop: poche uscite corte, niente di veloce."; }
   else {
-    const L = Math.min(Math.floor(longest * 11) / 10, race ? goalOf(race.km || 10)[1] : 16), e = r1(Math.max(4, L * 0.55)), taper = toRace <= 13, hill = race && race.dplus >= 200;
+    const L = Math.min(Math.floor(longest * GV[gv][2] * 10) / 10, race ? goalOf(race.km || 10)[1] : 16), e = r1(Math.max(4, L * 0.55)), taper = toRace <= 13, hill = race && race.dplus >= 200;
     if (taper) { S = [["easy", null, e, "Tranquillo, con 4 allunghi da 20\"."], ["easy", null, r1(e * 0.8), "Tranquillo."], ["mobility", 15, null, "Sciolto."]]; why = `Scarico: tra ${toRace} giorni c'è ${race.name}.`; }
-    else { S = [["long", null, L, "Facile: devi riuscire a parlare."], hill || gap("2027-01-04", mon) % 14 < 7 ? ["hills", 45, null, "15' facili, 6 × 1' in salita col ritorno di passo, 10' facili."] : ["quality", 45, null, "15' facili, 3 × 8' al ritmo soglia con 2' piano, 10' facili."], ["easy", null, e, "Sotto la zona 2."], ["gym", 40, null, "Gambe e core: squat, stacchi rumeni, affondi, polpacci, plank. Carichi impegnativi ma puliti."], ["rollers", 40, null, "Rulli o gravel facile: fondo senza impatto."]]; why = `Lungo fino a ${L} km (al massimo il 10% in più della tua uscita più lunga), un solo altro lavoro duro e almeno un giorno libero.`; }
+    else { S = [["long", null, L, "Facile: devi riuscire a parlare."], hill || gap("2027-01-04", mon) % 14 < 7 ? ["hills", 45, null, "15' facili, 6 × 1' in salita col ritorno di passo, 10' facili."] : ["quality", 45, null, "15' facili, 3 × 8' al ritmo soglia con 2' piano, 10' facili."], ["easy", null, e, "Sotto la zona 2."], ["gym", 40, null, "Gambe e core: squat, stacchi rumeni, affondi, polpacci, plank. Carichi impegnativi ma puliti."], ["rollers", 40, null, "Rulli o gravel facile: fondo senza impatto."]]; why = gv === "down" ? `Settimana più leggera, uscita lunga di ${L} km.` : `Uscita lunga di ${L} km, un solo altro lavoro duro e almeno un giorno libero.`; if (gv === "down") S = S.map((x) => (["quality", "hills"].includes(x[0]) ? ["easy", 30, null, "Facile e basta: questa settimana si recupera."] : x)); }
   }
   // schede: si avanza contando le sedute di quel tipo fatte o già in programma
   { const n = {}; for (const p of C.plan) if (p.d < mon && !p.off && (p.done || p.d >= C.today)) n[p.kind] = (n[p.kind] || 0) + 1;
@@ -267,6 +276,7 @@ async function proposeWeek(env, C, day) {
   const ext = C.plan.filter((p) => p.gid && p.d >= mon && p.d <= add(mon, 6) && (KINDS[p.kind] || [])[2] === "run").length;
   if (ext >= 2) { S = S.filter((x) => KINDS[x[0]][2] !== "run"); why = "Le corse di questa settimana arrivano già dal tuo piano su Garmin: aggiungo solo forza, mobilità e rulli."; }
   if (C.RS.hold.includes("gym")) S = S.filter((x) => x[0] !== "gym");
+  if (GT && GT.items.some((x) => x.id === "dolore" && x.s >= 3)) S = S.map((x) => (x[0] === "gym" ? ["mobility", 15, null, "Con un dolore segnato niente carichi: solo mobilità dolce, senza toccare la zona."] : x));
   if (!C.rollers) S = S.filter((x) => x[0] !== "rollers"); // finché i rulli non ci sono
   const put = [], C2 = { ...C, plan: [...C.plan] };
   // prima le corse, tutte insieme (il lungo per ultimo), poi il resto nei giorni che restano
@@ -282,6 +292,8 @@ async function proposeWeek(env, C, day) {
     const e = { id: newId(), src: "coach", d, kind, min, km, dplus: null, note }; put.push(e); C2.plan.push(e);
   }
   if (!put.length) return { ok: false, msg: "Non trovo giorni adatti in questa settimana" };
+  if (GT) { why = `${GV[gv][0]} ${GV[gv][1]}: ${GT.why}. ${why}`; for (const p of put) if ((KINDS[p.kind] || [])[2] === "run") p.why = `${GV[gv][1]}: ${GT.why}.`;
+    const XL = ((await env.KV.get("exam_log", "json")) || []).filter((x) => x.w !== mon); XL.unshift({ w: mon, d: C.today, v: gv, why: GT.why, long: Math.max(0, ...put.map((p) => p.min || Math.round((p.km || 0) * 7))) }); await env.KV.put("exam_log", JSON.stringify(XL.slice(0, 120))); }
   await putPlan(env, [...C2.plan, ...C.hidden]);
   return { ok: true, warn: [], msg: `Ho messo ${put.length} allenamenti. ${why} Spostali come vuoi.` };
 }
@@ -319,7 +331,7 @@ export async function planTick(env) {
     await putPlan(env, full(C));
     // 3) da giovedì preparo la settimana dopo, se è ancora vuota
     const nx = add(mon, 7), C3 = await context(env);
-    if (wd(C.today) >= 3 && S.prep !== nx && !C3.plan.some((p) => isR(p) && p.d >= nx && p.d <= add(nx, 6))) { const r = await proposeWeek(env, C3, nx); if (r.ok) S.prep = nx, say(`🧠 Preparata la settimana che parte ${it(nx)}`); }
+    if (wd(C.today) >= 3 && S.prep !== nx && !C3.plan.some((p) => isR(p) && p.d >= nx && p.d <= add(nx, 6))) { const r = await proposeWeek(env, C3, nx); if (r.ok) S.prep = nx, say(`🧠 Preparata la settimana che parte ${it(nx)}. ${String(r.msg).replace(/^Ho messo \d+ allenamenti\. /, "").replace(/ Spostali come vuoi\.$/, "")}`); }
   } else await putPlan(env, full(C));
   S.sig = [C.today, C.gat, JSON.stringify((cal && cal.shifts && cal.shifts.days) || {}).length, (await getPlan(env)).filter((p) => !p.off).length].join("|"); S.at = Date.now();
   S.log = [...out.map((t) => ({ d: C.today, t })), ...(S.log || [])].slice(0, 30);

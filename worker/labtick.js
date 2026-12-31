@@ -14,7 +14,7 @@ const romeHour = () => +new Date().toLocaleString("en-GB", { timeZone: "Europe/R
 const n = (x) => String(x).replace(".", ","), sg = (x, u = "") => (x > 0 ? "+" : "") + n(x) + u, esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const txt = (x, k) => String(x || "").replace(/[<>\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, k);
 const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
-const VER = 3; // cambia quando cambiano i calcoli
+const VER = 4; // cambia quando cambiano i calcoli
 const head = async (env, k) => { const r = await env.DB.prepare("SELECT substr(v,1,40) h, length(v) n FROM kv WHERE k = ?").bind(k).first().catch(() => null); return r ? r.h + r.n : ""; };
 
 export async function labTick(env, send, force) {
@@ -27,7 +27,7 @@ export async function labTick(env, send, force) {
   if (!G) return null;
   const { out, arch } = build({ G, L: (RX && RX.list) || {}, W, PLAN: P, CFG, RACES, LIFE, HIST, ARCH, NOTES: { ...(NOTES || {}), ...Object.fromEntries(Object.entries(RPE).map(([k, v]) => [k, { rpe: v.r }])) }, FUEL, REC, today });
   // 🧬 il profilo di questo mese: una fotografia sola, aggiornata finché il mese non finisce
-  const H = (await g("dna_hist")) || {}; try { const B = await bodyApi(env, await coachApi(env)); if (B && B.radar) { H[today.slice(0, 7)] = Object.fromEntries(B.radar.map((x) => [x.k, x.few ? null : x.v])); await env.KV.put("dna_hist", JSON.stringify(Object.fromEntries(Object.entries(H).sort().slice(-60)))); } } catch (e) { console.log("profilo", e); }
+  const H = (await g("dna_hist")) || {}; try { const B = await bodyApi(env, await coachApi(env)); if (B && B.radar) { out.body = B.line; H[today.slice(0, 7)] = Object.fromEntries(B.radar.map((x) => [x.k, x.few ? null : x.v])); await env.KV.put("dna_hist", JSON.stringify(Object.fromEntries(Object.entries(H).sort().slice(-60)))); } } catch (e) { console.log("profilo", e); }
   await memCheck(env, out, mx, G, today).catch((e) => console.log("verifica", e));
   const L = { at: Date.now(), ...out, mx, dna: H, manual: (Array.isArray(MAN) ? MAN : []).slice(-40) };
   await env.KV.put("lab_runs", JSON.stringify(arch)); await env.KV.put("lab", JSON.stringify(L)); await env.KV.put("lab_sig", sig);
@@ -122,6 +122,7 @@ export async function monthTick(env, send) {
   if (c.rhr) T.push(`❤️ Battiti a riposo ${c.rhr}${e.rhr ? ` (prima ${e.rhr})` : ""}${c.hrv ? ` · HRV ${c.hrv}${e.hrv ? ` (prima ${e.hrv})` : ""}` : ""}${c.sleep ? ` · sonno ${n(c.sleep)} ore` : ""}`);
   const ch = Object.keys(now).filter((k) => now[k] != null && was[k] != null && Math.abs(now[k] - was[k]) >= 3).map((k) => `${k} ${sg(now[k] - was[k])}`); if (ch.length) T.push(`🧬 Profilo: ${esc(ch.join(", "))}`);
   const C = L.comply.list.filter((x) => x.d.slice(0, 7) === m); if (C.length) T.push(`✅ Corse come da programma: ${C.filter((x) => x.ok).length} su ${C.length}`);
+  { const XL = ((await env.KV.get("exam_log", "json")) || []).filter((x) => x.w.slice(0, 7) === m), k = (v) => XL.filter((x) => x.v === v).length; if (XL.length) T.push(`🚦 Settimane: ${k("up")} in salita, ${k("hold")} uguali, ${k("down")} più leggere`); }
   REP.unshift({ m, at: Date.now(), t: T }); await env.KV.put("month_rep", JSON.stringify(REP.slice(0, 60)));
   const nm = new Date(m + "-15T12:00:00Z").toLocaleDateString("it-IT", { month: "long", timeZone: "UTC" });
   await send(env, `📅 <b>Com'è andato ${nm}</b>\n${T.join("\n")}\n\n<i>Resta in Atleta → La mia storia.</i>`);
