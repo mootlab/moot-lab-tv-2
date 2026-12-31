@@ -36,6 +36,7 @@ export function pick(kind, done, hill) {
   if (kind === "easy") return done >= 3 && done % 3 === 0 ? "allunghi" : "base";
   if (kind === "long") return done >= 4 && done % 3 === 2 ? "lungoprog" : "lungo";
   if (kind === "hills") return ["salite30", "salite1", "discese", "salite1", hill ? "salite4" : "salite1", "discese"][done % 6 + 0] || "salite30";
+  if (kind === "quality") { const Q = ["fartlek", "soglia1", "vo2", "soglia2", "vo2"]; return done < Q.length ? Q[done] : Q[1 + ((done - 1) % (Q.length - 1))]; } // una su due spinge il VO2max
   return L[Math.min(done, L.length - 1)] && (done < L.length ? L[done] : L[1 + (done % (L.length - 1))]);
 }
 /** Le fasi di un allenamento del programma. Se il Coach ha scritto le sue, valgono quelle. */
