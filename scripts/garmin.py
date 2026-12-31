@@ -25,6 +25,21 @@ def note(t, m):
     print(f"::notice title={t}::{m}")
 
 
+def shoe_history(api):
+    """👟 Tutte le scarpe registrate, anche ritirate, con le attività fatte con ognuna."""
+    pk = g(safe(api.get_user_profile), "id") or g(safe(api.get_device_last_used), "userProfileNumber")
+    out = []
+    for x in (safe(api.get_gear, pk) or []) if pk else []:
+        if "shoe" not in str(x.get("gearTypeName") or "").lower() or not x.get("uuid"):
+            continue
+        st = safe(api.get_gear_stats, x["uuid"]) or {}
+        ids = [a["activityId"] for a in (safe(api.get_gear_activities, x["uuid"]) or []) if isinstance(a, dict) and a.get("activityId")]
+        out.append({"n": x.get("displayName") or x.get("customMakeModel") or "Scarpa", "model": x.get("customMakeModel") or "", "off": str(x.get("gearStatusName") or "").lower() == "retired",
+                    "from": (x.get("dateBegin") or "")[:10], "km": round((st.get("totalDistance") or 0) / 1000, 1), "max": round((x.get("maximumMeters") or 0) / 1000) or None, "ids": ids})
+        time.sleep(0.5)
+    return out
+
+
 def prev_history(url=None):
     try:
         req = urllib.request.Request(url or URL, headers={"X-App-Key": os.environ["APP_KEY"].strip(), "user-agent": "MootLab-GitHub"})
@@ -491,7 +506,7 @@ def main():
     # 📜 tutta la storia: una riga per attività, riletta una volta a settimana (cento alla volta, poche richieste)
     if OUT_LIFE:
         lf = prev_history(URL_LIFE)
-        if time.time() * 1000 - (lf.get("at") or 0) > 7 * 864e5:
+        if time.time() * 1000 - (lf.get("at") or 0) > 7 * 864e5 or "shoes" not in lf:
             life, ok = {}, True
             for st_ in range(0, 6000, 100):
                 page = safe(api.get_activities, st_, 100)
@@ -508,7 +523,7 @@ def main():
                     break
                 time.sleep(0.8)
             if ok and len(life) >= len(lf.get("list") or []) * 0.9:
-                json.dump({"at": int(time.time() * 1000), "list": sorted(life.values(), key=lambda x: x["start"])}, open(OUT_LIFE, "w"))
+                json.dump({"at": int(time.time() * 1000), "shoes": shoe_history(api) or lf.get("shoes") or [], "list": sorted(life.values(), key=lambda x: x["start"])}, open(OUT_LIFE, "w"))
                 note("Garmin", f"storia attività: {len(life)}")
 
     cut = (today - datetime.timedelta(days=KEEP)).isoformat()
