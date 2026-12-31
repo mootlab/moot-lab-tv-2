@@ -1,3 +1,4 @@
+import { eveOf, freeMorning, partyNight, redDay, nightOut } from "./feste.js";
 // Salute: analisi dei dati Garmin (KV "garmin_ext", privato) → stato del giorno, andamenti, recupero, consigli con fonti.
 // Il codice è pubblico: qui solo la logica e testi generici. I dati personali stanno solo nel database.
 
@@ -48,7 +49,7 @@ const MINFO = {
   ready: { name: "Prontezza", unit: "/100", better: "up", what: "La prontezza all'allenamento di Garmin mette insieme sonno, recupero dagli allenamenti, HRV, stress e carico recente. Il nostro semaforo (Pronto, Vai piano, Recupera) usa anche i battiti a riposo e la Body Battery.", how: ["Dormire almeno 7 ore con orari regolari", "Alternare giorni duri e giorni facili", "Dopo una giornata pesante, il giorno dopo solo attività leggera"], src: ["garminHrv", "aasm"] },
   hrv: { name: "HRV notturna", unit: "ms", better: "up", what: "È la variazione di tempo tra un battito e l'altro, misurata mentre dormi. Conta il confronto con te stesso: Garmin calcola un tuo intervallo personale e la media di 7 giorni dovrebbe stare dentro. Più alta di solito vuol dire sistema nervoso rilassato e buon recupero; molto sopra l'intervallo può capitare dopo sforzi o malanni.", how: ["Sonno regolare, stessa ora a letto", "Niente alcol la sera", "Cena leggera almeno 2-3 ore prima di dormire", "Respirazione lenta 3-5 minuti al giorno", "Allenamenti facili nei giorni di HRV bassa"], src: ["garminHrv", "alcol"] },
   rhr: { name: "Battiti a riposo", unit: "bpm", better: "down", what: "Quante volte batte il cuore a riposo. Più è basso (nei limiti), più il cuore è efficiente: per un adulto è normale tra 60 e 100, chi fa sport di resistenza sta spesso sotto i 60. Un aumento di 3-5 battiti sulla tua media può voler dire stanchezza, poco sonno o un malanno in arrivo.", how: ["Attività aerobica regolare (camminata veloce, bici, corsa facile)", "Sonno sufficiente", "Poca caffeina e niente alcol la sera", "Bere abbastanza"], src: ["aha", "iss"] },
-  sleep: { name: "Ore di sonno", unit: "h", better: "up", what: "Le ore dormite davvero (senza i risvegli). Per un adulto si consigliano almeno 7 ore a notte, con regolarità; contano anche orari stabili e qualità.", how: ["Stessa ora a letto e sveglia anche nel weekend (±30 min)", "Schermi spenti 30-60 minuti prima", "Ultimo caffè almeno 6 ore prima di dormire", "Camera fresca, buia e silenziosa", "Luce del giorno al mattino"], src: ["aasm", "aasm2", "caffe"] },
+  sleep: { name: "Ore di sonno", unit: "h", better: "up", what: "Le ore dormite davvero (senza i risvegli). Per un adulto si consigliano almeno 7 ore a notte, con regolarità; contano anche orari stabili e qualità.", how: ["Stessa ora a letto e sveglia nei giorni di lavoro; nel weekend e nelle feste un'ora o due in più va bene", "Schermi spenti 30-60 minuti prima", "Ultimo caffè almeno 6 ore prima di dormire", "Camera fresca, buia e silenziosa", "Luce del giorno al mattino"], src: ["aasm", "aasm2", "caffe"] },
   score: { name: "Punteggio sonno", unit: "/100", better: "up", what: "Il voto di Garmin al sonno: durata, fasi (profondo, REM), risvegli e stress notturno. 90-100 eccellente, 80-89 buono, 60-79 discreto, sotto 60 scarso.", how: ["Più sonno profondo: allenamento di giorno, non a tarda sera", "Meno risvegli: niente alcol e cena non pesante", "Orari regolari"], src: ["aasm2"] },
   bb: { name: "Body Battery", unit: "/100", better: "up", what: "L'energia stimata da Garmin: si ricarica dormendo e rilassandoti, si consuma con attività e stress. Conta il massimo che raggiungi al mattino: 76-100 alto, 51-75 medio, 26-50 basso, sotto 25 molto basso.", how: ["Più sonno di qualità", "Pause vere durante il giorno", "Meno stress serale", "Non allenarti forte quando parte sotto 50"], src: ["garminStress"] },
   stress: { name: "Stress", unit: "/100", better: "down", what: "Lo stress di Garmin si calcola dall'HRV quando sei fermo: 0-25 riposo, 26-50 basso, 51-75 medio, 76-100 alto. La media del giorno sotto 25 vuol dire molto tempo in riposo.", how: ["Respirazione lenta (anche il Relax del Garmin)", "Camminate all'aperto", "Meno caffè nel pomeriggio", "Staccare dallo schermo prima di dormire"], src: ["garminStress"] },
@@ -113,9 +114,9 @@ export async function healthApi(env, who = "cri", opt = {}) {
   const rr = rhr.avg30;
   rhr.cls = rr == null ? "" : rr < 50 ? "da atleta di resistenza" : rr < 60 ? "molto allenato" : rr < 70 ? "buono" : rr < 80 ? "nella media" : rr <= 100 ? "alto ma nella norma" : "sopra la norma: parlane col medico";
   // sonno
-  const S7 = D.slice(-7).filter((x) => x.sleepSec);
+  const S7 = D.slice(-7).filter((x) => x.sleepSec), WN = D.slice(-14).filter((x) => x.sleepSec && !partyNight(x.date) && (who !== "cri" || !freeMorning(x.date))).slice(-7); // notti normali: senza feste, e senza i weekend di Cri
   const sleep = { avg7: r1(avg(S7.map((x) => x.sleepSec / 3600))), avg30: r1(avg(D.slice(-30).filter((x) => x.sleepSec).map((x) => x.sleepSec / 3600))), score7: Math.round(avg(S7.map((x) => x.sleepScore)) || 0) || null,
-    bed: hm(avg(S7.map((x) => minOf(x.bed)))), bedSd: Math.round(sd(S7.map((x) => minOf(x.bed))) || 0) || null, wake: hm(avg(S7.map((x) => minOf(x.wake) % 1440))), short: S7.filter((x) => x.sleepSec < 6 * 3600).length,
+    bed: hm(avg((WN.length >= 3 ? WN : S7).map((x) => minOf(x.bed)))), workH: WN.length >= 3 ? r1(avg(WN.map((x) => x.sleepSec / 3600))) : null, bedSd: WN.length >= 3 ? Math.round(sd(WN.map((x) => minOf(x.bed))) || 0) || null : null, wake: hm(avg(S7.map((x) => minOf(x.wake) % 1440))), short: S7.filter((x) => x.sleepSec < 6 * 3600).length,
     deepPct: Math.round(100 * avg(S7.map((x) => x.deep / x.sleepSec)) || 0) || null, remPct: Math.round(100 * avg(S7.map((x) => x.rem / x.sleepSec)) || 0) || null, last: night.sleepSec ? r1(night.sleepSec / 3600) : null, lastScore: night.sleepScore };
   // stress e body battery
   const stress = { avg7: Math.round(avg(last(7, "stress")) || 0) || null, avg30: Math.round(avg(last(30, "stress")) || 0) || null, bb: L.bbHigh, bb7: Math.round(avg(last(7, "bbHigh")) || 0) || null };
@@ -168,8 +169,8 @@ export async function healthApi(env, who = "cri", opt = {}) {
   const T = (icon, title, text, src) => tips.push({ icon, title, text, src: src.map((k) => (typeof k === "string" ? SRC[k] : k)).filter(Boolean) });
   // le fonti sul recupero stanno nel database insieme al fermo (rec.src), non nel codice pubblico
   if (recovery && recovery.days < (rec.fullDays || 42)) T("🩹", "Recupero dopo il fermo", recovery.phase + " Le indicazioni del tuo medico valgono più di questi numeri.", rec.src || []);
-  if (sleep.avg7 != null && sleep.avg7 < 7) T("😴", "Dormi meno di 7 ore", `Media della settimana ${it(sleep.avg7)} ore. Gli esperti di medicina del sonno consigliano almeno 7 ore a notte con regolarità. Svegliandoti verso le ${sleep.wake}, punta a essere a letto entro le ${hm(minOf(sleep.wake) + 1440 - 7.5 * 60)}.`, ["aasm"]);
-  if (sleep.bedSd && sleep.bedSd > 60) T("🕰", "Orari di sonno ballerini", `L'ora in cui vai a letto cambia di circa ${sleep.bedSd} minuti da una sera all'altra. Anche la regolarità conta: prova a stare entro mezz'ora tutte le sere, weekend compresi.`, ["aasm2"]);
+  if (sleep.avg7 != null && sleep.avg7 < 7 && (sleep.workH ?? sleep.avg7) < 7) T("😴", "Dormi meno di 7 ore", `Nelle notti normali fai in media ${it(sleep.workH ?? sleep.avg7)} ore. Feste e weekend non li conto. Gli esperti di medicina del sonno consigliano almeno 7 ore a notte con regolarità. Svegliandoti verso le ${sleep.wake}, punta a essere a letto entro le ${hm(minOf(sleep.wake) + 1440 - 7.5 * 60)}.`, ["aasm"]);
+  if (sleep.bedSd && sleep.bedSd > 60) T("🕰", "Orari di sonno ballerini", `L'ora in cui vai a letto cambia di circa ${sleep.bedSd} minuti tra una sera normale e l'altra. Prova a stare entro mezz'ora nei giorni di lavoro: nel weekend un'ora o due in più va bene.`, ["aasm2"]);
   if (minOf(sleep.bed) != null && minOf(sleep.bed) > 24 * 60 + 30) T("🌙", "A letto tardi", `In media vai a letto alle ${sleep.bed}. Schermi spenti 30-60 minuti prima, luce bassa e camera fresca aiutano ad anticipare.`, ["aasm2"]);
   if (hrv.avg7 && hrv.low && hrv.avg7 < hrv.low) T("💓", "HRV sotto il tuo intervallo", "Segnale di fatica, stress o recupero in corso. Nei prossimi giorni: più sonno, allenamenti facili, pasti regolari e un paio di minuti di respirazione lenta (anche il Relax del Garmin).", ["garminHrv"]);
   if (rhr.delta != null && rhr.delta >= 3) T("❤️", "Battiti a riposo in salita", `Questa settimana ${rhr.avg7} bpm contro ${rhr.avg30} della tua media di 30 giorni. Può essere stanchezza, poco sonno o un malanno in arrivo: alleggerisci per qualche giorno.`, ["aha"]);
@@ -232,7 +233,7 @@ export async function healthApi(env, who = "cri", opt = {}) {
     { icon: "🏃", k: "Movimento", v: move + (tmax != null && tmax >= 28 ? " · fallo presto la mattina o la sera, fa caldo" : tmax != null && tmax <= 3 ? " · fuori fa freddo: riscaldamento più lungo, strati e collo coperto" : "") },
     { icon: "💧", k: "Acqua", v: `circa ${it(water)} litri da bere oggi (stima)` },
     { icon: "☕", k: "Caffè", v: `l'ultimo entro le ${coffeeBy}` },
-    { icon: "🛏", k: "A letto", v: `entro le ${bedTarget} per dormire 7 ore e mezza` },
+    { icon: "🛏", k: "A letto", v: (eveOf(today) || (who === "cri" && freeMorning(add(today, 1)))) ? "senza fretta: domani niente sveglia" : `entro le ${bedTarget} per dormire 7 ore e mezza` },
     { icon: "🍽", k: "Pasti", v: recovery && recovery.days < (rec.fullDays || 42) && prefs.recoveryFood ? prefs.recoveryFood : "3 pasti + 1-2 spuntini, con una fonte di proteine a ogni pasto" },
   ];
   if (sea === "inverno" || sea === "autunno") plan.push({ icon: "☀️", k: "Luce", v: `esci alla luce del giorno appena puoi al mattino${context.sunrise ? " (alba " + context.sunrise + ")" : ""}: aiuta il ritmo sonno-veglia e l'umore nei mesi bui` });
@@ -376,6 +377,14 @@ async function sleepAdvice(env, D) {
   const start = m ? +m[1] : null;
   const wakeMap = hab.wake || {};
   const wake = start != null ? (wakeMap[String(start)] || `${String(Math.max(0, start - 1)).padStart(2, "0")}:15`) : (hab.freeWake || "07:30");
+  // 🎉 weekend, giorni rossi, vigilie e cene: si vive anche. Niente orari da caserma
+  const EV = eveOf(today), cal = await env.KV.get("calendar", "json").catch(() => null), out = nightOut(cal && cal.events, today), freeTom = freeMorning(tom, sh);
+  if (EV || out || freeTom) {
+    const hhmm = (x) => { x = ((x % 1440) + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, "0") + ":" + String(x % 60).padStart(2, "0"); }, wk = (D || []).slice(-28).filter((x) => x.bed && !partyNight(x.date) && !freeMorning(x.date)).map((x) => { const [h, q] = x.bed.split(":").map(Number); return (h < 12 ? h + 24 : h) * 60 + q; }).sort((a, b) => a - b), usual = wk.length ? wk[Math.floor(wk.length / 2)] : 22 * 60 + 45;
+    const bed = EV ? EV[1] : hhmm(Math.min(25 * 60, Math.max(23 * 60 + 30, Math.round((usual + 90) / 15) * 15))), red = redDay(tom), w = freeTom ? hab.freeWake || "08:00" : wake;
+    const text = EV ? `Stasera è ${EV[0]}: goditela con la famiglia, nessun orario da rispettare. Domani niente sveglia se si può, un bicchiere d'acqua prima di dormire e, se serve, venti minuti di pisolino. Una notte così non cambia niente.` : out ? `Stasera hai "${String(out).slice(0, 60)}": divertiti. ${freeTom ? "Domani sei a casa, si recupera con calma." : `Domani sveglia alle ${wake}: se torni entro mezzanotte sei a posto, e la sera dopo si va a letto un po' prima.`}` : `Domani ${red ? "è " + red : "sei a casa"}: un'ora o due più tardi del solito va benissimo, fino verso le ${bed}. Se poi hai sonno prima, tanto meglio.`;
+    return { free: true, title: EV ? "Stasera si festeggia" : out ? "Stasera si esce" : "Stasera senza fretta", tomorrow: red || (sh && sh.v) || "a casa", wake: w, bed, wind: "quando vuoi", need: hab.need || 7.75, debtMin: 0, text };
+  }
   const need = hab.need || 7.75; // ore di sonno vero che ti servono
   // se nelle ultime 3 notti hai dormito meno del bisogno, anticipo un po' (al massimo 30 minuti)
   const last3 = (D || []).filter((d) => d.sleepSec).slice(-3).map((d) => d.sleepSec / 3600);
@@ -385,7 +394,7 @@ async function sleepAdvice(env, D) {
   const lightsOff = wh * 60 + wm - Math.round(need * 60) - 15 - extra; // 15 minuti per addormentarsi
   const t = (x) => { x = ((x % 1440) + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, "0") + ":" + String(x % 60).padStart(2, "0"); };
   return {
-    tomorrow: sh ? (sh.v ? sh.v : sh.off || "a casa") : "a casa", wake, bed: t(lightsOff), wind: t(lightsOff - 30), need, debtMin: Math.round(debt * 60),
+    title: "Stasera luce spenta entro le " + t(lightsOff), tomorrow: sh ? (sh.v ? sh.v : sh.off || "a casa") : "a casa", wake, bed: t(lightsOff), wind: t(lightsOff - 30), need, debtMin: Math.round(debt * 60),
     text: `Domani ${sh && sh.v ? "lavori " + sh.v : "sei a casa"}: sveglia alle ${wake}. Per dormire ${String(need).replace(".75", " ore e 45").replace(".5", " ore e mezza")}${need % 1 === 0 ? " ore" : ""} spegni la luce entro le ${t(lightsOff)}${extra ? ` (${extra} minuti prima del solito: nelle ultime notti hai dormito poco)` : ""}. Dalle ${t(lightsOff - 30)} niente schermi: 5 minuti di respirazione o stretching.`,
   };
 }

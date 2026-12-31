@@ -1,6 +1,7 @@
 // 🚦 L'esame di passaggio: si cresce quando il corpo ha assorbito, non perché è arrivato lunedì.
 // Tre risposte (si sale, si resta, si scende), come nello studio dove il carico veniva deciso da HRV, recupero percepito e rapporto battiti-passo
 // (Nuuttila e altri, Med Sci Sports Exerc 2022: discesa del 25%, salita a piccoli passi). Soglie nostre, prudenti. Non è una diagnosi.
+import { partyNight } from "./feste.js";
 import { isRun } from "./metrics.js";
 
 const DAY = 864e5, r1 = (x) => Math.round(x * 10) / 10, n = (x) => String(r1(x)).replace(".", ",");
@@ -27,7 +28,7 @@ export function gate({ today, acts, runs, days, plan, rpe, marks, weights, back 
   // 5-6. recupero: conta la tua normalità, non quella degli altri
   const D = (days || []).filter((x) => x.date <= today), w7 = D.slice(-7), b60 = D.slice(-67, -7), hv = avg(w7.map((x) => x.hrv)), hm = avg(b60.map((x) => x.hrv)), hs = sd(b60.map((x) => x.hrv)), rh = avg(w7.map((x) => x.rhr)), rm = avg(b60.map((x) => x.rhr));
   const lowH = hv != null && hs && hv < hm - 0.75 * hs, hiR = rh != null && rm != null && rh > rm + 4, no = hv == null && rh == null; put("recupero", "HRV e battiti a riposo", no ? null : lowH && hiR ? 2 : lowH || hiR ? 1 : 0, no ? "mancano le notti" : lowH || hiR ? [lowH ? `HRV ${Math.round(hv)}, sotto la tua norma` : "", hiR ? `battiti a riposo ${Math.round(rh)}, ${Math.round(rh - rm)} sopra il solito` : ""].filter(Boolean).join(" e ") : `nella tua norma (HRV ${hv == null ? "–" : Math.round(hv)}, ${rh == null ? "–" : Math.round(rh)} battiti)`);
-  const sl = avg(w7.map((x) => x.sleepSec)); put("sonno", "Sonno", sl == null ? null : sl < 6.3 * 3600 ? 1 : 0, sl == null ? "mancano le notti" : `${n(sl / 3600)} ore di media in 7 notti`, true);
+  const sl = avg(w7.filter((x) => !partyNight(x.date)).map((x) => x.sleepSec)); put("sonno", "Sonno", sl == null ? null : sl < 6.3 * 3600 ? 1 : 0, sl == null ? "mancano le notti" : `${n(sl / 3600)} ore di media in 7 notti`, true);
   // 7. dolori
   const M = (marks || []).filter((x) => x.level), pm = M.length ? M.reduce((a, b) => (b.level > a.level ? b : a)) : null; put("dolore", "Dolori", !pm ? 0 : pm.level >= 4 ? 3 : 1, pm ? `${pm.note} ${pm.level} su 10` : "nessuno segnato");
   // 8. energia: se il peso scende senza volerlo, aumentare il carico non conviene

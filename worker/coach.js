@@ -8,6 +8,7 @@
 // Mai diagnosi mediche: con dolore o sintomi il consiglio è sempre "senti il medico".
 // Dati personali solo nel database: qui nessun valore, solo i calcoli.
 
+import { freeMorning, partyNight } from "./feste.js";
 import { restart } from "./restart.js";
 import { EXER } from "./body.js";
 import { raceTime, fmtPace, fmtTime, paces, currentVdot, isRun } from "./training.js";
@@ -116,8 +117,9 @@ export async function coachApi(env, who = "cri") {
   const personalNeed = best.length >= 5 ? clamp(avg(best.map((n) => n.h)), 7, 9) : 8;
   const need = r1(personalNeed);
   const n7 = nights.slice(-7);
-  const debt = r1(n7.reduce((s, n) => s + Math.max(0, need - n.h), 0));
-  const bedSd = r0(sd(n7.map((n) => n.bed)));
+  const easyN = (n) => (partyNight(n.d) ? 0 : freeMorning(n.d) ? need - 1 : need); // weekend e feste pesano meno: si vive anche
+  const debt = r1(n7.reduce((s, n) => s + Math.max(0, easyN(n) - n.h), 0));
+  const nW = nights.slice(-14).filter((n) => !partyNight(n.d) && !freeMorning(n.d)).slice(-7), bedSd = nW.length >= 3 ? r0(sd(nW.map((n) => n.bed))) : null;
   const wakeAvg = avg(n7.map((n) => n.wake));
   const sleep = { need, last: nights.length ? r1(nights[nights.length - 1].h) : null, avg7: r1(avg(n7.map((n) => n.h))), avg30: r1(avg(nights.slice(-30).map((n) => n.h))), debt, bedSd, bed: clock(avg(n7.map((n) => n.bed))), wake: clock(wakeAvg), bestNights: best.length, idealBed: wakeAvg != null ? clock(wakeAvg - need * 60 - 15) : null, series: nights.slice(-30).map((n) => [n.d, r1(n.h), n.score || null]) };
 
@@ -127,7 +129,7 @@ export async function coachApi(env, who = "cri") {
   const nightT = nights.length ? nights[nights.length - 1] : null;
   if (hrv.avg7 != null && hrv.lo != null) parts.push({ k: "HRV", w: 30, s: hrv.avg7 < hrv.lo ? 30 : hrv.avg7 > hrv.hi ? 85 : 75, t: `HRV ${hrv.avg7} ms, ${hrv.state} (${hrv.lo}–${hrv.hi})` });
   if (rhr.delta != null) parts.push({ k: "Battiti", w: 15, s: clamp(80 - rhr.delta * 10, 10, 100), t: `battiti a riposo ${rhr.avg7} (${rhr.delta > 0 ? "+" : ""}${rhr.delta} rispetto al solito)` });
-  if (nightT) parts.push({ k: "Sonno", w: 20, s: clamp(((nightT.h - (need - 2)) / 2) * 100, 0, 100), t: `stanotte ${hm(nightT.h)} su ${hm(need)} che ti servono` });
+  if (nightT) parts.push({ k: "Sonno", w: 20, s: partyNight(nightT.d) ? Math.max(60, clamp(((nightT.h - (need - 2)) / 2) * 100, 0, 100)) : clamp(((nightT.h - (easyN(nightT) - 2)) / 2) * 100, 0, 100), t: `stanotte ${hm(nightT.h)} su ${hm(need)} che ti servono` });
   if (debt != null) parts.push({ k: "Debito", w: 10, s: clamp(100 - debt * 15, 0, 100), t: `debito di sonno della settimana ${hm(debt)}` });
   if (tsbNow != null && load.days > 20) parts.push({ k: "Freschezza", w: 15, s: clamp(70 + tsbNow * 2, 0, 100), t: `freschezza ${tsbNow > 0 ? "+" : ""}${tsbNow}` });
   if (L.bbHigh != null) parts.push({ k: "Energia", w: 10, s: clamp(L.bbHigh, 0, 100), t: `Body Battery al mattino ${L.bbHigh}` });
@@ -232,7 +234,7 @@ export async function coachApi(env, who = "cri") {
   if (hrv.state === "sotto la tua norma") tip(1, "💓", "Recupero", "HRV sotto la tua norma", `Media di 7 giorni ${hrv.avg7} ms, sotto la tua fascia normale ${hrv.lo}–${hrv.hi}. Di solito vuol dire fatica accumulata, poco sonno, stress o un malanno in arrivo.`, "Oggi e domani solo facile (zona 1-2) o riposo; più sonno; niente ripetute finché non torna nella fascia.");
   if (rhr.delta != null && rhr.delta >= 5) tip(1, "❤️", "Recupero", "Battiti a riposo più alti del solito", `+${rhr.delta} battiti rispetto alla tua media.`, "Giornata leggera. Se resta alto più di 3-4 giorni o ti senti poco bene, senti il medico.");
   if (debt >= 3) tip(2, "😴", "Sonno", `Debito di sonno: ${hm(debt)} questa settimana`, `Ti servono circa ${hm(need)} a notte (calcolato sulle tue mattine migliori); ultimi 7 giorni media ${hm(sleep.avg7)}.`, sleep.idealBed ? `Prova ad andare a letto verso le ${sleep.idealBed} per 3-4 sere: è l'allenamento che rende di più.` : "Anticipa di 30 minuti l'ora di andare a letto.");
-  if (bedSd != null && bedSd > 45) tip(3, "🕰", "Sonno", "Orari di sonno irregolari", `L'ora di andare a letto cambia di circa ${bedSd} minuti da una sera all'altra.`, "Tieni lo stesso orario (± 30 minuti), anche nel weekend: il corpo recupera meglio e l'HRV sale.");
+  if (bedSd != null && bedSd > 45) tip(3, "🕰", "Sonno", "Orari di sonno irregolari", `Nei giorni di lavoro l'ora di andare a letto cambia di circa ${bedSd} minuti.`, "Prova a stare entro mezz'ora nei giorni di lavoro. Weekend e feste restano liberi.");
   // 📏 regola sugli infortuni: conta la singola uscita rispetto alla più lunga dei 30 giorni prima (BJSM 2025, 5.205 runner), non il rapporto acuto/cronico
   const lastRun = [...A].reverse().find((a) => isRun(a) && a.km);
   if (!recovery && lastRun && daysBetween(day(lastRun), today) <= 7) {

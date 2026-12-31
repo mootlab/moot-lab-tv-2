@@ -353,7 +353,7 @@ export async function briefing(env, auto = false) {
       t.push(`${better === "am" ? "🕗 Meglio la <b>mattina</b>" : "🕑 Meglio il <b>pomeriggio</b>"} ${slot.icon} ${slot.t}°${busyAm || busyPm ? " (sei al lavoro nell'altra metà)" : ""}${slot.rain >= 50 ? " · 🔴 probabile pioggia: valuta il tapis roulant" : ""}`);
     }
     const SP = await healthApi(env, "cri").then((x) => x && x.sleepPlan).catch(() => null);
-    if (SP) t.push(`🛏 Stasera luce spenta entro le <b>${SP.bed}</b> (domani sveglia ${SP.wake})`);
+    if (SP) t.push(SP.free ? `🛏 ${SP.title}: ${SP.text}` : `🛏 Stasera luce spenta entro le <b>${SP.bed}</b> (domani sveglia ${SP.wake})`);
     sec("<b>🏃 Tu</b>\n" + t.join("\n"));
   }
 

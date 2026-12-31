@@ -226,7 +226,7 @@ public class HealthScreen extends Screen {
         JSONObject slp = h.optJSONObject("sleepPlan");
         if (slp != null) {
             LinearLayout slpP = Ui.panel(a);
-            slpP.addView(Ui.bold(a, "🛏 Stasera luce spenta entro le " + slp.optString("bed"), 16, Ui.ACCENT));
+            slpP.addView(Ui.bold(a, "🛏 " + slp.optString("title", "Stasera luce spenta entro le " + slp.optString("bed")), 16, Ui.ACCENT));
             slpP.addView(Ui.lines(Ui.text(a, slp.optString("text"), 13, Ui.TEXT), 4));
             left.addView(slpP);
             left.addView(Ui.space(a, 1, 10));

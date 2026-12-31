@@ -1,3 +1,4 @@
+import { shoesApi, shoeEdit } from "./shoes.js";
 import { gymApi, gymDone } from "./machines.js";
 import { progress } from "./progress.js";
 import { deadlinesApi, racesEdit, sportDocEdit, foodEdit, vehicleDeadline } from "./edits.js";
@@ -320,6 +321,8 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/lab") return json(await labApi(env));
   if (p === "/pc/api/gym" && req.method === "POST") return json(await gymDone(env, await req.json().catch(() => ({}))));
   if (p === "/pc/api/gym") return json(await gymApi(env));
+  if (p === "/pc/api/shoes" && req.method === "POST") return json(await shoeEdit(env, await req.json().catch(() => ({}))));
+  if (p === "/pc/api/shoes") return json(await shoesApi(env));
   if (p === "/pc/api/progress") return json(await progress(env));
   if (p === "/pc/api/season") return json(await seasonApi(env));
   if (p === "/pc/api/compare") return json(await compareApi(env, url.searchParams.get("ids")));

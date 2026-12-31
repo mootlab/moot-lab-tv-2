@@ -3,6 +3,8 @@
 //   meta-analisi più nuove su un argomento a rotazione e le riassume in italiano. Sono "in studio": NON cambiano i consigli.
 //   I consigli cambiano solo con le fonti verificate a mano (D1 "coach_sources", controllo settimanale e mensile).
 // - coachHub: tutto in una schermata (oggi, settimana, tendenze, obiettivi, studi), uguale su PC, iPhone e TV.
+import { stressFor } from "./stress.js";
+import { partyNight } from "./feste.js";
 import { trackView } from "./track.js";
 import { bodyApi } from "./body.js";
 import { runMetrics, driftTxt } from "./metrics.js";
@@ -165,7 +167,7 @@ export async function runApi(env, id, who) {
 
 // ---------- 🎓 consigli dentro ogni grafico: giorni alti e bassi, cosa li accompagna, cosa fare ----------
 const DO = {
-  sleep: ["Stessa ora per andare a letto, anche nel weekend: conta più di dormire tanto una volta sola.", "Ultimo caffè entro il primo pomeriggio e luci basse nell'ultima ora.", "Se una notte va male, il giorno dopo fai solo attività facile."],
+  sleep: ["Stessa ora per andare a letto nei giorni di lavoro. Weekend e feste: un'ora o due in più va bene.", "Ultimo caffè entro il primo pomeriggio e luci basse nell'ultima ora.", "Se una notte va male, il giorno dopo fai solo attività facile."],
   hrv: ["Guarda la media di 7 giorni, non la singola notte.", "La fanno salire sonno regolare, corsa facile e respiro lento; la abbassano notti corte, alcol e lavori duri troppo vicini.", "Se resta sotto la tua fascia per 3-4 giorni, togli i lavori duri finché risale."],
   rhr: ["Scendono piano, in mesi, con tanta attività facile.", "Se salgono di 5 o più per alcuni giorni: riposo, acqua e sonno. Se non ti senti bene, senti il medico."],
   stress: ["Due pause vere al giorno da 3 minuti: in piedi, spalle giù, respiro lento (4 secondi dentro, 6 fuori).", "Al computer: schiena appoggiata, piedi a terra, avambracci sul tavolo e ci si alza ogni ora.", "Una camminata di 10-15 minuti appena finito il lavoro aiuta a staccare.", "Non inseguire il numero: è una stima e si alza anche digerendo o con un caffè."],
@@ -229,7 +231,7 @@ export async function coachHub(env) {
   else if (RS && !mine && R.level !== "red") { say = RS.runs ? "Oggi si assorbe." : "Si riparte! 🎉"; const nx = [1, 2, 3, 4].map((i) => D(add(today, i))).findIndex((x) => x.plan.some((p) => p.fam === "run")); sub = (nx === 0 ? "La prossima uscita è domani" : nx > 0 ? `La prossima uscita è tra ${nx + 1} giorni` : "Metti in calendario la prossima uscita") + (RS.lvl > 6 ? ": corsa lenta, a un ritmo in cui riesci a parlare." : ": corsa lenta e cammino, senza guardare il ritmo.") + (B.held ? " I pesi restano fermi." : ""); }
   else if (mine && (R.level === "red")) { say = "Oggi rallenta."; sub = "In programma c'è " + mine[0].replace(/ · .*/, "") + ", ma i segnali dicono riposo: spostalo o fallo molto facile."; }
   else if (mine) { say = "Oggi tocca a te."; sub = mine.join(" · "); }
-  else if (R.level === "red") { say = "Oggi riposo."; sub = "Una passeggiata e a letto presto valgono più di un allenamento fatto stanco."; }
+  else if (R.level === "red") { say = "Oggi riposo."; sub = partyNight(today) ? "Ieri si è festeggiato, va bene così: passeggiata, acqua e nessun senso di colpa." : "Una passeggiata e un po' di riposo valgono più di un allenamento fatto stanco."; }
   else { say = R.level === "yellow" ? "Oggi piano." : "Giornata libera."; sub = "In programma non c'è niente" + (R.level === "yellow" ? ": al massimo qualcosa di facile." : ": puoi riposare o farti proporre la settimana dal calendario."); }
   if (RS && D(today).done.some((q) => q.f === "run")) { say = "Corsa fatta! 💪"; sub = "Adesso mangia, bevi e dormi: è lì che diventi più forte. Domani niente corsa."; }
   if (P.pause && P.pause.from <= today) { say = `${P.pause.icon} In pausa.`; sub = (P.pause.to ? `Fino a ${new Date(P.pause.to + "T12:00:00Z").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}. ` : "Quando stai bene tocca Riprendo. ") + "Il programma ti aspetta e ripartirà per gradi."; }
@@ -246,7 +248,7 @@ export async function coachHub(env) {
   const how = `${good.length ? "Meglio del solito: " + good.join(", ") + ". " : ""}${bad.length ? "Da tenere d'occhio: " + bad.join(", ") + "." : ""}`.trim() || "Tutto nella tua norma rispetto al mese scorso.";
   const okW = W && W.at && Date.now() - Date.parse(W.at) < 16 * DAY ? W : null;
   const note = await lastNote(env);
-  return { note, hurt: (B.muscles || []).filter((m) => m.state === "hurt").map((m) => ({ n: m.note || m.name, l: m.level })), pause: P.pause, road: (await env.KV.get("coach_road", "json")) || null,
+  return { note, stress: await stressFor(env).catch(() => null), links: (await env.KV.get("my_links", "json")) || [], hurt: (B.muscles || []).filter((m) => m.state === "hurt").map((m) => ({ n: m.note || m.name, l: m.level })), pause: P.pause, road: (await env.KV.get("coach_road", "json")) || null,
     streak: streakTxt(streak((G && G.activities) || [], today, ((await env.KV.get("lab", "json").catch(() => null)) || { story: {} }).story?.streaks || null)),
     exam: await gateOf(env).then((x) => (x ? `Esame di passaggio: ${GV[x.v][1].toLowerCase()}, ${x.why}.` : "")).catch(() => ""),
     today, at: B.at, say, sub, auto: (P.auto || []).slice(0, 6), runs: P.runs, compare: compareBox(JC, G, today), recovery: rec, restart: RS, held: B.held, ready: { label: R.label || null, score: rec ? null : R.score ?? null, level: R.level || null, why: (R.why || []).slice(0, 3) }, run: lastRun(G, ACTS, RS), week: strip7, kept: P.kept, next: P.next, trends, hrvBand: B.hrv && B.hrv.lo ? [B.hrv.lo, B.hrv.hi] : null, how, body: B.line, radar: B.radar, radarNote: B.radarNote, goals: B.goals.map((g) => ({ ...g, pos: climbPos(g) })), climb: CLIMB, badges: badges(G, Array.isArray(LOG) ? LOG : [], B, today), spirit: SPIRIT[Math.floor(Date.parse(today) / DAY) % SPIRIT.length],

@@ -1,5 +1,6 @@
 // 🧭 Come stiamo andando: le ultime 4 settimane contro le 4 prima. Poche righe, dette chiare: cosa cresce, cosa guardare, dove andiamo.
 // Un dato entra solo se c'è abbastanza materiale per dirlo. Niente voti inventati e niente giudizi medici.
+import { partyNight } from "./feste.js";
 import { isRun } from "./metrics.js";
 import { seasonApi } from "./season.js";
 import { GV } from "./gate.js";
@@ -13,7 +14,7 @@ export function compare({ today, runs, days, eff, gym, streakW, back }) {
   if (N.length || P.length) { const a = km(N), b = km(P); put("vol", "🛣", "Chilometri", a > b * 1.08 ? 1 : a < b * 0.8 ? (back ? 0 : -1) : 0, `${n1(a)} km in ${N.length} corse, ${b ? `prima ${n1(b)} in ${P.length}` : "prima niente corse"}`); }
   if (N.length && P.length) { const a = Math.max(...N.map((x) => x.km || 0)), b = Math.max(...P.map((x) => x.km || 0)); if (a > b * 1.05) put("long", "📏", "Uscita lunga", 1, `${n1(a)} km, prima ${n1(b)}`); if (up(N) > Math.max(150, up(P) * 1.15)) put("up", "⛰", "Salita", 1, `${Math.round(up(N))} m, prima ${Math.round(up(P))}`); }
   if (eff && eff.pct != null && eff.n >= 3) put("eff", "🫀", "Motore", eff.pct >= 1 ? 1 : eff.pct <= -2 ? (back ? 0 : -1) : 0, eff.pct >= 1 ? `con lo stesso cuore fai ${n1(eff.pct)}% di strada in più` : eff.pct <= -2 ? `con lo stesso cuore fai ${n1(-eff.pct)}% di strada in meno${back ? ", normale quando si riparte" : ""}` : "stabile");
-  const D = (k, a, b) => { const v = days.filter((x) => x.date > add(today, a) && x.date <= add(today, b)).map((x) => x[k]).filter((x) => x); return v.length >= 7 ? avg(v) : null; };
+  const D = (k, a, b) => { const v = days.filter((x) => x.date > add(today, a) && x.date <= add(today, b)).filter((x) => k !== "sleepSec" || !partyNight(x.date)).map((x) => x[k]).filter((x) => x); return v.length >= 7 ? avg(v) : null; };
   { const a = D("rhr", -14, 0), b = D("rhr", -42, -14); if (a && b) put("rhr", "💤", "Battiti a riposo", a <= b - 1.5 ? 1 : a >= b + 3 ? -1 : 0, `${Math.round(a)}, prima ${Math.round(b)}`); }
   { const a = D("hrv", -14, 0), b = D("hrv", -42, -14); if (a && b) put("hrv", "🌿", "HRV, il recupero", a >= b * 1.05 ? 1 : a <= b * 0.9 ? -1 : 0, `${Math.round(a)} ms, prima ${Math.round(b)}`); }
   { const a = D("sleepSec", -14, 0), b = D("sleepSec", -42, -14), h = (s) => `${Math.floor(s / 3600)}h${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`; if (a && b) put("sleep", "🌙", "Sonno", a >= b + 900 ? 1 : a < 6.5 * 3600 || a <= b - 1800 ? -1 : 0, `${h(a)} a notte, prima ${h(b)}`); }
