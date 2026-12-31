@@ -27,7 +27,7 @@ export async function debriefOf(env, id) {
 export async function raceSave(env, k, b) {
   const L = (await env.KV.get("races", "json")) || [], r = L.find((x) => x.id === String(b.id)); if (!r) return { ok: false, msg: "gara non trovata: usa l'id scritto nel foglio" }; const key = k === "prep" ? "race_prep" : "race_reviews", M = (await env.KV.get(key, "json")) || {};
   if (k === "race" && r.date > romeDay()) return { ok: false, msg: "la gara non c'è ancora stata" };
-  const o = k === "prep" ? { at: Date.now(), a: str(b.a, 160), b: str(b.b, 160), c: str(b.c, 160), plan: arr(b.plan, 6, 220), eat: str(b.eat, 300), cues: arr(b.cues, 3, 60) } : { at: Date.now(), sum: str(b.sum, 500), was: str(b.was, 300), good: arr(b.good, 4, 260), bad: arr(b.bad, 4, 260), why: str(b.why, 400), keep: str(b.keep, 200), change: arr(b.change, 2, 220), work: arr(b.work, 3, 240) };
+  const o = k === "prep" ? { at: Date.now(), a: str(b.a, 160), b: str(b.b, 160), c: str(b.c, 160), plan: arr(b.plan, 6, 220), eat: str(b.eat, 300), cues: arr(b.cues, 3, 60) } : { at: Date.now(), sum: str(b.sum, 500), built: str(b.built, 400), body: str(b.body, 400), next: str(b.next, 300), prize: str(b.prize, 200), was: str(b.was, 300), good: arr(b.good, 4, 260), bad: arr(b.bad, 4, 260), why: str(b.why, 400), keep: str(b.keep, 200), change: arr(b.change, 2, 220), work: arr(b.work, 3, 240) };
   if (k === "prep" ? !o.a && !o.plan.length : !o.sum) return { ok: false, msg: k === "prep" ? "servono almeno l'obiettivo a o il piano" : "serve almeno sum" };
   M[r.id] = o; await env.KV.put(key, JSON.stringify(M)); return { ok: true, msg: k === "prep" ? "preparazione gara salvata" : "analisi della gara salvata" };
 }

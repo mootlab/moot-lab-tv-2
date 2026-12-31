@@ -1,6 +1,7 @@
 // 🧍 Il mio corpo: allenamenti segnati a mano (bot, PC, chat) + Garmin → stato di ogni muscolo, radar da atleta, andamenti.
 // Il Garmin NON misura i singoli muscoli: la mappa è una stima, da esercizi, corse, bici e salite. Mai diagnosi.
 // Dati personali solo nel database: "gym_log" (sedute), "body_marks" (dolori), "body_learn" (recupero personale), "athlete_goals".
+import { MAC, macOf } from "./machines.js";
 import { vdotFrom, raceTime, fmtTime, fmtPace, currentVdot, isRun } from "./training.js";
 import { W, H, HEAD, OUT, FRONT, BACK } from "./bodygeo.js";
 
@@ -27,27 +28,27 @@ export const EXER = [
   [/affond|lunge|bulgar|step ?up|gradin/, "Affondi / step-up", { quads: 0.9, glutes: 0.9, hams: 0.4, adductors: 0.4, calves: 0.2 }],
   [/squat|pressa|leg press|hack|quadricip|gambe/, "Squat / pressa", { quads: 1, glutes: 0.8, hams: 0.3, adductors: 0.4, lowback: 0.3 }],
   [/rumen|romanian|stacc|deadlift/, "Stacchi", { hams: 1, glutes: 0.9, lowback: 0.8, traps: 0.3, forearms: 0.4 }],
-  [/hip thrust|ponte|bridge|glute/, "Hip thrust / ponte", { glutes: 1, hams: 0.4 }],
+  [/hip thrust|ponte|bridge|glut/, "Hip thrust / ponte", { glutes: 1, hams: 0.4 }],
   [/leg curl|femoral/, "Leg curl", { hams: 1, calves: 0.2 }],
   [/leg ext/, "Leg extension", { quads: 1 }],
-  [/adduttor/, "Adduttori", { adductors: 1 }],
-  [/abduttor|monster|clamshell/, "Abduttori", { glutes: 0.8 }],
+  [/adduttor|adductor/, "Adduttori", { adductors: 1 }],
+  [/abduttor|abductor|monster|clamshell/, "Abduttori", { glutes: 0.8 }],
   [/polpacc|calf/, "Polpacci", { calves: 1 }],
   [/tibial/, "Tibiali", { shins: 1 }],
   [/\bsalt|balz|\bcorda\b|\bskip|plio|box jump/, "Balzi / corda", { calves: 0.8, quads: 0.6, glutes: 0.5, shins: 0.4 }],
-  [/chest press|panca|bench|croci|push ?up|piegament|flession|petto/, "Panca / piegamenti", { chest: 1, triceps: 0.5, shoulders: 0.5 }],
+  [/chest press|panca|bench|croci|push ?up|piegament|flession|petto|pector/, "Panca / piegamenti", { chest: 1, triceps: 0.5, shoulders: 0.5 }],
   [/\bdips?\b/, "Dip", { triceps: 1, chest: 0.6, shoulders: 0.3 }],
-  [/lento|military|shoulder press|spinte (in )?alto|overhead/, "Spinte sopra la testa", { shoulders: 1, triceps: 0.6, traps: 0.3 }],
+  [/lento|military|shoulder|spinte (in )?alto|overhead/, "Spinte sopra la testa", { shoulders: 1, triceps: 0.6, traps: 0.3 }],
   [/alzate|lateral raise|face ?pull|spalle/, "Alzate spalle", { shoulders: 1, traps: 0.3 }],
-  [/trazion|pull ?up|chin ?up|lat ?machine|pulldown/, "Trazioni / lat machine", { lats: 1, biceps: 0.6, forearms: 0.4 }],
+  [/trazion|pull ?up|chin ?up|lat ?machine|pulldown|vertical traction/, "Trazioni / lat machine", { lats: 1, biceps: 0.6, forearms: 0.4 }],
   [/rematore|\brow|pulley|dorsal/, "Rematore / pulley", { lats: 0.9, traps: 0.6, biceps: 0.5, lowback: 0.3 }],
   [/scrollat|shrug/, "Scrollate", { traps: 1 }],
   [/tricip|pushdown|french/, "Tricipiti", { triceps: 1 }],
   [/bicip|curl/, "Bicipiti", { biceps: 1, forearms: 0.4 }],
   [/side plank|plank lateral|russian|obliq|pallof/, "Obliqui / plank laterale", { obliques: 1, abs: 0.5 }],
   [/plank|dead ?bug|hollow|core/, "Plank / core", { abs: 0.9, obliques: 0.4, lowback: 0.3 }],
-  [/crunch|sit ?up|addom|leg raise/, "Addominali", { abs: 1, obliques: 0.3 }],
-  [/lombar|hyperext|superman|bird ?dog/, "Lombari", { lowback: 1, glutes: 0.4 }],
+  [/crunch|sit ?up|addom|abdom|leg raise/, "Addominali", { abs: 1, obliques: 0.3 }],
+  [/lombar|lower ?back|iperest|hyperext|superman|bird ?dog/, "Lombari", { lowback: 1, glutes: 0.4 }],
   [/kettlebell|swing/, "Swing kettlebell", { glutes: 0.9, hams: 0.8, lowback: 0.5 }],
 ];
 // cardio: serie equivalenti ogni 30 minuti a ritmo medio
@@ -58,9 +59,12 @@ const CARDIO = {
   ellip: ["Ellittica", { quads: 0.9, glutes: 0.8, hams: 0.4, shoulders: 0.2 }],
   row: ["Vogatore", { lats: 1, quads: 0.8, glutes: 0.7, biceps: 0.4, lowback: 0.6, forearms: 0.4 }],
   stairs: ["Scala / stepper", { quads: 1.3, glutes: 1.3, calves: 0.8 }],
+  stretch: ["Stretching", {}],
+  sauna: ["Sauna", {}],
+  steam: ["Bagno turco", {}],
   swim: ["Nuoto", { lats: 1, shoulders: 1, triceps: 0.5, abs: 0.4 }],
 };
-const CARDIO_RE = [["ellip", /ellittic/], ["row", /vogator|rower/], ["stairs", /\bscala\b|stepper|stair/], ["swim", /nuot|vasch/], ["bike", /\bbici|cyclette|\brulli|spinning|gravel/], ["walk", /cammin|passeggiat/], ["run", /\bcors|tapis|treadmill|\btrail\b/]];
+const CARDIO_RE = [["sauna", /\bsauna/], ["steam", /bagno turco|hammam/], ["stretch", /stretch|allungament/], ["ellip", /ellittic/], ["row", /vogator|rower/], ["stairs", /\bscala\b|stepper|stair/], ["swim", /nuot|vasch/], ["bike", /\bbici|cyclette|\brulli|spinning|gravel/], ["walk", /cammin|passeggiat/], ["run", /\bcors|tapi[rs]|treadmill|\btrail\b/]];
 const PAIN = [["quads", /quadricip|coscia|cosce/], ["hams", /femoral|bicipite femorale/], ["calves", /polpacc|achille/], ["shins", /tibi|caviglia|piede|pianta/], ["quads", /ginocch|rotul/], ["glutes", /glute|anca|piriforme/], ["adductors", /addutt|inguin/], ["lowback", /schiena|lombar/], ["abs", /addom|pancia/], ["obliques", /fianc|costol/], ["shoulders", /spall/], ["traps", /collo|cervic|trapez/], ["chest", /petto/], ["lats", /dorsal/], ["biceps", /bicipit/], ["triceps", /tricipit|gomit/], ["forearms", /avambracc|pols/]];
 
 export const exOf = (s) => EXER.findIndex((e) => e[0].test(plain(s)));
@@ -86,13 +90,13 @@ export function parseWorkout(text, today = romeDay()) {
     if (!s) continue;
     const min = (s.match(/(\d{1,3})\s*(?:min|minuti|')(?![a-z])/) || [])[1];
     const km = (s.match(/(\d{1,3}(?:[.,]\d+)?)\s*km\b/) || [])[1];
-    const i = exOf(s), c = CARDIO_RE.find(([, re]) => re.test(s));
+    const mk = macOf(s), i = mk ? exOf(MAC[mk].n) : exOf(s), c = CARDIO_RE.find(([, re]) => re.test(s));
     const sr = s.match(/(\d{1,2})\s*x\s*(\d{1,3})\s*(s\b|sec\w*|")?/);
     if (c && !sr && (min || km)) { w.cardio.push({ k: c[0], min: min ? +min : Math.round(+km.replace(",", ".") * (c[0] === "bike" ? 2.6 : c[0] === "walk" ? 11 : 6)), ...(km ? { km: +km.replace(",", ".") } : {}) }); continue; }
     if (i >= 0) {
       const rest = sr ? s.replace(sr[0], " ") : s;
       const kg = (rest.match(/(\d{1,3}(?:[.,]\d+)?)\s*(?:kg|chil\w*)/) || (sr && rest.match(/(?:^|\s)(\d{1,3}(?:[.,]\d+)?)\s*$/)) || [])[1];
-      w.ex.push({ i, n: EXER[i][1], sets: clamp(sr ? +sr[1] : +((s.match(/(\d{1,2})\s*serie/) || [])[1] || 3), 1, 12), ...(sr ? (sr[3] ? { sec: +sr[2] } : { reps: +sr[2] }) : {}), ...(kg ? { kg: +kg.replace(",", ".") } : {}) });
+      w.ex.push({ i, n: mk ? MAC[mk].n : EXER[i][1], ...(mk ? { mk } : {}), ...(/facil|legger/.test(s) ? { f: 1 } : /giust|bene\b|ok\b/.test(s) ? { f: 2 } : /dur[oa]|pesant|fatic/.test(s) ? { f: 3 } : {}), sets: clamp(sr ? +sr[1] : +((s.match(/(\d{1,2})\s*serie/) || [])[1] || 3), 1, 12), ...(sr ? (sr[3] ? { sec: +sr[2] } : { reps: +sr[2] }) : {}), ...(kg ? { kg: +kg.replace(",", ".") } : {}) });
       continue;
     }
     w.unknown.push(s.slice(0, 40));
@@ -106,6 +110,11 @@ export const cardioLine = (c) => `${(CARDIO[c.k] || ["Cardio"])[0]} ${c.min}'${c
 const getLog = async (env) => { const l = await env.KV.get("gym_log", "json"); return Array.isArray(l) ? l : []; };
 const putLog = (env, l) => env.KV.put("gym_log", JSON.stringify(l.sort((a, b) => a.d.localeCompare(b.d) || a.at - b.at).slice(-600)));
 
+/** Una seduta già in ordine (dalla scheda della palestra): si unisce a quella dello stesso giorno. */
+export async function gymPut(env, b) {
+  const log = await getLog(env); let e = log.find((x) => x.d === b.d); if (!e) { e = { id: newId(), d: b.d, at: Date.now(), src: "palestra", ex: [], cardio: [] }; log.push(e); }
+  e.last = { ex: b.ex.length, cardio: b.cardio.length }; e.mod = Date.now(); e.ex.push(...b.ex); e.cardio.push(...b.cardio); if (b.rpe) e.rpe = Math.round(b.rpe); if (b.sh) e.sh = b.sh; if (b.note) e.note = b.note; await putLog(env, log); return e;
+}
 /** Aggiunge una seduta (dalle parole). Le cose dello stesso giorno si uniscono in un'unica seduta. */
 export async function gymAdd(env, text, src = "bot") {
   const w = parseWorkout(text);

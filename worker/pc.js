@@ -1,3 +1,5 @@
+import { gymApi, gymDone } from "./machines.js";
+import { progress } from "./progress.js";
 import { deadlinesApi, racesEdit, sportDocEdit, foodEdit, vehicleDeadline } from "./edits.js";
 import { hailNow } from "./hail.js";
 import { careerApi, careerEdit } from "./career.js";
@@ -316,6 +318,9 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/body") return json(await bodyApi(env, await coachApi(env)));
   if (p === "/pc/api/lab" && req.method === "POST") return json(await labEdit(env, await req.json().catch(() => ({}))));
   if (p === "/pc/api/lab") return json(await labApi(env));
+  if (p === "/pc/api/gym" && req.method === "POST") return json(await gymDone(env, await req.json().catch(() => ({}))));
+  if (p === "/pc/api/gym") return json(await gymApi(env));
+  if (p === "/pc/api/progress") return json(await progress(env));
   if (p === "/pc/api/season") return json(await seasonApi(env));
   if (p === "/pc/api/compare") return json(await compareApi(env, url.searchParams.get("ids")));
   if (p === "/pc/api/corse.csv") return new Response(await labCsv(env), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="corse-moot-lab.csv"', "cache-control": "no-store" } });

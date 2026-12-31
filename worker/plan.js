@@ -1,6 +1,7 @@
 // 🗓 Calendario del coach: allenamenti in programma (inseriti da Cri o proposti), gare, cose fatte e turni.
 // Ogni volta che si aggiunge o si sposta qualcosa il coach ricontrolla i giorni vicini e dice cosa non torna.
 // Dati solo nel database ("plan"). Regole con fonte: vedi body.js (singola uscita, forza).
+import { GYM, MAC } from "./machines.js";
 import { joinRelax, relaxLog } from "./relax.js";
 import { slotFor } from "./slots.js";
 import { restart, step, STOP } from "./restart.js";
@@ -207,7 +208,7 @@ export async function coachOps(env, ops) {
     }
     if (isR(e.kind)) { const m0 = add(e.d, -wd(e.d)), wk = new Set([...rest.filter((p) => isR(p.kind) && p.d >= m0 && p.d <= add(m0, 6) && (p.done || p.d >= C.today)).map((p) => p.d), ...C.acts.filter(isRun).map((a) => a.start.slice(0, 10)).filter((d) => d >= m0 && d <= add(m0, 6))]).size; if (wk + 1 > C.runs + 1) { no(`sarebbero ${wk + 1} corse in una settimana: il massimo adesso è ${C.runs + 1}`); continue; } }
     if (o.why !== undefined) e.why = String(o.why || "").replace(/[<>]/g, "").slice(0, 240);
-    if (e.kind === "gym" && op !== "move") { if (o.title !== undefined) e.title = String(o.title || "").replace(/[<>]/g, "").slice(0, 60) || undefined; if (o.ex !== undefined) e.ex = (Array.isArray(o.ex) ? o.ex : []).map((q) => String(q || "").replace(/[<>]/g, "").slice(0, 110)).filter(Boolean).slice(0, 12); } else if (op !== "move") delete e.ex;
+    if (e.kind === "gym" && op !== "move") { if (GYM[o.gy]) { const z = GYM[o.gy]; Object.assign(e, { gy: o.gy, title: z.n, ex: [z.warm, ...z.list.map(([m, a, b]) => `${MAC[m].n} ${a}x${b}`), z.end] }); if (!o.min) e.min = z.min; } if (o.title !== undefined) e.title = String(o.title || "").replace(/[<>]/g, "").slice(0, 60) || undefined; if (o.ex !== undefined) e.ex = (Array.isArray(o.ex) ? o.ex : []).map((q) => String(q || "").replace(/[<>]/g, "").slice(0, 110)).filter(Boolean).slice(0, 12); } else if (op !== "move") delete e.ex;
     if (o.route !== undefined) e.route = /^[a-z0-9]{4,20}$/.test(o.route || "") ? o.route : null;
     e.by = "coach"; e.lock = true; e.touch = Date.now(); delete e.nogar; if (e.gid) e.mine = true;
     if (x) { Object.assign(x, e); if (!e.steps) delete x.steps; if (!e.ses) delete x.ses; } else C.plan.push(e);
@@ -260,12 +261,12 @@ async function proposeWeek(env, C, day) {
   if (C.RS.active) {
     const n0 = C.RS.lvl + C.plan.filter((p) => (KINDS[p.kind] || [])[2] === "run" && p.d >= C.today && p.d < mon && !p.done).length;
     S = [0, 1, 2].map((i) => { const [m, t] = step(n0 + i); const q = gv === "up" ? m : gv === "hold" ? Math.min(m, mx) : Math.max(20, Math.round((Math.min(m, mx) * GV.down[2]) / 5) * 5); return ["easy", q, null, (q === m ? t : `${q}' di corsa lenta.`) + STOP]; });
-    S.push(C.RS.hold.includes("gym") ? ["mobility", 15, null, "Caviglie, anche e schiena, senza forzare."] : ["gym", 30, null, "Leggero, a corpo libero: squat, affondi, ponte, polpacci."]); why = "Ripartenza dolce: tre uscite lente, un gradino alla volta.";
-  } else if (recent < 4) { S = [["easy", 25, 3, "Alterna 2' di corsa lenta e 1' di cammino. Deve sembrarti facile."], ["easy", 25, 3, "Come la prima: 2' corsa, 1' cammino."], ["easy", 30, 4, "3' corsa, 1' cammino se stai bene."], ["gym", 30, null, "Leggero, a corpo libero: squat, affondi, ponte, polpacci. "], ["mobility", 15, null, "Anche, caviglie e schiena."]]; why = "Riparti dopo uno stop: poche uscite corte, niente di veloce."; }
+    S.push(C.RS.hold.includes("gym") ? ["mobility", 15, null, "Caviglie, anche e schiena, senza forzare."] : ["gym", 30, null, "In palestra, solo macchine e leggero: apri Palestra, la scheda è pronta."]); why = "Ripartenza dolce: tre uscite lente, un gradino alla volta.";
+  } else if (recent < 4) { S = [["easy", 25, 3, "Alterna 2' di corsa lenta e 1' di cammino. Deve sembrarti facile."], ["easy", 25, 3, "Come la prima: 2' corsa, 1' cammino."], ["easy", 30, 4, "3' corsa, 1' cammino se stai bene."], ["gym", 30, null, "In palestra, solo macchine e leggero: apri Palestra, la scheda è pronta."], ["mobility", 15, null, "Anche, caviglie e schiena."]]; why = "Riparti dopo uno stop: poche uscite corte, niente di veloce."; }
   else {
     const L = Math.min(Math.floor(longest * GV[gv][2] * 10) / 10, race ? goalOf(race.km || 10)[1] : 16), e = r1(Math.max(4, L * 0.55)), taper = toRace <= 13, hill = race && race.dplus >= 200;
     if (taper) { S = [["easy", null, e, "Tranquillo, con 4 allunghi da 20\"."], ["easy", null, r1(e * 0.8), "Tranquillo."], ["mobility", 15, null, "Sciolto."]]; why = `Scarico: tra ${toRace} giorni c'è ${race.name}.`; }
-    else { S = [["long", null, L, "Facile: devi riuscire a parlare."], hill || gap("2027-01-04", mon) % 14 < 7 ? ["hills", 45, null, "15' facili, 6 × 1' in salita col ritorno di passo, 10' facili."] : ["quality", 45, null, "15' facili, 3 × 8' al ritmo soglia con 2' piano, 10' facili."], ["easy", null, e, "Sotto la zona 2."], ["gym", 40, null, "Gambe e core: squat, stacchi rumeni, affondi, polpacci, plank. Carichi impegnativi ma puliti."], ["rollers", 40, null, "Rulli o gravel facile: fondo senza impatto."]]; why = gv === "down" ? `Settimana più leggera, uscita lunga di ${L} km.` : `Uscita lunga di ${L} km, un solo altro lavoro duro e almeno un giorno libero.`; if (gv === "down") S = S.map((x) => (["quality", "hills"].includes(x[0]) ? ["easy", 30, null, "Facile e basta: questa settimana si recupera."] : x)); }
+    else { S = [["long", null, L, "Facile: devi riuscire a parlare."], hill || gap("2027-01-04", mon) % 14 < 7 ? ["hills", 45, null, "15' facili, 6 × 1' in salita col ritorno di passo, 10' facili."] : ["quality", 45, null, "15' facili, 3 × 8' al ritmo soglia con 2' piano, 10' facili."], ["easy", null, e, "Sotto la zona 2."], ["gym", 45, null, "In palestra, solo macchine: apri Palestra, la scheda è pronta con i tuoi pesi."], ["rollers", 40, null, "Rulli o gravel facile: fondo senza impatto."]]; why = gv === "down" ? `Settimana più leggera, uscita lunga di ${L} km.` : `Uscita lunga di ${L} km, un solo altro lavoro duro e almeno un giorno libero.`; if (gv === "down") S = S.map((x) => (["quality", "hills"].includes(x[0]) ? ["easy", 30, null, "Facile e basta: questa settimana si recupera."] : x)); }
   }
   // schede: si avanza contando le sedute di quel tipo fatte o già in programma
   { const n = {}; for (const p of C.plan) if (p.d < mon && !p.off && (p.done || p.d >= C.today)) n[p.kind] = (n[p.kind] || 0) + 1;

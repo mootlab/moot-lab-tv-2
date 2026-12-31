@@ -29,8 +29,9 @@ export async function sportMeteoApi(env) {
   const H = W.hourly || {}, D = W.daily || {};
   const air = {};
   if (A && A.hourly) for (let i = 0; i < A.hourly.time.length; i++) {
-    const d = A.hourly.time[i].slice(0, 10), x = (air[d] = air[d] || { pm10: 0, aqi: 0, pollen: 0, which: "" });
+    const d = A.hourly.time[i].slice(0, 10), x = (air[d] = air[d] || { pm10: 0, aqi: 0, pollen: 0, which: "", grass: 0, olive: 0 });
     x.pm10 = Math.max(x.pm10, A.hourly.pm10[i] || 0); x.aqi = Math.max(x.aqi, A.hourly.european_aqi[i] || 0);
+    x.grass = Math.max(x.grass, (A.hourly.grass_pollen || [])[i] || 0); x.olive = Math.max(x.olive, (A.hourly.olive_pollen || [])[i] || 0);
     for (const [k, n] of [["grass_pollen", "graminacee"], ["birch_pollen", "betulla"], ["alder_pollen", "ontano"], ["olive_pollen", "olivo"], ["ragweed_pollen", "ambrosia"]]) { const v = (A.hourly[k] || [])[i] || 0; if (v > x.pollen) { x.pollen = v; x.which = n; } }
   }
   const days = [];
@@ -73,7 +74,7 @@ export async function sportMeteoApi(env) {
       hours: hrs.map((x) => [x.h, Math.round(x.t), x.rain, Math.round(x.wind), x.score, x.light ? 1 : 0]),
     });
   }
-  const out = { at: Date.now(), place: "Verona est (37132)", days: days.slice(0, 7) };
+  const out = { pollen: Object.fromEntries(Object.entries(air).map(([d, x]) => [d, [Math.round(x.grass), Math.round(x.olive)]])), at: Date.now(), place: "Verona est (37132)", days: days.slice(0, 7) };
   await env.KV.put("sportmeteo", JSON.stringify(out), { expirationTtl: 3 * 3600 });
   return out;
 }

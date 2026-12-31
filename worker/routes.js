@@ -44,12 +44,28 @@ async function tempAt(R, p) { // meteo vero solo negli ultimi 14 giorni prima
 }
 export async function routesApi(env, id) {
   const [L, PU, RC] = await Promise.all([env.KV.get("routes", "json"), env.KV.get("garmin_pushed", "json"), env.KV.get("races", "json")]), C = (PU && PU.courses) || {}, gar = (x) => { const c = C[x.id]; return !x.gw ? null : c && c.at >= x.gw ? (c.c ? "ok" : "err") : "wait"; };
-  if (!id) return { list: (L || []).map((x) => ({ ...x, gar: gar(x) })), races: (RC || []).filter((r) => r.date >= romeDay()).map((r) => ({ id: r.id, name: r.name, date: r.date, time: r.time, km: r.km, trail: r.trail })), terr: Object.entries(TERR).map(([k, v]) => [k, v[0]]) };
+  if (!id) return { ideas: ((await env.KV.get("run_ideas", "json")) || []).map(({ id, n, why, icon }) => ({ id, n, why, icon })), list: (L || []).map((x) => ({ ...x, gar: gar(x) })), races: (RC || []).filter((r) => r.date >= romeDay()).map((r) => ({ id: r.id, name: r.name, date: r.date, time: r.time, km: r.km, trail: r.trail })), terr: Object.entries(TERR).map(([k, v]) => [k, v[0]]) };
   const R = (L || []).find((x) => x.id === id), P = R && (await env.KV.get("route_" + id, "json")); if (!P) return { empty: true };
   const w = await tempAt(R, P[0]), M = await me(env), pl = racePlan(w ? { ...R, temp: w.t } : R, P, M), st = Math.max(1, Math.floor(P.length / 400));
   return { ...R, gar: gar(R), plan: pl, wx: w, gear: R.gear || ["Pettorale e spille", "Documento", "Telefono carico", "Acqua e bicchiere", "Gel o cibo già provato", ...(R.km > 12 || (R.up || 0) > 400 ? ["Giacca antivento o antipioggia", "Telo termico", "Fischietto"] : []), ...(pl && pl.night ? ["Frontale con batterie di scorta"] : []), "Cambio asciutto per dopo"].map((t) => ({ t, ok: false })), me: { long: M.long, wk: M.wk, best: M.best }, pts: P.filter((_, i) => i % st === 0 || i === P.length - 1), races: (RC || []).filter((r) => r.date >= romeDay()).map((r) => ({ id: r.id, name: r.name })), terrs: Object.entries(TERR).map(([k, v]) => [k, v[0]]) };
 }
+// 🧭 Un giro da casa passando per i posti che scrivi: posti cercati su OpenStreetMap (Photon), strada e quote da BRouter.
+// Il punto di partenza sta solo nel database ("run_start"), come le idee già pronte ("run_ideas").
+const UA = { "user-agent": "MOOT-LAB personal app" };
+export function joinLegs(L) { const O = []; let k = 0; for (const c of L.flat()) { const l = O[O.length - 1]; if (l) { const q = Math.cos((c[1] * Math.PI) / 180), y = (c[1] - l[0]) * 111.32, x = (c[0] - l[1]) * 111.32 * q, d = Math.sqrt(x * x + y * y); if (d < 0.004) continue; k += d; } O.push([c[1], c[0], c[2] ?? null, k]); } const st = Math.max(0.01, k / 1400), R = [O[0]]; for (const p of O) if (p[3] - R[R.length - 1][3] >= st) R.push(p); if (R[R.length - 1] !== O[O.length - 1]) R.push(O[O.length - 1]); return R; }
+async function makeRoute(env, b) {
+  const S = await env.KV.get("run_start", "json"); if (!S) return { ok: false, msg: "Manca il punto di partenza" };
+  const I = (await env.KV.get("run_ideas", "json")) || [], idea = I.find((q) => q.id === b.idea), names = (idea ? idea.via : String(b.via || "").split(/[,;\n]/)).map((q) => (Array.isArray(q) ? q : str(q, 60))).filter((q) => q.length).slice(0, 4); if (!names.length) return { ok: false, msg: "Scrivi almeno un posto, per esempio un castello, un ponte o una frazione" };
+  const V = [[S[0], S[1]]]; for (const n of names) { if (Array.isArray(n)) { V.push(n); continue; }
+    try { const j = await (await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(n)}&limit=5&lat=${S[0].toFixed(2)}&lon=${S[1].toFixed(2)}`, { headers: UA, cf: { cacheTtl: 86400 }, signal: AbortSignal.timeout(8000) })).json(), f = (j.features || []).map((q) => q.geometry.coordinates).find((c) => Math.hypot((c[1] - S[0]) * 111, (c[0] - S[1]) * 78) < 30); if (!f) return { ok: false, msg: `Non trovo "${n}" entro 30 km: prova a scriverlo in un altro modo` }; V.push([f[1], f[0]]); } catch (e) { return { ok: false, msg: "La ricerca dei posti non risponde: riprova tra poco" }; } }
+  const prof = (idea ? idea.prof : b.prof) === "hill" ? "hiking-mountain" : "trekking", leg = async (A, B, alt) => { const r = await fetch(`https://brouter.de/brouter?lonlats=${A[1]},${A[0]}|${B[1]},${B[0]}&profile=${prof}&alternativeidx=${alt}&format=geojson`, { headers: UA, signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error("percorso " + r.status); const f = (await r.json()).features[0]; return { c: f.geometry.coordinates, m: +f.properties["track-length"] }; };
+  let L; try { L = []; for (let i = 1; i < V.length; i++) L.push(await leg(V[i - 1], V[i], 0)); const z = V[V.length - 1], back = await leg(z, V[0], 0); // il ritorno per un'altra strada, se non allunga troppo
+    const other = V.length === 2 ? await leg(z, V[0], 1).catch(() => null) : null; L.push(other && other.m <= back.m * 1.3 ? other : back); } catch (e) { console.log("giro", String(e).slice(0, 80)); return { ok: false, msg: "Il servizio che disegna i percorsi non risponde: riprova tra poco" }; }
+  const P = joinLegs(L.map((x) => x.c)), km = P[P.length - 1][3]; if (km > 60) return { ok: false, msg: `Verrebbe di ${Math.round(km)} km: troppo lungo` };
+  return routesEdit(env, { op: "add", name: idea ? idea.n : str(b.name, 60) || "Giro: " + names.filter((q) => !Array.isArray(q)).join(", "), pts: P });
+}
 export async function routesEdit(env, b) {
+  if (b.op === "make") return makeRoute(env, b);
   const L = (await env.KV.get("routes", "json")) || [], x = L.find((q) => q.id === b.id), save = () => env.KV.put("routes", JSON.stringify(L)), num = (v, a, z) => { const q = parseFloat(String(v ?? "").replace(",", ".")); return isNaN(q) ? null : Math.max(a, Math.min(z, q)); };
   if (b.op === "add" || b.op === "fromrun") {
     let P = b.pts, name = str(b.name, 60) || "Percorso", km = null; if (L.length >= 60) return { ok: false, msg: "Hai già 60 percorsi: togline qualcuno" };

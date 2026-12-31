@@ -402,6 +402,19 @@ def main():
         "maxHr": prof.get("maxHeartRate") or None,
         "records": rec or None,
     }.items() if v not in (None, "", 0)}
+    # 🌡 acclimatazione a caldo e quota (Fenix 7): se l'orologio non la dà ancora, resta vuota
+    ac = opt("get_heat_altitude_acclimation", t)
+    ac = (ac[-1] if ac else {}) if isinstance(ac, list) else (ac or {})
+    ac = ac.get("heatAltitudeAcclimationDTO") or ac.get("heatAltitudeAcclimation") or ac
+    if not any(ac.get(k) is not None for k in ("heatAcclimationPercentage", "altitudeAcclimation")):
+        ac = g(ts, "mostRecentVO2Max", "heatAltitudeAcclimation") or {}
+    acc = {k: v for k, v in {
+        "d": ac.get("calendarDate") or ac.get("heatAltitudeAcclimationDate") or ac.get("altitudeAcclimationDate"),
+        "heat": ac.get("heatAcclimationPercentage"), "heatPrev": ac.get("previousHeatAcclimationPercentage"), "heatTrend": ac.get("heatTrend"),
+        "alt": ac.get("altitudeAcclimation"), "altPrev": ac.get("previousAltitudeAcclimation"), "altTrend": ac.get("altitudeTrend"),
+        "cur": ac.get("currentAltitude"),
+    }.items() if v is not None}
+    print("acclimatazione: campi trovati", sorted(acc))
     birth = prof.get("birthDate")
     age = None
     if birth:
@@ -416,7 +429,7 @@ def main():
         "acute": g(st, "acuteTrainingLoadDTO", "dailyTrainingLoadAcute"), "chronic": g(st, "acuteTrainingLoadDTO", "dailyTrainingLoadChronic"),
         "acwr": g(st, "acuteTrainingLoadDTO", "dailyAcuteChronicWorkloadRatio"),
         "pred": {k: v for k, v in {"5k": g(rp, "time5K"), "10k": g(rp, "time10K"), "half": g(rp, "timeHalfMarathon"), "full": g(rp, "timeMarathon")}.items() if v},
-        **extra,
+        **extra, "acc": acc or None,
         "loadAerobicLow": lb.get("monthlyLoadAerobicLow"), "loadAerobicHigh": lb.get("monthlyLoadAerobicHigh"), "loadAnaerobic": lb.get("monthlyLoadAnaerobic"),
     }.items() if v is not None}
 
