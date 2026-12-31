@@ -2,7 +2,7 @@
 //  · "coach_in:…"   = richieste del Coach (una riga ciascuna, così non si sovrascrivono): qui le controllo e le applico
 //  · "coach_out"    = esito delle ultime richieste, che il Coach rilegge per sapere se sono passate
 //  · "coach_brief"  = il foglio riassuntivo che il Coach legge per primo · "coach_run" = ultima attività completa
-//  · "coach_notes"  = giudizi per attività · "act_weather" = meteo nel punto e nell'ora di ogni uscita
+//  · "coach_reviews"  = giudizi per attività · "act_weather" = meteo nel punto e nell'ora di ogni uscita
 //  · "garmin_pushed"= cosa abbiamo scritto sul calendario Garmin
 // Niente dati personali in questo file: il codice è pubblico.
 import { coachOps, planApi, KINDS, rawPlan } from "./plan.js";
@@ -36,10 +36,10 @@ async function saveReview(env, r) {
   if (!a) return { op: "review", ok: false, msg: "attività non trovata: usa l'id scritto in coach_brief" };
   const n = { at: Date.now(), id: String(a.id), d: a.start.slice(0, 10), sum: str(r.sum, 400), good: arr(r.good, 5, 260), fix: arr(r.fix, 5, 260), next: str(r.next, 300), wx: str(r.wx, 300), titles: arr(r.titles, 3, 80), flex: str(r.flex, 80), strava: str(r.strava, 700), rpe: +r.rpe >= 1 && +r.rpe <= 10 ? Math.round(+r.rpe) : null, pain: str(r.pain, 200) };
   if (!n.sum && !n.good.length && !n.fix.length && !n.titles.length) return { op: "review", ok: false, msg: "giudizio vuoto: serve almeno sum" };
-  const N = (await env.KV.get("coach_notes", "json")) || {};
+  const N = (await env.KV.get("coach_reviews", "json")) || {};
   N[n.id] = n;
   const keep = Object.values(N).sort((x, y) => y.d.localeCompare(x.d)).slice(0, 150);
-  await env.KV.put("coach_notes", JSON.stringify(Object.fromEntries(keep.map((x) => [x.id, x]))));
+  await env.KV.put("coach_reviews", JSON.stringify(Object.fromEntries(keep.map((x) => [x.id, x]))));
   return { op: "review", id: n.id, ok: true, msg: "giudizio salvato sulla scheda dell'attività" };
 }
 /** Ogni minuto: di solito trova zero righe e finisce subito. */
@@ -155,7 +155,7 @@ Scrivi gli spostamenti solo dopo che Cri ha detto sì; il giudizio di un'attivit
 
 export async function briefTick(env, force) {
   if (env.FAMILY) return;
-  const [G, acts, P, OUT, NOTES, TODO, NEWS, W, VH0, GL, log, PZ, MK, ROAD] = await Promise.all([env.KV.get("garmin_ext", "json"), actsApi(env, "cri"), planApi(env, romeDay(), 28), env.KV.get("coach_out", "json"), env.KV.get("coach_notes", "json"), env.KV.get("coach_todo", "json"), env.KV.get("lab_news", "json"), env.KV.get("act_weather", "json"), env.KV.get("vo2_hist", "json"), env.KV.get("gym_log", "json"), relaxLog(env, "cri"), pauseGet(env), env.KV.get("body_marks", "json"), env.KV.get("coach_road", "json")]);
+  const [G, acts, P, OUT, NOTES, TODO, NEWS, W, VH0, GL, log, PZ, MK, ROAD] = await Promise.all([env.KV.get("garmin_ext", "json"), actsApi(env, "cri"), planApi(env, romeDay(), 28), env.KV.get("coach_out", "json"), env.KV.get("coach_reviews", "json"), env.KV.get("coach_todo", "json"), env.KV.get("lab_news", "json"), env.KV.get("act_weather", "json"), env.KV.get("vo2_hist", "json"), env.KV.get("gym_log", "json"), relaxLog(env, "cri"), pauseGet(env), env.KV.get("body_marks", "json"), env.KV.get("coach_road", "json")]);
   if (!G) return;
   const today = romeDay(), D = (G.days || []).filter((x) => x.date), A = (G.activities || []).filter((a) => a.start), pr = G.profile || {}, V = Array.isArray(VH0) ? VH0 : [], L = [], wx = W || {}, h = (s) => `${Math.floor(s / 3600)}h${String(Math.round((s % 3600) / 60)).padStart(2, "0")}`;
   // VO2max: un valore al giorno, così si vede l'andamento
@@ -211,11 +211,11 @@ export async function linkSlow(env, send) {
 }
 /** Giudizio del Coach e meteo di un'attività. */
 export async function extraOf(env, id) {
-  const [N, W] = await Promise.all([env.KV.get("coach_notes", "json"), env.KV.get("act_weather", "json")]), w = W && W[id];
+  const [N, W] = await Promise.all([env.KV.get("coach_reviews", "json"), env.KV.get("act_weather", "json")]), w = W && W[id];
   return { coach: (N && N[id]) || null, wx: wxLine(w) || null };
 }
 /** L'ultimo giudizio, per plancia e scheda Atleta. */
-export async function lastNote(env) { const N = await env.KV.get("coach_notes", "json"); return Object.values(N || {}).sort((a, b) => b.d.localeCompare(a.d) || b.at - a.at)[0] || null; }
+export async function lastNote(env) { const N = await env.KV.get("coach_reviews", "json"); return Object.values(N || {}).sort((a, b) => b.d.localeCompare(a.d) || b.at - a.at)[0] || null; }
 /** Per la TV: dentro il giorno si leggono le fasi dell'allenamento, senza aggiornare l'app. */
 export function hubTv(H) {
   const m = (s) => (s < 60 ? s + '"' : s % 60 ? Math.floor(s / 60) + "'" + String(s % 60).padStart(2, "0") + '"' : s / 60 + "'"), one = (p) => `${m(p.sec)} ${p.t}${p.hr ? ` (${p.hr} battiti)` : ""}`;

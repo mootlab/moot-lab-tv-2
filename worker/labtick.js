@@ -20,10 +20,10 @@ const head = async (env, k) => { const r = await env.DB.prepare("SELECT substr(v
 export async function labTick(env, send, force) {
   if (env.FAMILY || !env.DB) return null;
   const today = romeDay(), P = await rawPlan(env), past = P.filter((p) => p.d <= today && p.d > add(today, -60)).map((p) => [p.id, p.d, p.kind, p.min, p.ses, p.off]);
-  const sig = hash(JSON.stringify([VER, today, past, ...(await Promise.all(["garmin_runs_ext", "garmin_life_ext", "act_weather", "coach_notes", "fuel_run", "rpe_run", "tests_man", "races", "train_cfg"].map((k) => (["garmin_runs_ext", "garmin_life_ext"].includes(k) ? head(env, k) : env.KV.get(k)))))]));
+  const sig = hash(JSON.stringify([VER, today, past, ...(await Promise.all(["garmin_runs_ext", "garmin_life_ext", "act_weather", "coach_reviews", "fuel_run", "rpe_run", "tests_man", "races", "train_cfg"].map((k) => (["garmin_runs_ext", "garmin_life_ext"].includes(k) ? head(env, k) : env.KV.get(k)))))]));
   if (!force && (await env.KV.get("lab_sig")) === sig) return null;
   const g = (k) => env.KV.get(k, "json");
-  const [G, RX, W, CFG, RACES, LIFE, HIST, ARCH, NOTES, FUEL, REC, MAN, mx] = await Promise.all([g("garmin_ext"), g("garmin_runs_ext"), g("act_weather"), g("train_cfg"), g("races"), g("garmin_life_ext"), g("garmin_hist"), g("lab_runs"), g("coach_notes"), g("fuel_run"), g("recupero"), g("tests_man"), metricsApi(env)]), RPE = (await g("rpe_run")) || {};
+  const [G, RX, W, CFG, RACES, LIFE, HIST, ARCH, NOTES, FUEL, REC, MAN, mx] = await Promise.all([g("garmin_ext"), g("garmin_runs_ext"), g("act_weather"), g("train_cfg"), g("races"), g("garmin_life_ext"), g("garmin_hist"), g("lab_runs"), g("coach_reviews"), g("fuel_run"), g("recupero"), g("tests_man"), metricsApi(env)]), RPE = (await g("rpe_run")) || {};
   if (!G) return null;
   const { out, arch } = build({ G, L: (RX && RX.list) || {}, W, PLAN: P, CFG, RACES, LIFE, HIST, ARCH, NOTES: { ...(NOTES || {}), ...Object.fromEntries(Object.entries(RPE).map(([k, v]) => [k, { rpe: v.r }])) }, FUEL, REC, today });
   // 🧬 il profilo di questo mese: una fotografia sola, aggiornata finché il mese non finisce
