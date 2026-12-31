@@ -9,6 +9,7 @@ import { myShifts } from "./myshifts.js";
 import { pauseGet, pauseSet, pauseEnd, pauseTick } from "./pausa.js";
 import { SES, pick, sheet, isTest } from "./sessions.js";
 import { cardioLine, exLine } from "./body.js";
+import { goalOf } from "./season.js";
 
 const DAY = 864e5;
 const romeDay = (t = Date.now()) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
@@ -158,6 +159,12 @@ export async function planEdit(env, b) {
     Object.assign(x, { kind: "easy", min: 20, km: null, dplus: null, note: "Versione corta: 20 minuti lenti. Vale come una seduta fatta.", lock: true, touch: Date.now() }); delete x.ses; delete x.steps; delete x.title;
     await putPlan(env, full(C)); return { ok: true, id: x.id, warn: [], msg: "Fatto: 20 minuti facili. Meglio corta che saltata" };
   }
+  if (b.op === "ease") { // non al cento per cento: si alleggerisce, non si recupera dopo
+    if (!x || x.done) return { ok: false, msg: "Allenamento non trovato" }; const K = KINDS[x.kind] || KINDS.easy;
+    if (K[2] === "run") { const m = Math.max(20, Math.round(((x.min || (x.km || 5) * 7) * 0.65) / 5) * 5); Object.assign(x, { kind: "easy", min: Math.min(m, 40), km: null, dplus: null, note: "Alleggerita perché non eri al cento per cento: lenta, e se non gira torni a casa." }); delete x.ses; delete x.steps; delete x.title; }
+    else Object.assign(x, { kind: "mobility", min: 15, km: null, title: undefined, note: "Al posto della seduta di oggi: solo mobilità leggera." });
+    x.lock = true; x.touch = Date.now(); if (x.gid) x.mine = true; await putPlan(env, full(C)); return { ok: true, id: x.id, warn: [], msg: "Alleggerito. Ascoltarsi è parte dell'allenamento" };
+  }
   if (b.op === "del") { if (x.gid) { x.off = true; await putPlan(env, full(C)); } else await putPlan(env, full(C).filter((p) => p !== x)); return { ok: true, warn: [], msg: "Tolto dal calendario" }; }
   if (b.op === "route" && x) { x.route = /^[a-z0-9]{4,20}$/.test(b.route || "") ? b.route : null; await putPlan(env, full(C)); return { ok: true, id: x.id, warn: [], msg: x.route ? "Percorso collegato all'allenamento" : "Percorso tolto" }; }
   if (b.op === "done") { x.done = !x.done; await putPlan(env, full(C)); return { ok: true, warn: [], msg: x.done ? "✅ Fatto!" : "Rimesso da fare" }; }
@@ -247,7 +254,7 @@ async function proposeWeek(env, C, day) {
     S.push(C.RS.hold.includes("gym") ? ["mobility", 15, null, "Caviglie, anche e schiena, senza forzare."] : ["gym", 30, null, "Leggero, a corpo libero: squat, affondi, ponte, polpacci."]); why = "Ripartenza dolce: tre uscite lente, un gradino alla volta.";
   } else if (recent < 4) { S = [["easy", 25, 3, "Alterna 2' di corsa lenta e 1' di cammino. Deve sembrarti facile."], ["easy", 25, 3, "Come la prima: 2' corsa, 1' cammino."], ["easy", 30, 4, "3' corsa, 1' cammino se stai bene."], ["gym", 30, null, "Leggero, a corpo libero: squat, affondi, ponte, polpacci. "], ["mobility", 15, null, "Anche, caviglie e schiena."]]; why = "Riparti dopo uno stop: poche uscite corte, niente di veloce."; }
   else {
-    const L = Math.floor(longest * 11) / 10, e = r1(Math.max(4, L * 0.55)), taper = toRace <= 13, hill = race && race.dplus >= 200;
+    const L = Math.min(Math.floor(longest * 11) / 10, race ? goalOf(race.km || 10)[1] : 16), e = r1(Math.max(4, L * 0.55)), taper = toRace <= 13, hill = race && race.dplus >= 200;
     if (taper) { S = [["easy", null, e, "Tranquillo, con 4 allunghi da 20\"."], ["easy", null, r1(e * 0.8), "Tranquillo."], ["mobility", 15, null, "Sciolto."]]; why = `Scarico: tra ${toRace} giorni c'è ${race.name}.`; }
     else { S = [["long", null, L, "Facile: devi riuscire a parlare."], hill || gap("2027-01-04", mon) % 14 < 7 ? ["hills", 45, null, "15' facili, 6 × 1' in salita col ritorno di passo, 10' facili."] : ["quality", 45, null, "15' facili, 3 × 8' al ritmo soglia con 2' piano, 10' facili."], ["easy", null, e, "Sotto la zona 2."], ["gym", 40, null, "Gambe e core: squat, stacchi rumeni, affondi, polpacci, plank. Carichi impegnativi ma puliti."], ["rollers", 40, null, "Rulli o gravel facile: fondo senza impatto."]]; why = `Lungo fino a ${L} km (al massimo il 10% in più della tua uscita più lunga), un solo altro lavoro duro e almeno un giorno libero.`; }
   }

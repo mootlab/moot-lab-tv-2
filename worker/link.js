@@ -219,6 +219,7 @@ export async function lastNote(env) { const N = await env.KV.get("coach_notes", 
 /** Per la TV: dentro il giorno si leggono le fasi dell'allenamento, senza aggiornare l'app. */
 export function hubTv(H) {
   const m = (s) => (s < 60 ? s + '"' : s % 60 ? Math.floor(s / 60) + "'" + String(s % 60).padStart(2, "0") + '"' : s / 60 + "'"), one = (p) => `${m(p.sec)} ${p.t}${p.hr ? ` (${p.hr} battiti)` : ""}`;
+  if (H && H.streak) { H.how = `${H.how || ""} ${H.streak}`.trim(); delete H.streak; }
   for (const d of (H && H.week) || []) for (const p of d.plan) if (p.sheet) { p.note = [...p.sheet.ph.map((q) => (q.n ? `${q.n} volte: ${q.items.map(one).join(" + ")}` : one(q))), p.sheet.how].filter(Boolean).join("\n"); if (p.sheet.id !== "coach" && p.sheet.name) p.name = p.sheet.name; delete p.sheet; }
   return H;
 }

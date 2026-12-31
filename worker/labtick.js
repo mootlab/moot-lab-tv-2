@@ -7,24 +7,25 @@ import { metricsApi } from "./metrics.js";
 import { rawPlan, planApi } from "./plan.js";
 import { bodyApi } from "./body.js";
 import { coachApi } from "./coach.js";
+import { seasonApi, streakTxt } from "./season.js";
 
 const romeDay = (t = Date.now()) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const romeHour = () => +new Date().toLocaleString("en-GB", { timeZone: "Europe/Rome", hour: "2-digit", hour12: false });
 const n = (x) => String(x).replace(".", ","), sg = (x, u = "") => (x > 0 ? "+" : "") + n(x) + u, esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const txt = (x, k) => String(x || "").replace(/[<>\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, k);
 const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
-const VER = 2; // cambia quando cambiano i calcoli
+const VER = 3; // cambia quando cambiano i calcoli
 const head = async (env, k) => { const r = await env.DB.prepare("SELECT substr(v,1,40) h, length(v) n FROM kv WHERE k = ?").bind(k).first().catch(() => null); return r ? r.h + r.n : ""; };
 
 export async function labTick(env, send, force) {
   if (env.FAMILY || !env.DB) return null;
   const today = romeDay(), P = await rawPlan(env), past = P.filter((p) => p.d <= today && p.d > add(today, -60)).map((p) => [p.id, p.d, p.kind, p.min, p.ses, p.off]);
-  const sig = hash(JSON.stringify([VER, today, past, ...(await Promise.all(["garmin_runs_ext", "garmin_life_ext", "act_weather", "coach_notes", "fuel_run", "tests_man", "races", "train_cfg"].map((k) => (["garmin_runs_ext", "garmin_life_ext"].includes(k) ? head(env, k) : env.KV.get(k)))))]));
+  const sig = hash(JSON.stringify([VER, today, past, ...(await Promise.all(["garmin_runs_ext", "garmin_life_ext", "act_weather", "coach_notes", "fuel_run", "rpe_run", "tests_man", "races", "train_cfg"].map((k) => (["garmin_runs_ext", "garmin_life_ext"].includes(k) ? head(env, k) : env.KV.get(k)))))]));
   if (!force && (await env.KV.get("lab_sig")) === sig) return null;
   const g = (k) => env.KV.get(k, "json");
-  const [G, RX, W, CFG, RACES, LIFE, HIST, ARCH, NOTES, FUEL, REC, MAN, mx] = await Promise.all([g("garmin_ext"), g("garmin_runs_ext"), g("act_weather"), g("train_cfg"), g("races"), g("garmin_life_ext"), g("garmin_hist"), g("lab_runs"), g("coach_notes"), g("fuel_run"), g("recupero"), g("tests_man"), metricsApi(env)]);
+  const [G, RX, W, CFG, RACES, LIFE, HIST, ARCH, NOTES, FUEL, REC, MAN, mx] = await Promise.all([g("garmin_ext"), g("garmin_runs_ext"), g("act_weather"), g("train_cfg"), g("races"), g("garmin_life_ext"), g("garmin_hist"), g("lab_runs"), g("coach_notes"), g("fuel_run"), g("recupero"), g("tests_man"), metricsApi(env)]), RPE = (await g("rpe_run")) || {};
   if (!G) return null;
-  const { out, arch } = build({ G, L: (RX && RX.list) || {}, W, PLAN: P, CFG, RACES, LIFE, HIST, ARCH, NOTES, FUEL, REC, today });
+  const { out, arch } = build({ G, L: (RX && RX.list) || {}, W, PLAN: P, CFG, RACES, LIFE, HIST, ARCH, NOTES: { ...(NOTES || {}), ...Object.fromEntries(Object.entries(RPE).map(([k, v]) => [k, { rpe: v.r }])) }, FUEL, REC, today });
   // 🧬 il profilo di questo mese: una fotografia sola, aggiornata finché il mese non finisce
   const H = (await g("dna_hist")) || {}; try { const B = await bodyApi(env, await coachApi(env)); if (B && B.radar) { H[today.slice(0, 7)] = Object.fromEntries(B.radar.map((x) => [x.k, x.few ? null : x.v])); await env.KV.put("dna_hist", JSON.stringify(Object.fromEntries(Object.entries(H).sort().slice(-60)))); } } catch (e) { console.log("profilo", e); }
   await memCheck(env, out, mx, G, today).catch((e) => console.log("verifica", e));
@@ -39,9 +40,10 @@ export async function labApi(env) {
 }
 /** Dentro un'attività: stesso giro, qualità, programma, durata, salite. Dall'archivio: niente ricalcoli. */
 export async function labRun(env, id) {
+  const RP = ((await env.KV.get("rpe_run", "json")) || {})[id] || null;
   const [L, A] = await Promise.all([env.KV.get("lab", "json"), env.KV.get("lab_runs", "json")]), r = A && A[id]; if (!r) return null;
   const R = ((L && L.routes) || []).find((x) => x.runs.some((q) => q.id === String(id)));
-  return { q: r.q && r.q.notes, plan: r.plan || null, dur: r.dur || null, climb: r.climb || null, fuel: r.fuel || null, test: r.test || null, tired: r.tired || null, route: R ? { ref: R.ref, n: R.n, km: R.km, last: R.runs[0].id === String(id) ? R.last : null, to: R.lastTo } : null };
+  return { q: r.q && r.q.notes, plan: r.plan || null, dur: r.dur || null, climb: r.climb || null, fuel: r.fuel || null, test: r.test || null, felt: RP, tired: r.tired || null, route: R ? { ref: R.ref, n: R.n, km: R.km, last: R.runs[0].id === String(id) ? R.last : null, to: R.lastTo } : null };
 }
 /** 🔁 Le curve sovrapposte: ogni corsa in 60 punti lungo il giro, così si confrontano gli stessi posti. */
 export async function compareApi(env, ids) {
@@ -60,6 +62,11 @@ export async function fuelSet(env, b) {
 // ---------- 🏋️ test di forza a mano ----------
 export async function labEdit(env, b) {
   if (b.op === "fuel") return fuelSet(env, b);
+  if (b.op === "feel") { // sforzo percepito con un tocco: lo legge il Coach e serve a capire se le facili sono davvero facili
+    const G = await env.KV.get("garmin_ext", "json"), a = ((G && G.activities) || []).find((x) => String(x.id) === String(b.id)), r = Math.round(+b.r); if (!a || !(r >= 1 && r <= 10)) return { ok: false, msg: "Corsa non trovata" };
+    const R = (await env.KV.get("rpe_run", "json")) || {}, d = a.start.slice(0, 10), p = (await rawPlan(env)).find((q) => q.d === d && ["easy", "long"].includes(q.kind)); R[a.id] = { r, d }; await env.KV.put("rpe_run", JSON.stringify(R));
+    return { ok: true, msg: p && r >= 6 ? "Segnato. Per una corsa facile è tanto: la prossima ancora più piano" : r >= 9 ? "Segnato. Domani solo riposo o cammino" : "Segnato" };
+  }
   if (b.op === "force") { const M = (await env.KV.get("tests_man", "json")) || [], num = (v, m) => { const x = Math.round(+v); return x > 0 ? Math.min(m, x) : null; }, o = { d: romeDay(), plank: num(b.plank, 900), calfL: num(b.calfL, 100), calfR: num(b.calfR, 100), squat: num(b.squat, 150) }; if (!o.plank && !o.calfL && !o.calfR && !o.squat) return { ok: false, msg: "Scrivi almeno un risultato" }; const v = M.filter((x) => x.d !== o.d); v.push(o); await env.KV.put("tests_man", JSON.stringify(v.slice(-80))); await labTick(env, null, true).catch(() => null); return { ok: true, msg: "Test salvato" }; }
   if (b.op === "refresh") { await labTick(env, null, true); return { ok: true, msg: "Ricalcolato" }; }
   return { ok: false, msg: "Operazione non valida" };
@@ -88,6 +95,8 @@ export async function labLines(env) {
   if (L.climb && L.climb.mi != null) o.push(`Salita: ${L.climb.mi} metri per km nelle ultime 4 settimane${L.climb.race ? `, la prossima gara trail ne ha ${L.climb.race.mi}` : ""}`);
   if (L.resp && L.resp.top) o.push(`Blocchi di 4 settimane (${L.resp.blocks}): prima dei miglioramenti in media ${n(L.resp.top.wk)} km, ${n(L.resp.top.per)} corse e ${n(L.resp.top.up)} m di salita a settimana; prima dei cali ${n(L.resp.low.wk)} km, ${n(L.resp.low.per)} corse e ${n(L.resp.low.up)} m. Indizio debole, è un'associazione e non una causa: non usarlo per forzare i carichi.`);
   if (L.story && L.story.streaks) o.push(`Costanza: i periodi senza uno stop di 3 settimane durano di solito ${n(L.story.streaks.med)} settimane, il più lungo ${n(L.story.streaks.max)}. Superare la durata solita è un traguardo.`);
+  { const v = Object.values((await env.KV.get("rpe_run", "json")) || {}).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5); if (v.length) o.push("Fatica detta da lui dopo le corse (1-10): " + v.map((x) => `${x.d} ${x.r}`).join(", ")); }
+  { const S = await seasonApi(env).catch(() => null); if (S) { if (S.streak.w) o.push(streakTxt(S.streak)); if (S.race) o.push(`Traccia fino a ${S.race.name} (${S.race.left} giorni), indicativa: ` + S.weeks.slice(0, 8).map((w) => `${w.a} ${w.ph.toLowerCase()}${w.light ? " leggera" : ""} ${n(w.km)} km${w.long ? " lungo " + n(w.long) : ""}${w.mi ? " " + w.mi + " m/km" : ""}`).join(" · ")); } }
   if (L.comply && L.comply.list.length) o.push("Programmato contro fatto:", ...L.comply.list.slice(0, 5).map((x) => `- ${x.d}: ${x.txt || "fatto"}`));
   if (L.tests && L.tests.length) o.push("Test:", ...L.tests.slice(-4).map((x) => `- ${x.d} ${(TESTS[x.ses] || [""])[0]}: ${x.txt}`)); else o.push("Test: ancora nessuno. Quando la base è regolare proponi t_aer.");
   if (L.quality && L.quality.list.length) o.push("Dati da prendere con le pinze:", ...L.quality.list.slice(0, 3).map((x) => `- ${x.d} (id ${x.id}): ${x.notes.join(" ")}`));
@@ -100,6 +109,7 @@ export async function labLines(env) {
 export async function weekLines(env) {
   const d = romeDay(), [L, P] = await Promise.all([env.KV.get("lab", "json"), planApi(env, add(d, -6), 7)]), I = Object.entries(P.days || {}).filter(([k]) => k <= d).flatMap(([, x]) => x.plan).filter((p) => p.kind !== "rest"), ok = I.filter((p) => p.done).length, o = [];
   if (I.length) o.push(`✅ Programma: <b>${ok} su ${I.length}</b>`);
+  { const S = await seasonApi(env).catch(() => null); if (S && S.streak.w) o.push("🔥 " + streakTxt(S.streak)); }
   if (L && L.mx && L.mx.eff && L.mx.eff.pct != null) o.push(`🫀 Efficienza ${sg(L.mx.eff.pct, "%")} rispetto alle corse di prima`);
   const R = L && L.routes.find((x) => x.runs[0].d >= add(d, -6)); if (R) o.push(`🔁 Giro da ${n(R.km)} km: ${esc(R.last.txt)}`);
   return o;

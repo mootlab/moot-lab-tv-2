@@ -7,6 +7,7 @@ import { bodyApi } from "./body.js";
 import { runMetrics, driftTxt } from "./metrics.js";
 import { extraOf, lastNote } from "./link.js";
 import { labRun } from "./labtick.js";
+import { streak, streakTxt } from "./season.js";
 import { coachApi } from "./coach.js";
 import { planApi, planToday } from "./plan.js";
 import { restart } from "./restart.js";
@@ -244,6 +245,7 @@ export async function coachHub(env) {
   const okW = W && W.at && Date.now() - Date.parse(W.at) < 16 * DAY ? W : null;
   const note = await lastNote(env);
   return { note, hurt: (B.muscles || []).filter((m) => m.state === "hurt").map((m) => ({ n: m.note || m.name, l: m.level })), pause: P.pause, road: (await env.KV.get("coach_road", "json")) || null,
+    streak: streakTxt(streak((G && G.activities) || [], today, ((await env.KV.get("lab", "json").catch(() => null)) || { story: {} }).story?.streaks || null)),
     today, at: B.at, say, sub, auto: (P.auto || []).slice(0, 6), runs: P.runs, compare: compareBox(JC, G, today), recovery: rec, restart: RS, held: B.held, ready: { label: R.label || null, score: rec ? null : R.score ?? null, level: R.level || null, why: (R.why || []).slice(0, 3) }, run: lastRun(G, ACTS, RS), week: strip7, kept: P.kept, next: P.next, trends, hrvBand: B.hrv && B.hrv.lo ? [B.hrv.lo, B.hrv.hi] : null, how, body: B.line, radar: B.radar, radarNote: B.radarNote, goals: B.goals.map((g) => ({ ...g, pos: climbPos(g) })), climb: CLIMB, badges: badges(G, Array.isArray(LOG) ? LOG : [], B, today), spirit: SPIRIT[Math.floor(Date.parse(today) / DAY) % SPIRIT.length],
     review: okW ? { at: okW.at, sum: okW.sum || "", good: okW.good || [], better: okW.better || [], next: okW.next || [], learned: (okW.learned || []).slice(0, 3) } : null,
     study: { days: (S && S.days) || 0, at: (S && S.at) || null, next: TOPICS[((S && S.n) || 0) % TOPICS.length][1], read: ((S && S.seen) || []).length, items: ((S && S.items) || []).slice(0, 12), verified: B.sources.length, verifiedAt: (LIB && LIB.at) || B.sourcesAt },

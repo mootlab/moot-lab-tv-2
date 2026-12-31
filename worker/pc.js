@@ -40,6 +40,7 @@ import { planApi, planEdit } from "./plan.js";
 import { metricsApi } from "./metrics.js";
 import { labApi, labEdit, compareApi, labCsv } from "./labtick.js";
 import { routesApi, routesEdit } from "./routes.js";
+import { seasonApi } from "./season.js";
 import { bodyEdit } from "./pausa.js";
 import { relaxApi, relaxEdit } from "./relax.js";
 import { coachHub, compareEdit, careHub, runsApi, runApi } from "./study.js";
@@ -314,6 +315,7 @@ export async function pcHandle(req, env, ctx, inner, send) {
   if (p === "/pc/api/body") return json(await bodyApi(env, await coachApi(env)));
   if (p === "/pc/api/lab" && req.method === "POST") return json(await labEdit(env, await req.json().catch(() => ({}))));
   if (p === "/pc/api/lab") return json(await labApi(env));
+  if (p === "/pc/api/season") return json(await seasonApi(env));
   if (p === "/pc/api/compare") return json(await compareApi(env, url.searchParams.get("ids")));
   if (p === "/pc/api/corse.csv") return new Response(await labCsv(env), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="corse-moot-lab.csv"', "cache-control": "no-store" } });
   if (p === "/pc/api/routes" && req.method === "POST") { if (+(req.headers.get("content-length") || 0) > 400000) return json({ ok: false, msg: "File troppo grande" }, 413); return json(await routesEdit(env, await req.json().catch(() => ({})))); }

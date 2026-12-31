@@ -47,7 +47,7 @@ export async function routesApi(env, id) {
   if (!id) return { list: (L || []).map((x) => ({ ...x, gar: gar(x) })), races: (RC || []).filter((r) => r.date >= romeDay()).map((r) => ({ id: r.id, name: r.name, date: r.date, time: r.time, km: r.km, trail: r.trail })), terr: Object.entries(TERR).map(([k, v]) => [k, v[0]]) };
   const R = (L || []).find((x) => x.id === id), P = R && (await env.KV.get("route_" + id, "json")); if (!P) return { empty: true };
   const w = await tempAt(R, P[0]), M = await me(env), pl = racePlan(w ? { ...R, temp: w.t } : R, P, M), st = Math.max(1, Math.floor(P.length / 400));
-  return { ...R, gar: gar(R), plan: pl, wx: w, me: { long: M.long, wk: M.wk, best: M.best }, pts: P.filter((_, i) => i % st === 0 || i === P.length - 1), races: (RC || []).filter((r) => r.date >= romeDay()).map((r) => ({ id: r.id, name: r.name })), terrs: Object.entries(TERR).map(([k, v]) => [k, v[0]]) };
+  return { ...R, gar: gar(R), plan: pl, wx: w, gear: R.gear || ["Pettorale e spille", "Documento", "Telefono carico", "Acqua e bicchiere", "Gel o cibo già provato", ...(R.km > 12 || (R.up || 0) > 400 ? ["Giacca antivento o antipioggia", "Telo termico", "Fischietto"] : []), ...(pl && pl.night ? ["Frontale con batterie di scorta"] : []), "Cambio asciutto per dopo"].map((t) => ({ t, ok: false })), me: { long: M.long, wk: M.wk, best: M.best }, pts: P.filter((_, i) => i % st === 0 || i === P.length - 1), races: (RC || []).filter((r) => r.date >= romeDay()).map((r) => ({ id: r.id, name: r.name })), terrs: Object.entries(TERR).map(([k, v]) => [k, v[0]]) };
 }
 export async function routesEdit(env, b) {
   const L = (await env.KV.get("routes", "json")) || [], x = L.find((q) => q.id === b.id), save = () => env.KV.put("routes", JSON.stringify(L)), num = (v, a, z) => { const q = parseFloat(String(v ?? "").replace(",", ".")); return isNaN(q) ? null : Math.max(a, Math.min(z, q)); };
@@ -66,6 +66,7 @@ export async function routesEdit(env, b) {
     if (Array.isArray(b.aid)) x.aid = b.aid.slice(0, 40).map((q) => ({ km: r1(num(q.km, 0, 500) || 0), name: str(q.name, 40) || "Ristoro", stop: num(q.stop, 0, 180) || 0, cut: /^\d\d:\d\d$/.test(q.cut || "") ? q.cut : "" })).filter((q) => q.km > 0).sort((a, c) => a.km - c.km);
     await save(); return { ok: true, id: x.id, msg: "Piano aggiornato" };
   }
+  if (b.op === "gear") { x.gear = (Array.isArray(b.gear) ? b.gear : []).slice(0, 40).map((q) => ({ t: str(q.t, 60), ok: !!q.ok })).filter((q) => q.t); await save(); return { ok: true, msg: "Materiale aggiornato" }; }
   if (b.op === "garmin") { x.gw = Date.now(); await save(); return { ok: true, msg: "Lo mando al Garmin: ci mette qualche minuto" }; }
   if (b.op === "del") { await env.KV.put("routes", JSON.stringify(L.filter((q) => q !== x))); await env.KV.delete("route_" + x.id); return { ok: true, msg: "Percorso tolto" }; }
   return { ok: false, msg: "Operazione non valida" };
