@@ -5,6 +5,7 @@
 //  · "coach_reviews"  = giudizi per attività · "act_weather" = meteo nel punto e nell'ora di ogni uscita
 //  · "garmin_pushed"= cosa abbiamo scritto sul calendario Garmin
 // Niente dati personali in questo file: il codice è pubblico.
+import { stopLines } from "./daily.js";
 import { learnLines } from "./learn.js";
 import { simLines } from "./sim.js";
 import { stressLines } from "./stress.js";
@@ -223,7 +224,7 @@ export async function briefTick(env, force) {
   L.push(...(await raceLines(env).catch(() => [])));
   { const Z = (GL || []).filter((e) => (e.ex || []).length).slice(-6).reverse(); L.push("", "## Palestra e forza, ultime sedute", ...(Z.length ? Z.map((e) => `- ${e.d}: ${e.ex.map(exLine).join(", ")}${e.rpe ? " · fatica " + e.rpe + "/10" : ""}`) : ["- nessuna seduta segnata"])); const T = (await env.KV.get("lab", "json").catch(() => null)) || {}; if (T.body) L.push(`Muscoli adesso: ${T.body}`); }
   { const Q = ((await sportMeteoApi(env).catch(() => null)) || {}).pollen || {}, v = Object.entries(Q).filter(([d]) => d >= today).slice(0, 4), lv = (x) => (x >= 50 ? "ALTO" : x >= 10 ? "medio" : x >= 1 ? "basso" : "assente"); if (v.length) L.push(`Pollini, graminacee e olivo: ${v.map(([d, [g, o]]) => `${d.slice(5)} ${lv(g)}/${lv(o)}`).join(", ")}. Con ALTO proponi dopo la pioggia, al chiuso o rulli, senza qualità.`); }
-  L.push(...(await gymLines(env).catch(() => [])), ...(await progressLines(env).catch(() => [])), ...(await stressLines(env).catch(() => [])), ...(await learnLines(env).catch(() => [])), ...(await simLines(env).catch(() => [])), ...(await shoeLines(env).catch(() => [])));
+  L.push(...(await gymLines(env).catch(() => [])), ...(await progressLines(env).catch(() => [])), ...(await stressLines(env).catch(() => [])), ...(await learnLines(env).catch(() => [])), ...(await simLines(env).catch(() => [])), ...(await stopLines(env).catch(() => [])), ...(await shoeLines(env).catch(() => [])));
   { const c = pr.acc; L.push(c && (c.heat != null || c.alt != null) ? `Acclimatazione Garmin (${c.d || today}): caldo ${c.heat != null ? c.heat + "%" : "–"}${c.heatTrend ? " " + String(c.heatTrend).toLowerCase() : ""}, quota ${c.alt != null ? c.alt + " m" : "–"}${c.altTrend ? " " + String(c.altTrend).toLowerCase() : ""}` : "Acclimatazione Garmin: ancora nessun valore, arriva con corse oltre 22 gradi o sopra gli 800 metri."); }
   L.push(...(await labLines(env).catch(() => [])));
   L.push("", "## Ultime 6 settimane di corsa");

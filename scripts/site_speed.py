@@ -24,6 +24,9 @@ def from_lh(lh):
         kb = round((d.get("overallSavingsBytes") or 0) / 1024)
         opps.append({"id": k, "ms": ms, "kb": kb, "val": x.get("displayValue") or "", "n": len(d.get("items") or [])})
     opps.sort(key=lambda o: (-o["ms"], -o["kb"]))
+    kb = round(a.get("total-byte-weight", {}).get("numericValue", 0) / 1024)
+    if kb < 80:  # una pagina vera pesa molto di più: questa è la pagina di controllo della protezione
+        return {"blocked": True, "weightKb": kb, "finalUrl": (lh.get("finalDisplayedUrl") or lh.get("finalUrl") or "")[:120]}
     return {"score": round((lh["categories"]["performance"]["score"] or 0) * 100), "lcp": num("largest-contentful-paint"),
             "fcp": num("first-contentful-paint"), "tbt": round(a.get("total-blocking-time", {}).get("numericValue", 0)),
             "cls": round(a.get("cumulative-layout-shift", {}).get("numericValue", 0), 3), "si": num("speed-index"),
@@ -33,12 +36,15 @@ def from_lh(lh):
 
 def run(strategy):
     key = os.environ.get("PAGESPEED_KEY", "").strip()
-    if key:
+    for attempt in range(3):  # Google misura dai suoi server: la protezione del sito lo lascia passare. Funziona anche senza chiave, se non è troppo affollato
         try:
-            u = f"https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url={urllib.parse.quote(URL, safe='')}&strategy={strategy}&category=performance&key={key}"
-            return from_lh(json.load(urllib.request.urlopen(u, timeout=120))["lighthouseResult"])
-        except Exception:
-            pass
+            u = f"https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url={urllib.parse.quote(URL, safe='')}&strategy={strategy}&category=performance" + (f"&key={key}" if key else "")
+            r = from_lh(json.load(urllib.request.urlopen(u, timeout=120))["lighthouseResult"])
+            if not r.get("blocked"):
+                return {**r, "by": "google"}
+        except Exception as e:
+            print("PageSpeed", strategy, getattr(e, "code", type(e).__name__))
+        time.sleep(20 * (attempt + 1))
     args = ["npx", "-y", "lighthouse@12", URL, "--only-categories=performance", "--output=json", "--output-path=/tmp/lh.json", "--quiet",
             "--chrome-flags=--headless=new --no-sandbox"]
     if strategy == "desktop":

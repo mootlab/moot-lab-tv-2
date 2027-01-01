@@ -27,7 +27,7 @@ public class TrafficScreen extends Screen {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.addView(Ui.bold(a, "⏳ Grandi lavori", 12, Ui.MUTED));
         java.util.Calendar now = java.util.Calendar.getInstance();
-        for (int wi = 0; wi < WORKS.length; wi++) {
+        for (int wi = 0; wi < 4; wi++) { // le altre si aprono da "altre opere"
             Object[] w = WORKS[wi];
             final int idx = wi;
             java.util.Calendar t = java.util.Calendar.getInstance();
@@ -44,6 +44,8 @@ public class TrafficScreen extends Screen {
             lp.setMargins(dp(8), 0, 0, 0);
             row.addView(c, lp);
         }
+        row.addView(Ui.space(a, 8, 1));
+        row.addView(Ui.chip(a, "altre opere ›", v -> a.open(new BigWorkScreen(a, 4))));
         return row;
     }
 

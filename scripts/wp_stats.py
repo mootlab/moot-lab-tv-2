@@ -76,6 +76,19 @@ for t in ("pages", "media", "categories", "tags"):
     if c == 200:
         out["counts"][t] = total
 
+# ✍️ per la Redazione: tutti i titoli pubblicati e tutte le bozze
+if len(sys.argv) > 2:
+    allp = {"at": out["at"], "posts": [], "drafts": []}
+    for status, key in (("publish", "posts"), ("draft", "drafts")):
+        for page in range(1, 11):
+            data, total, c = get(f"/posts?status={status}&per_page=100&page={page}&orderby=date&order=desc&{F}")
+            for p in data or []:
+                allp[key].append({"id": p["id"], "title": clean(p.get("title", {}).get("rendered"))[:140] or "(senza titolo)", "date": p.get("date"), "modified": p.get("modified"), "link": p.get("link") if status == "publish" else ""})
+            if not data or len(data) < 100:
+                break
+    if allp["posts"]:
+        json.dump(allp, open(sys.argv[2], "w"), ensure_ascii=False)
+
 json.dump(out, open(sys.argv[1], "w"), ensure_ascii=False)
 c = out["counts"]
 print(f"::notice title=WordPress::pubblicati {c.get('publish', 0)} · programmati {c.get('future', 0)} · bozze {c.get('draft', 0)} · in revisione {c.get('pending', 0)} · commenti da approvare {c.get('comments_hold', '?')}")

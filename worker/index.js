@@ -1,3 +1,4 @@
+import { deskTick } from "./redazione.js";
 import { voiceWant, voiceSave } from "./voice.js";
 import { eveningEvents } from "./eve.js";
 import { careerApi, careerEvening , privateContractTick } from "./career.js";
@@ -183,6 +184,7 @@ const worker = {
     }
     // ---- MOOT LAB News per iPhone (web app da aggiungere alla schermata Home)
     // 🏃 indirizzo corto dell'app della corsa
+    if (url.pathname === "/oggi") return Response.redirect(url.origin + "/pc/oggi", 302);
     if (url.pathname === "/corsa" || url.pathname === "/coach") return Response.redirect(url.origin + "/pc/coach", 302);
     if (url.pathname === "/app/icon.png") {
       return new Response(Uint8Array.from(atob(ICON_PNG), (c) => c.charCodeAt(0)), { headers: { "content-type": "image/png", "cache-control": "public, max-age=604800" } });
@@ -1057,6 +1059,7 @@ async function run(env, all) {
   if (!env.FAMILY) await bellsTick(env, tgSend).catch((e) => console.log("campanelle", e));
   if (!env.FAMILY) await privateContractTick(env, tgSend, tgGiulia).catch((e) => console.log("contratto Giulia", e));
   await tgKeyboardRefresh(env).catch((e) => console.log("tastiera bot", e));
+  if (!env.FAMILY) await deskTick(env).catch((e) => console.log("redazione", String(e).slice(0, 120)));
   await siteWeekly(env, tgSend).catch((e) => console.log("settimana sito", e));
   await pcWarm(env).catch((e) => console.log("pc", e));
   await wasteReminder(env, tgSend, env.FAMILY ? null : tgGiulia).catch((e) => console.log("rifiuti", e));
@@ -1280,6 +1283,8 @@ async function searchConsole(env, state) {
       const queries = await q({ ...range, dimensions: ["query"], rowLimit: 250 });
       const pages = await q({ ...range, dimensions: ["page"], rowLimit: 10 });
       const r1 = (x) => Math.round(x * 10) / 10;
+      // ✍️ per la Redazione: una volta al giorno tutte le pagine, ultime 4 settimane contro le 4 prima
+      try { const old = await env.KV.get("sc_pages", "json"); if (!old || Date.now() - old.at > 20 * 3600e3) { const [A, B, Q5] = await Promise.all([q({ ...range, dimensions: ["page"], rowLimit: 500 }), q({ startDate: d(59), endDate: d(32), dimensions: ["page"], rowLimit: 500 }), q({ ...range, dimensions: ["query"], rowLimit: 600 })]), M = {}; for (const r of A) M[r.keys[0].split("#")[0]] = { c: r.clicks, i: r.impressions, p: r1(r.position), c0: 0, i0: 0, p0: 0 }; for (const r of B) Object.assign((M[r.keys[0].split("#")[0]] ||= { c: 0, i: 0, p: 0 }), { c0: r.clicks, i0: r.impressions, p0: r1(r.position) }); await env.KV.put("sc_pages", JSON.stringify({ at: Date.now(), pages: M, q: Q5.map((r) => ({ q: r.keys[0], c: r.clicks, i: r.impressions, p: r1(r.position) })) })); } } catch (e) { console.log("redazione", String(e).slice(0, 120)); }
       // Radar SEO: ricerche in posizione 5–15 con impressioni → basta poco per salire in prima pagina
       const opp = queries.filter((r) => r.position >= 4.5 && r.position <= 15 && r.impressions >= 20)
         .map((r) => ({ q: r.keys[0], clicks: r.clicks, impressions: r.impressions, position: r1(r.position), ctr: r1(r.ctr * 100) }))
