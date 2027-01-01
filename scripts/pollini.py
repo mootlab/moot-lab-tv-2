@@ -1,14 +1,17 @@
-import json, re, urllib.request
-def get(u, n=3000000):
-    r = urllib.request.Request(u, headers={"user-agent": "Mozilla/5.0 (MootLab; dati aperti pollini)", "accept": "*/*"})
-    with urllib.request.urlopen(r, timeout=40) as x: return x.status, x.headers.get("content-type"), x.headers.get("last-modified"), x.read(n).decode("utf-8", "replace")
+import json, urllib.request
+def get(u):
+    r = urllib.request.Request(u, headers={"user-agent": "Mozilla/5.0 (MootLab; dati aperti pollini)"})
+    with urllib.request.urlopen(r, timeout=40) as x: return x.read().decode("utf-8-sig", "replace")
 B = "https://www.arpa.veneto.it/risorse/data-meteo/pollini/"
-for u in [B + "pollini.json", B]:
-    try:
-        s, t, l, b = get(u); print("==", u, s, t, l, len(b)); print(b[:1500].replace("\n", " "))
-        if b.lstrip()[:1] in "[{":
-            J = json.loads(b); T = json.dumps(J, ensure_ascii=False); i = T.find("erona"); print("VERONA", T[max(0, i - 600):i + 2500])
-    except Exception as e: print("!!", u, repr(e)[:160])
-s, t, l, b = get("https://www.arpa.veneto.it/dati-ambientali/bollettini/pollini/allergenici"); b = b.replace("\\u002F", "/")
-for k in ["data-meteo/pollini/", "STZ_POLLINI", "BASSA", "ALTA", "oleaceae"]:
-    for m in list(re.finditer(re.escape(k), b))[:4]: print("--", k, b[max(0, m.start() - 500):m.start() + 700].replace("\n", " "))
+L = json.loads(get(B + "pollini.json"))["data"]; v = [x for x in L if x["provincia"] == "VR"]; print("==", v)
+t = get(B + v[0]["file_dati"]); print(len(t), t[:2200].replace("\n", " "))
+J = json.loads(t)
+def find(o):
+    if isinstance(o, dict):
+        if str(o.get("codice_specie", "")) in ("505", "506"): print("SPECIE", json.dumps(o, ensure_ascii=False)[:1800])
+        else: [find(x) for x in o.values()]
+    elif isinstance(o, list): [find(x) for x in o]
+find(J)
+for w in (10, 17, 20, 23, 26, 32, 40, 50):
+    try: q = get(B + f"pollini-VR01-2026-{w}.json"); print("W", w, len(q))
+    except Exception as e: print("W", w, repr(e)[:60])
