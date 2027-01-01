@@ -1234,6 +1234,31 @@ Se non trovi la persona: {"found":false,"names":["primi nomi che vedi"]}`;
     { inline_keyboard: [[{ text: "✅ Metti sulle TV", callback_data: "ts:ok:" + key }, { text: "❌ Annulla", callback_data: "ts:no:" + key }]] });
 }
 
+const SITE_GOAL = 10000; // primo traguardo 2027: visualizzazioni in 30 giorni
+/** Strada verso il traguardo e, solo quando è vero, i complimenti per la settimana migliore del periodo che ho in archivio. */
+export function siteGoal(a) {
+  const D = (a && a.days) || [], n = D.length, v30 = +((a && a.d30 && a.d30.views) || 0);
+  const week = (end) => D.slice(end - 7, end).reduce((x, d) => x + (+d.users || 0), 0);
+  let best = 0; for (let e = 7; e <= n - 7; e++) best = Math.max(best, week(e));
+  const now = n >= 7 ? week(n) : 0, top = n >= 28 && best > 0 && now > best;
+  return (v30 ? `\n🎯 Verso ${SITE_GOAL.toLocaleString("it-IT")} visite in 30 giorni: <b>${v30.toLocaleString("it-IT")}</b> (${Math.round((v30 / SITE_GOAL) * 100)}%)${v30 >= SITE_GOAL ? " 🎉 traguardo raggiunto!" : ""}` : "") +
+    (top ? `\n🏆 La settimana migliore degli ultimi ${n} giorni: complimenti, state andando fortissimo!` : "");
+}
+
+/** Messaggi dalla redazione (attività del mattino): solo urgenze del sito. Chiave "site_msg" = { id, text, at }.
+ *  Una volta sola per id, testo semplice, al massimo 2 al giorno; dopo 12 ore non serve più. */
+export async function siteInbox(env, send) {
+  const m = await env.KV.get("site_msg", "json");
+  if (!m || !m.id || !m.text) return;
+  const id = String(m.id).slice(0, 60), old = Date.now() - Date.parse(m.at);
+  if (!(old > -600000 && old < 12 * 3600000) || (await env.KV.get("sent:sitemsg:" + id))) return;
+  const k = "sitemsg_n_" + romeParts().iso, n = +(await env.KV.get(k)) || 0;
+  if (n >= 2) return;
+  await env.KV.put("sent:sitemsg:" + id, "1", { expirationTtl: 7 * 86400 });
+  await env.KV.put(k, String(n + 1), { expirationTtl: 2 * 86400 });
+  await send(env, `🌲 <b>The Singletracks</b>\n\n${h(String(m.text).slice(0, 900))}`);
+}
+
 /** La domenica sera (21:30, dopo l'analisi): come è andato The Singletracks in settimana, con frecce verdi e rosse. */
 export async function siteWeekly(env, send) {
   const p = romeParts();
@@ -1252,7 +1277,7 @@ export async function siteWeekly(env, send) {
   const top = (a.top || []).slice(0, 3).map((x, i) => `${i + 1}. ${h(x.title)} (${x.views})`).join("\n");
   const W = await env.KV.get("site_week", "json"), fresh = W && W.sum && Date.now() - Date.parse(W.at) < 2 * 86400000;
   await send(env, `🌲 <b>The Singletracks · la settimana</b>\n\n👥 Utenti: <b>${u7}</b> ${ar(u7, u7p)}\n👀 Visite: <b>${v7}</b> ${ar(v7, v7p)}\n📅 30 giorni: <b>${a.d30 ? a.d30.users : "–"}</b> ${a.d30 ? ar(a.d30.users, a.d30.prevUsers) : ""}` +
-    (a.seo ? `\n🔎 Google: ${a.seo.clicks} clic, posizione media ${(+a.seo.position).toFixed(1)}` : "") +
+    (a.seo ? `\n🔎 Google: ${a.seo.clicks} clic, posizione media ${(+a.seo.position).toFixed(1)}` : "") + siteGoal(a) +
     `\n🥇 Classifica mondiale: ${me && me.rank ? `<b>${me.rank.toLocaleString("it-IT")}°</b>${me.change ? (me.change > 0 ? ` 🟢▲ ${me.change}` : ` 🔴▼ ${-me.change}`) : ""}` : "ancora oltre il milione"}` +
     (top ? `\n\n🏆 Più letti:\n${top}` : "") + (fresh ? `\n\n📝 ${h(W.sum)}${(W.ideas || [])[0] ? `\n\n💡 ${h(W.ideas[0])}` : ""}` : "") + `\n\nDettagli: pannello → The Singletracks`);
 }

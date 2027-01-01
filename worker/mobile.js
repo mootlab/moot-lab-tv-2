@@ -475,9 +475,9 @@ export async function newsAlerts(env, state) {
   // The Singletracks: articolo che decolla e picco di visitatori
   const a = (state && state.analytics) || {};
   const day = new Date().toISOString().slice(0, 10);
-  if (!(await env.KV.get("site_stats_alerts_on"))) return; // articolo che decolla / picco visite: non urgenti, spenti
+  if (!(await env.KV.get("site_stats_alerts_on"))) return; // articolo che decolla / picco visite: si accendono e si spengono con questa chiave (accesi il 1/1/2027)
   for (const x of a.topToday || []) {
-    if (x.views >= 150) await alert(env, "top:" + day + ":" + hash(x.path), `🚀 <b>Articolo che decolla</b>\n${h(x.title)}\n${x.views} visualizzazioni oggi\nhttps://thesingletracks.com${h(x.path)}`, { title: "🚀 The Singletracks", body: `${x.title}: ${x.views} visualizzazioni oggi`, url: "https://thesingletracks.com" + x.path }, 30);
+    if (x.views >= 150) await alert(env, "top:" + day + ":" + hash(x.path), `🚀 <b>Grande, questo articolo sta decollando!</b>\n${h(x.title)}\n${x.views} visualizzazioni oggi\nhttps://thesingletracks.com${h(x.path)}`, { title: "🚀 The Singletracks", body: `${x.title}: ${x.views} visualizzazioni oggi`, url: "https://thesingletracks.com" + x.path }, 30);
   }
   if (typeof a.realtime === "number" && a.realtime >= 25) {
     await alert(env, "rt:" + day + ":" + Math.floor(new Date().getUTCHours() / 3), `📈 <b>Picco di visite</b> su The Singletracks: ${a.realtime} persone in questo momento`, { title: "📈 The Singletracks", body: `${a.realtime} persone sul sito in questo momento` }, 6);

@@ -11,7 +11,7 @@ import { connect } from "cloudflare:sockets";
 import { kitchenApi, wineApi } from "./life.js";
 import { airWatch, airLog } from "./air.js";
 import { cityApi, trainsApi, wasteReminder } from "./city.js";
-import { morningBriefing, reminderTick, siteWeekly, giuliaTick, giuliaBriefing } from "./bot.js";
+import { morningBriefing, reminderTick, siteWeekly, siteInbox, giuliaTick, giuliaBriefing } from "./bot.js";
 import { getSchool, schoolSummary } from "./school.js";
 import { healthApi } from "./health.js";
 import { myShifts } from "./myshifts.js";
@@ -1062,6 +1062,7 @@ async function run(env, all) {
   await tgKeyboardRefresh(env).catch((e) => console.log("tastiera bot", e));
   if (!env.FAMILY) await deskTick(env).catch((e) => console.log("redazione", String(e).slice(0, 120)));
   await siteWeekly(env, tgSend).catch((e) => console.log("settimana sito", e));
+  if (!env.FAMILY) await siteInbox(env, tgSend).catch((e) => console.log("messaggi sito", String(e).slice(0, 120)));
   await pcWarm(env).catch((e) => console.log("pc", e));
   await wasteReminder(env, tgSend, env.FAMILY ? null : tgGiulia).catch((e) => console.log("rifiuti", e));
   if (!env.FAMILY) await saverTick(env, tgSend).catch((e) => console.log("salvaschermo", e));
