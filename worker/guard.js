@@ -95,6 +95,12 @@ export async function dispatchNow(env, wf = "garmin.yml") {
   return { ok: true, msg: "Aggiornamento partito: i dati nuovi arrivano in 3-5 minuti" };
 }
 
+/** ☀️ Al risveglio: finché la notte di oggi non è arrivata, chiedo i dati all'orologio ogni quarto d'ora circa (dalle 5:45 alle 10). */
+export async function wakeSync(env) {
+  const now = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" }); if (now < "05:45" || now > "10:00") return; const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }); if ((await env.KV.get("night_ok")) === day) return;
+  const G = await env.KV.get("garmin_ext", "json"), x = G && (G.days || []).find((d) => d.date === day); if (x && x.sleepSec && x.hrv) { await env.KV.put("night_ok", day); return; } const last = +(await env.KV.get("gh_now:garmin.yml")) || 0; if (Date.now() - last > 13 * 60000) await dispatchNow(env);
+}
+
 export async function dispatchTick(env) {
   if (!env.GH_DISPATCH_TOKEN) return;
   const hr = romeHour(), slot = new Date().toISOString().slice(0, 13);

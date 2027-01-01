@@ -28,7 +28,7 @@ import { planApi, planEdit, planTick } from "./plan.js";
 import { relaxApi, relaxEdit } from "./relax.js";
 import { monthTick } from "./labtick.js";
 import { linkTick, linkSlow, garminWant, onTv, hubTv } from "./link.js";
-import { guardTick, dispatchTick } from "./guard.js";
+import { guardTick, dispatchTick, wakeSync } from "./guard.js";
 import { raceDetail } from "./extra2.js";
 import { gearApi, speedApi, wifiApi, fairsApi, racesApi } from "./extra2.js";
 import { tornadoApi, worldApi, hotFlightsApi } from "./world.js";
@@ -208,7 +208,7 @@ const worker = {
       if (url.pathname === "/api/bikeroutes" && env.FAMILY) { const B = (await env.KV.get("bike_routes", "json")) || {}; return json({ at: B.at, intro: "Si comincia dai verdi: corti, piatti e facili.", items: (B.items || []).filter((x) => /verona|montorio|lessinia/i.test(x.area)) }); }
       if (env.FAMILY) return json({ error: "non disponibile" }, 404);
       if (url.pathname === "/api/train") return json(await trainApi(env));
-      if (url.pathname === "/api/hub") return json(url.searchParams.get("who") === "giulia" ? await careHub(env) : hubTv(await coachHub(env)));
+      if (url.pathname === "/api/hub") return json(url.searchParams.get("who") === "giulia" ? await careHub(env) : await hubTv(await coachHub(env), env));
       if (url.pathname === "/api/siteweek") return json((await env.KV.get("site_week", "json")) || {});
       if (url.pathname === "/api/bikeroutes") return json((await env.KV.get("bike_routes", "json")) || { items: [] });
       if (url.pathname === "/api/runs") return json(await runsApi(env, url.searchParams.get("who") === "giulia" ? "giulia" : "cri", url.searchParams.get("k")));
@@ -359,7 +359,7 @@ const worker = {
       if (!env.APP_KEY || req.headers.get("X-App-Key") !== env.APP_KEY || env.FAMILY) return json({ error: "unauthorized" }, 401);
       const name = url.searchParams.get("name") || "";
       if (name === "voice_audio") { const r = await voiceSave(env, await req.json().catch(() => ({}))); return json(r, r.ok ? 200 : 400); }
-      if (!["sports_ext", "speed_ext", "epg_ext", "topsites_ext", "prices_ext", "fun_ext", "esports_ext", "wp_ext", "wp_posts", "seriec_ext", "cyber_ext", "utmbme_ext", "apkver_ext", "backup_ext", "garmin_ext", "garmin2_ext", "garmin_acts_ext", "garmin2_acts_ext", "garmin_runs_ext", "garmin2_runs_ext", "garmin_life_ext", "garmin_pushed"].includes(name)) return json({ error: "nome non valido" }, 400);
+      if (!["sports_ext", "speed_ext", "epg_ext", "topsites_ext", "prices_ext", "fun_ext", "esports_ext", "wp_ext", "wp_posts", "arpav_pollini", "arpav_hist", "seriec_ext", "cyber_ext", "utmbme_ext", "apkver_ext", "backup_ext", "garmin_ext", "garmin2_ext", "garmin_acts_ext", "garmin2_acts_ext", "garmin_runs_ext", "garmin2_runs_ext", "garmin_life_ext", "garmin_pushed"].includes(name)) return json({ error: "nome non valido" }, 400);
       const body = await req.text();
       try { JSON.parse(body); } catch (e) { return json({ error: "JSON non valido" }, 400); }
       let save = body;
@@ -1052,6 +1052,7 @@ async function run(env, all) {
   if (!env.FAMILY) await linkSlow(env, tgSend).catch((e) => console.log("ponte coach", e));
   if (!env.FAMILY) await studyTick(env).catch((e) => console.log("studio del coach", e));
   await guardTick(env, tgSend).catch((e) => console.log("guardiano", e));
+  if (!env.FAMILY) await wakeSync(env).catch((e) => console.log("risveglio", String(e).slice(0, 100)));
   await dispatchTick(env).catch((e) => console.log("giri GitHub", e));
   await urgentAlerts(env, tgSend, { meteo: alerts, meteoT: () => alerts("Toscana"), giulia: tgGiulia, urgent: tgUrgent, urgentG: tgUrgentGiulia }).catch((e) => console.log("urgenti", e));
   await alboTick(env, tgSend).catch((e) => console.log("albo", e));

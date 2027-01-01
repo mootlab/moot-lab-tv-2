@@ -1,3 +1,4 @@
+import { pollenApi } from "./pollini.js";
 import { fillFromTelegram } from "./fuel.js";
 import { bodyEdit, pauseSet, pauseEnd } from "./pausa.js";
 import { guestSet, pinUnlock } from "./privacy.js";
@@ -292,7 +293,8 @@ export async function briefing(env, auto = false) {
   const sm = city.smog;
   if (sm && sm.season && p.wd <= 5 && sm.level !== "verde") warn.push(`${{ arancio: "🟠", rosso: "🔴" }[sm.level] || "⚠️"} <b>Smog ${h(sm.level)}</b>: ${h(sm.forUs)}`);
   if (air) {
-    const pol = Object.entries(air.pollen).filter(([, v]) => v >= 50);
+    const PO = await pollenApi(env).catch(() => null), pol = Object.entries(air.pollen).filter(([k, v]) => v >= 50 && (!PO || PO.empty || !/Graminacee|Olivo/.test(k)));
+    if (PO && PO.lv >= 2) warn.push(`${PO.lv === 3 ? "🔴" : "🟠"} <b>Pollini</b>: ${h(PO.say)}`);
     if (pol.length) warn.push("🌾 <b>Pollini alti</b>: " + pol.map(([k]) => k).join(", ") + " · finestre chiuse nelle ore centrali");
     if (air.aqi > 60) warn.push(`😷 <b>Aria ${AQI(air.aqi)[1]}</b>: meglio correre lontano dal traffico o al chiuso`);
   }

@@ -6,7 +6,7 @@
 const DENY = new Set(["state", "epg_ext", "sports_ext", "esports_ext", "prices_ext", "fun_ext", "wp_ext", "seriec_ext", "cyber_ext", "topsites_ext", "speed_ext", "apkver_ext", "backup_ext", "utmbme_ext",
   "aovr", "aovr_seen", "cyber_seen", "cyber_pending", "down", "dlNotified", "status_check_at", "status_stale", "guard_hist", "guard_state", "gh_runs", "ig_watch_state", "tv_watch_sent", "rem_morn",
   "alerts_seeded", "pharm_cache", "steam_cache", "cs_servers", "markets", "osm_speedcams", "world_atlas", "vapid", "tg_hook", "tg_cmds", "tg_user", "pc_hellas_err", "recupero_src", "extmeta",
-  "backup_safety", "backup_manual", "tg_gcode", "gaming", "fedi", "voice_mp3_sara", "voice_mp3_nicola", "voice_meta", "utmbme_ext", "news_watch", "traffic", "train_week_sent", "learn", "sim_cal", "sc_pages", "wp_posts", "red_day", "lab", "lab_sig"]);
+  "backup_safety", "backup_manual", "tg_gcode", "gaming", "fedi", "voice_mp3_sara", "voice_mp3_nicola", "voice_meta", "utmbme_ext", "news_watch", "traffic", "train_week_sent", "learn", "sim_cal", "sc_pages", "arpav_pollini", "arpav_hist", "pollen_day", "night_ok", "pred_day", "wp_posts", "red_day", "lab", "lab_sig"]);
 const DENY_RE = /^(airlog|portscan|pcsess|tmpdl|hl|gh_dispatch|gh_now|sent|bad|pcbad|actlink|race_clim|brief|waste_sent|aovr_run|scores_|siteweek|geo_|trains_|city_cache|pc_)/;
 
 export const SECTIONS = [

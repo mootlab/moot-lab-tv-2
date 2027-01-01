@@ -100,6 +100,7 @@ export async function coachHealth(env, h) {
     const M = (await env.KV.get("body_marks", "json")) || [], q = String(w).toLowerCase(), m = M.find((x) => x.m === q || MUS[x.m][0].toLowerCase() === q || String(x.note).toLowerCase().includes(q) || q.includes(String(x.note).toLowerCase()));
     put("guarito", m ? await bodyEdit(env, { op: "heal", m: m.m }) : { ok: false, msg: `nessun dolore segnato per "${q.slice(0, 40)}"` });
   }
+  if (h.feel) put("come sta", await (await import("./signal.js")).feelSave(env, h.feel, h.feelNote));
   if (h.resume) put("riprendo", await pauseEnd(env)); else if (h.pause && typeof h.pause === "object") put("pausa", await pauseSet(env, h.pause));
   return out;
 }

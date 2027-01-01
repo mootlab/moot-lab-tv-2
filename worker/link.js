@@ -5,6 +5,8 @@
 //  · "coach_reviews"  = giudizi per attività · "act_weather" = meteo nel punto e nell'ora di ogni uscita
 //  · "garmin_pushed"= cosa abbiamo scritto sul calendario Garmin
 // Niente dati personali in questo file: il codice è pubblico.
+import { signalLines, signalApi, SIG } from "./signal.js";
+import { pollenLines, pollenApi } from "./pollini.js";
 import { stopLines } from "./daily.js";
 import { learnLines } from "./learn.js";
 import { simLines } from "./sim.js";
@@ -183,7 +185,7 @@ INSERT INTO kv (k, v) VALUES (?1, ?2)
  {"op":"done","id":"ID"},
  {"op":"del","id":"ID"}],
  "review":{"id":"ID ATTIVITÀ","sum":"giudizio in una frase","why":"a cosa serviva e se ci siamo riusciti","learn":"cosa abbiamo imparato","good":["..."],"fix":["..."],"wx":"quanto ha pesato il meteo","next":"prossimo allenamento","titles":["...","...","..."],"flex":"solo se meritato","strava":"nota per Strava","rpe":3,"pain":"nessuno"},
- "health":{"pain":[{"where":"ginocchio destro","level":4}],"healed":["ginocchio"],"pause":{"why":"malato|via|casa|dolore|altro","from":"2027-01-10","to":"2027-01-14","note":"influenza"},"resume":true},
+ "health":{"pain":[{"where":"ginocchio destro","level":4}],"healed":["ginocchio"],"pause":{"why":"malato|via|casa|dolore|altro","from":"2027-01-10","to":"2027-01-14","note":"influenza"},"resume":true,"feel":4,"feelNote":"gambe pesanti"},
  "fuel":{"id":"ID ATTIVITÀ","carbs":60,"ml":750,"gut":5,"note":"cosa ha mangiato e com'è andato lo stomaco (gut da 1 male a 5 bene)"},
  "log":"oggi: cyclette 10 min, leg press 3x12 40kg facile, lat machine 3x12 25kg giusto, chest press 3x10 20kg duro, stretching 5 min, sauna 10 min, fatica 6",
  "giro":{"via":"posto da raggiungere, altro posto","km":6,"prof":"city|hill","name":"nome del giro"},
@@ -193,7 +195,7 @@ INSERT INTO kv (k, v) VALUES (?1, ?2)
 Schede pronte (campo "ses", va col suo kind): ${Object.entries(SES).map(([k, v]) => `${k} [${v[0]}] ${v[1]}`).join(", ")}. Usa queste prima di scrivere "steps" tue: hanno già fasi, recuperi e istruzioni. Limite: nessuna uscita oltre il 10% della più lunga degli ultimi 30 giorni.
 Tipi (kind): easy, long, quality, hills, trail, walk, bike, rollers, gym, mobility, rest. Per ripetute e salite puoi aggiungere "steps":[{"k":"warmup|interval|recovery|cooldown","sec":600,"lo":120,"hi":145,"t":"testo breve"}].
 "giro" disegna un anello da casa sua passando per i posti scritti; con km va verso il primo posto e torna indietro a metà: in coach_out trovi km, salita e id; l'id si può mettere in "route" di un allenamento, e lui lo vede sulla mappa in Percorsi. In ogni op aggiungi sempre "why": Cri lo legge nella scheda, resta nella memoria delle decisioni e dopo 4 settimane MOOT LAB scrive com'è andata. I test (ses che iniziano per t_) si fanno ogni 6-8 settimane, mai due vicini; in ripartenza solo t_aer. Dopo le uscite oltre 75 minuti chiedi cosa ha mangiato e bevuto e salvalo con "fuel".
-In "health" metti solo quello che serve. Un dolore lo segni SUBITO, senza chiedere conferma: MOOT LAB aggiorna Corpo e salute e, se serve, ferma le corse da solo. "pause" senza "to" resta aperta finché non mandi "resume". Con la pausa il programma scorre e riparte per gradi: non spostare tu le corse una per una. Per un dolore forte, che dura o peggiora, per la febbre e per dolori al petto o alla pancia digli di sentire il medico.
+In "health" metti solo quello che serve. "feel" è come si sente oggi, da 1 (sta male) a 5 (benissimo): salvalo ogni volta che te lo racconta, così app, TV e segnale del giorno lo sanno subito. Un dolore lo segni SUBITO, senza chiedere conferma: MOOT LAB aggiorna Corpo e salute e, se serve, ferma le corse da solo. "pause" senza "to" resta aperta finché non mandi "resume". Con la pausa il programma scorre e riparte per gradi: non spostare tu le corse una per una. Per un dolore forte, che dura o peggiora, per la febbre e per dolori al petto o alla pancia digli di sentire il medico.
 Dopo circa un minuto rileggi "coach_out": dice se è passata. Se una parte è rifiutata, spiega il motivo a Cri e proponi un'alternativa, senza aggirare il blocco. Le corse dei prossimi 14 giorni arrivano da sole sull'orologio.
 Scrivi gli spostamenti solo dopo che Cri ha detto sì; il giudizio di un'attività salvalo sempre.`;
 
@@ -204,6 +206,7 @@ export async function briefTick(env, force) {
   const today = romeDay(), D = (G.days || []).filter((x) => x.date), A = (G.activities || []).filter((a) => a.start), pr = G.profile || {}, V = Array.isArray(VH0) ? VH0 : [], L = [], wx = W || {}, h = (s) => `${Math.floor(s / 3600)}h${String(Math.round((s % 3600) / 60)).padStart(2, "0")}`;
   // VO2max: un valore al giorno, così si vede l'andamento
   if (pr.vo2 && (!V.length || V[V.length - 1][0] !== today || V[V.length - 1][1] !== pr.vo2)) { const v = V.filter((x) => x[0] !== today); v.push([today, pr.vo2]); V.splice(0, V.length, ...v.slice(-800)); await env.KV.put("vo2_hist", JSON.stringify(V)); }
+  if (pr.pred && pr.pred["10k"]) { const H10 = ((await env.KV.get("pred_hist", "json")) || []).filter((x) => x[0] !== today), lp = H10[H10.length - 1]; H10.push([today, pr.pred["5k"], pr.pred["10k"], pr.pred.half, pr.pred.full]); if (!(await env.KV.get("pred_day")) || (await env.KV.get("pred_day")) !== today + pr.pred["10k"]) { await env.KV.put("pred_hist", JSON.stringify(H10.slice(-800))); await env.KV.put("pred_day", today + pr.pred["10k"]); } }
   const last = (acts.list || [])[0], pace = (a) => { const s = Math.round((a.min * 60) / a.km); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   L.push(`# Foglio per il Coach · oggi è ${it(today)} ${today}`, `Dati Garmin letti: ${G.at ? romeTime(G.at) : "?"} (si aggiornano circa ogni ora dalle 6 alle 23)`, "");
   L.push("## Ultime uscite (la prima è la più recente)", ...A.filter((a) => a.min >= 8).slice(-10).reverse().map((a) => `- id ${a.id} · ${a.start.slice(0, 16)} · ${a.type} · ${a.km ? n(r1(a.km)) + " km in " : ""}${Math.round(a.min)} min${isRun(a) && a.km ? " · " + pace(a) + "/km" : ""}${a.hr ? " · FC " + Math.round(a.hr) + "/" + Math.round(a.hrMax || 0) : ""}${a.elev ? " · D+ " + Math.round(a.elev) : ""}${a.load ? " · carico " + Math.round(a.load) : ""}${wx[a.id] && wx[a.id].t != null ? " · " + wxLine(wx[a.id]) : ""}${NOTES && NOTES[a.id] ? " · giudizio già salvato" : isRun(a) && a.start.slice(0, 10) >= add(today, -3) ? " · GIUDIZIO DA FARE" : ""}`));
@@ -224,7 +227,7 @@ export async function briefTick(env, force) {
   L.push(...(await raceLines(env).catch(() => [])));
   { const Z = (GL || []).filter((e) => (e.ex || []).length).slice(-6).reverse(); L.push("", "## Palestra e forza, ultime sedute", ...(Z.length ? Z.map((e) => `- ${e.d}: ${e.ex.map(exLine).join(", ")}${e.rpe ? " · fatica " + e.rpe + "/10" : ""}`) : ["- nessuna seduta segnata"])); const T = (await env.KV.get("lab", "json").catch(() => null)) || {}; if (T.body) L.push(`Muscoli adesso: ${T.body}`); }
   { const Q = ((await sportMeteoApi(env).catch(() => null)) || {}).pollen || {}, v = Object.entries(Q).filter(([d]) => d >= today).slice(0, 4), lv = (x) => (x >= 50 ? "ALTO" : x >= 10 ? "medio" : x >= 1 ? "basso" : "assente"); if (v.length) L.push(`Pollini, graminacee e olivo: ${v.map(([d, [g, o]]) => `${d.slice(5)} ${lv(g)}/${lv(o)}`).join(", ")}. Con ALTO proponi dopo la pioggia, al chiuso o rulli, senza qualità.`); }
-  L.push(...(await gymLines(env).catch(() => [])), ...(await progressLines(env).catch(() => [])), ...(await stressLines(env).catch(() => [])), ...(await learnLines(env).catch(() => [])), ...(await simLines(env).catch(() => [])), ...(await stopLines(env).catch(() => [])), ...(await shoeLines(env).catch(() => [])));
+  L.push(...(await gymLines(env).catch(() => [])), ...(await progressLines(env).catch(() => [])), ...(await stressLines(env).catch(() => [])), ...(await learnLines(env).catch(() => [])), ...(await simLines(env).catch(() => [])), ...(await stopLines(env).catch(() => [])), ...(await signalLines(env).catch(() => [])), ...(await pollenLines(env).catch(() => [])), ...(await shoeLines(env).catch(() => [])));
   { const c = pr.acc; L.push(c && (c.heat != null || c.alt != null) ? `Acclimatazione Garmin (${c.d || today}): caldo ${c.heat != null ? c.heat + "%" : "–"}${c.heatTrend ? " " + String(c.heatTrend).toLowerCase() : ""}, quota ${c.alt != null ? c.alt + " m" : "–"}${c.altTrend ? " " + String(c.altTrend).toLowerCase() : ""}` : "Acclimatazione Garmin: ancora nessun valore, arriva con corse oltre 22 gradi o sopra gli 800 metri."); }
   L.push(...(await labLines(env).catch(() => [])));
   L.push("", "## Ultime 6 settimane di corsa");
@@ -267,7 +270,8 @@ export async function extraOf(env, id) {
 /** L'ultimo giudizio, per plancia e scheda Atleta. */
 export async function lastNote(env) { const N = await env.KV.get("coach_reviews", "json"); return Object.values(N || {}).sort((a, b) => b.d.localeCompare(a.d) || b.at - a.at)[0] || null; }
 /** Per la TV: dentro il giorno si leggono le fasi dell'allenamento, senza aggiornare l'app. */
-export function hubTv(H) {
+export async function hubTv(H, env) {
+  if (H && env) { const S = await signalApi(env, { stress: H.stress || null }).catch(() => null), P = await pollenApi(env).catch(() => null); if (S && S.lv !== "na") H.how = `${SIG[S.lv]} ${S.t}${S.why.length ? ": " + S.why.slice(0, 2).map((x) => x.t.toLowerCase()).join(", ") : ""}. ${P && P.lv >= 1 ? P.say + " " : ""}${H.how || ""}`; }
   const m = (s) => (s < 60 ? s + '"' : s % 60 ? Math.floor(s / 60) + "'" + String(s % 60).padStart(2, "0") + '"' : s / 60 + "'"), one = (p) => `${p.m ? p.m + " m" : m(p.sec)} ${p.t}${p.hr ? ` (${p.hr} battiti)` : ""}`;
   if (H && H.streak) { H.how = `${H.how || ""} ${H.streak}${H.exam ? " " + H.exam : ""}`.trim(); delete H.streak; delete H.exam; }
   for (const d of (H && H.week) || []) for (const p of d.plan) { if (p.ex && p.ex.length) p.note = p.ex.join("\n") + (p.note ? "\n" + p.note : ""); if (p.sheet) { p.note = [...p.sheet.ph.map((q) => (q.n ? `${q.n} volte: ${q.items.map(one).join(" + ")}` : one(q))), p.sheet.how].filter(Boolean).join("\n"); if (p.sheet.id !== "coach" && p.sheet.name) p.name = p.sheet.name; delete p.sheet; } }

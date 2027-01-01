@@ -1,6 +1,9 @@
 name: Pollini ARPAV (Verona)
 
 on:
+  schedule:
+    - cron: "23 4 * * *"    # ogni mattina presto
+    - cron: "47 11 * * 3"   # il mercoledì esce il bollettino: anche la stagione intera
   workflow_dispatch:
 
 permissions:
@@ -10,6 +13,13 @@ jobs:
   pollini:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      APP_KEY: ${{ secrets.APP_KEY }}
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/pollini.py
+      - name: Bollettino di Verona (dati aperti)
+        if: env.APP_KEY != ''
+        run: |
+          if [ "${{ github.event.schedule }}" = "23 4 * * *" ]; then python3 scripts/pollini.py p.json; else python3 scripts/pollini.py p.json h.json; fi
+          python3 scripts/d1_put.py arpav_pollini p.json
+          if [ -s h.json ]; then python3 scripts/d1_put.py arpav_hist h.json; fi
