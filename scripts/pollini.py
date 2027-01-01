@@ -1,11 +1,14 @@
-"""Pollini ARPAV (dati aperti, CC BY): prima versione, trova l'indirizzo del bollettino JSON di Verona. Stampa solo indirizzi pubblici."""
-import re, sys, urllib.request, urllib.parse
-def get(u, n=400000):
+import json, re, urllib.request
+def get(u, n=3000000):
     r = urllib.request.Request(u, headers={"user-agent": "Mozilla/5.0 (MootLab; dati aperti pollini)", "accept": "*/*"})
-    with urllib.request.urlopen(r, timeout=40) as x: return x.geturl(), x.headers.get("content-type"), x.read(n).decode("utf-8", "replace")
-for u in ["https://www.arpa.veneto.it/dati-ambientali/bollettini/pollini/allergenici", "https://www.arpa.veneto.it/bollettini/htm/allergenici.asp", "https://www.arpa.veneto.it/bollettini/pollini/bollettino_allergenici.php?P_COD_STA=VR01", "https://pollnet.isprambiente.it/"]:
+    with urllib.request.urlopen(r, timeout=40) as x: return x.status, x.headers.get("content-type"), x.headers.get("last-modified"), x.read(n).decode("utf-8", "replace")
+B = "https://www.arpa.veneto.it/risorse/data-meteo/pollini/"
+for u in [B + "pollini.json", B]:
     try:
-        f, t, b = get(u); print("==", f, t, len(b))
-        for m in sorted(set(re.findall(r'''["'(]([^"'()\s<>]*(?:pollin|json|VR0|allergen|stazion|iframe|embed|api)[^"'()\s<>]*)["')]''', b, re.I)))[:60]: print("  ", m[:220])
-        for m in re.findall(r"<(?:iframe|script)[^>]+src=[\"']([^\"']+)", b)[:25]: print("  SRC", m[:200])
+        s, t, l, b = get(u); print("==", u, s, t, l, len(b)); print(b[:1500].replace("\n", " "))
+        if b.lstrip()[:1] in "[{":
+            J = json.loads(b); T = json.dumps(J, ensure_ascii=False); i = T.find("erona"); print("VERONA", T[max(0, i - 600):i + 2500])
     except Exception as e: print("!!", u, repr(e)[:160])
+s, t, l, b = get("https://www.arpa.veneto.it/dati-ambientali/bollettini/pollini/allergenici"); b = b.replace("\\u002F", "/")
+for k in ["data-meteo/pollini/", "STZ_POLLINI", "BASSA", "ALTA", "oleaceae"]:
+    for m in list(re.finditer(re.escape(k), b))[:4]: print("--", k, b[max(0, m.start() - 500):m.start() + 700].replace("\n", " "))
